@@ -17,6 +17,25 @@ Run one evolve iteration:
 uv run python meta_harness.py --iterations 1
 ```
 
+### Codex proposer variant
+
+This worktree keeps the release solver unchanged while replacing only the
+outer-loop proposer:
+
+- proposer: `gpt-6.1-sol`, reasoning effort `high`
+- solver: `openrouter/openai/gpt-oss-120b`
+
+Both are configured independently in `config.yaml` under `proposer:` and
+`models:`. Codex uses the authentication already configured for the `codex`
+CLI. The solver reads `OPENROUTER_API_KEY` from the process environment; for
+example, on Windows PowerShell:
+
+```powershell
+uv run --env-file ../../../meta-harness/.env python meta_harness.py --iterations 1 --run-name codex-sol-001
+```
+
+Use forward slashes in paths. Choose a new run name for a fresh experiment.
+
 Run one memory system on one dataset:
 
 ```bash
@@ -62,6 +81,7 @@ PYTHONPATH=.. uv run python -m unittest discover -s tests -v
 
 - `agents/`: the kept baselines plus the write target for generated candidates.
 - `.claude/skills/meta-harness/SKILL.md`: main proposer prior used by `meta_harness.py`.
+- `codex_wrapper.py`: runs the Codex proposer and records JSONL events, token usage, and the final response under the run's `codex_sessions/` directory.
 
 ## Runtime And Cost
 

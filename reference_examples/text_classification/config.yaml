@@ -18,6 +18,11 @@ inner_loop:
   batch_size: 1
   seed: 42
 
+# Outer-loop proposer. This does not change the solver under `models` below.
+proposer:
+  model: gpt-6.1-sol
+  reasoning_effort: high
+
 # Models to test
 models:
   - model: openrouter/openai/gpt-oss-120b

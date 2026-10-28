@@ -15,7 +15,7 @@ import yaml
 def load_config() -> dict:
     """Load config from config.yaml."""
     config_path = Path(__file__).parent / "config.yaml"
-    with open(config_path) as f:
+    with open(config_path, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -62,6 +62,17 @@ def _sanitize_filename(desc: str) -> str:
     return re.sub(r"[^\w\-.]", "_", desc)
 
 
+def _worker_env() -> dict[str, str]:
+    """Return the inherited environment with the package root on PYTHONPATH."""
+    env = os.environ.copy()
+    package_root = str(Path(__file__).resolve().parent.parent)
+    existing = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = (
+        package_root + os.pathsep + existing if existing else package_root
+    )
+    return env
+
+
 def _print_failure(desc: str, log_path: Path) -> None:
     print(f"\nFAILED: {desc}")
     print(f"Log: {log_path}")
@@ -80,7 +91,7 @@ async def _run_with_retries(
     timeout: float = 7200,
 ) -> bool:
     cmd_str = " ".join(cmd)
-    log_path.write_text(f"command: {cmd_str}\n\n")
+    log_path.write_text(f"command: {cmd_str}\n\n", encoding="utf-8")
 
     for attempt in range(max_retries + 1):
         if attempt > 0:
@@ -92,6 +103,7 @@ async def _run_with_retries(
                 *cmd,
                 stdout=f,
                 stderr=asyncio.subprocess.STDOUT,
+                env=_worker_env(),
             )
             try:
                 code = await asyncio.wait_for(proc.wait(), timeout=timeout)
@@ -297,8 +309,6 @@ def _inner_loop_command() -> list[str]:
     """Return a cwd-independent command prefix for inner-loop workers."""
     project_dir = Path(__file__).resolve().parent
     return [
-        "env",
-        f"PYTHONPATH={project_dir.parent}",
         "uv",
         "run",
         "--project",

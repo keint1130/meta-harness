@@ -11,8 +11,8 @@ dataset:
 
 # Inner loop settings
 inner_loop:
-  mode: offline      # "online" or "offline"
-  num_epochs: 1      # For offline mode: 1 epoch for local server speed (was 5)
+  mode: offline     # "online" or "offline"
+  num_epochs: 1     # One training pass for the faster offline experiment
   temperature: 0.0   # LLM temperature (null = model default)
   eval_interval: 0   # 0 = no intermediate evals
   batch_size: 1
@@ -34,7 +34,7 @@ benchmark:
 datasets:
   - USPTO
   - Symptom2Disease
-  - LawBench
+  # - LawBench
 
 # Memory systems to test
 memory_systems:

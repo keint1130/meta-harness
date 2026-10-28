@@ -27,6 +27,7 @@ EVOLVE_DIR = Path(__file__).parent
 CONFIG_PATH = EVOLVE_DIR / "config.yaml"
 AGENTS_DIR = EVOLVE_DIR / "agents"
 BASELINE_FILES = {"__init__.py", "no_memory.py", "fewshot_memory.py", "fewshot_all.py"}
+CANDIDATES_PER_ITERATION = 2
 
 # These are updated per-run if --run-name is set
 LOGS_DIR = EVOLVE_DIR / "logs"
@@ -164,11 +165,13 @@ def count_iterations_from_summary():
 def propose_claude(task_prompt, iteration, timeout=2400):
     """Returns True if candidates were produced (pending_eval.json exists)."""
     os.environ.pop("CLAUDECODE", None)
-    # Strip API key so claude CLI uses subscription auth (avoids rate limits)
-    saved_key = os.environ.pop("ANTHROPIC_API_KEY", None)
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        raise RuntimeError(
+            "ANTHROPIC_API_KEY is required for the Claude Code proposer"
+        )
     result = claude_wrapper.run(
         prompt=task_prompt,
-        model="opus",
+        model="claude-opus-4-6",
         allowed_tools=PROPOSER_ALLOWED_TOOLS,
         skills=[str(EVOLVE_DIR / ".claude/skills/meta-harness")],
         cwd=str(EVOLVE_DIR),
@@ -177,9 +180,6 @@ def propose_claude(task_prompt, iteration, timeout=2400):
         timeout_seconds=timeout,
         effort="max",
     )
-    # Restore API key
-    if saved_key:
-        os.environ["ANTHROPIC_API_KEY"] = saved_key
     if result.exit_code != 0:
         print(f"  {_red('proposer failed')} exit={result.exit_code}")
         if result.stderr:
@@ -361,7 +361,7 @@ def run_evolve(args):
     global LOGS_DIR, PENDING_EVAL, FRONTIER_VAL, EVOLUTION_SUMMARY
     global RESULTS_DIR, FINALIZED
 
-    with open(CONFIG_PATH) as f:
+    with open(CONFIG_PATH, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
     datasets = cfg["datasets"]
 
@@ -479,10 +479,18 @@ def run_evolve(args):
             )
             continue
 
-        candidates = json.loads(PENDING_EVAL.read_text()).get("candidates", [])
+        candidates = json.loads(PENDING_EVAL.read_text(encoding="utf-8")).get(
+            "candidates", []
+        )
         print(
             f"  {_ts()} proposed {len(candidates)} candidate(s) in {_elapsed(propose_time)}"
         )
+        if len(candidates) != CANDIDATES_PER_ITERATION:
+            print(
+                f"  {_red('FAIL')} expected {CANDIDATES_PER_ITERATION} candidates, "
+                f"got {len(candidates)}; skipping iteration"
+            )
+            continue
         for ci, c in enumerate(candidates):
             hyp = c.get("hypothesis", "")
             print(f"    {ci + 1}. {_bold(c['name'])}: {hyp[:80]}")
@@ -582,7 +590,7 @@ def run_evolve(args):
 def main():
     parser = argparse.ArgumentParser(description="Evolution loop for memory systems")
     parser.add_argument("--iterations", type=int, default=20)
-    with open(CONFIG_PATH) as f:
+    with open(CONFIG_PATH, encoding="utf-8") as f:
         _cfg = yaml.safe_load(f)
     _default_model = _cfg["models"][0]["model"] if _cfg.get("models") else None
     parser.add_argument(

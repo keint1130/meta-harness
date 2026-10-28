@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 import meta_harness
 from benchmark import run_dir as benchmark_run_dir
 from text_classification.agents.fewshot_memory import FewShotMemory, _seed_for_input
+from text_classification.agents.two_stage_classifier import TwoStageClassifier
 from text_classification.data.api import _with_context
 
 
@@ -62,8 +63,43 @@ class DataContractTests(unittest.TestCase):
         self.assertEqual(_seed_for_input(input_text), expected)
         memory._format_examples_section.assert_called_once_with(seed=expected)
 
+    def test_two_stage_classifier_handles_tied_similarity_scores(self) -> None:
+        def fake_llm(prompt: str) -> str:
+            if '"top_labels"' in prompt:
+                return '{"top_labels": ["label_0", "label_1"]}'
+            return '{"reasoning": "test", "final_answer": "label_0"}'
+
+        memory = TwoStageClassifier(fake_llm)
+        memory.learn_from_batch(
+            [
+                {
+                    "input": f"training example {i}",
+                    "ground_truth": f"label_{i}",
+                }
+                for i in range(11)
+            ]
+        )
+
+        prediction, metadata = memory.predict("unrelated query")
+
+        self.assertEqual(prediction, "label_0")
+        self.assertEqual(metadata["mode"], "two_stage")
+
 
 class HeldOutIsolationTests(unittest.TestCase):
+    def test_candidate_budget_matches_paper(self) -> None:
+        skill = (
+            Path(meta_harness.__file__).parent
+            / ".claude"
+            / "skills"
+            / "meta-harness"
+            / "SKILL.md"
+        ).read_text(encoding="utf-8")
+
+        self.assertEqual(meta_harness.CANDIDATES_PER_ITERATION, 2)
+        self.assertIn("exactly 2 candidates per iteration", skill)
+        self.assertNotIn("exactly 3 candidates per iteration", skill)
+
     def test_default_evolution_never_runs_test(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             calls = []

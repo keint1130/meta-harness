@@ -5,6 +5,7 @@ requires-python = ">=3.11"
 dependencies = [
     "datasets",
     "litellm==1.84.10",
+    "matplotlib>=3.10",
     "openai-harmony",
     "tenacity>=8",
     "tqdm",

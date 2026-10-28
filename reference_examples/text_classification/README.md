@@ -11,6 +11,25 @@ cd reference_examples/text_classification
 uv sync
 ```
 
+Set the provider credentials before running the evolution loop. On PowerShell,
+prompt for them without echoing the values or placing them in shell history:
+
+```powershell
+$env:ANTHROPIC_API_KEY = Read-Host "Anthropic API key" -MaskInput
+$env:OPENROUTER_API_KEY = Read-Host "OpenRouter API key" -MaskInput
+```
+
+On Bash, use silent prompts:
+
+```bash
+read -rsp "Anthropic API key: " ANTHROPIC_API_KEY && echo
+read -rsp "OpenRouter API key: " OPENROUTER_API_KEY && echo
+export ANTHROPIC_API_KEY OPENROUTER_API_KEY
+```
+
+The proposer requires the Claude Code CLI on `PATH` and pins
+`claude-opus-4-6` rather than the moving `opus` alias.
+
 Run one search iteration:
 
 ```bash
@@ -46,6 +65,27 @@ selection is complete:
 ```bash
 uv run python meta_harness.py --run-name my-run --test
 ```
+
+### Plot evolution accuracy
+
+For the 20-iteration offline run, plot the two baselines at iteration 0, both
+candidates from every iteration, and the cumulative best validation accuracy:
+
+```bash
+uv run python plot_evolution.py --show
+```
+
+The PNG is saved beside the run summary as
+`logs/offline-1epoch-20iter/evolution_accuracy.png`. Use `--summary` and
+`--output` to plot a different run or choose another output path.
+
+Plot the accuracy/context-length trade-off and its Pareto frontier:
+
+```bash
+uv run python plot_pareto.py --show
+```
+
+This saves `logs/offline-1epoch-20iter/accuracy_context_pareto.png`.
 
 Test results are written under `logs/my-run/results/` and printed at the end.
 Finalization permanently blocks more evolution under that run name. The test

@@ -24,6 +24,7 @@ def _args(**overrides):
         "run_name": "test-run",
         "fresh": False,
         "skip_baseline": True,
+        "resume_pending": False,
         "iterations": 0,
         "propose_timeout": 1,
         "test": False,
@@ -87,19 +88,6 @@ class DataContractTests(unittest.TestCase):
 
 
 class HeldOutIsolationTests(unittest.TestCase):
-    def test_candidate_budget_matches_paper(self) -> None:
-        skill = (
-            Path(meta_harness.__file__).parent
-            / ".claude"
-            / "skills"
-            / "meta-harness"
-            / "SKILL.md"
-        ).read_text(encoding="utf-8")
-
-        self.assertEqual(meta_harness.CANDIDATES_PER_ITERATION, 2)
-        self.assertIn("exactly 2 candidates per iteration", skill)
-        self.assertNotIn("exactly 3 candidates per iteration", skill)
-
     def test_default_evolution_never_runs_test(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             calls = []

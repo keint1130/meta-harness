@@ -32,9 +32,9 @@ benchmark:
 
 # Datasets to test
 datasets:
-  - USPTO
-  - Symptom2Disease
-  # - LawBench
+  # - USPTO
+  # - Symptom2Disease
+  - LawBench
 
 # Memory systems to test
 memory_systems:

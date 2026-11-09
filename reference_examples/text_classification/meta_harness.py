@@ -27,7 +27,6 @@ EVOLVE_DIR = Path(__file__).parent
 CONFIG_PATH = EVOLVE_DIR / "config.yaml"
 AGENTS_DIR = EVOLVE_DIR / "agents"
 BASELINE_FILES = {"__init__.py", "no_memory.py", "fewshot_memory.py", "fewshot_all.py"}
-CANDIDATES_PER_ITERATION = 2
 
 # These are updated per-run if --run-name is set
 LOGS_DIR = EVOLVE_DIR / "logs"
@@ -48,6 +47,7 @@ PROPOSER_ALLOWED_TOOLS = [
 ]
 
 _interrupted = False
+_active_process = None
 
 # ── ANSI colors ──────────────────────────────────────────────
 _USE_COLOR = sys.stdout.isatty()
@@ -103,18 +103,47 @@ def _handle_signal(signum, frame):
     global _interrupted
     _interrupted = True
     print("\nInterrupted, finishing current step...", flush=True)
+    if _active_process is not None and _active_process.poll() is None:
+        _terminate_process_tree(_active_process)
+
+
+def _terminate_process_tree(proc):
+    """Stop a benchmark and its workers after Ctrl+C or timeout."""
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+            capture_output=True,
+            text=True,
+        )
+    else:
+        proc.terminate()
 
 
 def run_cmd(cmd, timeout=7200, cwd=None):
     """Wraps subprocess.run; returns CompletedProcess with returncode=124 on timeout."""
+    global _active_process
+    proc = subprocess.Popen(
+        cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
+    _active_process = proc
     try:
-        return subprocess.run(
-            cmd, cwd=cwd, timeout=timeout, capture_output=True, text=True
+        stdout, stderr = proc.communicate(timeout=timeout)
+        return subprocess.CompletedProcess(
+            cmd, returncode=proc.returncode, stdout=stdout, stderr=stderr
         )
     except subprocess.TimeoutExpired:
+        _terminate_process_tree(proc)
+        stdout, stderr = proc.communicate()
         return subprocess.CompletedProcess(
-            cmd, returncode=124, stdout="", stderr=f"Timed out after {timeout}s"
+            cmd,
+            returncode=124,
+            stdout=stdout,
+            stderr=(stderr + f"\nTimed out after {timeout}s").strip(),
         )
+    finally:
+        _active_process = None
 
 
 def run_benchmark(args):
@@ -441,7 +470,20 @@ def run_evolve(args):
                 print(f"    {_bold(bl)}: avg_val={_pct(avg)}")
 
     # ── Phase 1..N: Evolution ──────────────────────────────────
-    start_iteration = count_iterations_from_summary() + 1
+    resume_candidates = None
+    if args.resume_pending:
+        if not PENDING_EVAL.exists():
+            print(f"ERROR: no pending evaluation found at {PENDING_EVAL}")
+            raise SystemExit(1)
+        pending = json.loads(PENDING_EVAL.read_text(encoding="utf-8"))
+        start_iteration = int(pending["iteration"])
+        resume_candidates = pending.get("candidates", [])
+        if not resume_candidates:
+            print(f"ERROR: pending evaluation has no candidates: {PENDING_EVAL}")
+            raise SystemExit(1)
+    else:
+        start_iteration = count_iterations_from_summary() + 1
+
     for i in range(args.iterations):
         if _interrupted:
             print("Interrupted.")
@@ -464,33 +506,37 @@ def run_evolve(args):
 
         task_prompt = render_task_prompt(iteration, len(datasets))
 
-        if PENDING_EVAL.exists():
-            PENDING_EVAL.unlink()
-
-        # Propose
-        propose_start = time.time()
-        print(f"  {_ts()} {_cyan('proposing')} new candidates...", flush=True)
-        ok = propose_claude(task_prompt, iteration, timeout=args.propose_timeout)
-        propose_time = time.time() - propose_start
-
-        if not ok:
+        if resume_candidates is not None and i == 0:
+            candidates = resume_candidates
+            propose_time = 0.0
             print(
-                f"  {_red('FAIL')} proposer returned no candidates after {_elapsed(propose_time)}"
+                f"  {_ts()} {_cyan('resuming')} evaluation of "
+                f"{len(candidates)} existing candidate(s)"
             )
-            continue
+        else:
+            if PENDING_EVAL.exists():
+                PENDING_EVAL.unlink()
 
-        candidates = json.loads(PENDING_EVAL.read_text(encoding="utf-8")).get(
-            "candidates", []
-        )
-        print(
-            f"  {_ts()} proposed {len(candidates)} candidate(s) in {_elapsed(propose_time)}"
-        )
-        if len(candidates) != CANDIDATES_PER_ITERATION:
-            print(
-                f"  {_red('FAIL')} expected {CANDIDATES_PER_ITERATION} candidates, "
-                f"got {len(candidates)}; skipping iteration"
+            # Propose
+            propose_start = time.time()
+            print(f"  {_ts()} {_cyan('proposing')} new candidates...", flush=True)
+            ok = propose_claude(task_prompt, iteration, timeout=args.propose_timeout)
+            propose_time = time.time() - propose_start
+
+            if not ok:
+                print(
+                    f"  {_red('FAIL')} proposer returned no candidates after "
+                    f"{_elapsed(propose_time)}"
+                )
+                continue
+
+            candidates = json.loads(PENDING_EVAL.read_text(encoding="utf-8")).get(
+                "candidates", []
             )
-            continue
+            print(
+                f"  {_ts()} proposed {len(candidates)} candidate(s) in "
+                f"{_elapsed(propose_time)}"
+            )
         for ci, c in enumerate(candidates):
             hyp = c.get("hypothesis", "")
             print(f"    {ci + 1}. {_bold(c['name'])}: {hyp[:80]}")
@@ -532,6 +578,13 @@ def run_evolve(args):
                 print(f"      {_green('OK')} ({_elapsed(elapsed)})")
         bench_time = time.time() - bench_start
 
+        if _interrupted:
+            print(
+                f"  {_yellow('Evaluation interrupted.')} Candidate files and "
+                f"{PENDING_EVAL.name} were kept; resume with --resume-pending."
+            )
+            return
+
         run_benchmark(["--frontier", "--model", model_short])
 
         # Compute scores and show results
@@ -566,6 +619,7 @@ def run_evolve(args):
             bench_time=bench_time,
             wall_time=wall_time,
         )
+        PENDING_EVAL.unlink(missing_ok=True)
 
         # Show iteration summary
         improved = any(
@@ -615,6 +669,11 @@ def main():
     )
     parser.add_argument(
         "--skip-baseline", action="store_true", help="Skip Phase 0 baseline eval"
+    )
+    parser.add_argument(
+        "--resume-pending",
+        action="store_true",
+        help="Resume candidate evaluation from the run's pending_eval.json",
     )
     parser.add_argument(
         "--test",

@@ -39,7 +39,7 @@ benchmark:
 datasets:
   - USPTO
   - Symptom2Disease
-  - LawBench
+  # - LawBench
 
 # Memory systems to test
 memory_systems:

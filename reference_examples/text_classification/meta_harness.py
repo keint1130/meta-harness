@@ -244,6 +244,23 @@ def validate_candidates(candidates):
     return valid
 
 
+def evolution_summary_row(iteration, candidate, avg_val, best_val, timing=None):
+    row = {
+        "iteration": iteration,
+        "system": candidate["name"],
+        "avg_val": round(avg_val, 1),
+        "axis": candidate.get("axis", "?"),
+        "hypothesis": candidate.get("hypothesis", ""),
+        "delta": round(avg_val - best_val, 1) if best_val else None,
+        "outcome": f"{avg_val:.1f}% ({avg_val - best_val:+.1f})" if avg_val > 0 else "failed",
+    }
+    if "components" in candidate:
+        row["components"] = candidate["components"]
+    if timing is not None:
+        row["timing_s"] = {key: round(value, 1) for key, value in timing.items()}
+    return row
+
+
 def update_evolution_summary(
     iteration,
     candidates,
@@ -259,27 +276,10 @@ def update_evolution_summary(
 
     with open(EVOLUTION_SUMMARY, "a") as f:
         for i, c in enumerate(candidates):
-            name = c["name"]
-            avg_val = val_scores.get(name, 0)
-            row = {
-                "iteration": iteration,
-                "system": name,
-                "avg_val": round(avg_val, 1),
-                "axis": c.get("axis", "?"),
-                "hypothesis": c.get("hypothesis", ""),
-                "delta": round(avg_val - best_val, 1) if best_val else None,
-                "outcome": f"{avg_val:.1f}% ({avg_val - best_val:+.1f})"
-                if avg_val > 0
-                else "failed",
-            }
-            if "components" in c:
-                row["components"] = c["components"]
+            timing = None
             if i == 0 and wall_time is not None:
-                row["timing_s"] = {
-                    "propose": round(propose_time, 1),
-                    "bench": round(bench_time, 1),
-                    "wall": round(wall_time, 1),
-                }
+                timing = {"propose": propose_time, "bench": bench_time, "wall": wall_time}
+            row = evolution_summary_row(iteration, c, val_scores.get(c["name"], 0), best_val, timing)
             f.write(json.dumps(row) + "\n")
 
 
@@ -643,7 +643,8 @@ def run_evolve(args):
 
 def main():
     parser = argparse.ArgumentParser(description="Evolution loop for memory systems")
-    parser.add_argument("--iterations", type=int, default=20)
+    parser.add_argument("--iterations", type=int, default=20,
+                        help="Maximum additional iterations for this invocation (default: 20)")
     with open(CONFIG_PATH, encoding="utf-8") as f:
         _cfg = yaml.safe_load(f)
     _default_model = _cfg["models"][0]["model"] if _cfg.get("models") else None
@@ -680,12 +681,72 @@ def main():
         action="store_true",
         help="Finalize an existing named run with one held-out test evaluation",
     )
+    experiment = parser.add_mutually_exclusive_group()
+    experiment.add_argument("--adaptive-split", action="store_true",
+                            help="Run paired LawBench search with adaptive routing")
+    experiment.add_argument("--adaptive-portfolio", action="store_true",
+                            help="Search fixed LawBench groups and select a routing portfolio")
+    experiment.add_argument("--split-control", action="store_true",
+                            help="Run the isolated full-validation control")
+    experiment.add_argument("--compare-runs", nargs=2, metavar=("CONTROL", "ADAPTIVE"),
+                            help="Compare saved paired LawBench runs at common iterations 1-20")
+    parser.add_argument("--baseline-only", action="store_true",
+                        help="Evaluate or reuse only the named run's LawBench baselines")
+    parser.add_argument("--warmup-from", help="Share baselines and iteration 1 from this run")
+    parser.add_argument("--at-iteration", type=int, help="Use this completed checkpoint for test or routing selection")
+    parser.add_argument("--select-routing", action="store_true",
+                        help="Select a portfolio from saved validation results")
+    parser.add_argument("--jev-model", help="Jev request model ID for the paired experiment")
+    parser.add_argument("--jev-served-model", help="Exact expected Jev snapshot for the paired experiment")
     args = parser.parse_args()
 
     if args.test and not args.run_name:
         parser.error("--test requires --run-name")
     if args.test and args.fresh:
         parser.error("--test cannot be combined with --fresh")
+    if args.iterations < 0:
+        parser.error("--iterations must be nonnegative")
+    if args.select_routing:
+        if not (args.adaptive_portfolio or args.split_control) or not args.at_iteration:
+            parser.error("--select-routing requires --adaptive-portfolio or --split-control, plus --at-iteration.")
+        if args.test or args.baseline_only or args.resume_pending or args.warmup_from:
+            parser.error("--select-routing uses a completed checkpoint from an existing run.")
+    if args.adaptive_portfolio and args.test and not args.at_iteration:
+        parser.error("Portfolio --test requires --at-iteration.")
+    if args.baseline_only:
+        if not (args.adaptive_split or args.adaptive_portfolio or args.split_control):
+            parser.error("--baseline-only requires a paired experiment mode.")
+        if args.test or args.resume_pending:
+            parser.error("--baseline-only cannot be combined with --test or --resume-pending.")
+
+    if args.compare_runs:
+        from adaptive_split import compare_runs, run_path, show_comparison
+
+        try:
+            show_comparison(compare_runs(*(run_path(name) for name in args.compare_runs)))
+        except (OSError, ValueError) as exc:
+            parser.exit(1, f"{exc}\n")
+        return
+    if args.adaptive_split or args.adaptive_portfolio or args.split_control:
+        from adaptive_split import run_experiment
+
+        if not args.run_name or args.fresh or args.skip_baseline:
+            parser.error("The paired experiment requires --run-name and manages its own baselines.")
+        if args.at_iteration is not None and (not (args.test or args.select_routing) or args.at_iteration < 1):
+            parser.error("--at-iteration requires --test or --select-routing and a positive iteration.")
+        if args.test and args.resume_pending:
+            parser.error("Resume the pending search iteration before requesting test.")
+        try:
+            run_experiment(args, _cfg, PROPOSER_ALLOWED_TOOLS)
+        except KeyboardInterrupt:
+            parser.exit(130, "Interrupted. Saved work remains available for resume.\n")
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+            parser.exit(1, f"{exc}\n")
+        return
+    if any(option is not None for option in (
+        args.warmup_from, args.at_iteration, args.jev_model, args.jev_served_model,
+    )):
+        parser.error("The option requires a paired experiment mode.")
 
     signal.signal(signal.SIGINT, _handle_signal)
     signal.signal(signal.SIGTERM, _handle_signal)

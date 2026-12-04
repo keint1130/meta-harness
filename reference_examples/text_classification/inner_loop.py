@@ -425,6 +425,8 @@ def evaluate_memory(
     examples: list[dict[str, Any]],
     check_answer: Callable[..., bool],
     max_workers: int = 32,
+    *,
+    on_prediction: Callable[[int, dict], None] | None = None,
 ) -> dict[str, Any]:
     """Evaluate without updating (parallel)."""
     if not examples:
@@ -462,6 +464,8 @@ def evaluate_memory(
         futures = {exe.submit(predict_one, i, ex): i for i, ex in enumerate(examples)}
         for future in as_completed(futures):
             idx, result = future.result()
+            if on_prediction is not None:
+                on_prediction(idx, result)
             results[idx] = result
 
     correct = sum(1 for r in results if r["was_correct"])

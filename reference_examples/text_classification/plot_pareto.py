@@ -34,8 +34,9 @@ def candidate_metadata(summary_path: Path) -> dict[str, dict[str, Any]]:
     return candidates
 
 
-def load_points(summary_path: Path, dataset: str | None = None) -> list[dict[str, Any]]:
-    """Aggregate accuracy and non-zero context length across datasets."""
+def load_points(summary_path: Path, dataset: str | None = None, *,
+                include_zero_context: bool = False) -> list[dict[str, Any]]:
+    """Aggregate accuracy and context length across datasets."""
     result_path = summary_path.with_name("summary.json")
     try:
         results = json.loads(result_path.read_text(encoding="utf-8"))
@@ -69,7 +70,9 @@ def load_points(summary_path: Path, dataset: str | None = None) -> list[dict[str
             context_length = result.get("memory_context_chars")
             if isinstance(accuracy, (int, float)):
                 accuracies.append(float(accuracy) * 100)
-            if isinstance(context_length, (int, float)) and context_length > 0:
+            if isinstance(context_length, (int, float)) and (
+                context_length > 0 or (include_zero_context and context_length == 0)
+            ):
                 context_lengths.append(float(context_length))
 
         if not accuracies:
@@ -239,6 +242,10 @@ def parse_args() -> argparse.Namespace:
         help="PNG output path (default: next to the summary file)",
     )
     parser.add_argument(
+        "--include-zero-context", action="store_true",
+        help="Count measured zero context when averaging across datasets.",
+    )
+    parser.add_argument(
         "--show",
         action="store_true",
         help="Open an interactive plot window after saving the PNG.",
@@ -257,7 +264,7 @@ def main() -> None:
         )
     )
     plot_pareto(
-        load_points(summary_path, args.dataset),
+        load_points(summary_path, args.dataset, include_zero_context=args.include_zero_context),
         output_path,
         args.show,
         args.dataset,

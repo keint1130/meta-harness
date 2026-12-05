@@ -480,7 +480,7 @@ def evaluate_memory(
     }
 
 
-def load_memory_system(path: str, llm) -> MemorySystem:
+def load_memory_system(path: str, llm, *, defined_here: bool = False) -> MemorySystem:
     """Load a memory system from a file path.
 
     Accepts paths like:
@@ -494,7 +494,7 @@ def load_memory_system(path: str, llm) -> MemorySystem:
     # Handle short names (without directory)
     if "/" not in path and not path.endswith(".py"):
         try:
-            return load_memory_system(f"agents/{path}.py", llm)
+            return load_memory_system(f"agents/{path}.py", llm, defined_here=defined_here)
         except (ModuleNotFoundError, ValueError):
             raise ValueError(f"Memory system '{path}' not found in agents") from None
 
@@ -503,6 +503,8 @@ def load_memory_system(path: str, llm) -> MemorySystem:
 
     for _, obj in inspect.getmembers(module, inspect.isclass):
         if issubclass(obj, MemorySystem) and obj is not MemorySystem:
+            if defined_here and obj.__module__ != module.__name__:
+                continue
             return obj(llm=llm)
 
     raise ValueError(f"No MemorySystem subclass found in {path}")

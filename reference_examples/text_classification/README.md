@@ -4,6 +4,63 @@ Minimal text classification reference experiment for Meta-Harness. The outer loo
 
 ## Quick Start
 
+### Sequential search across three datasets
+
+```bash
+uv run python meta_harness.py --sequential-search --run-name sequential-01 --iterations 20
+uv run python meta_harness.py --sequential-search --run-name sequential-01 --test
+```
+
+Each iteration proposes one shared harness and evaluates all search examples
+from LawBench (50), Symptom2Disease (50), and USPTO (30). The two fixed
+baselines are evaluated first. Each dataset starts with fresh memory and uses
+one offline training pass. Reusing the run name resumes an incomplete
+candidate and runs the requested number of additional iterations. Final
+evaluation freezes one highest-mean harness and uses its saved trained
+states. Ties for final selection go to the first recorded ranking entry in
+iteration order, with baseline IDs ordered alphabetically.
+
+Requires a Linux Docker engine for live runs. Put the credentials in the
+repository-root `.env` (copy `.env.example` if needed):
+
+```dotenv
+ANTHROPIC_API_KEY=
+OPENROUTER_API_KEY=
+```
+
+The launcher loads these values automatically on the machine running the
+experiment, including when invoked from a different working directory.
+Existing shell variables take precedence, followed by an optional
+`reference_examples/text_classification/.env`, then the repository-root
+`.env`. Both files are ignored by Git.
+
+The proposer sees a temporary read-only view of the completed search
+history and the labeled training split. Candidate containers have no network
+or provider keys. They receive labeled examples only in training and unlabeled
+inputs in prediction. The host forwards solver prompts and grades results.
+The source check rejects benchmark names, exposed search IDs, direct text copies,
+and common literal hashes. A custom `predict` must use the shared
+`extract_json_field` helper for the solver's `final_answer`. These checks do not
+certify that search-data memorization is absent.
+
+See `logs/sequential-search/<run-name>/candidate_results.md` for all candidate
+scores and `best.md` for overall and dataset-specific records and ties. Both
+refresh after each completed evaluation. `events.jsonl` records run progress
+and usage. The launcher prints phase start and completion messages and elapsed
+time every 30 seconds during long proposer, training, or evaluation phases.
+Transient solver connection and server errors get bounded retries. A failed
+provider request records the error type, HTTP status when available, request
+number, and prompt size in `events.jsonl` without the prompt or response body.
+`candidates/<id>/predictions.jsonl` holds solver answers, correctness,
+and measured context length. Final results are under `final_eval/`.
+
+The run exports `summary.json`, `evolution_summary.jsonl`, and
+`frontier_val.json` for the existing analysis tools. It renders the combined
+and per-dataset accuracy–context diagrams when the search invocation finishes.
+The combined plot weights the datasets equally and includes measured zero
+context. Pass `--include-zero-context` to `plot_pareto.py` when replotting a
+compatibility export or an older run for comparison.
+
 ### LawBench search with fixed complement groups and a routing portfolio
 
 The control generates three full-validation harnesses per iteration. The

@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 import yaml
+from dotenv import load_dotenv
 
 import claude_wrapper
 from benchmark import get_model_short_name, load_results
@@ -641,6 +642,13 @@ def run_evolve(args):
     )
 
 
+def load_local_environment(project_dir: Path) -> None:
+    """Load experiment credentials independently of the invoking shell's directory."""
+    project_dir = project_dir.resolve()
+    for path in (project_dir / ".env", project_dir.parents[1] / ".env"):
+        load_dotenv(path, override=False, interpolate=False, encoding="utf-8-sig")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Evolution loop for memory systems")
     parser.add_argument("--iterations", type=int, default=20,
@@ -682,6 +690,8 @@ def main():
         help="Finalize an existing named run with one held-out test evaluation",
     )
     experiment = parser.add_mutually_exclusive_group()
+    experiment.add_argument("--sequential-search", action="store_true",
+                            help="Propose one harness per iteration and evaluate it across three datasets")
     experiment.add_argument("--adaptive-split", action="store_true",
                             help="Run paired LawBench search with adaptive routing")
     experiment.add_argument("--adaptive-portfolio", action="store_true",
@@ -699,6 +709,7 @@ def main():
     parser.add_argument("--jev-model", help="Jev request model ID for the paired experiment")
     parser.add_argument("--jev-served-model", help="Exact expected Jev snapshot for the paired experiment")
     args = parser.parse_args()
+    load_local_environment(EVOLVE_DIR)
 
     if args.test and not args.run_name:
         parser.error("--test requires --run-name")
@@ -718,6 +729,22 @@ def main():
             parser.error("--baseline-only requires a paired experiment mode.")
         if args.test or args.resume_pending:
             parser.error("--baseline-only cannot be combined with --test or --resume-pending.")
+
+    if args.sequential_search:
+        from sequential_search import run_experiment
+
+        if (not args.run_name or args.fresh or args.skip_baseline or args.warmup_from
+                or args.at_iteration is not None or args.jev_model or args.jev_served_model):
+            parser.error("--sequential-search requires --run-name and manages its own baselines and resumption.")
+        if args.test and args.resume_pending:
+            parser.error("Finish the pending search candidate before final evaluation.")
+        try:
+            run_experiment(args, _cfg)
+        except KeyboardInterrupt:
+            parser.exit(130, "\nSequential search interrupted. Resume with the same --run-name.\n")
+        except (OSError, RuntimeError, ValueError, SyntaxError) as exc:
+            parser.exit(1, f"{exc}\n")
+        return
 
     if args.compare_runs:
         from adaptive_split import compare_runs, run_path, show_comparison

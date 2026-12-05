@@ -128,13 +128,13 @@ class Backend:
         self.image = image.stdout.strip()
         return self.image
 
-    def run_container(self, stage, command, env_names, timeout, output=None):
+    def run_container(self, stage, command, env_names, timeout, output=None, *, read_only=False):
         image = self.ensure_image()
         name = f"lawbench-split-{uuid4().hex}"
         mount = f"type=bind,src={stage},dst=/workspace"
         args = ["docker", "run", "--rm", "--name", name, "--cap-drop", "ALL",
                 "--security-opt", "no-new-privileges", "--workdir", CONTAINER_PROJECT,
-                "--mount", mount + (",readonly" if output else ""),
+                "--mount", mount + (",readonly" if output or read_only else ""),
                 "--env", "PYTHONPATH=/workspace", "--env", "PYTHONDONTWRITEBYTECODE=1",
                 "--env", "LITELLM_LOCAL_MODEL_COST_MAP=True"]
         if output is not None:

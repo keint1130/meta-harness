@@ -1,0 +1,13 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "session_id": "01a142d7-a702-7e41-ace7-d12bc7ab68ac",
+  "exit_code": 0,
+  "duration_seconds": 89.93,
+  "token_usage": {
+    "input_tokens": 261194,
+    "cached_input_tokens": 210176,
+    "output_tokens": 7663
+  },
+  "stderr": "Reading additional input from stdin...\n"
+}

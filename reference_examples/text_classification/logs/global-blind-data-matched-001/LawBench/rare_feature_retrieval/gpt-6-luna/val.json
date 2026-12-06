@@ -1,0 +1,19 @@
+{
+  "accuracy": 0.4666666666666667,
+  "correct": 14,
+  "total": 30,
+  "dataset": "LawBench",
+  "memory": "agents/rare_feature_retrieval.py",
+  "model": "openai/gpt-6-luna",
+  "reasoning_effort": "medium",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-16T13:04:40.142419",
+  "runtime_seconds": 18.44,
+  "memory_context_chars": 2969,
+  "llm_calls": 60,
+  "llm_input_tokens": 77646,
+  "llm_output_tokens": 8268,
+  "llm_total_tokens": 85914
+}

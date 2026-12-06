@@ -1,0 +1,19 @@
+{
+  "accuracy": 0.6,
+  "correct": 18,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/lexical_retrieval.py",
+  "model": "openai/gpt-6-luna",
+  "reasoning_effort": "medium",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-16T11:18:53.318002",
+  "runtime_seconds": 28.09,
+  "memory_context_chars": 7810,
+  "llm_calls": 60,
+  "llm_input_tokens": 67507,
+  "llm_output_tokens": 26705,
+  "llm_total_tokens": 94212
+}

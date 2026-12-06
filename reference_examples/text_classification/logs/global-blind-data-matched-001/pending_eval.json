@@ -1,0 +1,41 @@
+{
+  "iteration": 7,
+  "candidates": [
+    {
+      "name": "rare_feature_retrieval",
+      "file": "agents/rare_feature_retrieval.py",
+      "hypothesis": "Across the pooled validation traces, nearest-example ranking that preserves rare words, numeric identifiers, Chinese bigrams, and local symbolic shingles will improve on lexical retrieval when distinguishing inputs share substantial boilerplate; falsified if its aggregate accuracy does not exceed lexical_retrieval.",
+      "axis": "exploitation",
+      "base_system": "lexical_retrieval",
+      "components": [
+        "structure_preserving_feature_index",
+        "idf_weighted_cosine_retrieval",
+        "bounded_labeled_examples"
+      ]
+    },
+    {
+      "name": "neighbor_consensus_memory",
+      "file": "agents/neighbor_consensus_memory.py",
+      "hypothesis": "Across the pooled validation traces, exposing a similarity-weighted tally of exact answers among nearest labeled neighbors will help the model resolve ambiguous cases beyond showing examples alone; falsified if aggregate accuracy does not exceed bm25_example_memory.",
+      "axis": "exploitation",
+      "base_system": "bm25_example_memory",
+      "components": [
+        "idf_cosine_neighbor_selection",
+        "similarity_weighted_answer_consensus",
+        "evidence_plus_tally_prompt"
+      ]
+    },
+    {
+      "name": "sentence_evidence_memory",
+      "file": "agents/sentence_evidence_memory.py",
+      "hypothesis": "Across the pooled validation traces, retrieving individual matching sentences from labeled inputs will preserve local diagnostic evidence with less irrelevant context than retrieving full examples; falsified if it fails to improve the aggregate accuracy-context tradeoff over passage_evidence_memory.",
+      "axis": "efficiency",
+      "base_system": "passage_evidence_memory",
+      "components": [
+        "sentence_level_memory_representation",
+        "query_weighted_clause_selection",
+        "compact_answer_linked_evidence"
+      ]
+    }
+  ]
+}

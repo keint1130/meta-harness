@@ -1,0 +1,19 @@
+{
+  "accuracy": 0.5666666666666667,
+  "correct": 17,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/bm25_example_memory.py",
+  "model": "openai/gpt-6-luna",
+  "reasoning_effort": "medium",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-16T12:55:52.392274",
+  "runtime_seconds": 33.61,
+  "memory_context_chars": 6778,
+  "llm_calls": 60,
+  "llm_input_tokens": 57025,
+  "llm_output_tokens": 28124,
+  "llm_total_tokens": 85149
+}

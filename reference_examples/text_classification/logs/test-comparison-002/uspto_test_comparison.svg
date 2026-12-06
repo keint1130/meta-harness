@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1580" height="790" viewBox="0 0 1580 790" role="img" aria-labelledby="plot-title plot-desc">
+<title id="plot-title">USPTO test comparison</title>
+<desc id="plot-desc">Test accuracy versus memory context characters. Blue circles and line show Global results; orange diamonds and dashed line show Specific results. Pareto ranks use descending accuracy and ascending context.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#172033}.tick{font-size:13px;fill:#526070}.axis-title{font-size:15px;font-weight:600}.method{font-size:13px}.small{font-size:12px;fill:#667085}</style>
+<text x="105" y="43" font-size="24" font-weight="600">USPTO: Specific vs Global test results</text>
+<text x="105" y="70" class="small">Pareto No. is ranked by accuracy descending, then context characters ascending</text>
+<rect x="105" y="115" width="780" height="580" fill="none" stroke="#9aa4b2" stroke-width="1"/>
+<line x1="105" y1="638.87" x2="885" y2="638.87" stroke="#e4e7ec" stroke-width="1"/>
+<text x="93" y="642.87" text-anchor="end" class="tick">25</text>
+<line x1="105" y1="458.97" x2="885" y2="458.97" stroke="#e4e7ec" stroke-width="1"/>
+<text x="93" y="462.97" text-anchor="end" class="tick">30</text>
+<line x1="105" y1="279.07" x2="885" y2="279.07" stroke="#e4e7ec" stroke-width="1"/>
+<text x="93" y="283.07" text-anchor="end" class="tick">35</text>
+<line x1="112.30" y1="115" x2="112.30" y2="695" stroke="#eef0f3" stroke-width="1"/>
+<text x="112.30" y="719" text-anchor="middle" class="tick">50</text>
+<line x1="208.32" y1="115" x2="208.32" y2="695" stroke="#eef0f3" stroke-width="1"/>
+<text x="208.32" y="719" text-anchor="middle" class="tick">100</text>
+<line x1="305.03" y1="115" x2="305.03" y2="695" stroke="#eef0f3" stroke-width="1"/>
+<text x="305.03" y="719" text-anchor="middle" class="tick">200</text>
+<line x1="433.38" y1="115" x2="433.38" y2="695" stroke="#eef0f3" stroke-width="1"/>
+<text x="433.38" y="719" text-anchor="middle" class="tick">500</text>
+<line x1="530.65" y1="115" x2="530.65" y2="695" stroke="#eef0f3" stroke-width="1"/>
+<text x="530.65" y="719" text-anchor="middle" class="tick">1,000</text>
+<line x1="627.99" y1="115" x2="627.99" y2="695" stroke="#eef0f3" stroke-width="1"/>
+<text x="627.99" y="719" text-anchor="middle" class="tick">2,000</text>
+<line x1="756.71" y1="115" x2="756.71" y2="695" stroke="#eef0f3" stroke-width="1"/>
+<text x="756.71" y="719" text-anchor="middle" class="tick">5,000</text>
+<text x="495.00" y="758" text-anchor="middle" class="axis-title">Memory context (characters, log scale)</text>
+<text x="28" y="405.00" text-anchor="middle" transform="rotate(-90 28 405.00)" class="axis-title">Test accuracy (%)</text>
+<path d="M 298.60 530.93 L 583.79 458.97 L 590.55 422.99 L 611.94 387.01" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+<path d="M 158.79 422.99 L 239.40 315.05 L 831.21 171.13" fill="none" stroke="#ea580c" stroke-width="2.5" stroke-dasharray="7 5"/>
+<circle cx="590.55" cy="422.99" r="6.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"><title>Global / error_contrast_memory: 31.0% accuracy, 1,532 context chars</title></circle>
+<text x="600.55" y="413.99" font-size="12" font-weight="600" fill="#2563eb">G No.2</text>
+<circle cx="685.18" cy="602.89" r="6.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"><title>Global / fewshot_all: 26.0% accuracy, 3,005 context chars</title></circle>
+<circle cx="717.97" cy="638.87" r="6.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"><title>Global / instruction_anchored_memory: 25.0% accuracy, 3,795 context chars</title></circle>
+<circle cx="298.60" cy="530.93" r="6.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"><title>Global / no_memory: 28.0% accuracy, 191 context chars</title></circle>
+<text x="308.60" y="521.93" font-size="12" font-weight="600" fill="#2563eb">G No.4</text>
+<circle cx="583.79" cy="458.97" r="6.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"><title>Global / problem_span_memory: 30.0% accuracy, 1,460 context chars</title></circle>
+<text x="593.79" y="449.97" font-size="12" font-weight="600" fill="#2563eb">G No.3</text>
+<circle cx="611.94" cy="387.01" r="6.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"><title>Global / query_diverse_retrieval: 32.0% accuracy, 1,784 context chars</title></circle>
+<text x="621.94" y="378.01" font-size="12" font-weight="600" fill="#2563eb">G No.1</text>
+<circle cx="590.73" cy="530.93" r="6.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"><title>Global / query_excerpt_memory: 28.0% accuracy, 1,534 context chars</title></circle>
+<circle cx="602.49" cy="602.89" r="6.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"><title>Global / similarity_gated_correction_memory: 26.0% accuracy, 1,668 context chars</title></circle>
+<polygon points="239.40,308.05 246.40,315.05 239.40,322.05 232.40,315.05" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"><title>Specific / answer_vote_then_resolve: 34.0% accuracy, 125 context chars</title></polygon>
+<text x="249.40" y="306.05" font-size="12" font-weight="600" fill="#ea580c">S No.2</text>
+<polygon points="158.79,415.99 165.79,422.99 158.79,429.99 151.79,422.99" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"><title>Specific / contextual_label_prior: 31.0% accuracy, 70 context chars</title></polygon>
+<text x="168.79" y="413.99" font-size="12" font-weight="600" fill="#ea580c">S No.3</text>
+<polygon points="831.21,164.13 838.21,171.13 831.21,178.13 824.21,171.13" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"><title>Specific / fewshot_all: 38.0% accuracy, 8,496 context chars</title></polygon>
+<text x="841.21" y="162.13" font-size="12" font-weight="600" fill="#ea580c">S No.1</text>
+<polygon points="298.60,523.93 305.60,530.93 298.60,537.93 291.60,530.93" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"><title>Specific / no_memory: 28.0% accuracy, 191 context chars</title></polygon>
+<text x="923" y="115" font-size="16" font-weight="600">Methods</text>
+<text x="923" y="139" class="small"><tspan fill="#2563eb">● Global Pareto</tspan>  <tspan fill="#ea580c">◆ Specific Pareto</tspan></text>
+<text x="923" y="170" class="method" fill="#2563eb" font-weight="600">● [G] no_memory</text>
+<text x="1555" y="170" text-anchor="end" class="small">Global No. 4 · 28.0% · 191 ch</text>
+<text x="923" y="195" class="method" fill="#2563eb" font-weight="400">● [G] fewshot_all</text>
+<text x="1555" y="195" text-anchor="end" class="small">Specific No. 1 · 26.0% · 3,005 ch</text>
+<text x="923" y="220" class="method" fill="#2563eb" font-weight="600">● [G] query_diverse_retrieval</text>
+<text x="1555" y="220" text-anchor="end" class="small">Global No. 1 · 32.0% · 1,784 ch</text>
+<text x="923" y="245" class="method" fill="#2563eb" font-weight="600">● [G] error_contrast_memory</text>
+<text x="1555" y="245" text-anchor="end" class="small">Global No. 2 · 31.0% · 1,532 ch</text>
+<text x="923" y="270" class="method" fill="#2563eb" font-weight="600">● [G] problem_span_memory</text>
+<text x="1555" y="270" text-anchor="end" class="small">Global No. 3 · 30.0% · 1,460 ch</text>
+<text x="923" y="295" class="method" fill="#2563eb" font-weight="400">● [G] query_excerpt_memory</text>
+<text x="1555" y="295" text-anchor="end" class="small">not Pareto · 28.0% · 1,534 ch</text>
+<text x="923" y="320" class="method" fill="#2563eb" font-weight="400">● [G] similarity_gated_correction_memory</text>
+<text x="1555" y="320" text-anchor="end" class="small">not Pareto · 26.0% · 1,668 ch</text>
+<text x="923" y="345" class="method" fill="#2563eb" font-weight="400">● [G] instruction_anchored_memory</text>
+<text x="1555" y="345" text-anchor="end" class="small">not Pareto · 25.0% · 3,795 ch</text>
+<text x="923" y="370" class="method" fill="#ea580c" font-weight="400">◆ [S] no_memory</text>
+<text x="1555" y="370" text-anchor="end" class="small">Global No. 4 · 28.0% · 191 ch</text>
+<text x="923" y="395" class="method" fill="#ea580c" font-weight="600">◆ [S] fewshot_all</text>
+<text x="1555" y="395" text-anchor="end" class="small">Specific No. 1 · 38.0% · 8,496 ch</text>
+<text x="923" y="420" class="method" fill="#ea580c" font-weight="600">◆ [S] answer_vote_then_resolve</text>
+<text x="1555" y="420" text-anchor="end" class="small">Specific No. 2 · 34.0% · 125 ch</text>
+<text x="923" y="445" class="method" fill="#ea580c" font-weight="600">◆ [S] contextual_label_prior</text>
+<text x="1555" y="445" text-anchor="end" class="small">Specific No. 3 · 31.0% · 70 ch</text>
+</svg>

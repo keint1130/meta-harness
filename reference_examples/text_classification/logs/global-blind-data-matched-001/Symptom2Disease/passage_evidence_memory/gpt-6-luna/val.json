@@ -1,0 +1,19 @@
+{
+  "accuracy": 0.8333333333333334,
+  "correct": 25,
+  "total": 30,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/passage_evidence_memory.py",
+  "model": "openai/gpt-6-luna",
+  "reasoning_effort": "medium",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-16T12:57:05.064383",
+  "runtime_seconds": 6.2,
+  "memory_context_chars": 1447,
+  "llm_calls": 60,
+  "llm_input_tokens": 15801,
+  "llm_output_tokens": 4762,
+  "llm_total_tokens": 20563
+}

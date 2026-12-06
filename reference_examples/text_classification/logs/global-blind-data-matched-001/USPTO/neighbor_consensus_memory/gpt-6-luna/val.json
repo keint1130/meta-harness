@@ -1,0 +1,19 @@
+{
+  "accuracy": 0.5333333333333333,
+  "correct": 16,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/neighbor_consensus_memory.py",
+  "model": "openai/gpt-6-luna",
+  "reasoning_effort": "medium",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-16T13:05:55.422600",
+  "runtime_seconds": 32.89,
+  "memory_context_chars": 10261,
+  "llm_calls": 60,
+  "llm_input_tokens": 83544,
+  "llm_output_tokens": 31278,
+  "llm_total_tokens": 114822
+}

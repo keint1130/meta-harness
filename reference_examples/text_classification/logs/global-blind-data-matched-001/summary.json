@@ -1,0 +1,308 @@
+{
+  "USPTO": {
+    "two_view_retrieval": {
+      "accuracy": 0.5,
+      "memory_context_chars": 1896.0,
+      "model": "gpt-6-luna"
+    },
+    "sentence_evidence_memory": {
+      "accuracy": 0.4,
+      "memory_context_chars": 1931.0,
+      "model": "gpt-6-luna"
+    },
+    "rare_feature_retrieval": {
+      "accuracy": 0.4666666666666667,
+      "memory_context_chars": 7986.0,
+      "model": "gpt-6-luna"
+    },
+    "prefix_group_memory": {
+      "accuracy": 0.4666666666666667,
+      "memory_context_chars": 6215.0,
+      "model": "gpt-6-luna"
+    },
+    "passage_evidence_memory": {
+      "accuracy": 0.4666666666666667,
+      "memory_context_chars": 1126.0,
+      "model": "gpt-6-luna"
+    },
+    "no_memory": {
+      "accuracy": 0.5333333333333333,
+      "memory_context_chars": 191.0,
+      "model": "gpt-6-luna"
+    },
+    "neighbor_consensus_memory": {
+      "accuracy": 0.5333333333333333,
+      "memory_context_chars": 10261.0,
+      "model": "gpt-6-luna"
+    },
+    "lexical_retrieval": {
+      "accuracy": 0.6,
+      "memory_context_chars": 7810.0,
+      "model": "gpt-6-luna"
+    },
+    "label_evidence_memory": {
+      "accuracy": 0.5666666666666667,
+      "memory_context_chars": 3848.0,
+      "model": "gpt-6-luna"
+    },
+    "format_anchor_memory": {
+      "accuracy": 0.5,
+      "memory_context_chars": 4919.0,
+      "model": "gpt-6-luna"
+    },
+    "fewshot_all": {
+      "accuracy": 0.4666666666666667,
+      "memory_context_chars": 8496.0,
+      "model": "gpt-6-luna"
+    },
+    "diverse_neighbor_memory": {
+      "accuracy": 0.4666666666666667,
+      "memory_context_chars": 7983.0,
+      "model": "gpt-6-luna"
+    },
+    "correction_priority_memory": {
+      "accuracy": 0.5333333333333333,
+      "memory_context_chars": 7990.0,
+      "model": "gpt-6-luna"
+    },
+    "contrastive_correction_memory": {
+      "accuracy": 0.43333333333333335,
+      "memory_context_chars": 6902.0,
+      "model": "gpt-6-luna"
+    },
+    "content_span_memory": {
+      "accuracy": 0.4666666666666667,
+      "memory_context_chars": 1091.0,
+      "model": "gpt-6-luna"
+    },
+    "content_focus_memory": {
+      "accuracy": 0.43333333333333335,
+      "memory_context_chars": 898.0,
+      "model": "gpt-6-luna"
+    },
+    "content_bm25_memory": {
+      "accuracy": 0.3333333333333333,
+      "memory_context_chars": 1058.0,
+      "model": "gpt-6-luna"
+    },
+    "bm25_example_memory": {
+      "accuracy": 0.5666666666666667,
+      "memory_context_chars": 6778.0,
+      "model": "gpt-6-luna"
+    },
+    "answer_profile_memory": {
+      "accuracy": 0.4,
+      "memory_context_chars": 1426.0,
+      "model": "gpt-6-luna"
+    },
+    "answer_evidence_memory": {
+      "accuracy": 0.5333333333333333,
+      "memory_context_chars": 4437.0,
+      "model": "gpt-6-luna"
+    }
+  },
+  "Symptom2Disease": {
+    "two_view_retrieval": {
+      "accuracy": 0.7666666666666667,
+      "memory_context_chars": 4849.0,
+      "model": "gpt-6-luna"
+    },
+    "sentence_evidence_memory": {
+      "accuracy": 0.6333333333333333,
+      "memory_context_chars": 3524.0,
+      "model": "gpt-6-luna"
+    },
+    "rare_feature_retrieval": {
+      "accuracy": 0.8,
+      "memory_context_chars": 4836.0,
+      "model": "gpt-6-luna"
+    },
+    "prefix_group_memory": {
+      "accuracy": 0.7,
+      "memory_context_chars": 3849.0,
+      "model": "gpt-6-luna"
+    },
+    "passage_evidence_memory": {
+      "accuracy": 0.8333333333333334,
+      "memory_context_chars": 1447.0,
+      "model": "gpt-6-luna"
+    },
+    "no_memory": {
+      "accuracy": 0.5,
+      "memory_context_chars": 191.0,
+      "model": "gpt-6-luna"
+    },
+    "neighbor_consensus_memory": {
+      "accuracy": 0.7,
+      "memory_context_chars": 6844.0,
+      "model": "gpt-6-luna"
+    },
+    "lexical_retrieval": {
+      "accuracy": 0.8,
+      "memory_context_chars": 4726.0,
+      "model": "gpt-6-luna"
+    },
+    "label_evidence_memory": {
+      "accuracy": 0.8,
+      "memory_context_chars": 3425.0,
+      "model": "gpt-6-luna"
+    },
+    "format_anchor_memory": {
+      "accuracy": 0.8,
+      "memory_context_chars": 3124.0,
+      "model": "gpt-6-luna"
+    },
+    "fewshot_all": {
+      "accuracy": 0.8,
+      "memory_context_chars": 8088.0,
+      "model": "gpt-6-luna"
+    },
+    "diverse_neighbor_memory": {
+      "accuracy": 0.7666666666666667,
+      "memory_context_chars": 4847.0,
+      "model": "gpt-6-luna"
+    },
+    "correction_priority_memory": {
+      "accuracy": 0.8,
+      "memory_context_chars": 4906.0,
+      "model": "gpt-6-luna"
+    },
+    "contrastive_correction_memory": {
+      "accuracy": 0.7666666666666667,
+      "memory_context_chars": 4949.0,
+      "model": "gpt-6-luna"
+    },
+    "content_span_memory": {
+      "accuracy": 0.8666666666666667,
+      "memory_context_chars": 1668.0,
+      "model": "gpt-6-luna"
+    },
+    "content_focus_memory": {
+      "accuracy": 0.8666666666666667,
+      "memory_context_chars": 1365.0,
+      "model": "gpt-6-luna"
+    },
+    "content_bm25_memory": {
+      "accuracy": 0.8,
+      "memory_context_chars": 4897.0,
+      "model": "gpt-6-luna"
+    },
+    "bm25_example_memory": {
+      "accuracy": 0.8,
+      "memory_context_chars": 4834.0,
+      "model": "gpt-6-luna"
+    },
+    "answer_profile_memory": {
+      "accuracy": 0.7333333333333333,
+      "memory_context_chars": 5041.0,
+      "model": "gpt-6-luna"
+    },
+    "answer_evidence_memory": {
+      "accuracy": 0.7,
+      "memory_context_chars": 5262.0,
+      "model": "gpt-6-luna"
+    }
+  },
+  "LawBench": {
+    "two_view_retrieval": {
+      "accuracy": 0.36666666666666664,
+      "memory_context_chars": 3288.0,
+      "model": "gpt-6-luna"
+    },
+    "sentence_evidence_memory": {
+      "accuracy": 0.23333333333333334,
+      "memory_context_chars": 1672.0,
+      "model": "gpt-6-luna"
+    },
+    "rare_feature_retrieval": {
+      "accuracy": 0.4666666666666667,
+      "memory_context_chars": 2969.0,
+      "model": "gpt-6-luna"
+    },
+    "prefix_group_memory": {
+      "accuracy": 0.4,
+      "memory_context_chars": 1647.0,
+      "model": "gpt-6-luna"
+    },
+    "passage_evidence_memory": {
+      "accuracy": 0.43333333333333335,
+      "memory_context_chars": 2605.0,
+      "model": "gpt-6-luna"
+    },
+    "no_memory": {
+      "accuracy": 0.03333333333333333,
+      "memory_context_chars": 191.0,
+      "model": "gpt-6-luna"
+    },
+    "neighbor_consensus_memory": {
+      "accuracy": 0.43333333333333335,
+      "memory_context_chars": 4350.0,
+      "model": "gpt-6-luna"
+    },
+    "lexical_retrieval": {
+      "accuracy": 0.5,
+      "memory_context_chars": 4333.0,
+      "model": "gpt-6-luna"
+    },
+    "label_evidence_memory": {
+      "accuracy": 0.26666666666666666,
+      "memory_context_chars": 2929.0,
+      "model": "gpt-6-luna"
+    },
+    "format_anchor_memory": {
+      "accuracy": 0.36666666666666664,
+      "memory_context_chars": 3120.0,
+      "model": "gpt-6-luna"
+    },
+    "fewshot_all": {
+      "accuracy": 0.5666666666666667,
+      "memory_context_chars": 21573.0,
+      "model": "gpt-6-luna"
+    },
+    "diverse_neighbor_memory": {
+      "accuracy": 0.36666666666666664,
+      "memory_context_chars": 5445.0,
+      "model": "gpt-6-luna"
+    },
+    "correction_priority_memory": {
+      "accuracy": 0.4,
+      "memory_context_chars": 4504.0,
+      "model": "gpt-6-luna"
+    },
+    "contrastive_correction_memory": {
+      "accuracy": 0.43333333333333335,
+      "memory_context_chars": 4601.0,
+      "model": "gpt-6-luna"
+    },
+    "content_span_memory": {
+      "accuracy": 0.4,
+      "memory_context_chars": 4267.0,
+      "model": "gpt-6-luna"
+    },
+    "content_focus_memory": {
+      "accuracy": 0.36666666666666664,
+      "memory_context_chars": 2686.0,
+      "model": "gpt-6-luna"
+    },
+    "content_bm25_memory": {
+      "accuracy": 0.43333333333333335,
+      "memory_context_chars": 3098.0,
+      "model": "gpt-6-luna"
+    },
+    "bm25_example_memory": {
+      "accuracy": 0.43333333333333335,
+      "memory_context_chars": 3757.0,
+      "model": "gpt-6-luna"
+    },
+    "answer_profile_memory": {
+      "accuracy": 0.2,
+      "memory_context_chars": 3034.0,
+      "model": "gpt-6-luna"
+    },
+    "answer_evidence_memory": {
+      "accuracy": 0.36666666666666664,
+      "memory_context_chars": 3541.0,
+      "model": "gpt-6-luna"
+    }
+  }
+}

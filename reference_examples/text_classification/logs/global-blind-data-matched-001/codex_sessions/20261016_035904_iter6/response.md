@@ -1,0 +1,3 @@
+Created three task agnostic candidates and recorded them in [pending_eval.json](C:/Users/keinf/vscode/MoHarness/meta-harness/reference_examples/text_classification/logs/global-blind-data-matched-001/proposer_view/text_classification/pending_eval.json). All three passed `py_compile`, and the JSON file parses. No benchmarks were run.
+
+CANDIDATES: content_bm25_memory, two_view_retrieval, answer_profile_memory

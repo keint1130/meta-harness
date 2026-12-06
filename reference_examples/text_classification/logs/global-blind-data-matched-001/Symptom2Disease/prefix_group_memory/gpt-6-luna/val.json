@@ -1,0 +1,19 @@
+{
+  "accuracy": 0.7,
+  "correct": 21,
+  "total": 30,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/prefix_group_memory.py",
+  "model": "openai/gpt-6-luna",
+  "reasoning_effort": "medium",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-16T11:19:14.923947",
+  "runtime_seconds": 7.24,
+  "memory_context_chars": 3849,
+  "llm_calls": 60,
+  "llm_input_tokens": 31590,
+  "llm_output_tokens": 4234,
+  "llm_total_tokens": 35824
+}

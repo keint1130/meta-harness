@@ -1,0 +1,313 @@
+{
+  "mode": "dataset_blind",
+  "task_count": 3,
+  "objective": "unweighted macro-average validation accuracy",
+  "systems": [
+    {
+      "system": "answer_evidence_memory",
+      "avg_val": 53.3,
+      "avg_context_chars": 4413
+    },
+    {
+      "system": "answer_profile_memory",
+      "avg_val": 44.4,
+      "avg_context_chars": 3167
+    },
+    {
+      "system": "bm25_example_memory",
+      "avg_val": 60.0,
+      "avg_context_chars": 5123
+    },
+    {
+      "system": "content_bm25_memory",
+      "avg_val": 52.2,
+      "avg_context_chars": 3018
+    },
+    {
+      "system": "content_focus_memory",
+      "avg_val": 55.6,
+      "avg_context_chars": 1650
+    },
+    {
+      "system": "content_span_memory",
+      "avg_val": 57.8,
+      "avg_context_chars": 2342
+    },
+    {
+      "system": "contrastive_correction_memory",
+      "avg_val": 54.4,
+      "avg_context_chars": 5484
+    },
+    {
+      "system": "correction_priority_memory",
+      "avg_val": 57.8,
+      "avg_context_chars": 5800
+    },
+    {
+      "system": "diverse_neighbor_memory",
+      "avg_val": 53.3,
+      "avg_context_chars": 6092
+    },
+    {
+      "system": "fewshot_all",
+      "avg_val": 61.1,
+      "avg_context_chars": 12719
+    },
+    {
+      "system": "format_anchor_memory",
+      "avg_val": 55.6,
+      "avg_context_chars": 3721
+    },
+    {
+      "system": "label_evidence_memory",
+      "avg_val": 54.4,
+      "avg_context_chars": 3401
+    },
+    {
+      "system": "lexical_retrieval",
+      "avg_val": 63.3,
+      "avg_context_chars": 5623
+    },
+    {
+      "system": "no_memory",
+      "avg_val": 35.6,
+      "avg_context_chars": 191
+    },
+    {
+      "system": "passage_evidence_memory",
+      "avg_val": 57.8,
+      "avg_context_chars": 1726
+    },
+    {
+      "system": "prefix_group_memory",
+      "avg_val": 52.2,
+      "avg_context_chars": 3904
+    },
+    {
+      "system": "two_view_retrieval",
+      "avg_val": 54.4,
+      "avg_context_chars": 3344
+    }
+  ],
+  "pareto": [
+    {
+      "system": "lexical_retrieval",
+      "avg_val": 63.3,
+      "avg_context_chars": 5623
+    },
+    {
+      "system": "bm25_example_memory",
+      "avg_val": 60.0,
+      "avg_context_chars": 5123
+    },
+    {
+      "system": "passage_evidence_memory",
+      "avg_val": 57.8,
+      "avg_context_chars": 1726
+    },
+    {
+      "system": "content_focus_memory",
+      "avg_val": 55.6,
+      "avg_context_chars": 1649
+    },
+    {
+      "system": "no_memory",
+      "avg_val": 35.6,
+      "avg_context_chars": 191
+    }
+  ],
+  "history": [
+    {
+      "iteration": 2,
+      "system": "lexical_retrieval",
+      "avg_val": 63.3,
+      "axis": "exploitation",
+      "delta": 2.2,
+      "outcome": "63.3% (+2.2)",
+      "components": [
+        "idf_weighted_input_retrieval",
+        "bounded_example_context"
+      ]
+    },
+    {
+      "iteration": 2,
+      "system": "prefix_group_memory",
+      "avg_val": 52.2,
+      "axis": "efficiency",
+      "delta": -8.9,
+      "outcome": "52.2% (-8.9)",
+      "components": [
+        "instruction_prefix_grouping",
+        "deterministic_group_sampling"
+      ]
+    },
+    {
+      "iteration": 2,
+      "system": "correction_priority_memory",
+      "avg_val": 57.8,
+      "axis": "exploitation",
+      "delta": -3.3,
+      "outcome": "57.8% (-3.3)",
+      "components": [
+        "feedback_aware_memory",
+        "similarity_weighted_correction_retrieval"
+      ]
+    },
+    {
+      "iteration": 3,
+      "system": "content_span_memory",
+      "avg_val": 57.8,
+      "axis": "exploitation",
+      "delta": -5.5,
+      "outcome": "57.8% (-5.5)",
+      "components": [
+        "structural_content_span_extraction",
+        "idf_weighted_span_retrieval",
+        "bounded_demonstration_context"
+      ]
+    },
+    {
+      "iteration": 3,
+      "system": "diverse_neighbor_memory",
+      "avg_val": 53.3,
+      "axis": "exploitation",
+      "delta": -10.0,
+      "outcome": "53.3% (-10.0)",
+      "components": [
+        "idf_weighted_relevance",
+        "maximal_marginal_relevance",
+        "target_aware_diversity"
+      ]
+    },
+    {
+      "iteration": 3,
+      "system": "format_anchor_memory",
+      "avg_val": 55.6,
+      "axis": "exploitation",
+      "delta": -7.7,
+      "outcome": "55.6% (-7.7)",
+      "components": [
+        "current_input_format_cue_extraction",
+        "lexical_neighbor_retrieval",
+        "format_first_prompt_structure"
+      ]
+    },
+    {
+      "iteration": 4,
+      "system": "content_focus_memory",
+      "avg_val": 55.6,
+      "axis": "exploitation",
+      "delta": -7.7,
+      "outcome": "55.6% (-7.7)",
+      "components": [
+        "marked_content_field_extraction",
+        "length_normalized_idf_retrieval",
+        "focused_demonstration_context"
+      ]
+    },
+    {
+      "iteration": 4,
+      "system": "answer_evidence_memory",
+      "avg_val": 53.3,
+      "axis": "exploitation",
+      "delta": -10.0,
+      "outcome": "53.3% (-10.0)",
+      "components": [
+        "answer_grouped_evidence",
+        "similarity_weighted_support",
+        "compact_label_comparison_prompt"
+      ]
+    },
+    {
+      "iteration": 4,
+      "system": "contrastive_correction_memory",
+      "avg_val": 54.4,
+      "axis": "exploitation",
+      "delta": -8.9,
+      "outcome": "54.4% (-8.9)",
+      "components": [
+        "error_pair_memory",
+        "correction_weighted_retrieval",
+        "contrastive_boundary_prompt"
+      ]
+    },
+    {
+      "iteration": 5,
+      "system": "bm25_example_memory",
+      "avg_val": 60.0,
+      "axis": "exploitation",
+      "delta": -3.3,
+      "outcome": "60.0% (-3.3)",
+      "components": [
+        "bm25_term_saturation",
+        "document_length_normalization",
+        "bounded_labeled_examples"
+      ]
+    },
+    {
+      "iteration": 5,
+      "system": "label_evidence_memory",
+      "avg_val": 54.4,
+      "axis": "exploitation",
+      "delta": -8.9,
+      "outcome": "54.4% (-8.9)",
+      "components": [
+        "label_conditioned_term_profiles",
+        "smoothed_query_label_likelihood",
+        "nearest_example_context"
+      ]
+    },
+    {
+      "iteration": 5,
+      "system": "passage_evidence_memory",
+      "avg_val": 57.8,
+      "axis": "efficiency",
+      "delta": -5.5,
+      "outcome": "57.8% (-5.5)",
+      "components": [
+        "overlapping_local_passage_index",
+        "idf_weighted_passage_matching",
+        "compact_passage_demonstrations"
+      ]
+    },
+    {
+      "iteration": 6,
+      "system": "content_bm25_memory",
+      "avg_val": 52.2,
+      "axis": "exploitation",
+      "delta": -11.1,
+      "outcome": "52.2% (-11.1)",
+      "components": [
+        "payload_field_extraction",
+        "content_only_bm25",
+        "bounded_labeled_examples"
+      ]
+    },
+    {
+      "iteration": 6,
+      "system": "two_view_retrieval",
+      "avg_val": 54.4,
+      "axis": "exploitation",
+      "delta": -8.9,
+      "outcome": "54.4% (-8.9)",
+      "components": [
+        "last_payload_marker_split",
+        "context_content_similarity_fusion",
+        "compact_two_view_demonstrations"
+      ]
+    },
+    {
+      "iteration": 6,
+      "system": "answer_profile_memory",
+      "avg_val": 44.4,
+      "axis": "exploitation",
+      "delta": -18.9,
+      "outcome": "44.4% (-18.9)",
+      "components": [
+        "per_answer_term_profiles",
+        "smoothed_class_vs_rest_likelihood",
+        "profile_supported_examples"
+      ]
+    }
+  ]
+}

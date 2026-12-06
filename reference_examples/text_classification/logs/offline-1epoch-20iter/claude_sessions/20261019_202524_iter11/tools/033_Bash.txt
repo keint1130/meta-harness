@@ -1,0 +1,110 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I proto_graph.py
+
+description: Run graph retrieval prototype
+timeout: 300000
+
+--- output ---
+============================================================
+Dataset: LawBench (200 ex, 143 labels)
+
+LawBench (graph_k=5, decay=0.2):
+  Top-1 rank changes: 37/200 (18.5%)
+  @1: direct=40 (20.0%), spread=35 (17.5%), delta=-5 !!!
+  @3: direct=54 (27.0%), spread=50 (25.0%), delta=-4 !!!
+  @5: direct=62 (31.0%), spread=57 (28.5%), delta=-5 !!!
+  @10: direct=70 (35.0%), spread=69 (34.5%), delta=-1 !!!
+  @20: direct=79 (39.5%), spread=81 (40.5%), delta=+2 <--
+
+LawBench (graph_k=5, decay=0.4):
+  Top-1 rank changes: 66/200 (33.0%)
+  @1: direct=40 (20.0%), spread=32 (16.0%), delta=-8 !!!
+  @3: direct=54 (27.0%), spread=48 (24.0%), delta=-6 !!!
+  @5: direct=62 (31.0%), spread=55 (27.5%), delta=-7 !!!
+  @10: direct=70 (35.0%), spread=65 (32.5%), delta=-5 !!!
+  @20: direct=79 (39.5%), spread=76 (38.0%), delta=-3 !!!
+
+LawBench (graph_k=5, decay=0.6):
+  Top-1 rank changes: 90/200 (45.0%)
+  @1: direct=40 (20.0%), spread=31 (15.5%), delta=-9 !!!
+  @3: direct=54 (27.0%), spread=47 (23.5%), delta=-7 !!!
+  @5: direct=62 (31.0%), spread=52 (26.0%), delta=-10 !!!
+  @10: direct=70 (35.0%), spread=62 (31.0%), delta=-8 !!!
+  @20: direct=79 (39.5%), spread=72 (36.0%), delta=-7 !!!
+
+LawBench (graph_k=10, decay=0.2):
+  Top-1 rank changes: 54/200 (27.0%)
+  @1: direct=40 (20.0%), spread=36 (18.0%), delta=-4 !!!
+  @3: direct=54 (27.0%), spread=49 (24.5%), delta=-5 !!!
+  @5: direct=62 (31.0%), spread=54 (27.0%), delta=-8 !!!
+  @10: direct=70 (35.0%), spread=66 (33.0%), delta=-4 !!!
+  @20: direct=79 (39.5%), spread=77 (38.5%), delta=-2 !!!
+
+LawBench (graph_k=10, decay=0.4):
+  Top-1 rank changes: 95/200 (47.5%)
+  @1: direct=40 (20.0%), spread=30 (15.0%), delta=-10 !!!
+  @3: direct=54 (27.0%), spread=43 (21.5%), delta=-11 !!!
+  @5: direct=62 (31.0%), spread=51 (25.5%), delta=-11 !!!
+  @10: direct=70 (35.0%), spread=57 (28.5%), delta=-13 !!!
+  @20: direct=79 (39.5%), spread=71 (35.5%), delta=-8 !!!
+
+LawBench (graph_k=10, decay=0.6):
+  Top-1 rank changes: 116/200 (58.0%)
+  @1: direct=40 (20.0%), spread=24 (12.0%), delta=-16 !!!
+  @3: direct=54 (27.0%), spread=40 (20.0%), delta=-14 !!!
+  @5: direct=62 (31.0%), spread=44 (22.0%), delta=-18 !!!
+  @10: direct=70 (35.0%), spread=55 (27.5%), delta=-15 !!!
+  @20: direct=79 (39.5%), spread=68 (34.0%), delta=-11 !!!
+
+============================================================
+Dataset: USPTO (50 ex, 50 labels)
+
+USPTO (graph_k=5, decay=0.2):
+  Top-1 rank changes: 1/50 (2.0%)
+  @1: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @3: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @5: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @10: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @20: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+
+USPTO (graph_k=5, decay=0.4):
+  Top-1 rank changes: 7/50 (14.0%)
+  @1: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @3: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @5: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @10: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @20: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+
+USPTO (graph_k=5, decay=0.6):
+  Top-1 rank changes: 12/50 (24.0%)
+  @1: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @3: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @5: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @10: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @20: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+
+USPTO (graph_k=10, decay=0.2):
+  Top-1 rank changes: 2/50 (4.0%)
+  @1: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @3: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @5: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @10: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @20: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+
+USPTO (graph_k=10, decay=0.4):
+  Top-1 rank changes: 10/50 (20.0%)
+  @1: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @3: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @5: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @10: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @20: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+
+USPTO (graph_k=10, decay=0.6):
+  Top-1 rank changes: 19/50 (38.0%)
+  @1: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @3: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @5: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @10: direct=0 (0.0%), spread=0 (0.0%), delta=+0
+  @20: direct=0 (0.0%), spread=0 (0.0%), delta=+0

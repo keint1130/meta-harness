@@ -1,0 +1,18 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && PYTHONIOENCODING=utf-8 uv run python tmp_proto_taxonomy.py
+
+description: Run taxonomy prototype
+
+--- output ---
+Total labels: 134
+
+Flat guide size: 5154 chars
+Category overhead: 480 chars
+Hierarchical guide estimate: 5634 chars
+
+Taxonomy prompt size: 417 chars
+
+Prototype verdict: taxonomy adds ~400 chars overhead but structures 134 labels into navigable groups.
+Key risk: LLM taxonomy call could be unreliable. Mitigation: hardcoded fallback categories.

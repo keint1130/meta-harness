@@ -1,0 +1,21 @@
+Bash
+
+command:
+python -I -c "
+import json
+# Check diversity_similarity and adaptive_context val results
+for sys in ['diversity_similarity', 'adaptive_context']:
+    path = rf'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\{sys}\gpt-oss-120b\val.json'
+    try:
+        with open(path) as f:
+            d = json.load(f)
+            print(f'{sys}: acc={d[\"accuracy\"]}, ctx_chars={d.get(\"memory_context_chars\",\"?\")}, llm_calls={d.get(\"llm_calls\",\"?\")}')
+    except:
+        print(f'{sys}: not found')
+"
+
+description: Check iteration 5 system details
+
+--- output ---
+diversity_similarity: acc=0.44, ctx_chars=30182, llm_calls=100
+adaptive_context: acc=0.4, ctx_chars=25314, llm_calls=100

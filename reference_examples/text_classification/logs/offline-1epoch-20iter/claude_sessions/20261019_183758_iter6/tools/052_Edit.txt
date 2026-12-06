@@ -1,0 +1,13 @@
+Edit: agents\difficulty_aware.py
+
+replace_all: False
+old_string:
+        # Pass 1: label diversity — pick best example per uncovered label
+        # Use helpfulness-adjusted scores for ranking within each label
+
+new_string:
+        # Pass 1: label diversity — pick most similar example per uncovered label
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\difficulty_aware.py has been updated successfully. (file state is current in your context — no need to Read it back)

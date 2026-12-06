@@ -1,0 +1,34 @@
+{
+  "USPTO": {
+    "best_system": "knn_retrieval_memory",
+    "accuracy": 26.666666666666668,
+    "ctx_len": 8897.0
+  },
+  "Symptom2Disease": {
+    "best_system": "knn_retrieval_memory",
+    "accuracy": 86.0,
+    "ctx_len": 30150.0
+  },
+  "LawBench": {
+    "best_system": "label_catalog_memory",
+    "accuracy": 32.0,
+    "ctx_len": 30295.0
+  },
+  "_pareto": [
+    {
+      "system": "knn_retrieval_memory",
+      "val_accuracy": 45.6,
+      "ctx_len": 22924
+    },
+    {
+      "system": "fewshot_all",
+      "val_accuracy": 42.7,
+      "ctx_len": 22716
+    },
+    {
+      "system": "no_memory",
+      "val_accuracy": 27.6,
+      "ctx_len": 191
+    }
+  ]
+}

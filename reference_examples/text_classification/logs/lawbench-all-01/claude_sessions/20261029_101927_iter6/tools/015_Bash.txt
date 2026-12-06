@@ -1,0 +1,33 @@
+Bash [ERROR]
+
+command:
+python3 -c "
+import json
+# Read confusion_contrastive val log
+correct = 0
+errors = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+    # Check if there's a val section
+    for line in lines[-60:]:
+        try:
+            d = json.loads(line)
+            if d.get('phase') == 'val':
+                if d.get('was_correct'):
+                    correct += 1
+                else:
+                    errors.append({'pred': d.get('prediction',''), 'truth': d.get('ground_truth',''), 'input': d.get('input','')[:80]})
+        except:
+            pass
+print(f'Correct: {correct}, Errors: {len(errors)}')
+for e in errors[:15]:
+    print(f'  PRED: {e[\"pred\"]}')
+    print(f'  TRUE: {e[\"truth\"]}')
+    print(f'  INPUT: {e[\"input\"]}')
+    print()
+" 2>/dev/null
+
+description: Analyze val prediction errors for confusion_contrastive
+
+--- output ---
+Exit code 49

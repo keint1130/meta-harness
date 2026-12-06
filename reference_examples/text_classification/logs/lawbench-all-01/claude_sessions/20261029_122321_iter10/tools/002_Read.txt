@@ -1,0 +1,33 @@
+Read: logs\lawbench-all-01\frontier_val.json
+
+
+--- output ---
+1	{
+2	  "LawBench": {
+3	    "best_system": "llm_distilled_guide",
+4	    "accuracy": 50.0,
+5	    "ctx_len": 29869.0
+6	  },
+7	  "_pareto": [
+8	    {
+9	      "system": "llm_distilled_guide",
+10	      "val_accuracy": 50.0,
+11	      "ctx_len": 29869
+12	    },
+13	    {
+14	      "system": "compressed_exemplars_guide",
+15	      "val_accuracy": 46.0,
+16	      "ctx_len": 19564
+17	    },
+18	    {
+19	      "system": "predict_then_verify",
+20	      "val_accuracy": 44.0,
+21	      "ctx_len": 4376
+22	    },
+23	    {
+24	      "system": "no_memory",
+25	      "val_accuracy": 4.0,
+26	      "ctx_len": 191
+27	    }
+28	  ]
+29	}

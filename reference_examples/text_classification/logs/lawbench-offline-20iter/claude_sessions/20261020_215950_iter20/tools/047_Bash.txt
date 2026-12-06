@@ -1,0 +1,84 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+data = json.load(open('logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = data['examples']
+
+def parse_labels(target):
+    return {l.strip() for l in target.replace(chr(0xff1b), ';').split(';') if l.strip()}
+
+def label_name_sim(a, b):
+    ca, cb = set(a), set(b)
+    if not ca or not cb: return 0.0
+    return len(ca & cb) / len(ca | cb)
+
+all_labels = set()
+for ex in examples:
+    all_labels.update(parse_labels(ex['target']))
+
+confusable_map = {}
+THRESHOLD = 0.3
+labels = sorted(all_labels)
+for label in labels:
+    best_sim = 0.0
+    best_other = None
+    for other in labels:
+        if other == label:
+            continue
+        sim = label_name_sim(label, other)
+        if sim > best_sim:
+            best_sim = sim
+            best_other = other
+    if best_other and best_sim >= THRESHOLD:
+        confusable_map[label] = best_other
+
+print(f'Labels with confusable match: {len(confusable_map)}/{len(all_labels)}')
+print(f'\\nSample confusable pairs:')
+for label, other in sorted(confusable_map.items())[:20]:
+    sim = label_name_sim(label, other)
+    print(f'  {label} -> NOT {other}  (sim={sim:.3f})')
+
+# How many chars does this add?
+total_extra = 0
+for ex in examples:
+    for l in parse_labels(ex['target']):
+        if l in confusable_map:
+            total_extra += len(f' (NOT {confusable_map[l]})')
+# Per example average
+avg_extra = total_extra / len(examples) if examples else 0
+print(f'\\nAvg extra chars per example from NOT annotations: {avg_extra:.1f}')
+"
+
+
+description: Verify confusable map quality
+timeout: 30000
+
+--- output ---
+Labels with confusable match: 66/134
+
+Sample confusable pairs:
+  侵占 -> NOT 职务侵占  (sim=0.500)
+  保险诈骗 -> NOT 诈骗  (sim=0.500)
+  信用卡诈骗 -> NOT 诈骗  (sim=0.400)
+  倒卖车票、船票 -> NOT 劫持船只、汽车  (sim=0.300)
+  劫持船只、汽车 -> NOT 倒卖车票、船票  (sim=0.300)
+  协助组织卖淫 -> NOT 非法组织卖血  (sim=0.333)
+  单位受贿 -> NOT 单位行贿  (sim=0.600)
+  单位行贿 -> NOT 对单位行贿  (sim=0.800)
+  受贿 -> NOT 单位受贿  (sim=0.500)
+  合同诈骗 -> NOT 诈骗  (sim=0.500)
+  失火 -> NOT 放火  (sim=0.333)
+  妨害作证 -> NOT 妨害公务  (sim=0.333)
+  妨害信用卡管理 -> NOT 信用卡诈骗  (sim=0.333)
+  妨害公务 -> NOT 妨害作证  (sim=0.333)
+  容留他人吸毒 -> NOT 引诱、教唆、欺骗他人吸毒  (sim=0.308)
+  对单位行贿 -> NOT 单位行贿  (sim=0.800)
+  对非国家工作人员行贿 -> NOT 非国家工作人员受贿  (sim=0.727)
+  引诱、容留、介绍卖淫 -> NOT 组织、强迫、引诱、容留、介绍卖淫  (sim=0.692)
+  引诱、教唆、欺骗他人吸毒 -> NOT 容留他人吸毒  (sim=0.308)
+  强迫卖淫 -> NOT 组织、强迫、引诱、容留、介绍卖淫  (sim=0.308)
+
+Avg extra chars per example from NOT annotations: 8.4

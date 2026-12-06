@@ -1,0 +1,106 @@
+Edit: agents\anchor_expand_retrieval.py
+
+replace_all: False
+old_string:
+        # Step 4: Interleave — alternate same-label and similarity
+        sl_pos = 0
+        os_pos = 0
+        turn = 0
+        while total_chars < budget:
+            added = False
+
+            if turn % 2 == 0 and sl_pos < len(same_label_queue):
+                idx = same_label_queue[sl_pos][0]
+                sl_pos += 1
+                if idx not in selected_idx:
+                    elen = self._ex_text_len(self.examples[idx])
+                    if total_chars + elen <= budget:
+                        selected_idx.add(idx)
+                        selected_order.append(idx)
+                        total_chars += elen
+                        added = True
+                    turn += 1
+                    continue
+            elif turn % 2 == 1 and os_pos < len(other_sim_queue):
+                idx = other_sim_queue[os_pos][0]
+                os_pos += 1
+                if idx not in selected_idx:
+                    elen = self._ex_text_len(self.examples[idx])
+                    if total_chars + elen <= budget:
+                        selected_idx.add(idx)
+                        selected_order.append(idx)
+                        total_chars += elen
+                        added = True
+                    turn += 1
+                    continue
+
+            turn += 1
+            # If both queues still have items, keep going
+            if sl_pos < len(same_label_queue) or os_pos < len(other_sim_queue):
+                # Try the other queue
+                if sl_pos < len(same_label_queue):
+                    idx = same_label_queue[sl_pos][0]
+                    sl_pos += 1
+                    if idx not in selected_idx:
+                        elen = self._ex_text_len(self.examples[idx])
+                        if total_chars + elen <= budget:
+                            selected_idx.add(idx)
+                            selected_order.append(idx)
+                            total_chars += elen
+                            continue
+                if os_pos < len(other_sim_queue):
+                    idx = other_sim_queue[os_pos][0]
+                    os_pos += 1
+                    if idx not in selected_idx:
+                        elen = self._ex_text_len(self.examples[idx])
+                        if total_chars + elen <= budget:
+                            selected_idx.add(idx)
+                            selected_order.append(idx)
+                            total_chars += elen
+                            continue
+                # Both queues exhausted or all too large
+                if sl_pos >= len(same_label_queue) and os_pos >= len(other_sim_queue):
+                    break
+            else:
+                break
+
+new_string:
+        # Step 4: Interleave — alternate same-label and similarity
+        sl_pos = 0
+        os_pos = 0
+        use_same_label = True
+
+        def _try_add_from(queue, pos):
+            while pos < len(queue):
+                idx = queue[pos][0]
+                pos += 1
+                if idx in selected_idx:
+                    continue
+                elen = self._ex_text_len(self.examples[idx])
+                if total_chars + elen <= budget:
+                    return idx, pos, elen
+                # Too large — skip and try next
+            return None, pos, 0
+
+        while total_chars < budget:
+            added = False
+            if use_same_label:
+                result, sl_pos, elen = _try_add_from(same_label_queue, sl_pos)
+                if result is None:
+                    result, os_pos, elen = _try_add_from(other_sim_queue, os_pos)
+            else:
+                result, os_pos, elen = _try_add_from(other_sim_queue, os_pos)
+                if result is None:
+                    result, sl_pos, elen = _try_add_from(same_label_queue, sl_pos)
+
+            if result is None:
+                break
+
+            selected_idx.add(result)
+            selected_order.append(result)
+            total_chars += elen
+            use_same_label = not use_same_label
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\anchor_expand_retrieval.py has been updated successfully.

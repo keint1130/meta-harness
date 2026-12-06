@@ -1,0 +1,95 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_error_driven.py
+
+content:
+"""Prototype: error-driven resynthesis.
+
+Test the self-testing mechanism: predict on training data with minimal context,
+identify which labels the model gets wrong, then allocate extra synthesis effort.
+"""
+import json
+from collections import defaultdict, Counter
+
+with open(r'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.loads(f.read())
+    if isinstance(state, str):
+        state = json.loads(state)
+
+examples = state['examples']
+known_labels = state['known_labels']
+label_examples = defaultdict(list)
+for ex in examples:
+    raw = ex.get('raw_question', ex['input'])
+    for lab in ex['target'].split(';'):
+        label_examples[lab.strip()].append(raw)
+
+# Simulate: during learning, we'd self-test a sample of training examples
+# using just the label list (no guide, no examples) — the cheapest possible prompt
+# Then track which labels have errors
+
+# Since we can't call the LLM here, let's estimate:
+# - Labels with many examples (>=3) are easier to synthesize good descriptions for
+# - Labels with 1 example are harder
+# - The key mechanism is: after self-testing, labels with errors get:
+#   1. More examples in synthesis prompt (up to 8 instead of 5)
+#   2. Neighbor-contrast information
+#   3. A longer description limit (80 chars instead of 60)
+
+# How the mechanism works:
+# Phase 1 (during learn_from_batch): accumulate examples as normal
+# Phase 2 (first predict() call):
+#   a. Self-test: for 30 random training examples, predict with guide-only prompt
+#   b. Track: which labels were predicted wrong, which labels were confused with which
+#   c. Build confusion map: truth_label -> set(wrongly_predicted_labels)
+#   d. Synthesize: standard synthesis for non-confused labels, enhanced for confused ones
+
+# The key insight: self-testing generates a REAL confusion signal
+# unlike the offline mode's was_correct=True, self-testing actually runs predictions
+# This activates confusion-aware synthesis that was dead in all previous systems
+
+# Let's estimate the cost:
+# - 30 self-test predictions × ~1 LLM call each = 30 calls
+# - If ~15 unique confused labels found, 15 extra synthesis calls
+# - Total extra: ~45 LLM calls during learning
+# - vs frontier: ~31 synthesis calls (labels with >=3 examples)
+# - So ~2x the LLM calls during learning, but 0 extra during prediction
+
+print("=== Error-Driven Resynthesis Design ===")
+print(f"Total training examples: {len(examples)}")
+print(f"Self-test sample size: 30 (15% of training)")
+print(f"Estimated confused labels: ~15-25 (based on 50% val accuracy)")
+print(f"Extra LLM calls: ~30 (self-test) + ~15 (re-synthesis) = ~45")
+print(f"Frontier LLM calls: ~31 (synthesis for >=3 example labels)")
+print(f"Total: ~76 calls (vs ~31 for frontier, ~2.5x)")
+
+# What makes this different from self_verify_contrastive (iter 7, 42%)?
+# self_verify_contrastive: verified 15 examples, built confusion matrix, used for RETRIEVAL
+# This system: self-tests 30 examples, builds confusion matrix, used for SYNTHESIS
+# The key difference: synthesis is a learning-time optimization that persists,
+# while retrieval-time contrastive selection competes for context budget
+
+print("\n=== Key Differences from self_verify_contrastive ===")
+print("self_verify_contrastive: confusion -> retrieval selection (context budget cost)")
+print("error_driven_resynthesize: confusion -> better synthesis (no prediction-time cost)")
+print("The confusion signal improves the GUIDE quality, not the example selection")
+
+# Labels that would benefit most
+from collections import Counter
+label_counts = Counter()
+for ex in examples:
+    for lab in ex['target'].split(';'):
+        label_counts[lab.strip()] += 1
+
+print(f"\n=== Label Distribution ===")
+print(f"Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}")
+print(f"Labels with 2 examples: {sum(1 for c in label_counts.values() if c == 2)}")
+print(f"Labels with 3-5 examples: {sum(1 for c in label_counts.values() if 3 <= c <= 5)}")
+print(f"Labels with >5 examples: {sum(1 for c in label_counts.values() if c > 5)}")
+
+# The self-test is likely to expose confusion among the high-frequency labels
+# (since they appear more in the sample) — which is exactly where we have
+# enough examples to do enhanced synthesis
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_error_driven.py (file state is current in your context — no need to Read it back)

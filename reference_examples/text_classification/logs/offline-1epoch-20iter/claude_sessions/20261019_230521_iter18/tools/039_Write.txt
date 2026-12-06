@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 18,
+  "candidates": [
+    {
+      "name": "predict_verify_coverage",
+      "file": "agents/predict_verify_coverage.py",
+      "hypothesis": "Two-phase prediction (broad coverage classification then focused N-way verification with full-text examples from top-5 candidate labels) will improve sparse-regime accuracy by 2-3% by combining breadth-first label identification with depth-first discrimination, providing qualitatively different information per phase unlike self_consistency which repeated the same task",
+      "axis": "exploitation",
+      "base_system": "coverage_bm25",
+      "components": ["two_phase_prediction", "coverage_classification", "focused_verification", "candidate_assembly", "full_text_evidence", "bm25_scoring", "density_routing"]
+    },
+    {
+      "name": "dual_strategy_coverage",
+      "file": "agents/dual_strategy_coverage.py",
+      "hypothesis": "Ensembling two complementary retrieval strategies (coverage-first truncated for breadth vs BM25-ranked full-text for depth) with BM25 neighbor voting on disagreements will outperform either single strategy by capturing cases where breadth-first finds rare correct labels AND cases where depth-first discriminates between similar labels",
+      "axis": "exploration",
+      "base_system": "coverage_bm25",
+      "components": ["dual_strategy_ensemble", "coverage_breadth_strategy", "bm25_depth_strategy", "disagreement_resolution", "neighbor_voting", "density_routing"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

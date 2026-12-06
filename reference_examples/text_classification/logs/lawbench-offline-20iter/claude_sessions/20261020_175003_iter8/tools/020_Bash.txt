@@ -1,0 +1,45 @@
+Bash [ERROR]
+
+command:
+uv run python -I -c "
+import json
+last_checkpoint = None
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'checkpoint':
+            last_checkpoint = d
+
+if last_checkpoint:
+    state = json.loads(last_checkpoint.get('memory_state','{}'))
+    examples = state.get('examples', [])
+    print(f'Total training examples: {len(examples)}')
+    from collections import Counter
+    label_counts = Counter()
+    for ex in examples:
+        t = ex.get('target','')
+        t = t.replace('\uff1b',';')
+        for c in t.split(';'):
+            c = c.strip()
+            if c:
+                label_counts[c] += 1
+    print(f'Unique labels: {len(label_counts)}')
+    print('Top 10:', label_counts.most_common(10))
+    singletons = [l for l,c in label_counts.items() if c == 1]
+    print(f'Singletons: {len(singletons)} of {len(label_counts)}')
+else:
+    print('No checkpoint found')
+"
+
+description: Analyze label distribution from checkpoint data
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 24, in <module>
+    print('Top 10:', label_counts.most_common(10))
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 17: illegal multibyte sequence
+Total training examples: 200
+Unique labels: 134
+Top 10:

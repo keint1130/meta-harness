@@ -1,0 +1,99 @@
+Bash
+
+command:
+cat > /tmp/proto_stratified.py << 'PYEOF'
+"""Prototype: stratified label retrieval mechanism."""
+import math, json, sys
+from collections import defaultdict
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Simulate BM25 scores and examples
+examples = [
+    {"label": "A", "score": 10.0, "text": "case about A (high)"},
+    {"label": "A", "score": 8.0, "text": "case about A (mid)"},
+    {"label": "A", "score": 5.0, "text": "case about A (low)"},
+    {"label": "B", "score": 9.5, "text": "case about B (high)"},
+    {"label": "B", "score": 3.0, "text": "case about B (low)"},
+    {"label": "C", "score": 7.0, "text": "case about C (high)"},
+    {"label": "C", "score": 6.5, "text": "case about C (mid)"},
+    {"label": "D", "score": 4.0, "text": "case about D (only)"},
+    {"label": "E", "score": 2.0, "text": "case about E (only)"},
+]
+
+# Standard BM25 top-K: just take top by score
+print("=== Standard BM25 Top-5 ===")
+sorted_ex = sorted(examples, key=lambda x: -x["score"])
+for ex in sorted_ex[:5]:
+    print(f"  {ex['label']}: score={ex['score']}, text={ex['text']}")
+
+# Stratified: identify top candidate labels, then pick high+moderate per label
+print("\n=== Stratified Label Retrieval ===")
+
+# Step 1: BM25 label voting from top-20
+label_scores = defaultdict(list)
+for ex in sorted_ex:
+    label_scores[ex["label"]].append(ex["score"])
+
+# Best score per label for ranking
+label_best = {l: max(scores) for l, scores in label_scores.items()}
+top_labels = sorted(label_best, key=lambda l: -label_best[l])[:3]  # top-3 candidate labels
+print(f"Top candidate labels: {top_labels}")
+
+# Step 2: For each top label, pick highest + a moderate example
+selected = []
+selected_indices = set()
+for label in top_labels:
+    label_exs = [(i, ex) for i, ex in enumerate(sorted_ex) if ex["label"] == label]
+    if label_exs:
+        # Pick highest
+        selected.append(label_exs[0])
+        selected_indices.add(label_exs[0][0])
+        # Pick moderate (middle or last)
+        if len(label_exs) > 1:
+            mid = len(label_exs) // 2
+            selected.append(label_exs[mid])
+            selected_indices.add(label_exs[mid][0])
+
+# Step 3: Fill remaining with BM25 top-K (excluding already selected)
+remaining_budget = 7 - len(selected)
+for i, ex in enumerate(sorted_ex):
+    if i not in selected_indices and remaining_budget > 0:
+        selected.append((i, ex))
+        remaining_budget -= 1
+
+print("Selected examples:")
+for i, ex in selected:
+    print(f"  {ex['label']}: score={ex['score']}, text={ex['text']}")
+
+# Count unique labels
+labels_standard = set(ex["label"] for ex in sorted_ex[:5])
+labels_stratified = set(ex[1]["label"] for ex in selected)
+print(f"\nStandard: {len(labels_standard)} unique labels: {labels_standard}")
+print(f"Stratified: {len(labels_stratified)} unique labels: {labels_stratified}")
+PYEOF
+python -I /tmp/proto_stratified.py
+
+description: Prototype stratified label retrieval
+
+--- output ---
+=== Standard BM25 Top-5 ===
+  A: score=10.0, text=case about A (high)
+  B: score=9.5, text=case about B (high)
+  A: score=8.0, text=case about A (mid)
+  C: score=7.0, text=case about C (high)
+  C: score=6.5, text=case about C (mid)
+
+=== Stratified Label Retrieval ===
+Top candidate labels: ['A', 'B', 'C']
+Selected examples:
+  A: score=10.0, text=case about A (high)
+  A: score=8.0, text=case about A (mid)
+  B: score=9.5, text=case about B (high)
+  B: score=3.0, text=case about B (low)
+  C: score=7.0, text=case about C (high)
+  C: score=6.5, text=case about C (mid)
+  A: score=5.0, text=case about A (low)
+
+Standard: 3 unique labels: {'A', 'C', 'B'}
+Stratified: 3 unique labels: {'A', 'C', 'B'}

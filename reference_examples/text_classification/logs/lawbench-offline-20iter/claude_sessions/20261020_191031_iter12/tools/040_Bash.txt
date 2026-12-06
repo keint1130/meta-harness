@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/cot_exemplar_memory.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/confusion_aware_prompt.py"
+
+description: Copy base system for confusion_aware_prompt
+
+--- output ---
+(Bash completed with no output)

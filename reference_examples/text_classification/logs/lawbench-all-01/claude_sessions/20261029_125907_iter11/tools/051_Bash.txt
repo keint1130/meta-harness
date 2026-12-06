@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples" && uv run python -c "from text_classification.agents.universal_synth_guide import *; print('universal_synth_guide: OK')"
+
+description: Validate import from parent directory
+
+--- output ---
+universal_synth_guide: OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

@@ -1,0 +1,89 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && PYTHONIOENCODING=utf-8 uv run python -c "
+import json, math
+from collections import defaultdict
+
+with open('logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+state = json.loads([json.loads(l) for l in lines if json.loads(l).get('type') == 'checkpoint'][-1]['memory_state'])
+examples = state['examples']
+
+def tokenize(text):
+    return [ch for ch in text if '\u4e00' <= ch <= '\u9fff' or ch.isalnum()]
+
+# Build per-label centroid TF vectors
+label_examples = defaultdict(list)
+for ex in examples:
+    raw = ex.get('raw_question', ex['input'])
+    for lbl in ex['target'].split(';'):
+        label_examples[lbl.strip()].append(raw)
+
+# Compute centroid TF for each label
+label_centroids = {}
+for lbl, texts in label_examples.items():
+    tf = defaultdict(float)
+    for text in texts:
+        tokens = tokenize(text)
+        text_tf = defaultdict(int)
+        for t in tokens:
+            text_tf[t] += 1
+        for t, c in text_tf.items():
+            tf[t] += c / len(tokens)  # normalized
+    # Average
+    for t in tf:
+        tf[t] /= len(texts)
+    label_centroids[lbl] = dict(tf)
+
+# Compute cosine similarity between label pairs
+def cosine(a, b):
+    keys = set(a) & set(b)
+    if not keys: return 0
+    dot = sum(a[k] * b[k] for k in keys)
+    na = sum(v**2 for v in a.values()) ** 0.5
+    nb = sum(v**2 for v in b.values()) ** 0.5
+    return dot / (na * nb) if na * nb > 0 else 0
+
+labels = sorted(label_centroids.keys())
+# Find most similar pairs
+pairs = []
+for i in range(len(labels)):
+    for j in range(i+1, len(labels)):
+        sim = cosine(label_centroids[labels[i]], label_centroids[labels[j]])
+        pairs.append((labels[i], labels[j], sim))
+
+pairs.sort(key=lambda x: -x[2])
+print('Top 15 most similar label pairs (by centroid cosine):')
+for a, b, s in pairs[:15]:
+    ct_a = len(label_examples[a])
+    ct_b = len(label_examples[b])
+    print(f'  {s:.3f} | ({ct_a}) {a} <-> ({ct_b}) {b}')
+
+# How many labels with >=2 examples (needed for meaningful centroids)
+print(f'Labels with >=2 examples: {sum(1 for l in labels if len(label_examples[l]) >= 2)}')
+print(f'Labels with >=3 examples: {sum(1 for l in labels if len(label_examples[l]) >= 3)}')
+" 2>&1
+
+description: Compute cross-label similarity for pairwise distinction prototype
+timeout: 120000
+
+--- output ---
+Top 15 most similar label pairs (by centroid cosine):
+  1.000 | (1) 破坏生产经营 <-> (1) 过失致人死亡
+  1.000 | (1) 侮辱 <-> (1) 强奸
+  1.000 | (1) 生产、销售伪劣产品 <-> (1) 非法经营
+  0.965 | (2) 引诱、容留、介绍卖淫 <-> (4) 组织、强迫、引诱、容留、介绍卖淫
+  0.947 | (6) 受贿 <-> (3) 滥用职权
+  0.907 | (5) 窝藏、包庇 <-> (4) 组织、强迫、引诱、容留、介绍卖淫
+  0.899 | (6) 合同诈骗 <-> (20) 盗窃
+  0.897 | (1) 劫持船只、汽车 <-> (2) 抢劫
+  0.893 | (1) 协助组织卖淫 <-> (4) 组织、强迫、引诱、容留、介绍卖淫
+  0.890 | (1) 利用影响力受贿 <-> (3) 单位行贿
+  0.889 | (2) 寻衅滋事 <-> (1) 绑架
+  0.889 | (11) 故意伤害 <-> (6) 诈骗
+  0.886 | (20) 盗窃 <-> (6) 诈骗
+  0.885 | (2) 妨害作证 <-> (4) 组织、强迫、引诱、容留、介绍卖淫
+  0.884 | (2) 抢劫 <-> (20) 盗窃
+Labels with >=2 examples: 54
+Labels with >=3 examples: 31

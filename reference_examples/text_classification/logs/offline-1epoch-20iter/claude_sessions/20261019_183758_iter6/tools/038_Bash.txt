@@ -1,0 +1,135 @@
+Bash
+
+command:
+python -I -c "
+import json, os, sys, math, re
+from collections import Counter
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def truncate_to_sentence(text, max_chars=120):
+    if len(text) <= max_chars:
+        return text
+    # Find last sentence boundary before max_chars
+    for sep in ['. ', '。', '，', ', ', '; ']:
+        idx = text.rfind(sep, 0, max_chars)
+        if idx > max_chars // 3:
+            return text[:idx+len(sep)] + '...'
+    return text[:max_chars] + '...'
+
+MAX_CHARS = 30000
+ANCHOR_COUNT = 8  # top N shown in full
+ANCHOR_BUDGET_FRAC = 0.4  # 40% budget for anchors
+
+for ds in ['LawBench', 'Symptom2Disease', 'USPTO']:
+    f = os.path.join(base, ds, 'tfidf_retrieval', 'gpt-oss-120b', 'memory.json')
+    data = json.load(open(f))
+    if isinstance(data, str):
+        data = json.loads(data)
+    examples = data.get('examples', [])
+    all_labels = set(e['target'] for e in examples)
+    
+    # Simulate dual-budget selection for a random query
+    query = examples[0]  # use first example as proxy query
+    qtok = tokenize(query.get('raw_question', query['input']))
+    
+    # Score all examples by similarity
+    sims = []
+    for i, ex in enumerate(examples[1:], 1):
+        etok = tokenize(ex.get('raw_question', ex['input']))
+        common = qtok & etok
+        union = qtok | etok
+        sim = len(common) / len(union) if union else 0
+        sims.append((sim, i))
+    sims.sort(reverse=True)
+    
+    # Phase 1: Anchor examples (full text, most similar)
+    anchor_budget = int(MAX_CHARS * ANCHOR_BUDGET_FRAC)
+    anchors = []
+    anchor_chars = 0
+    anchor_labels = set()
+    for sim, i in sims:
+        if len(anchors) >= ANCHOR_COUNT:
+            break
+        ex = examples[i]
+        raw_q = ex.get('raw_question', ex['input'])
+        part_len = len(f'Q: {raw_q}\nA: {ex[\"target\"]}') + 2
+        if anchor_chars + part_len <= anchor_budget:
+            anchors.append(i)
+            anchor_chars += part_len
+            anchor_labels.add(ex['target'])
+    
+    # Phase 2: Coverage examples (truncated, label diversity)
+    coverage_budget = MAX_CHARS - anchor_chars
+    coverage = []
+    coverage_chars = 0
+    covered_labels = set(anchor_labels)
+    
+    # First: one truncated example per uncovered label
+    for sim, i in sims:
+        if i in set(anchors):
+            continue
+        ex = examples[i]
+        label = ex['target']
+        if label in covered_labels:
+            continue
+        raw_q = ex.get('raw_question', ex['input'])
+        trunc_q = truncate_to_sentence(raw_q)
+        part_len = len(f'Q: {trunc_q}\nA: {label}') + 2
+        if coverage_chars + part_len <= coverage_budget:
+            coverage.append(i)
+            coverage_chars += part_len
+            covered_labels.add(label)
+    
+    # Then: more truncated examples by similarity
+    for sim, i in sims:
+        if i in set(anchors) or i in set(coverage):
+            continue
+        ex = examples[i]
+        raw_q = ex.get('raw_question', ex['input'])
+        trunc_q = truncate_to_sentence(raw_q)
+        part_len = len(f'Q: {trunc_q}\nA: {ex[\"target\"]}') + 2
+        if coverage_chars + part_len <= coverage_budget:
+            coverage.append(i)
+            coverage_chars += part_len
+
+    total = len(anchors) + len(coverage)
+    print(f'{ds}:')
+    print(f'  Anchors: {len(anchors)} full examples ({anchor_chars} chars), {len(anchor_labels)} labels')
+    print(f'  Coverage: {len(coverage)} truncated examples ({coverage_chars} chars), {len(covered_labels)-len(anchor_labels)} new labels')
+    print(f'  Total: {total} examples, {len(covered_labels)}/{len(all_labels)} labels covered ({100*len(covered_labels)/len(all_labels):.0f}%)')
+    print(f'  vs uniform full-text: would fit ~{MAX_CHARS // (sum(len(f\"Q: {e.get(\"raw_question\", e[\"input\"])}\" ) for e in examples) // len(examples))} examples')
+    print()
+"
+
+
+description: Prototype dual-budget allocation - compare label coverage
+
+--- output ---
+LawBench:
+  Anchors: 8 full examples (2246 chars), 8 labels
+  Coverage: 191 truncated examples (22956 chars), 135 new labels
+  Total: 199 examples, 143/143 labels covered (100%)
+  vs uniform full-text: would fit ~58 examples
+
+Symptom2Disease:
+  Anchors: 8 full examples (1256 chars), 6 labels
+  Coverage: 191 truncated examples (22232 chars), 16 new labels
+  Total: 199 examples, 22/22 labels covered (100%)
+  vs uniform full-text: would fit ~197 examples
+
+USPTO:
+  Anchors: 8 full examples (1328 chars), 8 labels
+  Coverage: 41 truncated examples (6916 chars), 41 new labels
+  Total: 49 examples, 49/50 labels covered (98%)
+  vs uniform full-text: would fit ~258 examples

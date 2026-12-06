@@ -1,0 +1,11 @@
+Glob
+
+pattern: **/coverage_bm25/**/val.json
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter
+
+
+--- output ---
+logs\offline-1epoch-20iter\Symptom2Disease\coverage_bm25\gpt-oss-120b\val.json
+logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\val.json
+logs\offline-1epoch-20iter\USPTO\coverage_bm25\gpt-oss-120b\val.json

@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 19,
+  "candidates": [
+    {
+      "name": "knn_cot_hybrid",
+      "file": "agents/knn_cot_hybrid.py",
+      "hypothesis": "Combining kNN label-boosted retrieval (narrows 134-label search space via label prior) with forced CoT reasoning generation (enriches similarity-phase examples with reasoning chains) will break the 48% ceiling by 2%+ because the mechanisms are complementary: kNN tells the model WHAT to look for while CoT teaches it HOW to reason about charge classification",
+      "axis": "exploitation",
+      "base_system": "knn_label_boost_memory + forced_reasoning_memory",
+      "components": ["knn_label_voting", "forced_cot_generation", "label_prior_prompt", "boosted_similarity", "reasoning_enriched_examples"]
+    },
+    {
+      "name": "stepwise_classify",
+      "file": "agents/stepwise_classify.py",
+      "hypothesis": "A structured multi-step classification prompt that forces decomposition into (1) identify criminal acts, (2) match each act to a charge, (3) handle multi-charge cases will improve accuracy by 2%+ over hybrid_retrieval's generic 'solve the problem' prompt, because explicit decomposition guides the model to systematically analyze each criminal element instead of pattern-matching the whole case",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["stepwise_prompt", "act_decomposition_instruction", "multi_charge_guidance", "structured_reasoning_template"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

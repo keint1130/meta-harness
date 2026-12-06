@@ -1,0 +1,78 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I -c "
+import json, os
+
+base = 'logs/offline-1epoch-20iter'
+datasets = ['USPTO', 'Symptom2Disease', 'LawBench']
+
+for d in datasets:
+    print(f'=== {d} ===')
+    dpath = os.path.join(base, d)
+    for s in sorted(os.listdir(dpath)):
+        vf = os.path.join(dpath, s, 'gpt-oss-120b', 'val.json')
+        if os.path.isfile(vf):
+            with open(vf) as f:
+                data = json.load(f)
+            print(f'  {s}: {data[\"accuracy\"]*100:.1f}%')
+"
+
+description: Get all per-dataset val scores
+
+--- output ---
+=== USPTO ===
+  centroid_retrieval: 23.3%
+  compact_retrieval: 23.3%
+  confusion_aware: 23.3%
+  contrastive_retrieval: 20.0%
+  difficulty_aware: 23.3%
+  dual_budget: 23.3%
+  fewshot_all: 20.0%
+  focused_similarity: 23.3%
+  knn_discriminative: 23.3%
+  label_grouped: 13.3%
+  label_stratified: 16.7%
+  mmr_retrieval: 16.7%
+  no_memory: 16.7%
+  reflexion_learner: 13.3%
+  similarity_retrieval: 23.3%
+  taxonomy_similarity: 13.3%
+  tfidf_retrieval: 23.3%
+=== Symptom2Disease ===
+  centroid_retrieval: 84.0%
+  compact_retrieval: 88.0%
+  confusion_aware: 86.0%
+  contrastive_retrieval: 86.0%
+  difficulty_aware: 86.0%
+  dual_budget: 82.0%
+  fewshot_all: 80.0%
+  focused_similarity: 84.0%
+  knn_discriminative: 86.0%
+  label_grouped: 84.0%
+  label_stratified: 80.0%
+  mmr_retrieval: 84.0%
+  no_memory: 62.0%
+  reflexion_learner: 80.0%
+  similarity_retrieval: 88.0%
+  taxonomy_similarity: 86.0%
+  tfidf_retrieval: 86.0%
+=== LawBench ===
+  centroid_retrieval: 40.0%
+  compact_retrieval: 34.0%
+  confusion_aware: 38.0%
+  contrastive_retrieval: 38.0%
+  difficulty_aware: 38.0%
+  dual_budget: 36.0%
+  fewshot_all: 28.0%
+  focused_similarity: 40.0%
+  knn_discriminative: 38.0%
+  label_grouped: 36.0%
+  label_stratified: 26.0%
+  mmr_retrieval: 38.0%
+  no_memory: 4.0%
+  reflexion_learner: 24.0%
+  similarity_retrieval: 36.0%
+  taxonomy_similarity: 32.0%
+  tfidf_retrieval: 38.0%
+  two_stage_classifier: 38.0%

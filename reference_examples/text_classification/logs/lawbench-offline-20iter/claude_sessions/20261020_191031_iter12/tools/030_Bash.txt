@@ -1,0 +1,46 @@
+Bash [ERROR]
+
+command:
+uv run python -c "
+import json
+
+# Load memory to get label examples
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+if isinstance(mem, str):
+    mem = json.loads(mem)
+examples = mem['examples']
+
+# Collect all labels
+from collections import defaultdict
+label_counts = defaultdict(int)
+for ex in examples:
+    target = ex['target'].replace('；', ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            label_counts[label] += 1
+
+print(f'Total unique labels: {len(label_counts)}')
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for c in label_counts.values() if c >= 2)}')
+print(f'Top 10 labels by frequency:')
+for label, count in sorted(label_counts.items(), key=lambda x: -x[1])[:10]:
+    print(f'  {label}: {count}')
+"
+
+
+description: Analyze label distribution
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 26, in <module>
+    print(f'  {label}: {count}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 4: illegal multibyte sequence
+Total unique labels: 134
+Labels with 1 example: 80
+Labels with 2+ examples: 54
+Top 10 labels by frequency:
+  ����: 20

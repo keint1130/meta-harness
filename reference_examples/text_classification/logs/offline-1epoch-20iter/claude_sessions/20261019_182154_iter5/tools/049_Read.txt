@@ -1,0 +1,66 @@
+Read: agents\confusion_aware.py
+
+offset: 110
+limit: 60
+
+--- output ---
+110	            return ""
+111	        lines = ["**Warning - these labels are commonly confused, examine carefully:**"]
+112	        total = 0
+113	        for a, b, count in confused:
+114	            line = f'- "{a}" vs "{b}"'
+115	            if total + len(line) > MAX_CONFUSION_CHARS:
+116	                break
+117	            lines.append(line)
+118	            total += len(line) + 1
+119	        return "\n".join(lines) + "\n\n"
+120	
+121	    def _select_examples(self, query_tokens: set[str]) -> list[dict[str, str]]:
+122	        if not self.examples:
+123	            return []
+124	
+125	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+126	
+127	        scored = []
+128	        for i in range(len(self.examples)):
+129	            sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+130	            scored.append((sim, i))
+131	        scored.sort(reverse=True)
+132	
+133	        all_labels = set(ex["target"] for ex in self.examples)
+134	        confused_labels = set()
+135	        for (a, b), count in self._confusion_pairs.most_common(20):
+136	            confused_labels.add(a)
+137	            confused_labels.add(b)
+138	
+139	        selected_indices: set[int] = set()
+140	        total_chars = 0
+141	        uncovered = set(all_labels)
+142	
+143	        for sim, i in scored:
+144	            label = self.examples[i]["target"]
+145	            if label not in uncovered:
+146	                continue
+147	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+148	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+149	            if total_chars + part_len > MAX_CHARS:
+150	                continue
+151	            selected_indices.add(i)
+152	            total_chars += part_len
+153	            uncovered.discard(label)
+154	
+155	        for sim, i in scored:
+156	            if i in selected_indices:
+157	                continue
+158	            ex = self.examples[i]
+159	            label = ex["target"]
+160	            raw_q = ex.get("raw_question", ex["input"])
+161	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+162	            if total_chars + part_len > MAX_CHARS:
+163	                continue
+164	            boost = 1.5 if label in confused_labels else 1.0
+165	            selected_indices.add(i)
+166	            total_chars += part_len
+167	
+168	        result = []
+169	        for sim, i in scored:

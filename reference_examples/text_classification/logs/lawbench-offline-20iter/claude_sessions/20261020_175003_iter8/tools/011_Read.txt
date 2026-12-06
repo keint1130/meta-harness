@@ -1,0 +1,311 @@
+Read: agents\ensemble_predict.py
+
+
+--- output ---
+1	"""Ensemble predict: 3 independent LLM calls with different example subsets, majority vote."""
+2	
+3	import hashlib
+4	import json
+5	import random
+6	from collections import Counter, defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+13	
+14	{label_catalog}
+15	
+16	{examples_section}
+17	
+18	**Problem:**
+19	{input}
+20	
+21	**Instructions:**
+22	- Use the examples above as reference for how to answer
+23	- Your answer must use the exact label names shown in the examples
+24	- Respond in JSON format
+25	
+26	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+27	
+28	MAX_CHARS = 30000
+29	CATALOG_PREFIX = "Known labels:\n"
+30	PER_CALL_BUDGET_RATIO = 0.33
+31	
+32	
+33	def _seed_for_input(input_text: str) -> int:
+34	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+35	
+36	
+37	def _parse_labels(target: str) -> set[str]:
+38	    target = target.replace("；", ";")
+39	    return {c.strip() for c in target.split(";") if c.strip()}
+40	
+41	
+42	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+43	    return set(zip(text, text[1:]))
+44	
+45	
+46	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+47	    if not a_bigrams or not b_bigrams:
+48	        return 0.0
+49	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+50	
+51	
+52	class EnsemblePredict(MemorySystem):
+53	    def __init__(self, llm: LLMCallable):
+54	        super().__init__(llm)
+55	        self.examples: list[dict[str, str]] = []
+56	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+57	        self._all_labels: set[str] = set()
+58	        self._bigram_cache: list[set] = []
+59	
+60	    def _rebuild_index(self):
+61	        self._label_to_indices = defaultdict(list)
+62	        self._all_labels = set()
+63	        self._bigram_cache = []
+64	        for i, ex in enumerate(self.examples):
+65	            labels = _parse_labels(ex["target"])
+66	            self._all_labels.update(labels)
+67	            for label in labels:
+68	                self._label_to_indices[label].append(i)
+69	            text = ex.get("raw_question", ex["input"])
+70	            self._bigram_cache.append(_char_bigrams(text))
+71	
+72	    def _build_label_catalog(self) -> str:
+73	        if not self._all_labels:
+74	            return ""
+75	        labels_str = ", ".join(sorted(self._all_labels))
+76	        return CATALOG_PREFIX + labels_str
+77	
+78	    @staticmethod
+79	    def _ex_text_len(ex: dict) -> int:
+80	        q = ex.get("raw_question", ex["input"])
+81	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+82	
+83	    def _select_by_similarity(self, query_text: str, budget: int) -> list[dict[str, str]]:
+84	        query_bigrams = _char_bigrams(query_text)
+85	        scored = []
+86	        for i in range(len(self.examples)):
+87	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+88	            scored.append((i, sim))
+89	        scored.sort(key=lambda x: -x[1])
+90	
+91	        selected = []
+92	        total_chars = 0
+93	        for idx, _sim in scored:
+94	            elen = self._ex_text_len(self.examples[idx])
+95	            if total_chars + elen > budget:
+96	                continue
+97	            selected.append(self.examples[idx])
+98	            total_chars += elen
+99	        return selected
+100	
+101	    def _select_by_coverage(self, seed: int, budget: int) -> list[dict[str, str]]:
+102	        rng = random.Random(seed)
+103	        uncovered = set(self._all_labels)
+104	        selected_idx = set()
+105	        selected_order = []
+106	        total_chars = 0
+107	        indices = list(range(len(self.examples)))
+108	
+109	        while uncovered:
+110	            best_idx = None
+111	            best_coverage = 0
+112	            best_len = float("inf")
+113	
+114	            rng.shuffle(indices)
+115	            for idx in indices:
+116	                if idx in selected_idx:
+117	                    continue
+118	                ex = self.examples[idx]
+119	                labels = _parse_labels(ex["target"])
+120	                new_cov = len(labels & uncovered)
+121	                elen = self._ex_text_len(ex)
+122	
+123	                if total_chars + elen > budget:
+124	                    continue
+125	
+126	                if new_cov > best_coverage or (
+127	                    new_cov == best_coverage and elen < best_len
+128	                ):
+129	                    best_idx = idx
+130	                    best_coverage = new_cov
+131	                    best_len = elen
+132	
+133	            if best_idx is None or best_coverage == 0:
+134	                break
+135	
+136	            selected_idx.add(best_idx)
+137	            selected_order.append(best_idx)
+138	            total_chars += self._ex_text_len(self.examples[best_idx])
+139	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+140	
+141	        remaining = [i for i in range(len(self.examples)) if i not in selected_idx]
+142	        rng.shuffle(remaining)
+143	        for idx in remaining:
+144	            elen = self._ex_text_len(self.examples[idx])
+145	            if total_chars + elen > budget:
+146	                continue
+147	            selected_idx.add(idx)
+148	            selected_order.append(idx)
+149	            total_chars += elen
+150	
+151	        return [self.examples[i] for i in selected_order]
+152	
+153	    def _select_hybrid(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+154	        rng = random.Random(seed)
+155	        coverage_budget = int(budget * 0.6)
+156	
+157	        uncovered = set(self._all_labels)
+158	        selected_idx = set()
+159	        selected_order = []
+160	        total_chars = 0
+161	        indices = list(range(len(self.examples)))
+162	
+163	        while uncovered:
+164	            best_idx = None
+165	            best_coverage = 0
+166	            best_len = float("inf")
+167	
+168	            rng.shuffle(indices)
+169	            for idx in indices:
+170	                if idx in selected_idx:
+171	                    continue
+172	                ex = self.examples[idx]
+173	                labels = _parse_labels(ex["target"])
+174	                new_cov = len(labels & uncovered)
+175	                elen = self._ex_text_len(ex)
+176	
+177	                if total_chars + elen > coverage_budget:
+178	                    continue
+179	
+180	                if new_cov > best_coverage or (
+181	                    new_cov == best_coverage and elen < best_len
+182	                ):
+183	                    best_idx = idx
+184	                    best_coverage = new_cov
+185	                    best_len = elen
+186	
+187	            if best_idx is None or best_coverage == 0:
+188	                break
+189	
+190	            selected_idx.add(best_idx)
+191	            selected_order.append(best_idx)
+192	            total_chars += self._ex_text_len(self.examples[best_idx])
+193	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+194	
+195	        query_bigrams = _char_bigrams(query_text)
+196	        remaining = []
+197	        for i in range(len(self.examples)):
+198	            if i in selected_idx:
+199	                continue
+200	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+201	            remaining.append((i, sim))
+202	        remaining.sort(key=lambda x: -x[1])
+203	
+204	        for idx, _sim in remaining:
+205	            elen = self._ex_text_len(self.examples[idx])
+206	            if total_chars + elen > budget:
+207	                continue
+208	            selected_idx.add(idx)
+209	            selected_order.append(idx)
+210	            total_chars += elen
+211	
+212	        return [self.examples[i] for i in selected_order]
+213	
+214	    def _format_prompt(self, examples: list[dict[str, str]], input_text: str, label_catalog: str) -> str:
+215	        parts = []
+216	        for ex in examples:
+217	            q = ex.get("raw_question", ex["input"])
+218	            parts.append(f"Q: {q}\nA: {ex['target']}")
+219	        examples_section = "\n\n".join(parts)
+220	        return PROMPT_TEMPLATE.format(
+221	            label_catalog=label_catalog,
+222	            examples_section=examples_section,
+223	            input=input_text,
+224	        )
+225	
+226	    @staticmethod
+227	    def _majority_vote(predictions: list[str]) -> str:
+228	        if not predictions:
+229	            return ""
+230	        counts = Counter(predictions)
+231	        max_count = max(counts.values())
+232	        winners = [p for p, c in counts.items() if c == max_count]
+233	        if len(winners) == 1:
+234	            return winners[0]
+235	        for p in predictions:
+236	            if p in winners:
+237	                return p
+238	        return winners[0]
+239	
+240	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+241	        seed = _seed_for_input(input)
+242	        label_catalog = self._build_label_catalog()
+243	        per_call_budget = int((MAX_CHARS - len(label_catalog) - 100) * PER_CALL_BUDGET_RATIO)
+244	
+245	        if not self.examples:
+246	            prompt = PROMPT_TEMPLATE.format(
+247	                label_catalog=label_catalog,
+248	                examples_section="",
+249	                input=input,
+250	            )
+251	            response = self.call_llm(prompt)
+252	            answer = extract_json_field(response, "final_answer")
+253	            return answer, {"full_response": response, "strategy": "cold_start"}
+254	
+255	        sim_examples = self._select_by_similarity(input, per_call_budget)
+256	        cov_examples = self._select_by_coverage(seed, per_call_budget)
+257	        hyb_examples = self._select_hybrid(input, seed, per_call_budget)
+258	
+259	        prompt_sim = self._format_prompt(sim_examples, input, label_catalog)
+260	        prompt_cov = self._format_prompt(cov_examples, input, label_catalog)
+261	        prompt_hyb = self._format_prompt(hyb_examples, input, label_catalog)
+262	
+263	        resp_sim = self.call_llm(prompt_sim)
+264	        resp_cov = self.call_llm(prompt_cov)
+265	        resp_hyb = self.call_llm(prompt_hyb)
+266	
+267	        ans_sim = extract_json_field(resp_sim, "final_answer")
+268	        ans_cov = extract_json_field(resp_cov, "final_answer")
+269	        ans_hyb = extract_json_field(resp_hyb, "final_answer")
+270	
+271	        predictions = [ans_sim, ans_cov, ans_hyb]
+272	        final_answer = self._majority_vote(predictions)
+273	
+274	        return final_answer, {
+275	            "full_response": resp_sim,
+276	            "predictions": predictions,
+277	            "strategy": "ensemble",
+278	            "num_examples": len(self.examples),
+279	        }
+280	
+281	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+282	        for r in batch_results:
+283	            ex = {"input": r["input"], "target": r["ground_truth"]}
+284	            if "raw_question" in r:
+285	                ex["raw_question"] = r["raw_question"]
+286	            self.examples.append(ex)
+287	        self._rebuild_index()
+288	
+289	    def get_context_length(self) -> int:
+290	        catalog = self._build_label_catalog()
+291	        per_call_budget = int((MAX_CHARS - len(catalog) - 100) * PER_CALL_BUDGET_RATIO)
+292	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+293	        selected = self._select_by_similarity(dummy_query, per_call_budget)
+294	        total = len(catalog)
+295	        for ex in selected:
+296	            q = ex.get("raw_question", ex["input"])
+297	            total += len(f"Q: {q}\nA: {ex['target']}") + 2
+298	        return total * 3
+299	
+300	    def get_state(self) -> str:
+301	        return json.dumps({"examples": self.examples}, indent=2)
+302	
+303	    def set_state(self, state: str) -> None:
+304	        data = json.loads(state)
+305	        self.examples = data.get("examples", [])
+306	        self._rebuild_index()
+307	

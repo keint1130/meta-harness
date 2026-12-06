@@ -1,0 +1,17 @@
+Bash
+
+command:
+cd 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification' && python -I tmp_proto_stepwise.py
+
+description: Run stepwise prompt prototype test
+
+--- output ---
+A-stepwise: length=780, has_catalog=True, has_examples=True
+B-process: length=641, has_catalog=True, has_examples=True
+C-decompose: length=648, has_catalog=True, has_examples=True
+
+Prompt overhead of stepwise vs base: 415 chars (1.4% of 30K budget)
+Base prompt shell: 1646 chars
+Stepwise prompt shell: 2061 chars
+
+ALL TESTS PASSED

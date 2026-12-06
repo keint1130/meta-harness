@@ -1,0 +1,14 @@
+Bash [ERROR]
+
+command:
+cd 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification' && uv run python proto_test_retrieval.py
+
+description: Run retrieval prototype test
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_test_retrieval.py", line 95, in <module>
+    print(f"\nQuery: {query} ({desc})")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 14: illegal multibyte sequence

@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && grep -n "load_agent\|import_module\|agents\|MemorySystem\|CamelCase\|snake_case\|class_name" benchmark.py 2>/dev/null | head -30
+
+description: Check agent loading in benchmark.py
+
+--- output ---
+43:    for f in sorted((base / "agents").glob("*.py")):
+47:        systems.append((name, f"agents/{name}.py"))

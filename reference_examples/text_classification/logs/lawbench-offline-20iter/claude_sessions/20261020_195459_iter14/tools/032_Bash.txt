@@ -1,0 +1,17 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && PYTHONIOENCODING=utf-8 python -I "C:/tmp/proto_knn_prior.py" 2>&1
+
+description: Run k-NN prior prototype with UTF-8 encoding
+timeout: 120000
+
+--- output ---
+Exit code 1
+
+--- Query 0 ---
+Traceback (most recent call last):
+  File "C:\tmp\proto_knn_prior.py", line 63, in <module>
+    print(f"True label: {query_label}")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 12: illegal multibyte sequence

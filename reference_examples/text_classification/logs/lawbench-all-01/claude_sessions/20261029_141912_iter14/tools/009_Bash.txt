@@ -1,0 +1,13 @@
+Bash
+
+command:
+find "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01" -name "log.jsonl" -type f 2>/dev/null | head -5
+
+description: Find log files
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01/LawBench/adaptive_multi_label/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01/LawBench/bm25_coverage/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01/LawBench/boundary_exemplar_guide/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01/LawBench/capped_label_bm25/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01/LawBench/centroid_label_ranker/gpt-oss-120b/log.jsonl

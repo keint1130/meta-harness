@@ -1,0 +1,19 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  echo "=== $ds ==="
+  for sys in coverage_bm25 bm25_retrieval relevance_window_coverage label_roster_bm25; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/openrouter-openai-gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      echo "  $sys: $(cat "$f" | python -c 'import json,sys; d=json.load(sys.stdin); print(d.get("accuracy","?"))')"
+    fi
+  done
+done
+
+description: Get per-dataset val results for top systems
+
+--- output ---
+=== USPTO ===
+=== Symptom2Disease ===
+=== LawBench ===

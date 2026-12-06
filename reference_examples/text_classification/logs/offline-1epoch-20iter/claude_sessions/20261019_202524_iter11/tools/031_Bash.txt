@@ -1,0 +1,53 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I proto_ngram_graph.py
+
+description: Run n-gram and graph retrieval prototype
+timeout: 300000
+
+--- output ---
+Exit code 1
+
+============================================================
+Dataset: LawBench (200 examples, 143 labels)
+============================================================
+
+--- Word-level TF-IDF ---
+
+LawBench/words - Label recall @K (leave-one-out, N=200):
+  @1: 40/200 = 20.0%
+  @3: 54/200 = 27.0%
+  @5: 62/200 = 31.0%
+  @10: 70/200 = 35.0%
+  @20: 79/200 = 39.5%
+
+--- Character n-gram (3,4) TF-IDF ---
+
+LawBench/ngrams - Label recall @K (leave-one-out, N=200):
+  @1: 21/200 = 10.5%
+  @3: 36/200 = 18.0%
+  @5: 41/200 = 20.5%
+  @10: 52/200 = 26.0%
+  @20: 60/200 = 30.0%
+
+--- Combined (words + ngrams) TF-IDF ---
+
+LawBench/combined - Label recall @K (leave-one-out, N=200):
+  @1: 30/200 = 15.0%
+  @3: 43/200 = 21.5%
+  @5: 50/200 = 25.0%
+  @10: 60/200 = 30.0%
+  @20: 70/200 = 35.0%
+
+--- Graph spreading activation ---
+Traceback (most recent call last):
+  File "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_ngram_graph.py", line 206, in <module>
+    eval_graph_retrieval(examples, _tokenize_words, graph_k=10, decay=decay_val, label=f"{ds}/graph")
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_ngram_graph.py", line 159, in eval_graph_retrieval
+    top_labels_s = set(examples[spread_ranked[j][1]]["target"] for j in range(min(k, len(spread_ranked))))
+  File "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_ngram_graph.py", line 159, in <genexpr>
+    top_labels_s = set(examples[spread_ranked[j][1]]["target"] for j in range(min(k, len(spread_ranked))))
+                       ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+TypeError: list indices must be integers or slices, not float

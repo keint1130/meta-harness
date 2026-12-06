@@ -1,0 +1,33 @@
+Bash
+
+command:
+# Check USPTO errors
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/coverage_bm25/openrouter-openai-gpt-oss-120b/log.jsonl"
+if [ -f "$f" ]; then
+  python -I -c "
+import json
+errors = []
+correct = 0
+with open('$f') as fp:
+    for line in fp:
+        d = json.loads(line)
+        if d.get('was_correct', False):
+            correct += 1
+        else:
+            errors.append(d)
+print(f'Correct: {correct}, Errors: {len(errors)}')
+for e in errors[:5]:
+    pred = e.get('prediction','?')
+    gt = e.get('ground_truth','?')
+    print(f'  Pred: {pred[:80]}')
+    print(f'  True: {gt[:80]}')
+    meta = e.get('metadata', {})
+    print(f'  Strategy: {meta.get(\"strategy\",\"?\")}')
+    print()
+"
+fi
+
+description: Inspect USPTO training errors
+
+--- output ---
+(Bash completed with no output)

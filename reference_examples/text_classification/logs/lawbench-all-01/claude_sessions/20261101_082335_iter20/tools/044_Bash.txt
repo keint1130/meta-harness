@@ -1,0 +1,14 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import sys; sys.path.insert(0, '..')
+from text_classification.agents.parametric_legal_guide import *; print('parametric_legal_guide OK')
+from text_classification.agents.synthetic_augment_guide import *; print('synthetic_augment_guide OK')
+"
+
+description: Validate remaining imports
+
+--- output ---
+parametric_legal_guide OK
+synthetic_augment_guide OK

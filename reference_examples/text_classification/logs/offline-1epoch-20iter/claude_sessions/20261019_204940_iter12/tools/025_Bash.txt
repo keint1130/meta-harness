@@ -1,0 +1,145 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+cat > /tmp/proto_rrf.py << 'PYEOF'
+import json, math, re
+from collections import Counter
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+def char_ngrams(text, n=3):
+    text = text.lower()
+    return set(text[i:i+n] for i in range(len(text) - n + 1))
+
+class BM25Index:
+    def __init__(self, k1=1.5, b=0.75):
+        self.k1, self.b = k1, b
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_doc_len = 0
+        self.doc_lengths = []
+        self.doc_tfs = []
+
+    @property
+    def avgdl(self):
+        return self.total_doc_len / self.num_docs if self.num_docs else 1.0
+
+    def add_document(self, tf):
+        self.num_docs += 1
+        doc_len = sum(tf.values())
+        self.total_doc_len += doc_len
+        self.doc_lengths.append(doc_len)
+        self.doc_tfs.append(tf)
+        for term in tf:
+            self.doc_freqs[term] += 1
+
+    def idf(self, term):
+        df = self.doc_freqs.get(term, 0)
+        if df == 0: return 0.0
+        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+
+    def score(self, query_terms, doc_idx):
+        doc_tf = self.doc_tfs[doc_idx]
+        doc_len = self.doc_lengths[doc_idx]
+        avg = self.avgdl
+        s = 0.0
+        for term in query_terms:
+            if term not in doc_tf: continue
+            tf = doc_tf[term]
+            s += self.idf(term) * tf * (self.k1 + 1) / (tf + self.k1 * (1 - self.b + self.b * doc_len / avg))
+        return s
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def rrf_score(ranks, k=60):
+    return sum(1.0 / (k + r) for r in ranks)
+
+# Load LawBench data
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.loads(f.read())
+examples = data['examples']
+
+# Build indices
+bm25 = BM25Index()
+token_sets = []
+ngram_sets = []
+
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    bm25.add_document(tokenize_counter(raw_q))
+    token_sets.append(tokenize_set(raw_q))
+    ngram_sets.append(char_ngrams(raw_q, 3))
+
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), 30)
+
+# Method 1: Standard BM25 only
+# Method 2: Jaccard only
+# Method 3: RRF (BM25 + Jaccard + char-ngram)
+
+for method_name, retriever in [
+    ("BM25 only", lambda qi, qset, qngrams: sorted(range(len(examples)), key=lambda i: bm25.score(qset, i), reverse=True)),
+    ("Jaccard only", lambda qi, qset, qngrams: sorted(range(len(examples)), key=lambda i: jaccard(qset, token_sets[i]), reverse=True)),
+    ("Char-ngram only", lambda qi, qset, qngrams: sorted(range(len(examples)), key=lambda i: jaccard(qngrams, ngram_sets[i]), reverse=True)),
+    ("RRF (BM25+Jaccard+ngram)", None),
+]:
+    hits = {10: 0, 20: 0, 30: 0}
+    for qi in test_indices:
+        raw_q = examples[qi].get('raw_question', examples[qi]['input'])
+        qset = token_sets[qi]
+        qngrams = char_ngrams(raw_q, 3)
+        true_label = examples[qi]['target']
+        
+        if method_name.startswith("RRF"):
+            # Compute ranks from each method
+            bm25_order = sorted(range(len(examples)), key=lambda i: bm25.score(qset, i), reverse=True)
+            jacc_order = sorted(range(len(examples)), key=lambda i: jaccard(qset, token_sets[i]), reverse=True)
+            ngram_order = sorted(range(len(examples)), key=lambda i: jaccard(qngrams, ngram_sets[i]), reverse=True)
+            
+            bm25_rank = {idx: r for r, idx in enumerate(bm25_order)}
+            jacc_rank = {idx: r for r, idx in enumerate(jacc_order)}
+            ngram_rank = {idx: r for r, idx in enumerate(ngram_order)}
+            
+            fused = sorted(range(len(examples)), 
+                          key=lambda i: rrf_score([bm25_rank[i], jacc_rank[i], ngram_rank[i]]),
+                          reverse=True)
+        else:
+            fused = retriever(qi, qset, qngrams)
+        
+        fused = [i for i in fused if i != qi]
+        for K in hits:
+            labels = set(examples[i]['target'] for i in fused[:K])
+            if true_label in labels:
+                hits[K] += 1
+    
+    recalls = {K: f"{v/len(test_indices)*100:.1f}%" for K, v in hits.items()}
+    print(f"{method_name:30s} recall@10={recalls[10]}, @20={recalls[20]}, @30={recalls[30]}")
+PYEOF
+uv run python -I /tmp/proto_rrf.py 2>&1
+
+description: Prototype RRF fusion on LawBench data
+
+--- output ---
+BM25 only                      recall@10=23.3%, @20=33.3%, @30=36.7%
+Jaccard only                   recall@10=16.7%, @20=23.3%, @30=23.3%
+Char-ngram only                recall@10=3.3%, @20=3.3%, @30=13.3%
+RRF (BM25+Jaccard+ngram)       recall@10=10.0%, @20=23.3%, @30=23.3%

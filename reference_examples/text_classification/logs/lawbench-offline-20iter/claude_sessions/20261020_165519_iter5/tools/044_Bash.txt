@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f "C:/Users/keinf/tmp/prototype_similarity_priority.py" "C:/Users/keinf/tmp/prototype_v2.py" "C:/Users/keinf/tmp/prototype_v3.py"
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

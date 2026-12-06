@@ -1,0 +1,129 @@
+Bash
+
+command:
+python -I -c "
+import json, sys, hashlib, random
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Pull real examples from Symptom2Disease (classification task)
+examples = []
+errors = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/paper-text-classification-repro/Symptom2Disease/fewshot_all/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step':
+            ex = {'input': d['input_preview'][:200], 'pred': d['pred'], 'tgt': d['tgt'], 'ok': d['ok']}
+            examples.append(ex)
+            if not d['ok']:
+                errors.append(ex)
+
+print(f'Total examples: {len(examples)}, Errors: {len(errors)}')
+print()
+
+# PROTOTYPE 1: lesson_memory predict prompt
+# Lessons would be synthesized by LLM, simulating them here
+mock_lessons = [
+    'Rule: When symptoms include joint pain with skin rash, consider dengue over arthritis.',
+    'Rule: Distinguish fungal infection from allergy by looking for skin discoloration and peeling.',
+    'Rule: Drug reaction symptoms often overlap with dengue - check for medication history context.'
+]
+
+# Test prompt with lessons + few examples
+lessons_text = chr(10).join(mock_lessons)
+example_section = chr(10).join([f'Q: {e[\"input\"][:100]}\\nA: {e[\"tgt\"]}' for e in examples[:5]])
+
+lesson_prompt = f'''Use the following guidelines learned from past mistakes:
+{lessons_text}
+
+Examples for reference:
+{example_section}
+
+**Problem:**
+New patient symptoms here...
+
+**Instructions:**
+- Apply the guidelines above to avoid common mistakes
+- Follow the patterns shown in the examples
+- Respond in JSON format
+
+{{\"reasoning\": \"[your reasoning]\", \"final_answer\": \"[your answer]\"}}'''
+
+print('=== LESSON PROMPT (candidate 1) ===')
+print(f'Length: {len(lesson_prompt)} chars')
+print()
+
+# PROTOTYPE 2: contrastive_error_memory predict prompt
+corrections = chr(10).join([
+    f'Mistake: predicted \"{e[\"pred\"]}\", correct answer was \"{e[\"tgt\"]}\"'
+    for e in errors[:8]
+])
+
+contrastive_prompt = f'''Learn from these past mistakes to avoid similar errors:
+
+{corrections}
+
+Reference examples:
+{example_section}
+
+**Problem:**
+New patient symptoms here...
+
+**Instructions:**
+- Study the corrections above to understand what errors to avoid
+- Use the reference examples as additional context  
+- Respond in JSON format
+
+{{\"reasoning\": \"[your reasoning]\", \"final_answer\": \"[your answer]\"}}'''
+
+print('=== CONTRASTIVE PROMPT (candidate 2) ===')
+print(f'Length: {len(contrastive_prompt)} chars')
+print()
+
+# Test contrastive retrieval: prioritize errors by relevance
+# Simple approach: errors first, then correct examples to fill budget
+def select_examples(all_examples, max_chars=15000):
+    # Separate errors and correct
+    errs = [e for e in all_examples if not e['ok']]
+    correct = [e for e in all_examples if e['ok']]
+    
+    selected_corrections = []
+    selected_examples = []
+    total = 0
+    
+    # All errors first (as corrections)
+    for e in errs:
+        part = f'Mistake: predicted \"{e[\"pred\"]}\", correct was \"{e[\"tgt\"]}\"'
+        if total + len(part) > max_chars * 0.6:
+            break
+        selected_corrections.append(part)
+        total += len(part)
+    
+    # Then correct examples
+    random.shuffle(correct)
+    for e in correct:
+        part = f'Q: {e[\"input\"][:100]}\\nA: {e[\"tgt\"]}'
+        if total + len(part) > max_chars:
+            break
+        selected_examples.append(part)
+        total += len(part)
+    
+    return selected_corrections, selected_examples
+
+corr, exs = select_examples(examples[:50])
+print(f'Corrections selected: {len(corr)}, Examples selected: {len(exs)}')
+print(f'Total chars: {sum(len(c) for c in corr) + sum(len(e) for e in exs)}')
+"
+
+
+
+--- output ---
+Total examples: 200, Errors: 45
+
+=== LESSON PROMPT (candidate 1) ===
+Length: 1198 chars
+
+=== CONTRASTIVE PROMPT (candidate 2) ===
+Length: 1641 chars
+
+Corrections selected: 15, Examples selected: 35
+Total chars: 5358

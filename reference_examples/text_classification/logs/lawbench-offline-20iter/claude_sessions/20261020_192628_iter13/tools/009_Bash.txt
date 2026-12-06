@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+wc -l "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\cot_exemplar_memory\openrouter_openai_gpt-oss-120b\log.jsonl" 2>/dev/null
+
+description: Check log file size for cot_exemplar_memory
+
+--- output ---
+Exit code 1

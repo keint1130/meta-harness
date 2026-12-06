@@ -1,0 +1,21 @@
+Bash
+
+command:
+# Read a single log entry in full to understand the format
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/metric_router/gpt-oss-120b/log.jsonl"
+head -1 "$f" | python -I -c "import sys,json; print(json.dumps(json.loads(sys.stdin.readline()), indent=2)[:2000])"
+
+description: Read full log entry to understand format
+
+--- output ---
+{
+  "type": "meta",
+  "t": 0.0,
+  "dataset": "LawBench",
+  "memory": "metric_router",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "start_time": "2026-10-20T05:04:03.931562"
+}

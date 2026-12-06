@@ -1,0 +1,38 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-offline-20iter-02/LawBench/fewshot_all/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+state = json.loads(data) if isinstance(data, str) else data
+examples = state.get('examples', [])
+print(f'Total training examples: {len(examples)}')
+# Count labels
+from collections import Counter
+labels = Counter(ex['target'] for ex in examples)
+print(f'Unique labels: {len(labels)}')
+for label, count in labels.most_common(20):
+    print(f'  {label}: {count}')
+if len(labels) > 20:
+    print(f'  ... and {len(labels) - 20} more labels')
+# Show first example
+if examples:
+    raw_q = examples[0].get('raw_question', examples[0]['input'])[:200]
+    print(f'\nExample raw_question (first 200 chars): {raw_q}')
+    print(f'Example target: {examples[0][\"target\"]}')
+"
+
+
+description: Analyze label distribution from LawBench memory state
+timeout: 30000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 13, in <module>
+    print(f'  {label}: {count}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 4: illegal multibyte sequence
+Total training examples: 200
+Unique labels: 143

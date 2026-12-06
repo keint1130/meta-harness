@@ -1,0 +1,116 @@
+Read: agents\keyword_guided_retrieval.py
+
+offset: 130
+limit: 110
+
+--- output ---
+130	            description = line.split(":", 1)[-1].split("：", 1)[-1].strip()
+131	        elif lower.startswith("keywords:") or lower.startswith("关键词:") or lower.startswith("关键词："):
+132	            kw_str = line.split(":", 1)[-1].split("：", 1)[-1].strip()
+133	            keywords = [k.strip() for k in kw_str.replace("，", ",").split(",") if k.strip()]
+134	
+135	    if not description and lines:
+136	        description = lines[0]
+137	        if description.lower().startswith("description:"):
+138	            description = description.split(":", 1)[-1].strip()
+139	
+140	    return description, keywords
+141	
+142	
+143	class KeywordGuidedRetrieval(MemorySystem):
+144	
+145	    def __init__(self, llm: LLMCallable):
+146	        super().__init__(llm)
+147	        self.examples: list[dict[str, str]] = []
+148	        self._known_labels: set[str] = set()
+149	        self._label_descriptions: dict[str, str] = {}
+150	        self._label_keywords: dict[str, list[str]] = {}
+151	        self._label_examples: dict[str, list[str]] = defaultdict(list)
+152	        self._example_labels: list[set[str]] = []
+153	        self._distilled = False
+154	        self._index_dirty = True
+155	        self._tf_docs: list[dict[str, int]] = []
+156	        self._doc_lens: list[int] = []
+157	        self._idf: dict[str, float] = {}
+158	        self._avgdl: float = 1.0
+159	
+160	    def _rebuild_index(self) -> None:
+161	        if not self._index_dirty:
+162	            return
+163	        n = len(self.examples)
+164	        self._tf_docs = []
+165	        self._doc_lens = []
+166	        self._example_labels = []
+167	        df: dict[str, int] = defaultdict(int)
+168	
+169	        for ex in self.examples:
+170	            text = ex.get("raw_question", ex["input"])
+171	            tokens = _tokenize(text)
+172	            self._doc_lens.append(len(tokens))
+173	            tf: dict[str, int] = {}
+174	            for t in tokens:
+175	                tf[t] = tf.get(t, 0) + 1
+176	            self._tf_docs.append(tf)
+177	            for t in set(tokens):
+178	                df[t] += 1
+179	            labels = {l.strip() for l in ex["target"].split(";")}
+180	            self._example_labels.append(labels)
+181	
+182	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+183	        self._idf = {}
+184	        for t, freq in df.items():
+185	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+186	        self._index_dirty = False
+187	
+188	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+189	        tf = self._tf_docs[doc_idx]
+190	        dl = self._doc_lens[doc_idx]
+191	        k1, b = 1.2, 0.75
+192	        score = 0.0
+193	        for t in query_tokens:
+194	            if t not in tf:
+195	                continue
+196	            idf = self._idf.get(t, 0)
+197	            term_tf = tf[t]
+198	            score += idf * (term_tf * (k1 + 1)) / (
+199	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+200	            )
+201	        return score
+202	
+203	    def _keyword_label_scores(self, query_text: str) -> dict[str, float]:
+204	        """Score each label by how many of its keywords appear in the query."""
+205	        scores: dict[str, float] = {}
+206	        for label, keywords in self._label_keywords.items():
+207	            if not keywords:
+208	                continue
+209	            matches = sum(1 for kw in keywords if kw in query_text)
+210	            if matches > 0:
+211	                scores[label] = matches / len(keywords)
+212	        return scores
+213	
+214	    def _distill_labels(self) -> None:
+215	        if self._distilled:
+216	            return
+217	
+218	        for label in sorted(self._known_labels):
+219	            texts = self._label_examples.get(label, [])
+220	            if len(texts) >= MIN_EXAMPLES_FOR_SYNTHESIS:
+221	                summaries = [f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:5])]
+222	                prompt = KEYWORD_SYNTHESIS_PROMPT.format(
+223	                    count=min(len(texts), 5),
+224	                    label=label,
+225	                    case_summaries="\n".join(summaries),
+226	                )
+227	                response = self.call_llm(prompt).strip()
+228	                desc, keywords = _parse_keyword_response(response)
+229	                if desc and len(desc) < 100:
+230	                    self._label_descriptions[label] = desc
+231	                else:
+232	                    self._label_descriptions[label] = _extract_snippet(texts[0])
+233	                self._label_keywords[label] = keywords[:5]
+234	            else:
+235	                if texts:
+236	                    self._label_descriptions[label] = _extract_snippet(texts[0])
+237	                else:
+238	                    self._label_descriptions[label] = ""
+239	                self._label_keywords[label] = []

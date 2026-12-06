@@ -1,0 +1,33 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-offline-20iter-02/LawBench/decomposed_charge/gpt-oss-120b/log.jsonl', 'r', encoding='utf-8') as f:
+    lines = f.readlines()
+
+# Show val_epoch entry
+for line in lines:
+    d = json.loads(line)
+    if d.get('type') == 'val_epoch':
+        # This should have per-item results
+        results = d.get('results', [])
+        print(f'Val epoch has {len(results)} results')
+        errors = [r for r in results if not r.get('was_correct')]
+        print(f'Errors: {len(errors)}')
+        for e in errors[:15]:
+            pred = e.get('prediction', '?')[:80]
+            gt = e.get('ground_truth', '?')[:80]
+            print(f'  PRED: {pred}')
+            print(f'  TRUE: {gt}')
+            print()
+        break
+"
+
+
+description: Extract val_epoch results for error analysis
+timeout: 30000
+
+--- output ---
+Val epoch has 0 results
+Errors: 0

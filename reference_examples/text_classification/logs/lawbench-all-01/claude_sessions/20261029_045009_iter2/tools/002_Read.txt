@@ -1,0 +1,33 @@
+Read: logs\lawbench-all-01\frontier_val.json
+
+
+--- output ---
+1	{
+2	  "LawBench": {
+3	    "best_system": "exact_label_coverage",
+4	    "accuracy": 42.0,
+5	    "ctx_len": 30287.0
+6	  },
+7	  "_pareto": [
+8	    {
+9	      "system": "exact_label_coverage",
+10	      "val_accuracy": 42.0,
+11	      "ctx_len": 30287
+12	    },
+13	    {
+14	      "system": "dual_score_coverage",
+15	      "val_accuracy": 38.0,
+16	      "ctx_len": 30077
+17	    },
+18	    {
+19	      "system": "fewshot_all",
+20	      "val_accuracy": 28.0,
+21	      "ctx_len": 29106
+22	    },
+23	    {
+24	      "system": "no_memory",
+25	      "val_accuracy": 4.0,
+26	      "ctx_len": 191
+27	    }
+28	  ]
+29	}

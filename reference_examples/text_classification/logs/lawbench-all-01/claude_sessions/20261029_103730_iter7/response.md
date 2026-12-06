@@ -1,0 +1,19 @@
+I'll start by reading all the state files to understand what's been tried and what's working.I need to write the iteration 6 report and analyze the top-performing systems. Let me read the frontier system and training logs.Let me check the log directories and read some training traces to understand error patterns.Let me read some prediction traces from the frontier system and the base system to understand error patterns.Let me look at the val log with actual predictions to understand error patterns.Let me examine the confusion matrix and memory state from the frontier system.Key insight: In offline mode, `was_correct` is always True, so confusion_contrastive's confusion matrix is **empty** — the contrastive mechanism never fires. The 46% is purely from BM25 + full label vocabulary. Let me look at the memory system base and fewshot_memory.Confirmed: in offline mode, both reflexion_learner's lessons and confusion_contrastive's confusion matrix are **empty** — their special mechanisms never fire. The 46% frontier is just BM25 + full label list. This is a big opportunity.
+
+Now let me write the missing iteration 6 report and start designing candidates.Good. Now let me prototype the core mechanisms for my 3 candidates. The key insight: in offline mode, the learning mechanisms are dead — I need to activate them.
+
+**Hypotheses for iteration 7:**
+
+1. **self_verify_contrastive** (F, exploitation): Use LLM during learning to self-verify ~15 training examples, building a real confusion matrix to activate the contrastive mechanism
+2. **llm_distilled_guide** (F, exploration): Use LLM during learning to synthesize per-label distinguishing features into a compact guide
+3. **difficulty_weighted_retrieval** (E, exploration): Score examples by BM25 neighborhood label impurity and boost hard/borderline examples during retrieval
+
+Let me prototype each mechanism.Now let me prototype the self-verification mechanism for candidate 1.Good, 14-15 examples is a reasonable cost. Now let me prototype candidate 2 (LLM-distilled guide) and understand the context budget.Good analysis. Now I'll implement all 3 candidates. Starting with the base template and then building each mechanism.Now I'll implement all 3 candidates. Let me write self_verify_contrastive first.Now candidate 2: llm_distilled_guide.Now candidate 3: predict_then_verify.Now let me validate all three imports.All three imports pass. Now let me do a quick self-critique of each candidate to make sure they're genuinely novel (not parameter variants).All three candidates pass the novelty check. Now let me write the pending_eval.json.Let me do a final sanity check — verify the JSON is valid and files exist.CANDIDATES: self_verify_contrastive, llm_distilled_guide, predict_then_verify
+
+**Iteration 7 summary:**
+
+The 46% frontier has held for 4 iterations because both top systems' learning mechanisms (confusion tracking, reflexion lessons) are dead in offline mode. All three candidates address this by making the learning phase actually do useful work:
+
+1. **self_verify_contrastive** (exploitation, F): Uses the LLM during learning to predict 15 training examples, building a real confusion matrix to activate the contrastive disambiguation mechanism that's been dead in offline mode
+2. **llm_distilled_guide** (exploration, F): Uses the LLM during learning to synthesize per-label distinguishing descriptions from multiple training examples, producing a classification guide richer than raw snippets
+3. **predict_then_verify** (exploration, A): Two-stage predict-then-verify architecture where the second call provides focused contrastive evidence to confirm or correct the initial prediction

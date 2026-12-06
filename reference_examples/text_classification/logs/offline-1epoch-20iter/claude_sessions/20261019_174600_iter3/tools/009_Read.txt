@@ -1,0 +1,232 @@
+Read: agents\two_stage_classifier.py
+
+
+--- output ---
+1	"""Two-Stage Classifier — hierarchical label narrowing then focused classification.
+2	
+3	For tasks with many labels, uses two LLM calls:
+4	  Stage 1: Present all known labels + query, ask LLM to narrow to top candidates.
+5	  Stage 2: Show examples only for those candidate labels, ask for final answer.
+6	
+7	Falls back to single-stage flat classification when label count is small.
+8	"""
+9	
+10	import hashlib
+11	import json
+12	import re
+13	from collections import defaultdict
+14	from typing import Any
+15	
+16	from ..llm import LLMCallable
+17	from ..memory_system import MemorySystem, extract_json_field
+18	
+19	STAGE1_TEMPLATE = """You are classifying an input into one of the following categories:
+20	{label_list}
+21	
+22	Given this input, which {top_k} categories are most likely?
+23	
+24	Input: {input}
+25	
+26	Return ONLY a JSON object:
+27	{{"top_labels": ["label1", "label2", ...]}}"""
+28	
+29	STAGE2_TEMPLATE = """Classify the input below into one of these categories: {candidate_labels}
+30	
+31	Here are examples for each category:
+32	
+33	{examples_section}
+34	
+35	**Input to classify:**
+36	{input}
+37	
+38	**Instructions:**
+39	- Choose from ONLY the categories listed above
+40	- Respond in JSON format
+41	
+42	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+43	
+44	FLAT_TEMPLATE = """Solve the problem below based on the examples provided.
+45	
+46	{examples_section}
+47	
+48	**Problem:**
+49	{input}
+50	
+51	**Instructions:**
+52	- Follow the patterns shown in the examples above
+53	- Respond in JSON format
+54	
+55	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+56	
+57	MAX_CHARS = 30000
+58	LABEL_THRESHOLD = 10
+59	TOP_K = 5
+60	
+61	
+62	def _tokenize(text: str) -> set[str]:
+63	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+64	    chinese = re.findall(r"[一-鿿]", text)
+65	    tokens.update(chinese)
+66	    for i in range(len(chinese) - 1):
+67	        tokens.add(chinese[i] + chinese[i + 1])
+68	    return tokens
+69	
+70	
+71	def _jaccard(a: set[str], b: set[str]) -> float:
+72	    if not a or not b:
+73	        return 0.0
+74	    return len(a & b) / len(a | b)
+75	
+76	
+77	class TwoStageClassifier(MemorySystem):
+78	    """Hierarchical classifier: narrow labels first, then classify with examples."""
+79	
+80	    def __init__(self, llm: LLMCallable):
+81	        super().__init__(llm)
+82	        self.examples_by_label: dict[str, list[dict[str, str]]] = defaultdict(list)
+83	        self._all_examples: list[dict[str, str]] = []
+84	        self._token_cache: dict[int, set[str]] = {}
+85	
+86	    def _get_tokens(self, idx: int, text: str) -> set[str]:
+87	        if idx not in self._token_cache:
+88	            self._token_cache[idx] = _tokenize(text)
+89	        return self._token_cache[idx]
+90	
+91	    def _predict_flat(self, input_text: str) -> tuple[str, dict[str, Any]]:
+92	        query_tokens = _tokenize(input_text)
+93	
+94	        scored = []
+95	        for i, ex in enumerate(self._all_examples):
+96	            raw_q = ex.get("raw_question", ex["input"])
+97	            sim = _jaccard(query_tokens, self._get_tokens(i, raw_q))
+98	            scored.append((sim, i))
+99	        scored.sort(reverse=True)
+100	
+101	        parts = []
+102	        total_chars = 0
+103	        for sim, i in scored:
+104	            ex = self._all_examples[i]
+105	            raw_q = ex.get("raw_question", ex["input"])
+106	            part = f"Q: {raw_q}\nA: {ex['target']}"
+107	            if total_chars + len(part) + 2 > MAX_CHARS:
+108	                continue
+109	            parts.append(part)
+110	            total_chars += len(part) + 2
+111	
+112	        prompt = FLAT_TEMPLATE.format(
+113	            examples_section="\n\n".join(parts),
+114	            input=input_text,
+115	        )
+116	        response = self.call_llm(prompt)
+117	        answer = extract_json_field(response, "final_answer")
+118	        return answer, {
+119	            "full_response": response,
+120	            "mode": "flat",
+121	            "num_selected": len(parts),
+122	        }
+123	
+124	    def _predict_two_stage(self, input_text: str) -> tuple[str, dict[str, Any]]:
+125	        all_labels = sorted(self.examples_by_label.keys())
+126	
+127	        top_k = min(TOP_K, len(all_labels))
+128	        stage1_prompt = STAGE1_TEMPLATE.format(
+129	            label_list="\n".join(f"- {l}" for l in all_labels),
+130	            top_k=top_k,
+131	            input=input_text,
+132	        )
+133	        stage1_response = self.call_llm(stage1_prompt)
+134	
+135	        candidates = self._parse_top_labels(stage1_response, all_labels, top_k)
+136	
+137	        parts = []
+138	        total_chars = 0
+139	        query_tokens = _tokenize(input_text)
+140	
+141	        scored_examples = []
+142	        for label in candidates:
+143	            for ex in self.examples_by_label[label]:
+144	                raw_q = ex.get("raw_question", ex["input"])
+145	                sim = _jaccard(query_tokens, _tokenize(raw_q))
+146	                scored_examples.append((sim, ex, label))
+147	        scored_examples.sort(reverse=True)
+148	
+149	        for sim, ex, label in scored_examples:
+150	            raw_q = ex.get("raw_question", ex["input"])
+151	            part = f"Q: {raw_q}\nA: {label}"
+152	            if total_chars + len(part) + 2 > MAX_CHARS:
+153	                continue
+154	            parts.append(part)
+155	            total_chars += len(part) + 2
+156	
+157	        stage2_prompt = STAGE2_TEMPLATE.format(
+158	            candidate_labels=", ".join(candidates),
+159	            examples_section="\n\n".join(parts) if parts else "(no examples available)",
+160	            input=input_text,
+161	        )
+162	        stage2_response = self.call_llm(stage2_prompt)
+163	        answer = extract_json_field(stage2_response, "final_answer")
+164	
+165	        return answer, {
+166	            "full_response": stage2_response,
+167	            "mode": "two_stage",
+168	            "stage1_candidates": candidates,
+169	            "num_stage2_examples": len(parts),
+170	        }
+171	
+172	    def _parse_top_labels(
+173	        self, response: str, all_labels: list[str], top_k: int
+174	    ) -> list[str]:
+175	        top_labels_str = extract_json_field(response, "top_labels")
+176	        candidates = []
+177	        if top_labels_str:
+178	            try:
+179	                parsed = json.loads(top_labels_str)
+180	                if isinstance(parsed, list):
+181	                    candidates = [str(l) for l in parsed]
+182	            except (json.JSONDecodeError, TypeError):
+183	                pass
+184	
+185	        if not candidates:
+186	            try:
+187	                data = json.loads(response)
+188	                if isinstance(data, dict) and "top_labels" in data:
+189	                    candidates = [str(l) for l in data["top_labels"]]
+190	            except (json.JSONDecodeError, TypeError):
+191	                pass
+192	
+193	        valid = [l for l in candidates if l in self.examples_by_label]
+194	        if not valid:
+195	            valid = all_labels[:top_k]
+196	        return valid[:top_k]
+197	
+198	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+199	        n_labels = len(self.examples_by_label)
+200	        if n_labels <= LABEL_THRESHOLD:
+201	            return self._predict_flat(input_text)
+202	        return self._predict_two_stage(input_text)
+203	
+204	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+205	        for r in batch_results:
+206	            ex = {"input": r["input"], "target": r["ground_truth"]}
+207	            if "raw_question" in r:
+208	                ex["raw_question"] = r["raw_question"]
+209	            self.examples_by_label[r["ground_truth"]].append(ex)
+210	            self._all_examples.append(ex)
+211	
+212	    def get_state(self) -> str:
+213	        return json.dumps(
+214	            {
+215	                "examples_by_label": dict(self.examples_by_label),
+216	                "all_examples": self._all_examples,
+217	            },
+218	            indent=2,
+219	        )
+220	
+221	    def set_state(self, state: str) -> None:
+222	        data = json.loads(state)
+223	        self.examples_by_label = defaultdict(
+224	            list, data.get("examples_by_label", {})
+225	        )
+226	        self._all_examples = data.get("all_examples", [])
+227	        self._token_cache.clear()
+228	

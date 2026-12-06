@@ -1,0 +1,9 @@
+Grep
+
+pattern: def.*check.*answer|def.*evaluat|def get_evaluator|LawBench.*eval
+glob: **/data/**/*.py
+output_mode: content
+head_limit: 20
+
+--- output ---
+data\evaluators.py:153:def get_evaluator(task: str) -> Callable:

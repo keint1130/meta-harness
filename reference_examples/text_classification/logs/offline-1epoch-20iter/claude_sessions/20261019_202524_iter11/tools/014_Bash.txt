@@ -1,0 +1,32 @@
+Bash
+
+command:
+# Read actual prediction entries (skip meta)
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/metric_router/gpt-oss-120b/log.jsonl"
+python -I -c "
+import json
+with open(r'$f') as fh:
+    for i, line in enumerate(fh):
+        d = json.loads(line)
+        if d.get('type') == 'predict':
+            print(json.dumps({k: str(v)[:100] if isinstance(v, str) else v for k,v in d.items() if k != 'metadata'}, indent=2))
+            break
+" 2>/dev/null
+
+# Try other type names
+python -I -c "
+import json
+types = set()
+with open(r'$f') as fh:
+    for line in fh:
+        d = json.loads(line)
+        types.add(d.get('type','none'))
+        if len(types) > 5:
+            break
+print('types found:', types)
+"
+
+description: Understand log entry types
+
+--- output ---
+types found: {'train_batch', 'done', 'val_epoch', 'meta', 'checkpoint'}

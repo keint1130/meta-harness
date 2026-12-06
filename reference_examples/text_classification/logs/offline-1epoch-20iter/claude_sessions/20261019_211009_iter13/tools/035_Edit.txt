@@ -1,0 +1,37 @@
+Edit: agents\label_grounding_bm25.py
+
+replace_all: False
+old_string:
+"""BM25 Retrieval — Okapi BM25 scoring with term frequency and length normalization.
+
+Replaces TF-IDF cosine similarity with BM25 scoring, which introduces three
+fundamental algorithmic differences:
+1. Term frequency tracking (Counter, not set) — repeated terms contribute
+   more but with saturation (controlled by k1)
+2. Document length normalization — shorter docs get boosted relative to
+   average doc length (controlled by b)
+3. Asymmetric scoring — query terms are looked up in the document, not
+   the other way around (no per-document norm)
+
+Routes between strategies like metric_router:
+- Dense regime: Jaccard+diversity (proven on S2D)
+- Sparse regime: BM25 scoring with per-label cap, reverse ordering,
+  and label hints
+"""
+
+new_string:
+"""Label Grounding BM25 — post-prediction label grounding on top of BM25 retrieval.
+
+Adds a post-prediction grounding step: after the LLM produces an answer,
+check if it exactly matches a known training label. If not, find the nearest
+known label via case-normalized matching and character n-gram Jaccard
+similarity. This catches near-miss predictions where the model knows the
+right category but outputs a slightly different phrasing (case, suffix,
+partial match).
+
+Base retrieval is identical to bm25_retrieval (BM25 sparse, Jaccard dense).
+"""
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\label_grounding_bm25.py has been updated successfully. (file state is current in your context — no need to Read it back)

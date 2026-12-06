@@ -1,0 +1,24 @@
+Bash
+
+command:
+find "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro" -name "val.json" | while read f; do echo "=== $f ==="; cat "$f"; echo; done
+
+
+--- output ---
+=== C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/val.json ===
+cat: 'C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/val.json': No such file or directory
+
+=== C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/LawBench/no_memory/gpt-oss-120b/val.json ===
+cat: 'C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/LawBench/no_memory/gpt-oss-120b/val.json': No such file or directory
+
+=== C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/Symptom2Disease/fewshot_all/gpt-oss-120b/val.json ===
+cat: 'C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/Symptom2Disease/fewshot_all/gpt-oss-120b/val.json': No such file or directory
+
+=== C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/Symptom2Disease/no_memory/gpt-oss-120b/val.json ===
+cat: 'C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/Symptom2Disease/no_memory/gpt-oss-120b/val.json': No such file or directory
+
+=== C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/USPTO/fewshot_all/gpt-oss-120b/val.json ===
+cat: 'C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/USPTO/fewshot_all/gpt-oss-120b/val.json': No such file or directory
+
+=== C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/USPTO/no_memory/gpt-oss-120b/val.json ===
+cat: 'C:UserskeinfvscodeMoHarnessmeta-harness-main-cleanreference_examplestext_classificationlogspaper-text-classification-repro/USPTO/no_memory/gpt-oss-120b/val.json': No such file or directory

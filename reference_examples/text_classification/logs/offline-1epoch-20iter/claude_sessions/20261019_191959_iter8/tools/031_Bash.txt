@@ -1,0 +1,121 @@
+Bash
+
+command:
+cat > /tmp/proto_grouped.py << 'PYEOF'
+import json, math, re, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import Counter
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+# Check: for focused_similarity retrieval, how do selected examples group by label?
+for ds in ['LawBench', 'Symptom2Disease']:
+    f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        examples = json.load(fh)['examples']
+    
+    # Build TF-IDF
+    from collections import Counter
+    doc_freqs = Counter()
+    num_docs = len(examples)
+    all_tokens = []
+    for ex in examples:
+        t = tokenize_set(ex.get('raw_question', ex['input']))
+        all_tokens.append(t)
+        for tok in t:
+            doc_freqs[tok] += 1
+    
+    def idf(t):
+        df = doc_freqs.get(t, 0)
+        return math.log(1.0 + num_docs / df) if df > 0 else 0.0
+    def vector(toks):
+        return {t: idf(t) for t in toks if doc_freqs.get(t, 0) > 0}
+    def cosine(va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        return dot / (na * nb) if na > 0 and nb > 0 else 0.0
+    
+    all_vecs = [vector(t) for t in all_tokens]
+    MAX_CHARS = 30000
+    
+    # For a sample of queries, check how grouped prompt would look
+    group_sizes = []
+    single_label_groups = 0
+    multi_label_groups = 0
+    total_q = min(50, len(examples))
+    
+    flat_prompt_chars = []
+    grouped_prompt_chars = []
+    
+    for qi in range(total_q):
+        qvec = all_vecs[qi]
+        scores = [(cosine(qvec, all_vecs[di]), di) for di in range(len(examples)) if di != qi]
+        scores.sort(reverse=True)
+        
+        selected = []
+        chars = 0
+        per_label = Counter()
+        for s, di in scores:
+            label = examples[di]['target']
+            if per_label[label] >= 3: continue
+            text = examples[di].get('raw_question', examples[di]['input'])
+            c = len(f"Q: {text}\nA: {label}") + 2
+            if chars + c > MAX_CHARS: continue
+            selected.append(di)
+            chars += c
+            per_label[label] += 1
+        
+        # Count groups
+        groups = Counter(examples[di]['target'] for di in selected)
+        n_groups = len(groups)
+        n_single = sum(1 for c in groups.values() if c == 1)
+        n_multi = sum(1 for c in groups.values() if c > 1)
+        group_sizes.append(n_groups)
+        single_label_groups += n_single
+        multi_label_groups += n_multi
+        
+        # Estimate prompt size difference
+        # Flat: "Q: text\nA: label\n\n" * N
+        flat_size = chars
+        # Grouped: "--- {label} ---\nQ: text1\nQ: text2\n\n" * N_groups
+        grouped_size = chars + sum(len(f"--- {l} ---\n") for l in groups)
+        flat_prompt_chars.append(flat_size)
+        grouped_prompt_chars.append(grouped_size)
+    
+    avg_groups = sum(group_sizes) / len(group_sizes)
+    avg_flat = sum(flat_prompt_chars) / len(flat_prompt_chars)
+    avg_grouped = sum(grouped_prompt_chars) / len(grouped_prompt_chars)
+    
+    print(f"\n{ds}:")
+    print(f"  Avg label groups per query: {avg_groups:.1f}")
+    print(f"  Avg single-label groups: {single_label_groups/total_q:.1f}, multi: {multi_label_groups/total_q:.1f}")
+    print(f"  Avg flat prompt chars: {avg_flat:.0f}, grouped: {avg_grouped:.0f}")
+    print(f"  Overhead: {100*(avg_grouped-avg_flat)/avg_flat:.1f}%")
+
+PYEOF
+python -I /tmp/proto_grouped.py 2>&1
+
+description: Analyze how label-grouped prompt would differ from flat
+timeout: 120000
+
+--- output ---
+LawBench:
+  Avg label groups per query: 50.4
+  Avg single-label groups: 43.5, multi: 6.9
+  Avg flat prompt chars: 29977, grouped: 30915
+  Overhead: 3.1%
+
+Symptom2Disease:
+  Avg label groups per query: 22.0
+  Avg single-label groups: 0.0, multi: 22.0
+  Avg flat prompt chars: 11262, grouped: 11733
+  Overhead: 4.2%

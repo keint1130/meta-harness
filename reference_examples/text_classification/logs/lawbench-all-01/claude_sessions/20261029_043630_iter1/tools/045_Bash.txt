@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "from text_classification.agents.dual_score_coverage import *; print('OK')"
+
+description: Validate dual_score_coverage import
+
+--- output ---
+OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

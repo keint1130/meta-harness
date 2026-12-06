@@ -1,0 +1,26 @@
+Read: agents\stratified_label_retrieval.py
+
+offset: 1
+limit: 20
+
+--- output ---
+1	"""Stratified label retrieval — label-aware example selection.
+2	
+3	Builds on universal_synth_guide (52%) but changes the retrieval/selection
+4	algorithm. Instead of pure BM25 top-K (which may over-represent one label),
+5	this system uses BM25 label voting to identify top candidate labels, then
+6	guarantees representative coverage: for each top-5 candidate label, it
+7	selects both the highest-scoring AND a mid-ranked example. Remaining budget
+8	is filled with BM25 top-K from other labels.
+9	
+10	This ensures the model sees diverse evidence across candidate labels rather
+11	than many examples from the single most BM25-similar label. The stratification
+12	is purely in the SELECTION, not scoring — BM25 scoring is unchanged.
+13	
+14	Axis C (selection algorithm): label-stratified selection vs pure top-K.
+15	"""
+16	
+17	import json
+18	import math
+19	import random
+20	from collections import defaultdict

@@ -1,0 +1,58 @@
+Bash
+
+command:
+# Prototype: Classification guide - test what a guide prompt would look like
+# Estimate how many labels we'd need to cover and guide size
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json
+from collections import Counter, defaultdict
+
+f = '$base/LawBench/coverage_bm25/gpt-oss-120b/memory.json'
+data = json.load(open(f))
+examples = data.get('examples', [])
+
+label_counts = Counter(e['target'] for e in examples)
+
+# Group examples by label
+by_label = defaultdict(list)
+for e in examples:
+    raw = e.get('raw_question', e['input'])
+    by_label[e['target']].append(raw[:100])
+
+# Estimate guide content: for labels with 3+ examples, we can generate a summary
+# For labels with 1-2 examples, we'd just list the label name
+guide_labels = [l for l, c in label_counts.items() if c >= 3]
+list_labels = [l for l, c in label_counts.items() if c < 3]
+
+print(f'Labels with 3+ examples (guide entries): {len(guide_labels)}')
+print(f'Labels with <3 examples (list only): {len(list_labels)}')
+
+# Estimate guide size
+# Each guide entry ~100 chars (label name + key features)
+guide_size = len(guide_labels) * 100 + len(list_labels) * 30
+print(f'Estimated guide size: {guide_size} chars')
+print(f'Remaining for examples: {30000 - guide_size} chars')
+
+# With the remaining budget, how many full-text examples can we fit?
+total_full = 0
+count_fit = 0
+for e in sorted(examples, key=lambda x: len(x.get('raw_question', x['input'])))[:50]:
+    raw = e.get('raw_question', e['input'])
+    size = len(f'Q: {raw}\\nA: {e[\"target\"]}') + 2
+    if total_full + size <= (30000 - guide_size):
+        total_full += size
+        count_fit += 1
+    else:
+        break
+print(f'Full-text examples that fit: {count_fit}')
+" 2>&1 | head -20
+
+description: Prototype classification guide budget analysis
+
+--- output ---
+Labels with 3+ examples (guide entries): 13
+Labels with <3 examples (list only): 130
+Estimated guide size: 5200 chars
+Remaining for examples: 24800 chars
+Full-text examples that fit: 50

@@ -1,0 +1,42 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Read the log and extract val predictions
+with open('logs/lawbench-offline-20iter-02/LawBench/decomposed_charge/gpt-oss-120b/log.jsonl', 'r', encoding='utf-8') as f:
+    lines = f.readlines()
+
+val_preds = []
+for line in lines:
+    d = json.loads(line)
+    if d.get('type') == 'val':
+        val_preds.append(d)
+
+print(f'Total val predictions: {len(val_preds)}')
+correct = sum(1 for p in val_preds if p.get('was_correct'))
+print(f'Correct: {correct}/{len(val_preds)}')
+
+# Show some errors
+errors = [p for p in val_preds if not p.get('was_correct')]
+print(f'\nError count: {len(errors)}')
+print('\n--- Sample errors (prediction vs ground_truth) ---')
+for e in errors[:15]:
+    pred = e.get('prediction', '?')[:60]
+    gt = e.get('ground_truth', '?')[:60]
+    print(f'  PRED: {pred}')
+    print(f'  TRUE: {gt}')
+    print()
+"
+
+
+description: Analyze val prediction errors for decomposed_charge
+timeout: 30000
+
+--- output ---
+Total val predictions: 0
+Correct: 0/0
+
+Error count: 0
+
+--- Sample errors (prediction vs ground_truth) ---

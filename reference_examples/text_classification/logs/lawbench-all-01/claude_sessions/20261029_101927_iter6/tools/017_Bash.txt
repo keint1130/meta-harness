@@ -1,0 +1,34 @@
+Bash
+
+command:
+uv run python -I -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+print(f'Total lines: {len(lines)}')
+# Show first and last entries
+if lines:
+    first = json.loads(lines[0])
+    print(f'First keys: {list(first.keys())}')
+    print(f'First phase: {first.get(\"phase\", \"NONE\")}')
+    last = json.loads(lines[-1])
+    print(f'Last keys: {list(last.keys())}')
+    print(f'Last phase: {last.get(\"phase\", \"NONE\")}')
+    # Count phases
+    phases = {}
+    for line in lines:
+        d = json.loads(line.strip())
+        p = d.get('phase', 'NONE')
+        phases[p] = phases.get(p, 0) + 1
+    print(f'Phases: {phases}')
+"
+
+description: Examine log structure
+
+--- output ---
+Total lines: 205
+First keys: ['type', 't', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'start_time']
+First phase: NONE
+Last keys: ['type', 't', 'train_acc', 'train_correct', 'train_total', 'val_acc', 'test_acc', 'runtime_seconds', 'memory_context_chars', 'llm_calls', 'llm_input_tokens', 'llm_output_tokens']
+Last phase: NONE
+Phases: {'NONE': 205}

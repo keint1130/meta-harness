@@ -1,0 +1,187 @@
+Read: agents\decomposed_charge.py
+
+
+--- output ---
+1	"""Decomposed charge classification: breaks compound labels into individual charges."""
+2	
+3	import json
+4	import re
+5	from collections import defaultdict
+6	from typing import Any
+7	
+8	from ..llm import LLMCallable
+9	from ..memory_system import MemorySystem, extract_json_field
+10	
+11	PROMPT_TEMPLATE = """You are classifying criminal charges based on case facts.
+12	
+13	**Individual charges you may select from:**
+14	{charge_list}
+15	
+16	**Known compound labels (exact combinations seen in training):**
+17	{compound_list}
+18	
+19	{examples_section}
+20	
+21	**Case to classify:**
+22	{input}
+23	
+24	**Instructions:**
+25	- Identify ALL individual charges that apply to this case
+26	- If your combination of charges matches a known compound label above, use that exact format
+27	- Separate multiple charges with ";"
+28	- Order charges the same way as shown in the compound labels
+29	- Respond in JSON format
+30	
+31	{{"reasoning": "[analyze which individual charges apply]", "final_answer": "[charge1;charge2 or single charge]"}}"""
+32	
+33	PROMPT_COLD = """Answer the following question.
+34	
+35	{input}
+36	
+37	**Answer in this exact JSON format:**
+38	{{"reasoning": "[Your chain of thought / reasoning process]", "final_answer": "[Your concise final answer here]"}}"""
+39	
+40	MAX_CHARS = 30000
+41	
+42	
+43	def _tokenize(text: str) -> set[str]:
+44	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+45	    chinese = re.findall(r"[一-鿿]", text)
+46	    tokens.update(chinese)
+47	    for i in range(len(chinese) - 1):
+48	        tokens.add(chinese[i] + chinese[i + 1])
+49	    return tokens
+50	
+51	
+52	def _jaccard(a: set[str], b: set[str]) -> float:
+53	    if not a or not b:
+54	        return 0.0
+55	    return len(a & b) / len(a | b)
+56	
+57	
+58	def _split_charges(label: str) -> list[str]:
+59	    return [c.strip() for c in re.split(r"[;；]", label) if c.strip()]
+60	
+61	
+62	class DecomposedCharge(MemorySystem):
+63	    """Decomposes compound labels into individual charges for better retrieval and matching."""
+64	
+65	    def __init__(self, llm: LLMCallable):
+66	        super().__init__(llm)
+67	        self.examples: list[dict[str, str]] = []
+68	        self._charge_to_examples: dict[str, list[int]] = defaultdict(list)
+69	        self._all_labels: set[str] = set()
+70	        self._individual_charges: set[str] = set()
+71	        self._token_cache: dict[int, set[str]] = {}
+72	
+73	    def _get_tokens(self, idx: int, text: str) -> set[str]:
+74	        if idx not in self._token_cache:
+75	            self._token_cache[idx] = _tokenize(text)
+76	        return self._token_cache[idx]
+77	
+78	    def _build_charge_list(self) -> str:
+79	        if not self._individual_charges:
+80	            return ""
+81	        return "\n".join(f"- {c}" for c in sorted(self._individual_charges))
+82	
+83	    def _build_compound_list(self) -> str:
+84	        compounds = sorted(l for l in self._all_labels if ";" in l or "；" in l)
+85	        if not compounds:
+86	            return "(none seen yet)"
+87	        return "\n".join(f"- {c}" for c in compounds)
+88	
+89	    def _retrieve_examples(self, input_text: str, char_budget: int) -> str:
+90	        if not self.examples:
+91	            return ""
+92	
+93	        query_tokens = _tokenize(input_text)
+94	
+95	        scored = []
+96	        for i, ex in enumerate(self.examples):
+97	            raw_q = ex.get("raw_question", ex["input"])
+98	            sim = _jaccard(query_tokens, self._get_tokens(i, raw_q))
+99	            scored.append((sim, i))
+100	        scored.sort(reverse=True)
+101	
+102	        parts = []
+103	        total_chars = 0
+104	        for _, i in scored:
+105	            ex = self.examples[i]
+106	            raw_q = ex.get("raw_question", ex["input"])
+107	            charges = _split_charges(ex["target"])
+108	            charge_str = " + ".join(charges) if len(charges) > 1 else charges[0]
+109	            part = f"Q: {raw_q}\nCharges: {charge_str}\nFull label: {ex['target']}"
+110	            if total_chars + len(part) + 2 > char_budget:
+111	                continue
+112	            parts.append(part)
+113	            total_chars += len(part) + 2
+114	
+115	        if not parts:
+116	            return ""
+117	        return "**Examples (most relevant first):**\n\n" + "\n\n".join(parts)
+118	
+119	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+120	        if not self.examples:
+121	            response = self.call_llm(PROMPT_COLD.format(input=input_text))
+122	            answer = extract_json_field(response, "final_answer")
+123	            return answer, {"full_response": response, "mode": "cold"}
+124	
+125	        charge_list = self._build_charge_list()
+126	        compound_list = self._build_compound_list()
+127	
+128	        overhead = len(charge_list) + len(compound_list) + 800
+129	        example_budget = max(MAX_CHARS - overhead, 5000)
+130	        examples_section = self._retrieve_examples(input_text, example_budget)
+131	
+132	        prompt = PROMPT_TEMPLATE.format(
+133	            charge_list=charge_list,
+134	            compound_list=compound_list,
+135	            examples_section=examples_section,
+136	            input=input_text,
+137	        )
+138	
+139	        response = self.call_llm(prompt)
+140	        answer = extract_json_field(response, "final_answer")
+141	
+142	        return answer, {
+143	            "full_response": response,
+144	            "mode": "decomposed",
+145	            "num_examples": len(self.examples),
+146	            "num_charges": len(self._individual_charges),
+147	        }
+148	
+149	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+150	        for r in batch_results:
+151	            idx = len(self.examples)
+152	            ex = {"input": r["input"], "target": r["ground_truth"]}
+153	            if "raw_question" in r:
+154	                ex["raw_question"] = r["raw_question"]
+155	            self.examples.append(ex)
+156	
+157	            label = r["ground_truth"]
+158	            self._all_labels.add(label)
+159	            for charge in _split_charges(label):
+160	                self._individual_charges.add(charge)
+161	                self._charge_to_examples[charge].append(idx)
+162	
+163	    def get_state(self) -> str:
+164	        return json.dumps(
+165	            {
+166	                "examples": self.examples,
+167	                "all_labels": sorted(self._all_labels),
+168	                "individual_charges": sorted(self._individual_charges),
+169	            },
+170	            indent=2,
+171	        )
+172	
+173	    def set_state(self, state: str) -> None:
+174	        data = json.loads(state)
+175	        self.examples = data.get("examples", [])
+176	        self._all_labels = set(data.get("all_labels", []))
+177	        self._individual_charges = set(data.get("individual_charges", []))
+178	        self._charge_to_examples.clear()
+179	        self._token_cache.clear()
+180	        for i, ex in enumerate(self.examples):
+181	            for charge in _split_charges(ex["target"]):
+182	                self._charge_to_examples[charge].append(i)
+183	

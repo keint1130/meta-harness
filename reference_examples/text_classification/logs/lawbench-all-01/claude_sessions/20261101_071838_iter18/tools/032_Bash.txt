@@ -1,0 +1,46 @@
+Bash
+
+command: python -I "C:/tmp/proto_multi_neighbor.py"
+description: Run multi-neighbor confusion analysis
+
+--- output ---
+=== Confusion graph stats ===
+Nodes with edges: 47
+Total edges: 32
+
+=== Labels with most confusion neighbors ===
+  诈骗 (8 neighbors): 伪造公司、企业、事业单位、人民团体印章, 合同诈骗, 开设赌场, 拒不支付劳动报酬, 提供侵入、非法控制计算机信息系统程序、工具, 生产、销售不符合安全标准的食品, 盗窃, 赌博
+  盗窃 (4 neighbors): 妨害信用卡管理, 引诱、容留、介绍卖淫, 组织、强迫、引诱、容留、介绍卖淫, 诈骗
+  故意伤害 (4 neighbors): 妨害公务, 寻衅滋事, 虐待被监管人, 非法携带枪支、弹药、管制刀具、危险物品危及公共安全
+  挪用公款 (3 neighbors): 挪用特定款物, 职务侵占, 贪污
+  行贿 (2 neighbors): 单位行贿, 受贿
+  妨害公务 (2 neighbors): 故意伤害, 编造、故意传播虚假恐怖信息
+  生产、销售假药 (1 neighbors): 非法生产、买卖、运输、邮寄、储存
+  非法生产、买卖、运输、邮寄、储存 (1 neighbors): 生产、销售假药
+  提供侵入、非法控制计算机信息系统程序、工具 (1 neighbors): 诈骗
+  受贿 (1 neighbors): 行贿
+  妨害信用卡管理 (1 neighbors): 盗窃
+  假冒注册商标 (1 neighbors): 生产、销售伪劣产品
+  生产、销售伪劣产品 (1 neighbors): 假冒注册商标
+  赌博 (1 neighbors): 诈骗
+  开设赌场 (1 neighbors): 诈骗
+
+Labels with 2+ confusion neighbors: 6
+Labels with exactly 1 neighbor: 41
+Labels with 0 neighbors: 87
+
+=== Multi-neighbor synthesis prompt example ===
+The charge "诈骗" is frequently confused with: "伪造公司、企业、事业单位、人民团体印章", "合同诈骗", "开设赌场", "拒不支付劳动报酬", "提供侵入、非法控制计算机信息系统程序、工具", "生产、销售不符合安全标准的食品", "盗窃", "赌博".
+
+Write ONE sentence (under 80 chars, in Chinese) that distinguishes "诈骗" from ALL of these similar charges. Focus on the UNIQUE defining feature of "诈骗".
+
+Respond with just the sentence, nothing else.
+
+Prompt length: 352 chars
+
+=== Current approach gap ===
+  诈骗: synthesized against '盗窃', missed neighbors: ['伪造公司、企业、事业单位、人民团体印章', '合同诈骗', '开设赌场', '拒不支付劳动报酬', '提供侵入、非法控制计算机信息系统程序、工具', '生产、销售不符合安全标准的食品', '赌博']
+  盗窃: synthesized against 'N/A', missed neighbors: ['妨害信用卡管理', '引诱、容留、介绍卖淫', '组织、强迫、引诱、容留、介绍卖淫', '诈骗']
+  故意伤害: synthesized against '妨害公务', missed neighbors: ['寻衅滋事', '虐待被监管人', '非法携带枪支、弹药、管制刀具、危险物品危及公共安全']
+  挪用公款: synthesized against 'N/A', missed neighbors: ['挪用特定款物', '职务侵占', '贪污']
+  行贿: synthesized against '受贿', missed neighbors: ['单位行贿']

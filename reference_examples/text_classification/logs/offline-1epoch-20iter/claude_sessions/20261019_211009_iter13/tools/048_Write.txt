@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 13,
+  "candidates": [
+    {
+      "name": "label_grounding_bm25",
+      "file": "agents/label_grounding_bm25.py",
+      "hypothesis": "Post-prediction label grounding via case normalization and character n-gram Jaccard matching will improve accuracy on sparse-label tasks by catching near-miss predictions where the model knows the right category but outputs a slightly different phrasing",
+      "axis": "exploitation",
+      "base_system": "bm25_retrieval",
+      "components": ["post_prediction_grounding", "char_ngram_matching", "case_normalization", "bm25_scoring", "density_routing"]
+    },
+    {
+      "name": "coverage_bm25",
+      "file": "agents/coverage_bm25.py",
+      "hypothesis": "Coverage-first selection in sparse regime (1 example per label with 300-char truncation) will improve accuracy by doubling label coverage from 41% to 82% on high-cardinality tasks, giving the LLM access to 2x more label categories at the cost of shorter example text",
+      "axis": "exploration",
+      "base_system": "bm25_retrieval",
+      "components": ["coverage_first_selection", "sentence_boundary_truncation", "one_per_label", "bm25_scoring", "density_routing"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

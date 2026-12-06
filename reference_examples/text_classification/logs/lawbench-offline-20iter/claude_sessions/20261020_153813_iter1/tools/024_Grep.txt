@@ -1,0 +1,26 @@
+Grep
+
+pattern: LawBench|lawbench
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+glob: *.py
+output_mode: files_with_matches
+
+--- output ---
+Found 15 files
+tests\test_evolution_contracts.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\chunked_coverage.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\min_rank_fuse.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\label_first_coverage.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\compressed_deep_coverage.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\coverage_bm25.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\ensemble_predict.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\metric_router.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\adaptive_coverage.py
+benchmark.py
+tests\test_data.py
+data\loaders.py
+data\evaluators.py
+data\constants.py
+data\__init__.py

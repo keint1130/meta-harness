@@ -1,0 +1,25 @@
+Bash
+
+command:
+python -c "
+import json
+lines = open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\log.jsonl').readlines()
+# Get val_epoch entries
+for l in lines:
+    d = json.loads(l)
+    if d.get('type') == 'val_epoch':
+        print(json.dumps(d, ensure_ascii=False, indent=2)[:2000])
+        break
+" 2>/dev/null
+
+description: Read val_epoch entries
+
+--- output ---
+{
+  "type": "val_epoch",
+  "t": 149.08,
+  "epoch": 0,
+  "val_acc": 0.46,
+  "val_correct": 23,
+  "val_total": 50
+}

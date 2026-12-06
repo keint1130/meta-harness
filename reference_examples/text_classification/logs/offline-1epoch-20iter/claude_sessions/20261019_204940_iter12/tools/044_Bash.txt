@@ -1,0 +1,90 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+# Self-critique: diff discriminative_prompt vs bm25_retrieval to confirm novel mechanisms
+diff agents/bm25_retrieval.py agents/discriminative_prompt.py | head -80
+
+description: Diff discriminative_prompt vs base
+
+--- output ---
+1c1
+< """BM25 Retrieval — Okapi BM25 scoring with term frequency and length normalization.
+---
+> """Discriminative Prompt — BM25 retrieval with per-label discriminative features.
+3,15c3,15
+< Replaces TF-IDF cosine similarity with BM25 scoring, which introduces three
+< fundamental algorithmic differences:
+< 1. Term frequency tracking (Counter, not set) — repeated terms contribute
+<    more but with saturation (controlled by k1)
+< 2. Document length normalization — shorter docs get boosted relative to
+<    average doc length (controlled by b)
+< 3. Asymmetric scoring — query terms are looked up in the document, not
+<    the other way around (no per-document norm)
+< 
+< Routes between strategies like metric_router:
+< - Dense regime: Jaccard+diversity (proven on S2D)
+< - Sparse regime: BM25 scoring with per-label cap, reverse ordering,
+<   and label hints
+---
+> Extends bm25_retrieval by adding a statistically-derived discriminative features
+> section to the sparse-regime prompt. For each candidate label (from neighbor
+> voting), extracts the most characteristic terms — terms that appear frequently
+> in examples of that label but rarely in other labels. These features give the
+> LLM explicit signal about what distinguishes each candidate category.
+> 
+> The mechanism is purely statistical (no LLM calls during learning):
+> 1. Track per-label term frequencies during learning
+> 2. Compute discriminative score: TF-in-label * log(total_labels / labels_with_term)
+> 3. Present top discriminative terms for each candidate label in the prompt
+> 
+> Prototyping showed 91% overlap between query tokens and true label's
+> discriminative terms, at only ~300 chars overhead.
+21c21
+< from collections import Counter
+---
+> from collections import Counter, defaultdict
+40c40
+< PROMPT_FOCUSED = """Solve the problem below based on the examples provided.
+---
+> PROMPT_DISCRIMINATIVE = """Solve the problem below based on the examples provided.
+42c42
+< {label_hint}{examples_section}
+---
+> {label_hint}{features_section}{examples_section}
+49c49,50
+< - The label distribution hint above shows likely categories for similar inputs
+---
+> - The label distribution hint shows likely categories for similar inputs
+> - The distinguishing features highlight what makes each candidate category unique
+59a61,62
+> FEATURES_TOP_K = 8
+> FEATURES_TERMS_PER_LABEL = 5
+72d74
+<     """Tokenize preserving term frequency for BM25."""
+89,90d90
+<     """Okapi BM25 index with term frequency tracking and length normalization."""
+< 
+120d119
+<         """Compute BM25 score for a query against document at doc_idx."""
+124d122
+< 
+137,138c135,136
+< class BM25Retrieval(MemorySystem):
+<     """BM25-based retrieval with routing between dense and sparse strategies."""
+---
+> class DiscriminativePrompt(MemorySystem):
+>     """BM25 retrieval with discriminative term features per candidate label."""
+145a144,145
+>         self._label_terms: dict[str, Counter] = defaultdict(Counter)
+>         self._label_doc_count: Counter = Counter()
+151a152,189
+>     def _get_discriminative_terms(self, label: str, top_k: int = FEATURES_TERMS_PER_LABEL) -> list[str]:
+>         if label not in self._label_terms:
+>             return []
+>         my_terms = self._label_terms[label]
+>         n_my_docs = self._label_doc_count[label]
+>         total_labels = len(self._label_terms)
+>         if total_labels <= 1:
+>             return []
+>

@@ -1,0 +1,16 @@
+Bash
+
+command:
+# Try finding the actual log paths
+find "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter" -name "val.json" -path "*/bm25*" 2>/dev/null || echo "not found"
+find "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter" -name "val.json" -path "*/candidate*" 2>/dev/null || echo "not found"
+
+description: Find val.json files for iter 11 systems
+
+--- output ---
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/bm25_retrieval/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/bm25_retrieval/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/candidate_rerank/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/candidate_rerank/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/candidate_rerank/gpt-oss-120b/val.json

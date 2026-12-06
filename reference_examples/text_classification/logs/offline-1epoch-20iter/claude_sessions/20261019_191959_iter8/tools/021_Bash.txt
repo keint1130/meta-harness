@@ -1,0 +1,33 @@
+Bash
+
+command:
+for sys in confusion_aware difficulty_aware contrastive_retrieval taxonomy_similarity; do
+  echo "=== $sys ==="
+  for ds in USPTO Symptom2Disease LawBench; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python -I -c "import json; d=json.load(open('$f')); print(d.get('accuracy','?'))")
+      echo "  $ds: $acc"
+    fi
+  done
+done
+
+description: Check remaining per-dataset scores
+
+--- output ---
+=== confusion_aware ===
+  USPTO: 0.23333333333333334
+  Symptom2Disease: 0.86
+  LawBench: 0.38
+=== difficulty_aware ===
+  USPTO: 0.23333333333333334
+  Symptom2Disease: 0.86
+  LawBench: 0.38
+=== contrastive_retrieval ===
+  USPTO: 0.2
+  Symptom2Disease: 0.86
+  LawBench: 0.38
+=== taxonomy_similarity ===
+  USPTO: 0.13333333333333333
+  Symptom2Disease: 0.86
+  LawBench: 0.32

@@ -1,0 +1,20 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && PYTHONIOENCODING=utf-8 uv run python tmp_proto_focused.py
+
+description: Run focused context prototype
+
+--- output ---
+Testing BM25 label voting accuracy:
+  Correct label in top-10 candidates: 7/10 = 70%
+  Correct label in top-12 candidates: 7/10 = 70%
+
+Budget analysis:
+  Compact all-labels list: 1154 chars
+  Candidate section (12 labels): ~2846 chars
+  Remaining for BM25 examples: ~25500 chars
+
+  vs. current universal_synth_guide:
+  Full guide: 5021 chars
+  Remaining for BM25 examples: ~24479 chars

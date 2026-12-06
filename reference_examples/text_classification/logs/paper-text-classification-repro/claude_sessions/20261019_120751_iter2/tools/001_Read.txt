@@ -1,0 +1,7 @@
+Read: logs\paper-text-classification-repro\evolution_summary.jsonl
+
+
+--- output ---
+1	{"iteration": 1, "system": "lesson_memory", "avg_val": 40.7, "axis": "exploitation", "hypothesis": "LLM-synthesized error lessons will improve accuracy over raw fewshot examples by providing compressed, generalizable correction rules that address systematic mistake patterns like label formatting and category confusion", "delta": -2.0, "outcome": "40.7% (-2.0)", "components": ["llm_lesson_synthesis", "error_batch_analysis", "guidelines_prompt_section", "hybrid_lessons_plus_examples"], "timing_s": {"propose": 407.5, "bench": 6418.7, "wall": 6839.1}}
+2	{"iteration": 1, "system": "contrastive_error_memory", "avg_val": 38.4, "axis": "exploration", "hypothesis": "Presenting past errors as contrastive wrong-to-correct pairs in the prompt will outperform uniform fewshot by teaching the model what specific mistakes to avoid rather than just showing correct examples", "delta": -4.3, "outcome": "38.4% (-4.3)", "components": ["contrastive_pairs", "error_priority_retrieval", "dual_pool_storage", "wrong_prediction_tracking"]}
+3	

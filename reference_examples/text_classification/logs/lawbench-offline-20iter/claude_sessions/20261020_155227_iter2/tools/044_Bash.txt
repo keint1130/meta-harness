@@ -1,0 +1,163 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import defaultdict
+
+mem = json.load(open('logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = mem['examples']
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+# Build label catalog
+all_labels = set()
+for ex in examples:
+    all_labels.update(parse_labels(ex['target']))
+catalog = 'Known labels:\n' + ', '.join(sorted(all_labels))
+print(f'Label catalog length: {len(catalog)} chars')
+
+# Strategy: similarity retrieval with budget
+MAX_CHARS = 30000
+example_budget = MAX_CHARS - len(catalog) - 200  # reserve for template
+print(f'Example budget: {example_budget} chars')
+
+def ex_len(ex):
+    q = ex.get('raw_question', ex['input'])
+    return len(f'Q: {q}\nA: {ex[\"target\"]}') + 2
+
+# For a given query, select by similarity
+def similarity_select(query_idx, examples, budget):
+    query = examples[query_idx].get('raw_question', examples[query_idx]['input'])
+    query_bi = char_bigrams(query)
+    
+    sims = []
+    for i, ex in enumerate(examples):
+        if i == query_idx:
+            continue
+        text = ex.get('raw_question', ex['input'])
+        text_bi = char_bigrams(text)
+        sim = len(query_bi & text_bi) / len(query_bi | text_bi) if query_bi and text_bi else 0.0
+        sims.append((i, sim, ex_len(ex)))
+    
+    sims.sort(key=lambda x: -x[1])
+    
+    selected = []
+    total_chars = 0
+    for idx, sim, elen in sims:
+        if total_chars + elen > budget:
+            continue
+        selected.append((idx, sim))
+        total_chars += elen
+    
+    return selected, total_chars
+
+# For a given query, select via greedy coverage (original approach)
+def greedy_select(query_idx, examples, budget):
+    label_to_indices = defaultdict(list)
+    for i, ex in enumerate(examples):
+        for label in parse_labels(ex['target']):
+            label_to_indices[label].append(i)
+    
+    uncovered = set(label_to_indices.keys())
+    selected = []
+    total_chars = 0
+    used = set()
+    
+    while uncovered:
+        best_idx = None
+        best_cov = 0
+        best_len = float('inf')
+        
+        for idx in range(len(examples)):
+            if idx in used:
+                continue
+            labels = parse_labels(examples[idx]['target'])
+            new_cov = len(labels & uncovered)
+            elen = ex_len(examples[idx])
+            if total_chars + elen > budget:
+                continue
+            if new_cov > best_cov or (new_cov == best_cov and elen < best_len):
+                best_idx = idx
+                best_cov = new_cov
+                best_len = elen
+        
+        if best_idx is None or best_cov == 0:
+            break
+        
+        used.add(best_idx)
+        selected.append(best_idx)
+        total_chars += ex_len(examples[best_idx])
+        uncovered -= parse_labels(examples[best_idx]['target'])
+    
+    # Fill remaining
+    for idx in range(len(examples)):
+        if idx in used:
+            continue
+        elen = ex_len(examples[idx])
+        if total_chars + elen <= budget:
+            used.add(idx)
+            selected.append(idx)
+            total_chars += elen
+    
+    return selected, total_chars
+
+# Compare: for 10 sample queries, how many labels covered and how many examples selected?
+for qi in [0, 5, 20, 50, 100, 150]:
+    sim_sel, sim_chars = similarity_select(qi, examples, example_budget)
+    greedy_sel, greedy_chars = greedy_select(qi, examples, example_budget)
+    
+    sim_labels = set()
+    for idx, _ in sim_sel:
+        sim_labels.update(parse_labels(examples[idx]['target']))
+    
+    greedy_labels = set()
+    for idx in greedy_sel:
+        greedy_labels.update(parse_labels(examples[idx]['target']))
+    
+    target = examples[qi]['target']
+    # Check if target label is in selected examples
+    target_labels = parse_labels(target)
+    sim_has_target = bool(target_labels & sim_labels)
+    greedy_has_target = bool(target_labels & greedy_labels)
+    
+    print(f'Query {qi} (target: {target[:30]}...):')
+    print(f'  Similarity: {len(sim_sel)} examples, {sim_chars} chars, {len(sim_labels)} labels, target_covered={sim_has_target}')
+    print(f'  Greedy:     {len(greedy_sel)} examples, {greedy_chars} chars, {len(greedy_labels)} labels, target_covered={greedy_has_target}')
+    print()
+"
+
+description: Compare similarity vs greedy selection strategies
+
+--- output ---
+Label catalog length: 1301 chars
+Example budget: 28499 chars
+Query 0 (target: 伪造、变造、买卖国家机关公文、证件、印章...):
+  Similarity: 69 examples, 28495 chars, 63 labels, target_covered=True
+  Greedy:     84 examples, 28477 chars, 105 labels, target_covered=True
+
+Query 5 (target: 非国家工作人员受贿...):
+  Similarity: 77 examples, 28477 chars, 66 labels, target_covered=True
+  Greedy:     84 examples, 28477 chars, 105 labels, target_covered=True
+
+Query 20 (target: 盗窃;非法持有毒品...):
+  Similarity: 56 examples, 28481 chars, 53 labels, target_covered=True
+  Greedy:     84 examples, 28477 chars, 105 labels, target_covered=True
+
+Query 50 (target: 虐待被监管人...):
+  Similarity: 75 examples, 28476 chars, 66 labels, target_covered=True
+  Greedy:     84 examples, 28477 chars, 105 labels, target_covered=True
+
+Query 100 (target: 故意伤害;虐待...):
+  Similarity: 68 examples, 28478 chars, 62 labels, target_covered=True
+  Greedy:     84 examples, 28477 chars, 105 labels, target_covered=True
+
+Query 150 (target: 非法拘禁...):
+  Similarity: 75 examples, 28476 chars, 64 labels, target_covered=False
+  Greedy:     84 examples, 28477 chars, 105 labels, target_covered=True

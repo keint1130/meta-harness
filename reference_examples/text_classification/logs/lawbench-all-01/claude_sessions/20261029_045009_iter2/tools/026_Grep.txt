@@ -1,0 +1,19 @@
+Grep
+
+pattern: def.*evaluate|def.*val|def.*accuracy
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+glob: *.py
+output_mode: files_with_matches
+
+--- output ---
+Found 8 files
+meta_harness.py
+tests\test_benchmark.py
+benchmark.py
+inner_loop.py
+tests\test_data.py
+data\loaders.py
+data\evaluators.py
+data\api.py

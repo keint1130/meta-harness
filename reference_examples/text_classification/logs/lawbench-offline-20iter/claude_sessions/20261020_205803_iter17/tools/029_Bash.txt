@@ -1,0 +1,104 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open(r'logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+examples = data['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return frozenset(c.strip() for c in target.split(';') if c.strip())
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Simulate what happens in the similarity phase for a sample query
+# Pick example 25 as query
+query_idx = 25
+query_text = examples[query_idx].get('raw_question', examples[query_idx]['input'])
+query_bigrams = char_bigrams(query_text)
+
+# Get similarities
+sims = []
+for i, ex in enumerate(examples):
+    if i == query_idx: continue
+    text = ex.get('raw_question', ex['input'])
+    sim = jaccard(query_bigrams, char_bigrams(text))
+    sims.append((i, sim, ';'.join(sorted(parse_labels(ex['target'])))))
+
+sims.sort(key=lambda x: -x[1])
+
+# Show top-20 most similar and their labels
+print(f'Query label: {examples[query_idx][\"target\"]}')
+print(f'Top-20 most similar examples:')
+label_counts = {}
+for idx, sim, label in sims[:20]:
+    label_counts[label] = label_counts.get(label, 0) + 1
+    print(f'  #{idx} sim={sim:.3f} label={label}')
+
+print(f'\nLabel diversity in top-20: {len(label_counts)} unique labels')
+print(f'Label counts: {sorted(label_counts.values(), reverse=True)}')
+
+# Do this for 5 queries to get a pattern
+print('\n--- Label diversity in top-20 for 5 sample queries ---')
+for qi in [0, 25, 50, 100, 150]:
+    qt = examples[qi].get('raw_question', examples[qi]['input'])
+    qb = char_bigrams(qt)
+    sims2 = []
+    for i, ex in enumerate(examples):
+        if i == qi: continue
+        sim = jaccard(qb, char_bigrams(ex.get('raw_question', ex['input'])))
+        sims2.append((i, sim, ';'.join(sorted(parse_labels(ex['target'])))))
+    sims2.sort(key=lambda x: -x[1])
+    top_labels = set(l for _, _, l in sims2[:20])
+    dup_labels = [l for _, _, l in sims2[:20]]
+    from collections import Counter
+    lc = Counter(dup_labels)
+    max_dup = max(lc.values())
+    print(f'  Query {qi}: {len(top_labels)} unique labels in top-20, max duplicates={max_dup}')
+" 2>&1
+
+description: Analyze label diversity in similarity phase
+timeout: 60000
+
+--- output ---
+Query label: 放火
+Top-20 most similar examples:
+  #196 sim=0.188 label=虐待被监管人
+  #132 sim=0.183 label=开设赌场
+  #75 sim=0.171 label=盗窃;非法狩猎
+  #60 sim=0.159 label=破坏生产经营;过失致人死亡
+  #114 sim=0.159 label=非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物
+  #175 sim=0.156 label=虚开增值税专用发票、用于骗取出口退税、抵扣税款发票;隐匿、故意销毁会计凭证、会计帐簿、财务会计报告
+  #147 sim=0.155 label=挪用资金
+  #3 sim=0.152 label=拐骗儿童
+  #109 sim=0.149 label=伪造、变造、买卖国家机关公文、证件、印章
+  #181 sim=0.147 label=非国家工作人员受贿
+  #56 sim=0.147 label=失火
+  #144 sim=0.145 label=污染环境
+  #190 sim=0.145 label=掩饰、隐瞒犯罪所得、犯罪所得收益
+  #151 sim=0.140 label=非法猎捕、杀害珍贵、濒危野生动物
+  #59 sim=0.140 label=容留他人吸毒
+  #177 sim=0.138 label=介绍贿赂
+  #188 sim=0.135 label=单位行贿
+  #95 sim=0.135 label=滥伐林木
+  #111 sim=0.134 label=开设赌场;盗窃
+  #150 sim=0.134 label=非法拘禁
+
+Label diversity in top-20: 20 unique labels
+Label counts: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+--- Label diversity in top-20 for 5 sample queries ---
+  Query 0: 19 unique labels in top-20, max duplicates=2
+  Query 25: 20 unique labels in top-20, max duplicates=1
+  Query 50: 18 unique labels in top-20, max duplicates=3
+  Query 100: 20 unique labels in top-20, max duplicates=1
+  Query 150: 18 unique labels in top-20, max duplicates=2

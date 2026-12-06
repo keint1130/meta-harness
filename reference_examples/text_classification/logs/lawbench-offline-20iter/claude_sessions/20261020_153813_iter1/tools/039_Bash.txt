@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.greedy_coverage import *; print('greedy_coverage OK')" && uv run python -c "from text_classification.agents.label_organized import *; print('label_organized OK')"
+
+description: Validate both new agent imports
+timeout: 60000
+
+--- output ---
+greedy_coverage OK
+label_organized OK

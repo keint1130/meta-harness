@@ -1,0 +1,61 @@
+Bash
+
+command:
+# Look at train_batch entries for actual prediction data
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json
+
+f = '$base/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl'
+count = 0
+with open(f) as fp:
+    for line in fp:
+        d = json.loads(line)
+        if d.get('type') == 'train_batch':
+            count += 1
+            if count <= 2:
+                print(f'--- train_batch {count} ---')
+                for k, v in d.items():
+                    s = str(v)
+                    if len(s) > 200:
+                        print(f'{k}: {s[:200]}...')
+                    else:
+                        print(f'{k}: {s}')
+                print()
+        elif d.get('type') == 'val_epoch':
+            print('--- val_epoch ---')
+            for k, v in d.items():
+                s = str(v)
+                if len(s) > 200:
+                    print(f'{k}: {s[:200]}...')
+                else:
+                    print(f'{k}: {s}')
+"
+
+
+description: Examine train_batch and val_epoch log entries
+
+--- output ---
+--- train_batch 1 ---
+type: train_batch
+t: 0.01
+step: 0
+epoch: 0
+batch_size: 1
+train_ms: 5
+
+--- train_batch 2 ---
+type: train_batch
+t: 0.02
+step: 1
+epoch: 0
+batch_size: 1
+train_ms: 3
+
+--- val_epoch ---
+type: val_epoch
+t: 110.45
+epoch: 0
+val_acc: 0.46
+val_correct: 23
+val_total: 50

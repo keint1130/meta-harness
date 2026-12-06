@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples" && uv run python -c "from text_classification.agents.decision_rule_guide import *; print('decision_rule_guide: OK')" 2>&1
+
+description: Try import from parent directory
+
+--- output ---
+decision_rule_guide: OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

@@ -1,0 +1,61 @@
+Bash
+
+command:
+# Get per-dataset bests from all recent systems for context
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, os
+from collections import defaultdict
+
+results = defaultdict(dict)
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    ds_path = os.path.join('$base', ds)
+    if not os.path.isdir(ds_path):
+        continue
+    for sys in os.listdir(ds_path):
+        f = os.path.join(ds_path, sys, 'gpt-oss-120b', 'val.json')
+        if os.path.exists(f):
+            d = json.load(open(f))
+            acc = d.get('accuracy', 0)
+            results[ds][sys] = acc
+
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    print(f'\n=== {ds} ===')
+    ranked = sorted(results[ds].items(), key=lambda x: -x[1])
+    for sys, acc in ranked[:8]:
+        print(f'  {sys}: {acc*100:.1f}%')
+"
+
+
+description: Get per-dataset rankings for all systems
+
+--- output ---
+=== USPTO ===
+  calibrated_coverage: 26.7%
+  coverage_bm25: 26.7%
+  relevance_window_coverage: 26.7%
+  adaptive_context_bm25: 23.3%
+  bm25_retrieval: 23.3%
+  centroid_retrieval: 23.3%
+  compact_retrieval: 23.3%
+  confusion_aware: 23.3%
+
+=== Symptom2Disease ===
+  adaptive_context_bm25: 88.0%
+  adaptive_coverage: 88.0%
+  bm25_retrieval: 88.0%
+  calibrated_coverage: 88.0%
+  candidate_rerank: 88.0%
+  compact_retrieval: 88.0%
+  coverage_bm25: 88.0%
+  discriminative_prompt: 88.0%
+
+=== LawBench ===
+  calibrated_coverage: 46.0%
+  coverage_bm25: 46.0%
+  bm25_retrieval: 44.0%
+  candidate_rerank: 40.0%
+  centroid_retrieval: 40.0%
+  focused_similarity: 40.0%
+  metric_router: 40.0%
+  stepwise_coverage: 40.0%

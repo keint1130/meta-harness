@@ -1,0 +1,24 @@
+Bash [ERROR]
+
+command:
+python3 -c "
+import json
+# Read log file and find val predictions
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+val_entries = [json.loads(l) for l in lines if json.loads(l).get('type') == 'val_predict']
+print(f'Total val predictions: {len(val_entries)}')
+# Show some errors
+errors = [v for v in val_entries if not v.get('correct')]
+correct = [v for v in val_entries if v.get('correct')]
+print(f'Correct: {len(correct)}, Errors: {len(errors)}')
+for e in errors[:5]:
+    print(f'  Pred: {e.get(\"prediction\",\"?\")[:60]} | GT: {e.get(\"ground_truth\",\"?\")[:60]}')
+"
+
+
+description: Analyze val prediction traces for cot_exemplar_memory
+
+--- output ---
+Exit code 49
+Python

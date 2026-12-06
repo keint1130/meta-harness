@@ -1,0 +1,54 @@
+Bash
+
+command:
+python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+for ds in ['LawBench', 'USPTO', 'Symptom2Disease']:
+    f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        d = json.load(fh)
+    exs = d.get('examples', [])
+    labels = [e['target'] for e in exs]
+    from collections import Counter
+    lc = Counter(labels)
+    print(f'{ds}: {len(exs)} examples, {len(lc)} unique labels')
+    for label, count in lc.most_common(5):
+        print(f'  [{count}] {repr(label)[:80]}')
+    if len(lc) > 5:
+        print(f'  ... and {len(lc)-5} more labels')
+    # Show avg example text length
+    avg_len = sum(len(e.get('raw_question', e['input'])) for e in exs) / max(len(exs),1)
+    print(f'  avg text len: {avg_len:.0f} chars')
+    print()
+" 2>&1 | head -30
+
+description: Analyze label distributions with UTF-8 output
+
+--- output ---
+LawBench: 200 examples, 143 unique labels
+  [5] '合同诈骗'
+  [4] '伪造、变造、买卖国家机关公文、证件、印章'
+  [4] '行贿'
+  [4] '信用卡诈骗'
+  [4] '重大责任事故'
+  ... and 138 more labels
+  avg text len: 508 chars
+
+USPTO: 50 examples, 50 unique labels
+  [1] 'CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COC(=O)[C@@H]([NH3+])c1ccccc1C'
+  [1] 'C#Cc1ccccc1.Clc1ncncc1I'
+  [1] 'O=C(NCC(=O)N1CCN(C(=O)c2ccccc2C(F)(F)F)CC1)c1ccc(-c2ccccc2OCc2ccccc2)cc1'
+  [1] 'COc1cc([N+](=O)[O-])ccc1Oc1ccc(Cl)c(Cl)c1'
+  [1] 'Cc1c(-c2ccc(=O)n(Cc3cccc(F)c3F)c2)c2cc(F)ccc2n1CC(=O)O'
+  ... and 45 more labels
+  avg text len: 113 chars
+
+Symptom2Disease: 200 examples, 22 unique labels
+  [10] 'dengue'
+  [10] 'impetigo'
+  [10] 'chicken pox'
+  [10] 'diabetes'
+  [10] 'arthritis'
+  ... and 17 more labels
+  avg text len: 150 chars

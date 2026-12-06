@@ -1,0 +1,29 @@
+Bash
+
+command:
+python -I -c "
+import json, os
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+
+# Read val_epoch entries for each dataset
+for ds in ['USPTO', 'LawBench', 'Symptom2Disease']:
+    f = os.path.join(base, ds, 'tfidf_retrieval', 'gpt-oss-120b', 'log.jsonl')
+    for line in open(f):
+        d = json.loads(line)
+        if d.get('type') == 'val_epoch':
+            print(f'{ds} val_epoch: correct={d.get(\"correct\")}/{d.get(\"total\")} acc={d.get(\"accuracy\")}')
+            # Check for error details
+            errs = d.get('errors', d.get('results', None))
+            if errs:
+                print(f'  has errors/results: {type(errs).__name__} len={len(errs)}')
+            break
+"
+
+
+description: Read val_epoch entries for error details
+
+--- output ---
+USPTO val_epoch: correct=None/None acc=None
+LawBench val_epoch: correct=None/None acc=None
+Symptom2Disease val_epoch: correct=None/None acc=None

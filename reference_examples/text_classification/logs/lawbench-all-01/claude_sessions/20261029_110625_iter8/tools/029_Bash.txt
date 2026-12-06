@@ -1,0 +1,37 @@
+Bash
+
+command:
+python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+# Check val data for confusion_contrastive to understand error patterns 
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    lines = f.readlines()
+for l in lines:
+    r = json.loads(l)
+    if r.get('type') == 'done':
+        print(f'confusion_contrastive: val_acc={r[\"val_acc\"]} llm_calls={r.get(\"llm_calls\")} ctx_chars={r.get(\"memory_context_chars\")}')
+
+# Check reflexion_learner
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/reflexion_learner/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    lines = f.readlines()
+for l in lines:
+    r = json.loads(l)
+    if r.get('type') == 'done':
+        print(f'reflexion_learner: val_acc={r[\"val_acc\"]} llm_calls={r.get(\"llm_calls\")} ctx_chars={r.get(\"memory_context_chars\")}')
+
+# Check fewshot_all baseline
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/fewshot_all/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    lines = f.readlines()
+for l in lines:
+    r = json.loads(l)
+    if r.get('type') == 'done':
+        print(f'fewshot_all: val_acc={r[\"val_acc\"]} llm_calls={r.get(\"llm_calls\")} ctx_chars={r.get(\"memory_context_chars\")}')
+"
+
+description: Compare key metrics across top systems
+
+--- output ---
+confusion_contrastive: val_acc=0.46 llm_calls=100 ctx_chars=29780
+reflexion_learner: val_acc=0.44 llm_calls=100 ctx_chars=29836
+fewshot_all: val_acc=0.28 llm_calls=100 ctx_chars=29106

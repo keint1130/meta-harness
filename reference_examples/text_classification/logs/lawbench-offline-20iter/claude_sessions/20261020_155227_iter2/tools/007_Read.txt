@@ -1,0 +1,146 @@
+Read: agents\label_organized.py
+
+
+--- output ---
+1	"""Label-organized prompt: group examples by charge type as a structured catalog."""
+2	
+3	import hashlib
+4	import json
+5	import random
+6	from collections import defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """Below is a reference catalog of labels with example cases for each.
+13	Use this catalog to classify the problem at the end.
+14	
+15	{catalog_section}
+16	
+17	**Problem to classify:**
+18	{input}
+19	
+20	**Instructions:**
+21	- Match the problem to the most appropriate label(s) from the catalog above
+22	- If multiple labels apply, separate them with semicolons
+23	- Use the exact label names from the catalog
+24	- Respond in JSON format
+25	
+26	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+27	
+28	MAX_CHARS = 30000
+29	MAX_QUESTION_LEN = 250
+30	
+31	
+32	def _seed_for_input(input_text: str) -> int:
+33	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+34	
+35	
+36	def _parse_labels(target: str) -> list[str]:
+37	    target = target.replace("；", ";")
+38	    return [c.strip() for c in target.split(";") if c.strip()]
+39	
+40	
+41	class LabelOrganized(MemorySystem):
+42	    def __init__(self, llm: LLMCallable):
+43	        super().__init__(llm)
+44	        self.examples: list[dict[str, str]] = []
+45	        self._label_to_examples: dict[str, list[dict]] = defaultdict(list)
+46	
+47	    def _rebuild_index(self):
+48	        self._label_to_examples = defaultdict(list)
+49	        seen_per_label: dict[str, set] = defaultdict(set)
+50	        for ex in self.examples:
+51	            labels = _parse_labels(ex["target"])
+52	            for label in labels:
+53	                q = ex.get("raw_question", ex["input"])
+54	                ex_hash = hash(q)
+55	                if ex_hash not in seen_per_label[label]:
+56	                    seen_per_label[label].add(ex_hash)
+57	                    self._label_to_examples[label].append(ex)
+58	
+59	    def _build_catalog(self, seed: int) -> str:
+60	        if not self._label_to_examples:
+61	            return ""
+62	
+63	        rng = random.Random(seed)
+64	        labels = sorted(self._label_to_examples.keys())
+65	        rng.shuffle(labels)
+66	
+67	        sections = []
+68	        total_chars = 0
+69	        budget = MAX_CHARS - 500  # Reserve for prompt template
+70	
+71	        # Phase 1: One compact example per label
+72	        for label in labels:
+73	            exs = list(self._label_to_examples[label])
+74	            rng.shuffle(exs)
+75	            ex = exs[0]
+76	            q = ex.get("raw_question", ex["input"])
+77	            if len(q) > MAX_QUESTION_LEN:
+78	                q = q[:MAX_QUESTION_LEN] + "..."
+79	
+80	            entry = f"[{label}]\n{q}\n"
+81	            if total_chars + len(entry) > budget:
+82	                continue
+83	            sections.append(entry)
+84	            total_chars += len(entry)
+85	
+86	        # Phase 2: Add second examples for labels that have room
+87	        if total_chars < budget * 0.7:
+88	            extra_labels = list(labels)
+89	            rng.shuffle(extra_labels)
+90	            for label in extra_labels:
+91	                exs = list(self._label_to_examples[label])
+92	                if len(exs) < 2:
+93	                    continue
+94	                rng.shuffle(exs)
+95	                ex = exs[1]
+96	                q = ex.get("raw_question", ex["input"])
+97	                if len(q) > MAX_QUESTION_LEN:
+98	                    q = q[:MAX_QUESTION_LEN] + "..."
+99	
+100	                entry = f"[{label}] (2)\n{q}\n"
+101	                if total_chars + len(entry) > budget:
+102	                    break
+103	                sections.append(entry)
+104	                total_chars += len(entry)
+105	
+106	        return "\n".join(sections)
+107	
+108	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+109	        seed = _seed_for_input(input)
+110	        catalog = self._build_catalog(seed)
+111	        prompt = PROMPT_TEMPLATE.format(
+112	            catalog_section=catalog,
+113	            input=input,
+114	        )
+115	
+116	        response = self.call_llm(prompt)
+117	        answer = extract_json_field(response, "final_answer")
+118	
+119	        return answer, {
+120	            "full_response": response,
+121	            "num_labels": len(self._label_to_examples),
+122	        }
+123	
+124	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+125	        for r in batch_results:
+126	            ex = {"input": r["input"], "target": r["ground_truth"]}
+127	            if "raw_question" in r:
+128	                ex["raw_question"] = r["raw_question"]
+129	            self.examples.append(ex)
+130	        self._rebuild_index()
+131	
+132	    def get_context_length(self) -> int:
+133	        return len(self._build_catalog(42))
+134	
+135	    def get_state(self) -> str:
+136	        return json.dumps({"examples": self.examples}, indent=2)
+137	
+138	    def set_state(self, state: str) -> None:
+139	        data = json.loads(state)
+140	        self.examples = data.get("examples", [])
+141	        self._rebuild_index()
+142	

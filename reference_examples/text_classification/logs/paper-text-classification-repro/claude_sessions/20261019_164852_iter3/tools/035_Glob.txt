@@ -1,0 +1,13 @@
+Glob
+
+pattern: data/**/*.py
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+data\__init__.py
+data\api.py
+data\constants.py
+data\evaluators.py
+data\loaders.py

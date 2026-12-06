@@ -1,0 +1,18 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench" | tail -10
+
+description: List remaining log directories
+
+--- output ---
+pairwise_distinction_guide
+predict_then_verify
+progressive_distillation
+query_label_filter
+reflexion_learner
+self_verify_contrastive
+sentence_retrieval_guide
+structured_legal_cot
+tiered_label_guide
+two_pass_narrower

@@ -1,0 +1,109 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+# Prototype coverage-first selection
+# Load training examples from paper repro
+examples = []
+with open('logs/paper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step' and len(examples) < 200:
+            examples.append({
+                'input': d.get('input_preview', ''),
+                'target': d.get('tgt', ''),
+                'raw_question': d.get('input_preview', '')[:500]
+            })
+
+# Count unique labels
+labels = set()
+for ex in examples:
+    for l in ex['target'].split(';'):
+        labels.add(l.strip())
+print(f'Total examples: {len(examples)}')
+print(f'Unique labels: {len(labels)}')
+
+# Count examples per label
+label_counts = {}
+for ex in examples:
+    for l in ex['target'].split(';'):
+        l = l.strip()
+        label_counts[l] = label_counts.get(l, 0) + 1
+
+# How many labels have 1, 2, 3+ examples
+single = sum(1 for c in label_counts.values() if c == 1)
+double = sum(1 for c in label_counts.values() if c == 2)
+triple_plus = sum(1 for c in label_counts.values() if c >= 3)
+print(f'Labels with 1 example: {single}')
+print(f'Labels with 2 examples: {double}')  
+print(f'Labels with 3+ examples: {triple_plus}')
+
+# Coverage-first selection simulation
+def truncate_at_sentence(text, max_chars=300):
+    if len(text) <= max_chars:
+        return text
+    # Find sentence boundary
+    for i in range(max_chars, max(max_chars-50, 0), -1):
+        if text[i] in '。！？；.!?;':
+            return text[:i+1]
+    return text[:max_chars]
+
+# How many examples fit in 30K chars with truncation?
+total_chars = 0
+selected = 0
+for ex in examples[:200]:
+    text = ex.get('raw_question', ex['input'])
+    truncated = truncate_at_sentence(text, 300)
+    entry = f'Q: {truncated}\nA: {ex[\"target\"]}\n\n'
+    if total_chars + len(entry) > 30000:
+        break
+    total_chars += len(entry)
+    selected += 1
+
+print(f'With 300-char truncation, fit {selected} examples in 30K chars')
+
+# vs full text
+total_chars_full = 0
+selected_full = 0
+for ex in examples[:200]:
+    text = ex.get('raw_question', ex['input'])
+    entry = f'Q: {text}\nA: {ex[\"target\"]}\n\n'
+    if total_chars_full + len(entry) > 30000:
+        break
+    total_chars_full += len(entry)
+    selected_full += 1
+
+print(f'With full text, fit {selected_full} examples in 30K chars')
+
+# Label coverage comparison
+labels_trunc = set()
+for ex in examples[:selected]:
+    for l in ex['target'].split(';'):
+        labels_trunc.add(l.strip())
+
+labels_full = set()
+for ex in examples[:selected_full]:
+    for l in ex['target'].split(';'):
+        labels_full.add(l.strip())
+
+print(f'Label coverage (truncated): {len(labels_trunc)}/{len(labels)} ({100*len(labels_trunc)/len(labels):.1f}%)')
+print(f'Label coverage (full): {len(labels_full)}/{len(labels)} ({100*len(labels_full)/len(labels):.1f}%)')
+" 2>&1
+
+
+description: Prototype coverage-first selection and measure label coverage
+timeout: 60000
+
+--- output ---
+Total examples: 200
+Unique labels: 134
+Labels with 1 example: 80
+Labels with 2 examples: 23
+Labels with 3+ examples: 31
+With 300-char truncation, fit 137 examples in 30K chars
+With full text, fit 137 examples in 30K chars
+Label coverage (truncated): 109/134 (81.3%)
+Label coverage (full): 109/134 (81.3%)

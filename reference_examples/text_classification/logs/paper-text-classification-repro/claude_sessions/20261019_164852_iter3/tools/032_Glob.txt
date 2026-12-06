@@ -1,0 +1,37 @@
+Glob
+
+pattern: data*.py
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+.venv\Lib\site-packages\openai\resources\admin\organization\data_retention.py
+.venv\Lib\site-packages\openai\resources\admin\organization\projects\data_retention.py
+.venv\Lib\site-packages\litellm\integrations\cloudzero\database.py
+.venv\Lib\site-packages\litellm\integrations\datadog\datadog.py
+.venv\Lib\site-packages\litellm\integrations\datadog\datadog_cost_management.py
+.venv\Lib\site-packages\litellm\integrations\datadog\datadog_handler.py
+.venv\Lib\site-packages\litellm\integrations\datadog\datadog_llm_obs.py
+.venv\Lib\site-packages\litellm\integrations\datadog\datadog_metrics.py
+.venv\Lib\site-packages\litellm\integrations\datadog\datadog_mock_client.py
+.venv\Lib\site-packages\litellm\integrations\focus\database.py
+.venv\Lib\site-packages\pandas\core\interchange\dataframe.py
+.venv\Lib\site-packages\pandas\core\interchange\dataframe_protocol.py
+.venv\Lib\site-packages\openai\types\admin\organization\data_retention_update_params.py
+.venv\Lib\site-packages\openai\types\admin\organization\projects\data_retention_update_params.py
+.venv\Lib\site-packages\litellm\types\integrations\datadog.py
+.venv\Lib\site-packages\litellm\types\integrations\datadog_cost_management.py
+.venv\Lib\site-packages\litellm\types\integrations\datadog_llm_obs.py
+.venv\Lib\site-packages\litellm\types\integrations\datadog_metrics.py
+.venv\Lib\site-packages\litellm\types\llms\databricks.py
+.venv\Lib\site-packages\pydantic\dataclasses.py
+.venv\Lib\site-packages\fsspec\implementations\data.py
+.venv\Lib\site-packages\datasets\data_files.py
+.venv\Lib\site-packages\datasets\dataset_dict.py
+.venv\Lib\site-packages\datasets\commands\datasets_cli.py
+.venv\Lib\site-packages\pydantic\v1\dataclasses.py
+.venv\Lib\site-packages\huggingface_hub\dataclasses.py
+.venv\Lib\site-packages\huggingface_hub\cli\datasets.py
+.venv\Lib\site-packages\pyarrow\dataset.py
+.venv\Lib\site-packages\pyarrow\interchange\dataframe.py

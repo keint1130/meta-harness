@@ -1,0 +1,117 @@
+Bash
+
+command:
+python -c "
+import json, math, re, os
+from collections import Counter
+
+# Load real examples from LawBench memory
+mem_path = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\memory.json'
+with open(mem_path) as f:
+    d = json.load(f)
+    if isinstance(d, str):
+        d = json.loads(d)
+    examples = d.get('examples', [])
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+set_cache = [tokenize_set(e.get('raw_question', e['input'])) for e in examples]
+counter_cache = [tokenize_counter(e.get('raw_question', e['input'])) for e in examples]
+
+doc_freqs = Counter()
+doc_lengths = []
+for tf in counter_cache:
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    for term in tf:
+        doc_freqs[term] += 1
+avgdl = sum(doc_lengths) / len(doc_lengths)
+num_docs = len(examples)
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    tf = counter_cache[doc_idx]
+    dl = doc_lengths[doc_idx]
+    score = 0.0
+    for term in query_terms:
+        if term not in tf:
+            continue
+        tfi = tf[term]
+        df = doc_freqs.get(term, 0)
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        score += idf * tfi * (k1 + 1) / (tfi + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# Prototype predict_verify: simulate coverage prediction + verification
+# Key question: when BM25 gives the right label in top-10, how often is it in top-5?
+# And: if we show full-text examples from just 5 candidate labels, could the LLM do better?
+
+n_test = 50
+in_top5 = 0
+in_top10 = 0
+in_top20 = 0
+for test_idx in range(n_test):
+    query_text = examples[test_idx].get('raw_question', examples[test_idx]['input'])
+    query_tokens = tokenize_set(query_text)
+    true_label = examples[test_idx]['target']
+    
+    scores = [(bm25_score(query_tokens, i), i) for i in range(len(examples)) if i != test_idx]
+    scores.sort(reverse=True)
+    
+    # Per-label best score
+    label_best = {}
+    for score, i in scores:
+        label = examples[i]['target']
+        if label not in label_best or score > label_best[label]:
+            label_best[label] = score
+    
+    label_ranked = sorted(label_best.items(), key=lambda x: x[1], reverse=True)
+    label_ranks = {label: rank for rank, (label, _) in enumerate(label_ranked)}
+    
+    rank = label_ranks.get(true_label, 999)
+    if rank < 5:
+        in_top5 += 1
+    if rank < 10:
+        in_top10 += 1
+    if rank < 20:
+        in_top20 += 1
+
+print(f'True label in top-5 labels by BM25: {in_top5}/{n_test} = {100*in_top5/n_test:.1f}%')
+print(f'True label in top-10 labels by BM25: {in_top10}/{n_test} = {100*in_top10/n_test:.1f}%')
+print(f'True label in top-20 labels by BM25: {in_top20}/{n_test} = {100*in_top20/n_test:.1f}%')
+
+# For predict_verify to help, the coverage call needs to sometimes get the right 
+# neighborhood but pick the wrong specific label. Let's check:
+# What if verification showed full-text examples from top-5 BM25 labels?
+# Avg char budget for 5 full-text examples:
+char_sum = 0
+for e in examples:
+    char_sum += len(e.get('raw_question', e['input']))
+avg_chars = char_sum / len(examples)
+print(f'Avg example length: {avg_chars:.0f} chars')
+print(f'5 full-text examples would use ~{5*avg_chars:.0f} chars ({5*avg_chars/30000*100:.0f}% of budget)')
+" 2>/dev/null
+
+description: Prototype predict_verify feasibility on LawBench
+timeout: 60000
+
+--- output ---
+True label in top-5 labels by BM25: 16/50 = 32.0%
+True label in top-10 labels by BM25: 18/50 = 36.0%
+True label in top-20 labels by BM25: 20/50 = 40.0%
+Avg example length: 508 chars
+5 full-text examples would use ~2542 chars (8% of budget)

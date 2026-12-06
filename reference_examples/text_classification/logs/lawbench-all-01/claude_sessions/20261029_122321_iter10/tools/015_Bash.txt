@@ -1,0 +1,15 @@
+Bash
+
+command:
+for dir in "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench"/*/openrouter--openai--gpt-oss-120b/; do
+  name=$(basename "$(dirname "$dir")")
+  if [ -f "$dir/log.jsonl" ]; then
+    lines=$(wc -l < "$dir/log.jsonl")
+    echo "$name: $lines lines"
+  fi
+done
+
+description: Find which systems have log files
+
+--- output ---
+(Bash completed with no output)

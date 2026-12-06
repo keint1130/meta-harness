@@ -1,0 +1,12 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "from text_classification.agents.compressed_label_reference import *; print('compressed_label_reference OK')" && uv run python -c "from text_classification.agents.contrastive_error_memory import *; print('contrastive_error_memory OK')"
+
+description: Validate remaining agents import
+timeout: 60000
+
+--- output ---
+compressed_label_reference OK
+contrastive_error_memory OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

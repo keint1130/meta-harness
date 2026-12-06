@@ -1,0 +1,14 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "import sys; sys.path.insert(0, '.'); from text_classification.agents.bidirectional_confusion_guide import *; print('OK: bidirectional_confusion_guide')"
+
+description: Validate import with sys.path
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import sys; sys.path.insert(0, '.'); from text_classification.agents.bidirectional_confusion_guide import *; print('OK: bidirectional_confusion_guide')
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'text_classification'

@@ -1,0 +1,22 @@
+Read: logs\offline-1epoch-20iter\LawBench\tfidf_retrieval\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.38,
+3	  "correct": 19,
+4	  "total": 50,
+5	  "dataset": "LawBench",
+6	  "memory": "agents/tfidf_retrieval.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "offline",
+10	  "num_epochs": 1,
+11	  "timestamp": "2026-10-20T03:08:12.877966",
+12	  "runtime_seconds": 108.09,
+13	  "memory_context_chars": 30207,
+14	  "llm_calls": 100,
+15	  "llm_input_tokens": 1263944,
+16	  "llm_output_tokens": 22186,
+17	  "llm_total_tokens": 1286130
+18	}

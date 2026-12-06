@@ -1,0 +1,143 @@
+Edit: agents\sim_tiebreak_coverage.py
+
+replace_all: False
+old_string:
+    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+        if not self.examples:
+            return []
+
+        rng = random.Random(seed)
+        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+
+        # Phase 1: Greedy coverage within 60% of budget
+        uncovered = set(self._all_labels)
+        selected_idx = set()
+        selected_order = []
+        total_chars = 0
+        indices = list(range(len(self.examples)))
+
+        while uncovered:
+            best_idx = None
+            best_coverage = 0
+            best_len = float("inf")
+
+            rng.shuffle(indices)
+            for idx in indices:
+                if idx in selected_idx:
+                    continue
+                ex = self.examples[idx]
+                labels = _parse_labels(ex["target"])
+                new_cov = len(labels & uncovered)
+                elen = self._ex_text_len(ex)
+
+                if total_chars + elen > coverage_budget:
+                    continue
+
+                if new_cov > best_coverage or (
+                    new_cov == best_coverage and elen < best_len
+                ):
+                    best_idx = idx
+                    best_coverage = new_cov
+                    best_len = elen
+
+            if best_idx is None or best_coverage == 0:
+                break
+
+            selected_idx.add(best_idx)
+            selected_order.append(best_idx)
+            total_chars += self._ex_text_len(self.examples[best_idx])
+            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+
+        # Phase 2: Fill remaining budget with examples most similar to query
+        query_bigrams = _char_bigrams(query_text)
+        remaining = []
+        for i in range(len(self.examples)):
+            if i in selected_idx:
+                continue
+            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+            remaining.append((i, sim))
+
+        remaining.sort(key=lambda x: -x[1])
+
+        for idx, _sim in remaining:
+            elen = self._ex_text_len(self.examples[idx])
+            if total_chars + elen > budget:
+                continue
+            selected_idx.add(idx)
+            selected_order.append(idx)
+            total_chars += elen
+
+        return [self.examples[i] for i in selected_order]
+
+new_string:
+    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+        if not self.examples:
+            return []
+
+        rng = random.Random(seed)
+        query_bigrams = _char_bigrams(query_text)
+        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+
+        # Phase 1: Greedy coverage with query-similarity tiebreaker
+        uncovered = set(self._all_labels)
+        selected_idx = set()
+        selected_order = []
+        total_chars = 0
+        indices = list(range(len(self.examples)))
+
+        while uncovered:
+            best_idx = None
+            best_coverage = 0
+            best_sim = -1.0
+
+            rng.shuffle(indices)
+            for idx in indices:
+                if idx in selected_idx:
+                    continue
+                ex = self.examples[idx]
+                labels = _parse_labels(ex["target"])
+                new_cov = len(labels & uncovered)
+                elen = self._ex_text_len(ex)
+
+                if total_chars + elen > coverage_budget:
+                    continue
+
+                if new_cov > best_coverage or (
+                    new_cov == best_coverage
+                    and _bigram_similarity(query_bigrams, self._bigram_cache[idx]) > best_sim
+                ):
+                    best_idx = idx
+                    best_coverage = new_cov
+                    best_sim = _bigram_similarity(query_bigrams, self._bigram_cache[idx])
+
+            if best_idx is None or best_coverage == 0:
+                break
+
+            selected_idx.add(best_idx)
+            selected_order.append(best_idx)
+            total_chars += self._ex_text_len(self.examples[best_idx])
+            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+
+        # Phase 2: Fill remaining budget with examples most similar to query
+        remaining = []
+        for i in range(len(self.examples)):
+            if i in selected_idx:
+                continue
+            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+            remaining.append((i, sim))
+
+        remaining.sort(key=lambda x: -x[1])
+
+        for idx, _sim in remaining:
+            elen = self._ex_text_len(self.examples[idx])
+            if total_chars + elen > budget:
+                continue
+            selected_idx.add(idx)
+            selected_order.append(idx)
+            total_chars += elen
+
+        return [self.examples[i] for i in selected_order]
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\sim_tiebreak_coverage.py has been updated successfully. (file state is current in your context — no need to Read it back)

@@ -1,0 +1,18 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  for sys in confusion_aware contrastive_retrieval tfidf_retrieval similarity_retrieval; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/openrouter__openai__gpt-oss-120b/log.jsonl"
+    if [ -f "$f" ]; then
+      echo "=== $ds / $sys (last 3 lines) ==="
+      tail -3 "$f"
+      echo ""
+    fi
+  done
+done
+
+description: Read recent log traces for top systems
+
+--- output ---
+(Bash completed with no output)

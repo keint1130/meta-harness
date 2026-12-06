@@ -1,0 +1,11 @@
+Glob
+
+pattern: **/classification_guide/**/val.json
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter
+
+
+--- output ---
+logs\offline-1epoch-20iter\USPTO\classification_guide\gpt-oss-120b\val.json
+logs\offline-1epoch-20iter\Symptom2Disease\classification_guide\gpt-oss-120b\val.json
+logs\offline-1epoch-20iter\LawBench\classification_guide\gpt-oss-120b\val.json

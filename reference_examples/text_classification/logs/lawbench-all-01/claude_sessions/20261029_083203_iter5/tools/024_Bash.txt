@@ -1,0 +1,67 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json') as f:
+    raw = json.load(f)
+# raw could be a dict or a JSON string
+if isinstance(raw, str):
+    state = json.loads(raw)
+else:
+    state = raw
+examples = state['examples']
+labels = state['known_labels']
+confusion = state.get('confusion', {})
+print(f'Total examples: {len(examples)}')
+print(f'Total labels: {len(labels)}')
+print(f'Confusion entries: {len(confusion)}')
+
+from collections import Counter
+label_counts = Counter()
+multi_label = 0
+cooccur = Counter()
+for ex in examples:
+    targets = sorted(set(t.strip() for t in ex['target'].split(';') if t.strip()))
+    if len(targets) > 1:
+        multi_label += 1
+        for i in range(len(targets)):
+            for j in range(i+1, len(targets)):
+                pair = tuple(sorted([targets[i], targets[j]]))
+                cooccur[pair] += 1
+    for t in targets:
+        label_counts[t] += 1
+
+print(f'Multi-label examples: {multi_label}/{len(examples)}')
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2 examples: {sum(1 for c in label_counts.values() if c == 2)}')
+print(f'Labels with 3+ examples: {sum(1 for c in label_counts.values() if c >= 3)}')
+print(f'\\nTop 10 labels by count:')
+for label, count in label_counts.most_common(10):
+    print(f'  {label}: {count}')
+print(f'\\nLabel co-occurrences (top 10):')
+for pair, count in cooccur.most_common(10):
+    print(f'  {pair[0]} + {pair[1]}: {count}')
+print(f'\\nTotal unique co-occurrence pairs: {len(cooccur)}')
+"
+
+
+description: Analyze label distribution and co-occurrence in training data
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 38, in <module>
+    print(f'  {label}: {count}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 4: illegal multibyte sequence
+Total examples: 200
+Total labels: 134
+Confusion entries: 0
+Multi-label examples: 63/200
+Labels with 1 example: 80
+Labels with 2 examples: 23
+Labels with 3+ examples: 31
+
+Top 10 labels by count:
+  ����: 20

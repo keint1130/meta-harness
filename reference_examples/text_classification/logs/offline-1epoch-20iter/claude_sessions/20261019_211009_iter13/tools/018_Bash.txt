@@ -1,0 +1,21 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Read val log for LawBench bm25
+path = 'logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/log.jsonl'
+with open(path) as f:
+    lines = [json.loads(l) for l in f]
+# Show val predictions
+val_preds = [l for l in lines if l.get('type') == 'val_pred']
+print(f'Total val preds: {len(val_preds)}')
+for p in val_preds[:5]:
+    print(json.dumps({k: p[k] for k in ['prediction', 'ground_truth', 'was_correct'] if k in p}, ensure_ascii=False))
+"
+
+
+description: Extract LawBench val predictions from log
+
+--- output ---
+Total val preds: 0

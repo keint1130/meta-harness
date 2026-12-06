@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/hybrid_retrieval.py' 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/stepwise_classify.py'
+
+description: Copy hybrid_retrieval as base for stepwise_classify
+
+--- output ---
+(Bash completed with no output)

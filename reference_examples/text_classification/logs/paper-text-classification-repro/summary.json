@@ -1,0 +1,98 @@
+{
+  "USPTO": {
+    "no_memory": {
+      "accuracy": 0.16666666666666666,
+      "memory_context_chars": 191.0,
+      "model": "gpt-oss-120b"
+    },
+    "lesson_memory": {
+      "accuracy": 0.2,
+      "memory_context_chars": 10484.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_catalog_memory": {
+      "accuracy": 0.2,
+      "memory_context_chars": 11761.0,
+      "model": "gpt-oss-120b"
+    },
+    "knn_retrieval_memory": {
+      "accuracy": 0.26666666666666666,
+      "memory_context_chars": 8897.0,
+      "model": "gpt-oss-120b"
+    },
+    "fewshot_all": {
+      "accuracy": 0.2,
+      "memory_context_chars": 8897.0,
+      "model": "gpt-oss-120b"
+    },
+    "contrastive_error_memory": {
+      "accuracy": 0.13333333333333333,
+      "memory_context_chars": 12416.0,
+      "model": "gpt-oss-120b"
+    }
+  },
+  "Symptom2Disease": {
+    "no_memory": {
+      "accuracy": 0.62,
+      "memory_context_chars": 191.0,
+      "model": "gpt-oss-120b"
+    },
+    "lesson_memory": {
+      "accuracy": 0.78,
+      "memory_context_chars": 30152.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_catalog_memory": {
+      "accuracy": 0.74,
+      "memory_context_chars": 30246.0,
+      "model": "gpt-oss-120b"
+    },
+    "knn_retrieval_memory": {
+      "accuracy": 0.86,
+      "memory_context_chars": 30150.0,
+      "model": "gpt-oss-120b"
+    },
+    "fewshot_all": {
+      "accuracy": 0.8,
+      "memory_context_chars": 30145.0,
+      "model": "gpt-oss-120b"
+    },
+    "contrastive_error_memory": {
+      "accuracy": 0.82,
+      "memory_context_chars": 30204.0,
+      "model": "gpt-oss-120b"
+    }
+  },
+  "LawBench": {
+    "no_memory": {
+      "accuracy": 0.04,
+      "memory_context_chars": 191.0,
+      "model": "gpt-oss-120b"
+    },
+    "lesson_memory": {
+      "accuracy": 0.24,
+      "memory_context_chars": 29581.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_catalog_memory": {
+      "accuracy": 0.32,
+      "memory_context_chars": 30295.0,
+      "model": "gpt-oss-120b"
+    },
+    "knn_retrieval_memory": {
+      "accuracy": 0.24,
+      "memory_context_chars": 29727.0,
+      "model": "gpt-oss-120b"
+    },
+    "fewshot_all": {
+      "accuracy": 0.28,
+      "memory_context_chars": 29106.0,
+      "model": "gpt-oss-120b"
+    },
+    "contrastive_error_memory": {
+      "accuracy": 0.2,
+      "memory_context_chars": 29789.0,
+      "model": "gpt-oss-120b"
+    }
+  }
+}

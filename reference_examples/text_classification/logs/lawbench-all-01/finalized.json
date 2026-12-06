@@ -1,0 +1,14 @@
+{
+  "status": "complete",
+  "started_at": "2026-11-02T20:33:35.516669",
+  "systems": [
+    "compressed_exemplars_guide",
+    "fewshot_all",
+    "multi_perspective_voter",
+    "no_memory",
+    "predict_then_verify",
+    "selective_reverify",
+    "top3_selftest_guide"
+  ],
+  "completed_at": "2026-11-02T20:46:05.223071"
+}

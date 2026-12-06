@@ -1,0 +1,120 @@
+Bash
+
+command:
+cat > /tmp/proto_rrf.py << 'PYEOF'
+import json, math, re, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import Counter
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def idf(self, t):
+        df = self.doc_freqs.get(t, 0)
+        if df == 0: return 0.0
+        return math.log(1.0 + self.num_docs / df)
+    def vector(self, tokens):
+        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na * nb)
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def rrf_score(ranks, k=60):
+    return sum(1.0 / (k + r) for r in ranks)
+
+for ds in ['LawBench', 'Symptom2Disease', 'USPTO']:
+    f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        examples = json.load(fh)['examples']
+    
+    # Build indices
+    tfidf = TFIDFIndex()
+    all_tokens = []
+    for ex in examples:
+        text = ex.get('raw_question', ex['input'])
+        tokens = tokenize_set(text)
+        all_tokens.append(tokens)
+        tfidf.add(tokens)
+    all_vecs = [tfidf.vector(t) for t in all_tokens]
+    
+    total = len(examples)
+    results = {'jaccard': [0,0,0], 'tfidf': [0,0,0], 'rrf': [0,0,0]}
+    
+    for qi in range(total):
+        query_label = examples[qi]['target']
+        qvec = all_vecs[qi]
+        qtoks = all_tokens[qi]
+        
+        # Compute both scores
+        j_scores = []
+        t_scores = []
+        for di in range(total):
+            if di == qi: continue
+            j_scores.append((jaccard(qtoks, all_tokens[di]), di))
+            t_scores.append((tfidf.cosine(qvec, all_vecs[di]), di))
+        
+        j_scores.sort(reverse=True)
+        t_scores.sort(reverse=True)
+        
+        # Build rank maps
+        j_rank = {di: rank for rank, (_, di) in enumerate(j_scores)}
+        t_rank = {di: rank for rank, (_, di) in enumerate(t_scores)}
+        
+        # RRF
+        all_docs = set(di for _, di in j_scores)
+        rrf_scores = [(rrf_score([j_rank[di], t_rank[di]]), di) for di in all_docs]
+        rrf_scores.sort(reverse=True)
+        
+        for name, ranked in [('jaccard', j_scores), ('tfidf', t_scores), ('rrf', rrf_scores)]:
+            for k_idx, k_val in enumerate([1, 5, 10]):
+                if any(examples[ranked[i][1]]['target'] == query_label for i in range(min(k_val, len(ranked)))):
+                    results[name][k_idx] += 1
+    
+    print(f"\n{ds} ({total} examples, {len(set(e['target'] for e in examples))} labels):")
+    for name in results:
+        t1, t5, t10 = results[name]
+        print(f"  {name}: top-1={100*t1/total:.1f}%, top-5={100*t5/total:.1f}%, top-10={100*t10/total:.1f}%")
+
+PYEOF
+python -I /tmp/proto_rrf.py 2>&1
+
+description: Prototype Reciprocal Rank Fusion of Jaccard + TF-IDF
+timeout: 120000
+
+--- output ---
+LawBench (200 examples, 143 labels):
+  jaccard: top-1=12.5%, top-5=17.0%, top-10=22.5%
+  tfidf: top-1=20.0%, top-5=31.0%, top-10=35.0%
+  rrf: top-1=14.5%, top-5=20.5%, top-10=26.5%
+
+Symptom2Disease (200 examples, 22 labels):
+  jaccard: top-1=70.0%, top-5=87.0%, top-10=92.0%
+  tfidf: top-1=74.5%, top-5=87.5%, top-10=93.0%
+  rrf: top-1=73.5%, top-5=88.0%, top-10=93.0%
+
+USPTO (50 examples, 50 labels):
+  jaccard: top-1=0.0%, top-5=0.0%, top-10=0.0%
+  tfidf: top-1=0.0%, top-5=0.0%, top-10=0.0%
+  rrf: top-1=0.0%, top-5=0.0%, top-10=0.0%

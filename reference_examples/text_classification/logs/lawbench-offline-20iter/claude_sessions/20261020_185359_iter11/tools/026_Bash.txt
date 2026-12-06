@@ -1,0 +1,14 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I C:/tmp/proto_self_verify.py
+
+description: Run self-verify prototype
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "C:\tmp\proto_self_verify.py", line 46, in <module>
+    print(f"Predicted: {predicted}")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 11: illegal multibyte sequence

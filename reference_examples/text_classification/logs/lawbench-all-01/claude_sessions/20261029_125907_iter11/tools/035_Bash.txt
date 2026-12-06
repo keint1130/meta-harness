@@ -1,0 +1,28 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I "C:/Users/keinf/tmp/proto_anchor_boost.py"
+
+description: Run anchor boost prototype
+
+--- output ---
+Total examples: 200
+Self-test sample: 50
+Simulated anchors (correctly classified without guide): 25
+Non-anchors: 175
+
+Anchor label coverage: 29/134 labels
+Labels with no anchors: 105
+
+--- Mechanism summary ---
+1. Self-test N training examples (no guide, just label list)
+2. Correctly classified examples become 'anchors'
+3. At prediction time: BM25 score + boost for anchors
+4. Anchors that are both BM25-relevant AND model-recognized get priority
+
+With boost factor, top-K results will prefer examples that:
+  - Are textually similar to the query (BM25)
+  - Have clear distinguishing features (model could classify without guide)
+
+Estimated LLM calls: 50 self-test + ~45 synthesis + 50 val = ~145
+Current system calls: 30 self-test + ~45 synthesis + 50 val = ~125

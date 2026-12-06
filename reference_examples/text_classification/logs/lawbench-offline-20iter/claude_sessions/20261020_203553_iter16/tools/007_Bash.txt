@@ -1,0 +1,28 @@
+Bash
+
+command:
+find "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs" -name "log.jsonl" -path "*/LawBench/*" 2>/dev/null | head -20
+
+description: Find log files for LawBench
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/adaptive_context/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/analytical_framework_prompt/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/anchor_expand_retrieval/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/compressed_full_coverage/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/confusion_aware_prompt/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/confusion_contrastive/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/corrective_cot_memory/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/dense_sparse_memory/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/diversity_similarity/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/ensemble_predict/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/error_boosted_retrieval/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/error_rule_learner/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/fewshot_all/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/forced_reasoning_memory/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/frequency_stratified_retrieval/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/label_graph_retrieval/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/lawbench-offline-20iter/LawBench/label_organized/gpt-oss-120b/log.jsonl

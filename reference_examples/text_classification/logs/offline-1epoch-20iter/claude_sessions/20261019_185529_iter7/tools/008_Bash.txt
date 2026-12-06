@@ -1,0 +1,54 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+for sys in difficulty_aware dual_budget confusion_aware tfidf_retrieval similarity_retrieval compact_retrieval contrastive_retrieval fewshot_all no_memory; do
+  echo "=== $sys ==="
+  for ds in USPTO Symptom2Disease LawBench; do
+    f="$base/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python3 -c "import json; print(json.load(open('$f'))['accuracy'])" 2>/dev/null || echo "?")
+      echo "  $ds: $acc"
+    fi
+  done
+done
+
+description: Get per-dataset accuracy for all key systems
+
+--- output ---
+=== difficulty_aware ===
+  USPTO: ?
+  Symptom2Disease: ?
+  LawBench: ?
+=== dual_budget ===
+  USPTO: ?
+  Symptom2Disease: ?
+  LawBench: ?
+=== confusion_aware ===
+  USPTO: ?
+  Symptom2Disease: ?
+  LawBench: ?
+=== tfidf_retrieval ===
+  USPTO: ?
+  Symptom2Disease: ?
+  LawBench: ?
+=== similarity_retrieval ===
+  USPTO: ?
+  Symptom2Disease: ?
+  LawBench: ?
+=== compact_retrieval ===
+  USPTO: ?
+  Symptom2Disease: ?
+  LawBench: ?
+=== contrastive_retrieval ===
+  USPTO: ?
+  Symptom2Disease: ?
+  LawBench: ?
+=== fewshot_all ===
+  USPTO: ?
+  Symptom2Disease: ?
+  LawBench: ?
+=== no_memory ===
+  USPTO: ?
+  Symptom2Disease: ?
+  LawBench: ?

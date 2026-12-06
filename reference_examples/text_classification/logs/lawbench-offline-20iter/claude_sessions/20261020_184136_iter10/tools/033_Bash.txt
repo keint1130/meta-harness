@@ -1,0 +1,86 @@
+Bash
+
+command:
+python -c "
+import json, sys, re
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data['examples']
+
+from collections import defaultdict
+
+def extract_action_snippet(text, max_len=25):
+    # Skip the boilerplate opening (court name, dates)
+    # Find the first mention of the defendant's action
+    # Common patterns: 被告人X + verb
+    m = re.search(r'被告人\w{1,4}(某|某某)?\w{0,4}(将|对|在|以|用|利用|持|驾|携带|通过|使用|私自|非法|偷|骗|抢|盗|故意|明知)', text)
+    if m:
+        start = m.start()
+        # Skip '被告人X' part, get the action
+        snippet = text[m.start():m.start()+max_len+10]
+        # Remove the defendant name prefix
+        snippet = re.sub(r'^被告人\w{1,6}', '', snippet).strip()
+        return snippet[:max_len].rstrip('，。；、 ')
+    
+    # Fallback: find verb phrases after defendant mention
+    m = re.search(r'被告人', text)
+    if m:
+        after = text[m.end():m.end()+50]
+        # Skip name, get action
+        action_m = re.search(r'(某|某某)\w{0,3}([\u4e00-\u9fff]+)', after)
+        if action_m:
+            return action_m.group(2)[:max_len].rstrip('，。；、 ')
+    
+    return text[60:60+max_len].rstrip('，。；、 ')
+
+label_examples = defaultdict(list)
+for ex in examples:
+    target = ex['target'].replace('\uff1b', ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            q = ex.get('raw_question', ex['input'])
+            label_examples[label].append(q)
+
+# Build improved descriptive catalog
+descriptions = {}
+for label, texts in label_examples.items():
+    shortest = min(texts, key=len)
+    snippet = extract_action_snippet(shortest)
+    descriptions[label] = snippet
+
+catalog_entries = [f'{label}({descriptions[label]})' for label in sorted(descriptions.keys())]
+catalog_text = 'Known labels:\n' + ', '.join(catalog_entries)
+print(f'Catalog length: {len(catalog_text)} chars (vs 1301 flat)')
+
+print('\nSample entries:')
+for entry in catalog_entries[:15]:
+    print(f'  {entry}')
+"
+
+
+description: Prototype improved snippet extraction for descriptive catalog
+
+--- output ---
+Catalog length: 4432 chars (vs 1301 flat)
+
+Sample entries:
+  介绍贿赂(莱西市公安局有关系，能帮助涉嫌强奸犯罪的在逃人员施)
+  传授犯罪方法(米袋的第三方支付平台存在漏洞，可利用fiddler)
+  传播性病(患有梅毒，于2008年6月13日凌晨在杭州市中山大)
+  伪造、变造、买卖国家机关公文、证件、印章(香洲区汽车总站水晶堡附近路边，以人民币20元的价格)
+  伪造、变造居民身份证(盗窃后，窜至本区成洲工业区9号区新禾楼三楼即被害单)
+  伪造公司、企业、事业单位、人民团体印章(占有为目的，采用虚构事实、隐
+瞒真相的方法骗取公)
+  侮辱(察右后旗某某村村民何某某)
+  侵占(某不知情情况下，挂失该存单，并补办了一张存单，利用)
+  侵犯著作权(自)
+  保险诈骗(7的被保险人）在本市海淀区，伪造东风日产颐达牌轿车)
+  信用卡诈骗(多次大额恶意透支，经中国工商银行张掖分行多次催交)
+  倒卖车票、船票(为目的，在京通铁路线赤峰火车站售票窗口，利用他人身)
+  假冒注册商标(管市城区南曹乡刘德成村其租用的民房内，生产假冒“剑)
+  冒充军人招摇撞骗(并称单身，在葫芦岛市连山区于X租房处多次与于X发生)
+  出售、购买、运输假币(关退赃12000元。
+上述事实，被告人高某在开庭)

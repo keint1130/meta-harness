@@ -1,0 +1,39 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+labels = data.get('known_labels', [])
+print(f'Total labels: {len(labels)}')
+from collections import Counter
+label_counts = Counter()
+for ex in data.get('examples', []):
+    for l in ex['target'].split(';'):
+        label_counts[l.strip()] += 1
+print(f'Total examples: {len(data.get(\"examples\", []))}')
+for l, c in label_counts.most_common(20):
+    print(f'  {c:3d}x {l}')
+print('...')
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2 examples: {sum(1 for c in label_counts.values() if c == 2)}')
+print(f'Labels with 3+ examples: {sum(1 for c in label_counts.values() if c >= 3)}')
+# Print all label names
+print('\nAll labels:')
+for l in sorted(labels):
+    print(f'  {l} ({label_counts.get(l, 0)}x)')
+" 2>&1
+
+description: Analyze label distribution
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 14, in <module>
+    print(f'  {c:3d}x {l}')
+    ~~~~~^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 9: illegal multibyte sequence
+Total labels: 134
+Total examples: 200
+   20x ����

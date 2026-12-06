@@ -1,0 +1,18 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Check for val predictions in val.json or separate files
+import os
+base = 'logs/lawbench-offline-20iter-02/LawBench/mmr_diversity_retriever/gpt-oss-120b'
+for f in os.listdir(base):
+    print(f, os.path.getsize(os.path.join(base, f)))
+"
+
+description: List files in MMR results directory
+
+--- output ---
+log.jsonl 1466542
+memory.json 1237406
+val.json 448

@@ -1,0 +1,17 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\reports/" 2>/dev/null || echo "No reports directory or empty"
+
+description: List existing reports
+
+--- output ---
+iter1_report.md
+iter2_report.md
+iter3_report.md
+iter4_report.md
+iter5_report.md
+iter6_report.md
+iter7_report.md
+iter8_report.md
+iter9_report.md

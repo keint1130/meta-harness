@@ -1,0 +1,73 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, re
+from collections import Counter
+
+# Load LawBench training labels
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+labels = list(set(e['target'] for e in data['examples']))
+
+# Jaccard on character n-grams for label matching
+def char_ngrams(text, n=2):
+    return set(text[i:i+n] for i in range(len(text)-n+1)) | set(text)
+
+def jaccard(a, b):
+    sa, sb = char_ngrams(a), char_ngrams(b)
+    if not sa or not sb: return 0.0
+    return len(sa & sb) / len(sa | sb)
+
+# Test: simulate near-miss by truncation, suffix addition, partial match
+perturbations = []
+for label in labels[:20]:
+    # Truncation
+    truncated = label[:max(2, len(label)*2//3)]
+    scores = [(jaccard(truncated, l), l) for l in labels]
+    scores.sort(reverse=True)
+    best_match = scores[0][1]
+    perturbations.append((label, truncated, best_match, best_match == label, scores[0][0]))
+
+correct = sum(1 for _, _, _, c, _ in perturbations if c)
+print(f'Truncation recovery: {correct}/{len(perturbations)}')
+for p in perturbations[:5]:
+    print(f'  Sim={p[4]:.2f} Correct={p[3]}')
+
+# Test: would grounding help for S2D?
+with open('logs/offline-1epoch-20iter/Symptom2Disease/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data2 = json.load(f)
+labels2 = list(set(e['target'] for e in data2['examples']))
+print(f'\nS2D labels ({len(labels2)}): {labels2[:10]}')
+
+# Test: grounding with threshold
+def ground_label(pred, known_labels, threshold=0.3):
+    if pred in known_labels:
+        return pred
+    scores = [(jaccard(pred, l), l) for l in known_labels]
+    scores.sort(reverse=True)
+    if scores and scores[0][0] >= threshold:
+        return scores[0][1]
+    return pred
+
+# Test variations
+for var in ['Drug Reaction', 'Heart attack', 'Malaria fever']:
+    result = ground_label(var, labels2, 0.3)
+    print(f'  {var!r} -> {result!r}')
+" 2>&1 | head -30
+
+
+description: Prototype label grounding mechanism
+
+--- output ---
+Truncation recovery: 16/20
+  Sim=0.62 Correct=True
+  Sim=0.43 Correct=True
+  Sim=0.54 Correct=True
+  Sim=0.54 Correct=True
+  Sim=0.62 Correct=True
+
+S2D labels (22): ['drug reaction', 'migraine', 'gastroesophageal reflux disease', 'allergy', 'typhoid', 'impetigo', 'psoriasis', 'common cold', 'diabetes', 'bronchial asthma']
+  'Drug Reaction' -> 'drug reaction'
+  'Heart attack' -> 'Heart attack'
+  'Malaria fever' -> 'malaria'

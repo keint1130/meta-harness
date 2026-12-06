@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 16,
+  "candidates": [
+    {
+      "name": "bm25_hybrid_memory",
+      "file": "agents/bm25_hybrid_memory.py",
+      "hypothesis": "Replacing bigram Jaccard with BM25 scoring in Phase 2 similarity retrieval will improve accuracy by 2%+ over the 48% frontier, because BM25's IDF weighting downweights common legal boilerplate terms and its document-length normalization handles variable case lengths, producing more query-relevant example retrieval than raw character overlap",
+      "axis": "exploitation",
+      "base_system": "cot_exemplar_memory",
+      "components": ["bm25_scoring", "idf_weighting", "chinese_bigram_tokenizer", "hybrid_coverage_similarity"]
+    },
+    {
+      "name": "coverage_trunc_bm25",
+      "file": "agents/coverage_trunc_bm25.py",
+      "hypothesis": "A coverage-first architecture with truncated examples (200 chars, 1 per label) achieving 100% label coverage plus BM25 label distribution hints will outperform the two-phase hybrid approach by 4%+, because fitting all 143 labels in context eliminates label blindness while BM25 ranking ensures each label's representative is the most query-relevant available",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["coverage_first_selection", "truncated_examples", "bm25_per_label_ranking", "label_distribution_hints", "relevance_ordered"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

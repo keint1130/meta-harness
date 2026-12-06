@@ -1,0 +1,9 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide/"
+
+description: List frontier system logs
+
+--- output ---
+gpt-oss-120b

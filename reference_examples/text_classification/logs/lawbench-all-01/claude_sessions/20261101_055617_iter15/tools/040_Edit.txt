@@ -1,0 +1,92 @@
+Edit: agents\bm25_difficulty_guide.py
+
+replace_all: False
+old_string:
+    def _self_test(self) -> dict[str, str]:
+        if not self.examples:
+            return {}
+
+        label_list = "、".join(sorted(self._known_labels))
+        rng = random.Random(42)
+        sample_indices = rng.sample(
+            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+        )
+
+        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+
+        for idx in sample_indices:
+            ex = self.examples[idx]
+            input_text = ex.get("raw_question", ex["input"])
+            true_labels = {l.strip() for l in ex["target"].split(";")}
+
+            prompt = SELF_TEST_PROMPT.format(
+                label_list=label_list,
+                input=input_text[:300],
+            )
+            response = self.call_llm(prompt)
+            pred = extract_json_field(response, "final_answer")
+            pred = _normalize_answer(pred, self._known_labels)
+            pred_labels = {l.strip() for l in pred.split(";") if l.strip()}
+
+            if pred_labels != true_labels:
+                for tl in true_labels:
+                    for pl in pred_labels - true_labels:
+                        confusion[tl][pl] += 1
+
+        result: dict[str, str] = {}
+        for true_label, preds in confusion.items():
+            if preds:
+                most_confused = max(preds, key=preds.get)
+                result[true_label] = most_confused
+
+        return result
+
+new_string:
+    def _bm25_difficulty_test(self) -> dict[str, str]:
+        """BM25 leave-one-out confusion detection — zero LLM cost."""
+        if not self.examples:
+            return {}
+
+        self._rebuild_index()
+        n = len(self.examples)
+        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+
+        for i in range(n):
+            query_text = self.examples[i].get("raw_question", self.examples[i]["input"])
+            query_tokens = _tokenize(query_text)
+            true_labels = {
+                l.strip() for l in self.examples[i]["target"].split(";")
+            }
+
+            best_score = -1.0
+            best_idx = -1
+            for j in range(n):
+                if j == i:
+                    continue
+                score = self._bm25_score(query_tokens, j)
+                if score > best_score:
+                    best_score = score
+                    best_idx = j
+
+            if best_idx < 0:
+                continue
+
+            match_labels = {
+                l.strip() for l in self.examples[best_idx]["target"].split(";")
+            }
+            if not match_labels.intersection(true_labels):
+                for tl in true_labels:
+                    for ml in match_labels:
+                        confusion[tl][ml] += 1
+
+        result: dict[str, str] = {}
+        for true_label, preds in confusion.items():
+            if preds:
+                most_confused = max(preds, key=preds.get)
+                result[true_label] = most_confused
+
+        return result
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\bm25_difficulty_guide.py has been updated successfully. (file state is current in your context — no need to Read it back)

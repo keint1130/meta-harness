@@ -1,0 +1,57 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && PYTHONIOENCODING=utf-8 uv run python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.load(f)
+examples = mem.get('examples', [])
+from collections import Counter
+label_counter = Counter()
+multilabel_count = 0
+for ex in examples:
+    t = ex['target'].replace('\uff1b', ';')
+    labels = [c.strip() for c in t.split(';') if c.strip()]
+    label_counter.update(labels)
+    if len(labels) > 1:
+        multilabel_count += 1
+print(f'Unique labels: {len(label_counter)}')
+print(f'Multi-label examples: {multilabel_count}/{len(examples)}')
+print(f'Labels with 1 ex: {sum(1 for c in label_counter.values() if c == 1)}')
+print(f'Labels with 2-4 ex: {sum(1 for c in label_counter.values() if 2 <= c <= 4)}')
+print(f'Labels with 5+ ex: {sum(1 for c in label_counter.values() if c >= 5)}')
+print(f'Top 15:')
+for label, count in label_counter.most_common(15):
+    print(f'  [{count}] {label}')
+avg_len = sum(len(ex.get('raw_question', ex['input'])) for ex in examples) / len(examples)
+print(f'Avg example length: {avg_len:.0f} chars')
+" 2>&1 | head -30
+
+
+description: Analyze label distribution with proper encoding
+timeout: 30000
+
+--- output ---
+Unique labels: 134
+Multi-label examples: 63/200
+Labels with 1 ex: 80
+Labels with 2-4 ex: 45
+Labels with 5+ ex: 9
+Top 15:
+  [20] 盗窃
+  [11] 故意伤害
+  [6] 诈骗
+  [6] 受贿
+  [6] 合同诈骗
+  [5] 信用卡诈骗
+  [5] 重大责任事故
+  [5] 窝藏、包庇
+  [5] 非法吸收公众存款
+  [4] 伪造、变造、买卖国家机关公文、证件、印章
+  [4] 行贿
+  [4] 组织、强迫、引诱、容留、介绍卖淫
+  [4] 容留他人吸毒
+  [4] 虚开增值税专用发票、用于骗取出口退税、抵扣税款发票
+  [4] 危险驾驶
+Avg example length: 508 chars

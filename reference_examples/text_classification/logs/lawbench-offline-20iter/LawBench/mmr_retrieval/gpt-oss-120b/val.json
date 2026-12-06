@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.44,
+  "correct": 22,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/mmr_retrieval.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-21T03:22:50.411766",
+  "runtime_seconds": 334.53,
+  "memory_context_chars": 30158,
+  "llm_calls": 100,
+  "llm_input_tokens": 1263280,
+  "llm_output_tokens": 44563,
+  "llm_total_tokens": 1307843
+}

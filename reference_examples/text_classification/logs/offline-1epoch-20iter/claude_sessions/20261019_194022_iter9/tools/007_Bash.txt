@@ -1,0 +1,14 @@
+Bash
+
+command:
+for d in USPTO Symptom2Disease LawBench; do
+  f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$d/dual_budget/openrouter__openai__gpt-oss-120b/val.json"
+  if [ -f "$f" ]; then echo "$d/dual_budget: $(cat "$f" | head -5)"; fi
+  f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$d/compact_retrieval/openrouter__openai__gpt-oss-120b/val.json"
+  if [ -f "$f" ]; then echo "$d/compact_retrieval: $(cat "$f" | head -5)"; fi
+done
+
+description: Get per-dataset scores for frontier-best systems
+
+--- output ---
+(Bash completed with no output)

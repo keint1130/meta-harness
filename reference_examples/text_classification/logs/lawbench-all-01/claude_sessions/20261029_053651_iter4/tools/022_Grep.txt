@@ -1,0 +1,11 @@
+Grep
+
+pattern: "type": "val_
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\log.jsonl
+
+output_mode: content
+head_limit: 5
+
+--- output ---
+204:{"type": "val_epoch", "t": 149.08, "epoch": 0, "val_acc": 0.46, "val_correct": 23, "val_total": 50}

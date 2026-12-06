@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\greedy_coverage.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\hybrid_retrieval.py"
+
+description: Copy greedy_coverage as base for hybrid_retrieval
+
+--- output ---
+(Bash completed with no output)

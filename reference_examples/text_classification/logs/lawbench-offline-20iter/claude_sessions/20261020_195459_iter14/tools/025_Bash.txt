@@ -1,0 +1,9 @@
+Bash
+
+command:
+grep '"type": "eval_step"' "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\corrective_cot_memory\gpt-oss-120b\log.jsonl" | head -5
+
+description: Check for eval step entries
+
+--- output ---
+(Bash completed with no output)

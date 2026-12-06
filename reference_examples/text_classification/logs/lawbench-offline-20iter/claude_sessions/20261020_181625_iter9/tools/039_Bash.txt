@@ -1,0 +1,7 @@
+Bash
+
+command: rm -f /tmp/test_error_boosted.py /tmp/test_mmr.py /tmp/test_mmr_v2.py
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

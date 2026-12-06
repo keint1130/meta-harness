@@ -1,0 +1,11 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\universal_synth_guide\gpt-oss-120b/"
+
+description: List files for universal_synth_guide logs
+
+--- output ---
+log.jsonl
+memory.json
+val.json

@@ -1,0 +1,73 @@
+Bash
+
+command:
+# Get per-dataset val scores for all systems  
+for d in USPTO Symptom2Disease LawBench; do
+  echo "=== $d ==="
+  for s in $(ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$d/"); do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$d/$s/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python3 -I -c "import json; d=json.load(open('$f'.replace('\\\\','/'))); print(round(d['accuracy']*100,1))")
+      echo "  $s: $acc%"
+    fi
+  done
+done
+
+description: Get all per-dataset val scores as percentages
+
+--- output ---
+=== USPTO ===
+Python   centroid_retrieval: %
+Python   compact_retrieval: %
+Python   confusion_aware: %
+Python   contrastive_retrieval: %
+Python   difficulty_aware: %
+Python   dual_budget: %
+Python   fewshot_all: %
+Python   focused_similarity: %
+Python   knn_discriminative: %
+Python   label_grouped: %
+Python   label_stratified: %
+Python   mmr_retrieval: %
+Python   no_memory: %
+Python   reflexion_learner: %
+Python   similarity_retrieval: %
+Python   taxonomy_similarity: %
+Python   tfidf_retrieval: %
+=== Symptom2Disease ===
+Python   centroid_retrieval: %
+Python   compact_retrieval: %
+Python   confusion_aware: %
+Python   contrastive_retrieval: %
+Python   difficulty_aware: %
+Python   dual_budget: %
+Python   fewshot_all: %
+Python   focused_similarity: %
+Python   knn_discriminative: %
+Python   label_grouped: %
+Python   label_stratified: %
+Python   mmr_retrieval: %
+Python   no_memory: %
+Python   reflexion_learner: %
+Python   similarity_retrieval: %
+Python   taxonomy_similarity: %
+Python   tfidf_retrieval: %
+=== LawBench ===
+Python   centroid_retrieval: %
+Python   compact_retrieval: %
+Python   confusion_aware: %
+Python   contrastive_retrieval: %
+Python   difficulty_aware: %
+Python   dual_budget: %
+Python   fewshot_all: %
+Python   focused_similarity: %
+Python   knn_discriminative: %
+Python   label_grouped: %
+Python   label_stratified: %
+Python   mmr_retrieval: %
+Python   no_memory: %
+Python   reflexion_learner: %
+Python   similarity_retrieval: %
+Python   taxonomy_similarity: %
+Python   tfidf_retrieval: %
+Python   two_stage_classifier: %

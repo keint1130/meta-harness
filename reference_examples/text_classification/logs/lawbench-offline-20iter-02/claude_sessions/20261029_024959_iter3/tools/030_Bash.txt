@@ -1,0 +1,171 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -u -c "
+import json, sys, math, re
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-offline-20iter-02/LawBench/mmr_diversity_retriever/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+
+examples = mem['examples']
+labels = mem['all_labels']
+
+def tokenize(text):
+    tokens = list(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.extend(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.append(chinese[i] + chinese[i+1])
+    return tokens
+
+def tokenize_set(text):
+    return set(tokenize(text))
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# === PROTOTYPE 3: TF-IDF centroid per label ===
+N = len(examples)
+
+# Build document frequency
+all_docs = [tokenize(ex.get('raw_question', ex['input'])) for ex in examples]
+df = Counter()
+for doc in all_docs:
+    for term in set(doc):
+        df[term] += 1
+
+def tfidf_vector(tokens):
+    tf = Counter(tokens)
+    vec = {}
+    for term, count in tf.items():
+        idf = math.log((N + 1) / (df.get(term, 0) + 1))
+        vec[term] = (1 + math.log(count)) * idf  # log-normalized TF * IDF
+    return vec
+
+def cosine_sim(v1, v2):
+    common = set(v1.keys()) & set(v2.keys())
+    if not common:
+        return 0.0
+    dot = sum(v1[k] * v2[k] for k in common)
+    norm1 = math.sqrt(sum(v**2 for v in v1.values()))
+    norm2 = math.sqrt(sum(v**2 for v in v2.values()))
+    if norm1 == 0 or norm2 == 0:
+        return 0.0
+    return dot / (norm1 * norm2)
+
+# Build TF-IDF vectors for each example
+doc_vecs = [tfidf_vector(doc) for doc in all_docs]
+
+# Build centroids per label
+label_to_indices = defaultdict(list)
+for i, ex in enumerate(examples):
+    label_to_indices[ex['target']].append(i)
+
+label_centroids = {}
+for label, indices in label_to_indices.items():
+    centroid = defaultdict(float)
+    for idx in indices:
+        for term, val in doc_vecs[idx].items():
+            centroid[term] += val
+    n = len(indices)
+    centroid = {k: v/n for k, v in centroid.items()}
+    label_centroids[label] = dict(centroid)
+
+# Test: Does input-to-centroid similarity find the right label?
+hits_top5 = 0
+hits_top10 = 0
+for qi in range(N):
+    query_vec = tfidf_vector(all_docs[qi])
+    target = examples[qi]['target']
+    
+    scores = [(cosine_sim(query_vec, label_centroids[l]), l) for l in labels]
+    scores.sort(reverse=True)
+    
+    top5 = [l for _, l in scores[:5]]
+    top10 = [l for _, l in scores[:10]]
+    if target in top5: hits_top5 += 1
+    if target in top10: hits_top10 += 1
+
+print('=== TF-IDF centroid analysis ===')
+print(f'Target in top-5 by centroid similarity: {hits_top5}/{N} ({100*hits_top5/N:.1f}%)')
+print(f'Target in top-10 by centroid similarity: {hits_top10}/{N} ({100*hits_top10/N:.1f}%)')
+
+# === COMBINED: Label-name + example retrieval ===
+label_tokens = {label: tokenize_set(label) for label in labels}
+
+# Test a combined approach: blend label-name score + centroid score
+hits_top5_combined = 0
+hits_top10_combined = 0
+for qi in range(N):
+    query_set = tokenize_set(examples[qi].get('raw_question', examples[qi]['input']))
+    query_vec = tfidf_vector(all_docs[qi])
+    target = examples[qi]['target']
+    
+    scores = []
+    for l in labels:
+        name_sim = jaccard(query_set, label_tokens[l])
+        centroid_sim = cosine_sim(query_vec, label_centroids[l])
+        combined = 0.5 * name_sim + 0.5 * centroid_sim
+        scores.append((combined, l))
+    scores.sort(reverse=True)
+    
+    top5 = [l for _, l in scores[:5]]
+    top10 = [l for _, l in scores[:10]]
+    if target in top5: hits_top5_combined += 1
+    if target in top10: hits_top10_combined += 1
+
+print()
+print('=== Combined (label-name + centroid) analysis ===')
+print(f'Target in top-5 combined: {hits_top5_combined}/{N} ({100*hits_top5_combined/N:.1f}%)')
+print(f'Target in top-10 combined: {hits_top10_combined}/{N} ({100*hits_top10_combined/N:.1f}%)')
+
+# Also test BM25 for retrieval recall
+def bm25_score(query_tokens, doc_idx, k1=1.5, b=0.75):
+    doc_toks = all_docs[doc_idx]
+    doc_len = len(doc_toks)
+    avg_dl = sum(len(d) for d in all_docs) / N
+    tf = Counter(doc_toks)
+    score = 0.0
+    for qt in set(query_tokens):
+        if qt not in tf: continue
+        idf = math.log((N - df.get(qt,0) + 0.5) / (df.get(qt,0) + 0.5) + 1)
+        tf_norm = (tf[qt] * (k1 + 1)) / (tf[qt] + k1 * (1 - b + b * doc_len / avg_dl))
+        score += idf * tf_norm
+    return score
+
+bm25_hits_5 = 0
+bm25_hits_10 = 0
+for qi in range(N):
+    query_tokens = all_docs[qi]
+    target = examples[qi]['target']
+    scores = [(bm25_score(query_tokens, i), i) for i in range(N) if i != qi]
+    scores.sort(reverse=True)
+    top5_labels = set(examples[i]['target'] for _, i in scores[:5])
+    top10_labels = set(examples[i]['target'] for _, i in scores[:10])
+    if target in top5_labels: bm25_hits_5 += 1
+    if target in top10_labels: bm25_hits_10 += 1
+
+print()
+print('=== BM25 retrieval analysis ===')
+print(f'Target in top-5 BM25 examples: {bm25_hits_5}/{N} ({100*bm25_hits_5/N:.1f}%)')
+print(f'Target in top-10 BM25 examples: {bm25_hits_10}/{N} ({100*bm25_hits_10/N:.1f}%)')
+" 2>&1
+
+description: Prototype TF-IDF centroid and combined approaches
+timeout: 120000
+
+--- output ---
+=== TF-IDF centroid analysis ===
+Target in top-5 by centroid similarity: 200/200 (100.0%)
+Target in top-10 by centroid similarity: 200/200 (100.0%)
+
+=== Combined (label-name + centroid) analysis ===
+Target in top-5 combined: 200/200 (100.0%)
+Target in top-10 combined: 200/200 (100.0%)
+
+=== BM25 retrieval analysis ===
+Target in top-5 BM25 examples: 56/200 (28.0%)
+Target in top-10 BM25 examples: 62/200 (31.0%)

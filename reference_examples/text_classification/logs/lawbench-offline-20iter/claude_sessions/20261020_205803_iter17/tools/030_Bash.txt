@@ -1,0 +1,146 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open(r'logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+examples = data['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return frozenset(c.strip() for c in target.split(';') if c.strip())
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Standard full-text similarity
+def full_sim(q, d):
+    return jaccard(char_bigrams(q), char_bigrams(d))
+
+# Sentence-level max similarity 
+import re
+def split_sentences(text):
+    # Split at Chinese/English periods, semicolons
+    sents = re.split(r'[。；\n]+', text)
+    return [s.strip() for s in sents if len(s.strip()) > 10]
+
+def sentence_max_sim(q, d):
+    q_sents = split_sentences(q)
+    d_sents = split_sentences(d)
+    if not q_sents or not d_sents:
+        return jaccard(char_bigrams(q), char_bigrams(d))
+    q_bigrams_list = [char_bigrams(s) for s in q_sents]
+    d_bigrams_list = [char_bigrams(s) for s in d_sents]
+    max_sim = 0.0
+    for qb in q_bigrams_list:
+        for db in d_bigrams_list:
+            s = jaccard(qb, db)
+            if s > max_sim:
+                max_sim = s
+    return max_sim
+
+# Compare rankings for a sample query
+qi = 25
+qt = examples[qi].get('raw_question', examples[qi]['input'])
+gt_label = examples[qi]['target']
+
+full_sims = []
+sent_sims = []
+for i, ex in enumerate(examples):
+    if i == qi: continue
+    text = ex.get('raw_question', ex['input'])
+    fs = full_sim(qt, text)
+    ss = sentence_max_sim(qt, text)
+    full_sims.append((i, fs, ex['target']))
+    sent_sims.append((i, ss, ex['target']))
+
+full_sims.sort(key=lambda x: -x[1])
+sent_sims.sort(key=lambda x: -x[1])
+
+print(f'Query {qi}: label={gt_label}')
+print(f'Full-text top-5:')
+for idx, sim, label in full_sims[:5]:
+    print(f'  #{idx} sim={sim:.3f} {label[:30]}')
+print(f'Sentence-max top-5:')
+for idx, sim, label in sent_sims[:5]:
+    print(f'  #{idx} sim={sim:.3f} {label[:30]}')
+
+# Check if ground-truth label appears in top-K for both methods
+for qi in range(min(50, len(examples))):
+    qt = examples[qi].get('raw_question', examples[qi]['input'])
+    gt = parse_labels(examples[qi]['target'])
+    full_r = []
+    sent_r = []
+    for i, ex in enumerate(examples):
+        if i == qi: continue
+        text = ex.get('raw_question', ex['input'])
+        full_r.append((i, full_sim(qt, text), parse_labels(ex['target'])))
+        sent_r.append((i, sentence_max_sim(qt, text), parse_labels(ex['target'])))
+    full_r.sort(key=lambda x: -x[1])
+    sent_r.sort(key=lambda x: -x[1])
+    
+    def has_gt_in_topk(ranked, gt, k):
+        for _, _, labels in ranked[:k]:
+            if gt & labels:
+                return True
+        return False
+    
+    # We only need to know recall@10
+    pass
+
+# Just compute recall@10 for both methods across 50 queries
+full_hits = 0
+sent_hits = 0
+total = 0
+for qi in range(50):
+    qt = examples[qi].get('raw_question', examples[qi]['input'])
+    gt = parse_labels(examples[qi]['target'])
+    full_r = []
+    sent_r = []
+    for i, ex in enumerate(examples):
+        if i == qi: continue
+        text = ex.get('raw_question', ex['input'])
+        full_r.append((full_sim(qt, text), parse_labels(ex['target'])))
+        sent_r.append((sentence_max_sim(qt, text), parse_labels(ex['target'])))
+    full_r.sort(key=lambda x: -x[0])
+    sent_r.sort(key=lambda x: -x[0])
+    
+    f_hit = any(gt & l for _, l in full_r[:10])
+    s_hit = any(gt & l for _, l in sent_r[:10])
+    full_hits += f_hit
+    sent_hits += s_hit
+    total += 1
+
+print(f'\nRecall@10 (ground truth label in top-10 most similar):')
+print(f'  Full-text bigram: {full_hits}/{total} = {full_hits/total:.1%}')
+print(f'  Sentence-max:     {sent_hits}/{total} = {sent_hits/total:.1%}')
+" 2>&1
+
+description: Prototype sentence-level vs full-text similarity
+timeout: 120000
+
+--- output ---
+Query 25: label=放火
+Full-text top-5:
+  #196 sim=0.188 虐待被监管人
+  #132 sim=0.183 开设赌场
+  #75 sim=0.171 盗窃;非法狩猎
+  #60 sim=0.159 过失致人死亡;破坏生产经营
+  #114 sim=0.159 非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物
+Sentence-max top-5:
+  #177 sim=0.579 介绍贿赂
+  #60 sim=0.500 过失致人死亡;破坏生产经营
+  #111 sim=0.492 盗窃;开设赌场
+  #132 sim=0.438 开设赌场
+  #95 sim=0.437 滥伐林木
+
+Recall@10 (ground truth label in top-10 most similar):
+  Full-text bigram: 26/50 = 52.0%
+  Sentence-max:     15/50 = 30.0%

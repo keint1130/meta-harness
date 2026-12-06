@@ -1,0 +1,47 @@
+Bash [ERROR]
+
+command:
+python -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data.get('examples', [])
+print(f'Total examples: {len(examples)}')
+# Count unique labels
+all_labels = set()
+for ex in examples:
+    t = ex['target'].replace('\uff1b', ';')
+    for l in t.split(';'):
+        l = l.strip()
+        if l:
+            all_labels.add(l)
+print(f'Unique labels: {len(all_labels)}')
+# Label distribution
+from collections import Counter
+label_counts = Counter()
+for ex in examples:
+    t = ex['target'].replace('\uff1b', ';')
+    for l in t.split(';'):
+        l = l.strip()
+        if l:
+            label_counts[l] += 1
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for c in label_counts.values() if c >= 2)}')
+print(f'Top 10 labels: {label_counts.most_common(10)}')
+print(f'Multi-label examples: {sum(1 for ex in examples if \";\" in ex[\"target\"] or \"\uff1b\" in ex[\"target\"])}')
+"
+
+
+description: Analyze training data distribution
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 27, in <module>
+    print(f'Top 10 labels: {label_counts.most_common(10)}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 32: illegal multibyte sequence
+Total examples: 200
+Unique labels: 134
+Labels with 1 example: 80
+Labels with 2+ examples: 54

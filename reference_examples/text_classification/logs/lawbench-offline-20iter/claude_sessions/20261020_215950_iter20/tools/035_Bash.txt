@@ -1,0 +1,96 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io, math
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+data = json.load(open('logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = data['examples']
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def parse_labels(target):
+    return {l.strip() for l in target.replace(chr(0xff1b), ';').split(';') if l.strip()}
+
+bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+
+# Prototype: Per-example importance scoring
+from collections import defaultdict, Counter
+
+label_counts = Counter()
+for ex in examples:
+    for l in parse_labels(ex['target']):
+        label_counts[l] += 1
+
+label_to_indices = defaultdict(list)
+for i, ex in enumerate(examples):
+    for l in parse_labels(ex['target']):
+        label_to_indices[l].append(i)
+
+# Component 1: Label rarity (inverse frequency)
+max_count = max(label_counts.values())
+def label_rarity(ex):
+    labels = parse_labels(ex['target'])
+    if not labels: return 0
+    return sum(1.0 / label_counts[l] for l in labels) / len(labels)
+
+# Component 2: Example uniqueness (avg distance to same-label examples)
+def example_uniqueness(idx):
+    labels = parse_labels(examples[idx]['target'])
+    if not labels: return 0
+    same_label_indices = set()
+    for l in labels:
+        same_label_indices.update(label_to_indices[l])
+    same_label_indices.discard(idx)
+    if not same_label_indices:
+        return 1.0  # singleton = maximally unique
+    sims = [bigram_sim(bigrams[idx], bigrams[j]) for j in same_label_indices]
+    avg_sim = sum(sims) / len(sims)
+    return 1.0 - avg_sim  # Higher uniqueness = more dissimilar
+
+# Compute importance scores
+importance = []
+for i in range(len(examples)):
+    rarity = label_rarity(examples[i])
+    uniqueness = example_uniqueness(i)
+    score = 0.5 * rarity + 0.5 * uniqueness
+    importance.append(score)
+
+# Analyze distribution
+scores = sorted(importance, reverse=True)
+print(f'Importance score distribution:')
+print(f'  Min: {min(scores):.3f}, Max: {max(scores):.3f}, Avg: {sum(scores)/len(scores):.3f}')
+print(f'  Median: {scores[len(scores)//2]:.3f}')
+print(f'  Top-10: {[f\"{s:.3f}\" for s in scores[:10]]}')
+print(f'  Bottom-10: {[f\"{s:.3f}\" for s in scores[-10:]]}')
+
+# How different is importance-weighted coverage from random?
+# Test: In coverage phase, when two examples cover the same labels, does importance pick a better one?
+# Count tie situations
+ties = 0
+for i in range(len(examples)):
+    for j in range(i+1, len(examples)):
+        if parse_labels(examples[i]['target']) == parse_labels(examples[j]['target']):
+            ties += 1
+print(f'\\nSame-label-set pairs (ties in coverage): {ties}')
+print(f'These benefit from importance-based tiebreaking')
+"
+
+
+description: Prototype importance scoring mechanism
+timeout: 120000
+
+--- output ---
+Importance score distribution:
+  Min: 0.488, Max: 1.000, Avg: 0.722
+  Median: 0.685
+  Top-10: ['1.000', '1.000', '1.000', '1.000', '1.000', '1.000', '1.000', '1.000', '1.000', '1.000']
+  Bottom-10: ['0.538', '0.537', '0.537', '0.535', '0.533', '0.530', '0.530', '0.529', '0.526', '0.488']
+
+Same-label-set pairs (ties in coverage): 87
+These benefit from importance-based tiebreaking

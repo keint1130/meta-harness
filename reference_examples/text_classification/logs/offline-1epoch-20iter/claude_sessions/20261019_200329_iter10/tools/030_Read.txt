@@ -1,0 +1,55 @@
+Read: agents\taxonomy_similarity.py
+
+limit: 50
+
+--- output ---
+1	"""Taxonomy Similarity — similarity retrieval with explicit label enumeration.
+2	
+3	Adds a compact taxonomy section listing all known labels before the few-shot
+4	examples. Uses pure similarity-based retrieval (no diversity pass) since the
+5	label list already communicates the full label space. This frees the context
+6	budget to show the most relevant examples instead of wasting it on one-per-label
+7	coverage of distant categories.
+8	"""
+9	
+10	import json
+11	import re
+12	from typing import Any
+13	
+14	from ..llm import LLMCallable
+15	from ..memory_system import MemorySystem, extract_json_field
+16	
+17	PROMPT_TEMPLATE = """Classify the input below into one of the known categories.
+18	
+19	{taxonomy_section}{examples_section}
+20	
+21	**Input to classify:**
+22	{input}
+23	
+24	**Instructions:**
+25	- You MUST choose from the categories listed above
+26	- Use the examples to understand what each category looks like
+27	- Respond in JSON format
+28	
+29	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+30	
+31	MAX_CHARS = 30000
+32	
+33	
+34	def _tokenize(text: str) -> set[str]:
+35	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+36	    chinese = re.findall(r"[一-鿿]", text)
+37	    tokens.update(chinese)
+38	    for i in range(len(chinese) - 1):
+39	        tokens.add(chinese[i] + chinese[i + 1])
+40	    return tokens
+41	
+42	
+43	def _jaccard(a: set[str], b: set[str]) -> float:
+44	    if not a or not b:
+45	        return 0.0
+46	    return len(a & b) / len(a | b)
+47	
+48	
+49	class TaxonomySimilarity(MemorySystem):
+50	    """Similarity retrieval with explicit label taxonomy in prompt."""

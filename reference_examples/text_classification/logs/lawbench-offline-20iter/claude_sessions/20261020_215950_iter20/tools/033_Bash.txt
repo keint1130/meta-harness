@@ -1,0 +1,99 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+data = json.load(open('logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = data['examples']
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def parse_labels(target):
+    return {l.strip() for l in target.replace(chr(0xff1b), ';').split(';') if l.strip()}
+
+bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+
+# Approach: Adaptive label catalog
+# For each query, narrow the 134 labels to top-K based on:
+# 1. Labels from top-15 nearest neighbors
+# 2. Labels whose name has character overlap with query
+
+from collections import defaultdict
+all_labels = set()
+for ex in examples:
+    all_labels.update(parse_labels(ex['target']))
+
+# Test: what's the recall of kNN-15 label narrowing?
+for K in [10, 15, 20, 30]:
+    hits = 0
+    full_hits = 0
+    for i in range(len(examples)):
+        sims = [(j, bigram_sim(bigrams[i], bigrams[j])) for j in range(len(examples)) if j != i]
+        sims.sort(key=lambda x: -x[1])
+        
+        # Collect labels from top-K neighbors
+        knn_labels = set()
+        for idx, _ in sims[:K]:
+            knn_labels.update(parse_labels(examples[idx]['target']))
+        
+        # Also add labels whose name has char overlap with query text
+        query_text = examples[i].get('raw_question', examples[i]['input'])
+        query_chars = set(query_text)
+        for label in all_labels:
+            label_chars = set(label)
+            overlap = len(query_chars & label_chars) / max(len(label_chars), 1)
+            if overlap > 0.7:
+                knn_labels.add(label)
+        
+        true_labels = parse_labels(examples[i]['target'])
+        if true_labels <= knn_labels:  # All true labels in narrowed set
+            full_hits += 1
+        if true_labels & knn_labels:  # At least one true label
+            hits += 1
+    
+    print(f'K={K}: catalog_size~{0}, partial_recall={hits/len(examples):.1%}, full_recall={full_hits/len(examples):.1%}')
+
+# Better approach: just kNN labels without char overlap
+print()
+for K in [15, 20, 30]:
+    catalog_sizes = []
+    hits = 0
+    full_hits = 0
+    for i in range(len(examples)):
+        sims = [(j, bigram_sim(bigrams[i], bigrams[j])) for j in range(len(examples)) if j != i]
+        sims.sort(key=lambda x: -x[1])
+        
+        knn_labels = set()
+        for idx, _ in sims[:K]:
+            knn_labels.update(parse_labels(examples[idx]['target']))
+        
+        catalog_sizes.append(len(knn_labels))
+        true_labels = parse_labels(examples[i]['target'])
+        if true_labels <= knn_labels:
+            full_hits += 1
+        if true_labels & knn_labels:
+            hits += 1
+    
+    avg_catalog = sum(catalog_sizes)/len(catalog_sizes)
+    print(f'kNN-{K} only: avg catalog={avg_catalog:.0f} labels, partial_recall={hits/len(examples):.1%}, full_recall={full_hits/len(examples):.1%}')
+"
+
+
+description: Prototype adaptive label catalog recall
+timeout: 120000
+
+--- output ---
+K=10: catalog_size~0, partial_recall=73.5%, full_recall=57.5%
+K=15: catalog_size~0, partial_recall=75.0%, full_recall=58.5%
+K=20: catalog_size~0, partial_recall=76.0%, full_recall=60.0%
+K=30: catalog_size~0, partial_recall=77.5%, full_recall=63.5%
+
+kNN-15 only: avg catalog=17 labels, partial_recall=47.5%, full_recall=27.5%
+kNN-20 only: avg catalog=22 labels, partial_recall=51.0%, full_recall=28.5%
+kNN-30 only: avg catalog=31 labels, partial_recall=56.5%, full_recall=33.0%

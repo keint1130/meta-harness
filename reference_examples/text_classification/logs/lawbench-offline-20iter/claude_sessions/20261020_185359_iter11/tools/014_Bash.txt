@@ -1,0 +1,23 @@
+Bash [ERROR]
+
+command:
+python3 -c "
+import json
+lines = open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl').readlines()
+vals = [json.loads(l) for l in lines if json.loads(l).get('type') == 'val_predict']
+correct = [v for v in vals if v.get('was_correct')]
+wrong = [v for v in vals if not v.get('was_correct')]
+print(f'Correct: {len(correct)}, Wrong: {len(wrong)}')
+print()
+print('=== WRONG PREDICTIONS (first 10) ===')
+for v in wrong[:10]:
+    print(f'Predicted: {v[\"prediction\"]}')
+    print(f'Ground truth: {v[\"ground_truth\"]}')
+    print()
+" 2>/dev/null
+
+
+description: Analyze val prediction errors for hybrid_retrieval
+
+--- output ---
+Exit code 49

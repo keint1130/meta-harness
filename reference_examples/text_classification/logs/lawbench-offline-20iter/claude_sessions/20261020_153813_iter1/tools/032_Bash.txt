@@ -1,0 +1,15 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I "C:\tmp\proto_greedy_coverage.py" 2>&1 | python -c "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())"
+
+description: Prototype greedy set-cover selection
+timeout: 30000
+
+--- output ---
+Label catalog length: 1178 chars
+Traceback (most recent call last):
+  File "C:\tmp\proto_greedy_coverage.py", line 89, in <module>
+    print(f"Catalog preview: {catalog[:200]}...")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u7ecd' in position 43: illegal multibyte sequence

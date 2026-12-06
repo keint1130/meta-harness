@@ -1,0 +1,33 @@
+Grep
+
+pattern: import.*agent|load.*agent|memory_system|importlib
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+glob: *.py
+output_mode: content
+head_limit: 20
+
+--- output ---
+tests\test_benchmark.py:96:        memory_systems = [("no_memory", "agents/no_memory.py")]
+tests\test_benchmark.py:107:                logs_dir, memory_systems, ["unit-dataset"], [model]
+tests\test_benchmark.py:119:                memory_systems,
+tests\test_benchmark.py:136:                "import importlib.util; assert "
+tests\test_benchmark.py:137:                "importlib.util.find_spec('text_classification.inner_loop')",
+tests\test_benchmark.py:151:        memory_systems = [("no_memory", "agents/no_memory.py")]
+tests\test_benchmark.py:181:                memory_systems,
+tests\test_benchmark.py:192:        memory_systems = [("no_memory", "agents/no_memory.py")]
+tests\test_benchmark.py:211:                memory_systems,
+tests\test_benchmark.py:222:        memory_systems = [("no_memory", "agents/no_memory.py")]
+tests\test_benchmark.py:234:                memory_systems,
+tests\test_benchmark.py:261:                    "discover_all_memory_systems",
+meta_harness.py:419:    baselines = cfg["memory_systems"]["baselines"]
+inner_loop.py:12:from .memory_system import MemorySystem
+inner_loop.py:479:def load_memory_system(path: str, llm) -> MemorySystem:
+inner_loop.py:487:    import importlib
+inner_loop.py:493:            return load_memory_system(f"agents/{path}.py", llm)
+inner_loop.py:498:    module = importlib.import_module(f".{module_path}", package="text_classification")
+inner_loop.py:659:    memory = load_memory_system(path=args.memory, llm=llm)
+agents\reflexion_learner.py:18:from ..memory_system import MemorySystem, extract_json_field
+
+[Showing results with pagination = limit: 20]

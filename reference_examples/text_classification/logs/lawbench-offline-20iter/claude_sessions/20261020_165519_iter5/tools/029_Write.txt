@@ -1,0 +1,115 @@
+Write: ..\..\..\..\..\tmp\prototype_v3.py
+
+content:
+"""Prototype v3: Test the effect of example ordering (most similar near query)."""
+import json
+
+
+def parse_labels(target):
+    target = target.replace("；", ";")
+    return {c.strip() for c in target.split(";") if c.strip()}
+
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+
+def bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def ex_text_len(ex):
+    q = ex.get("raw_question", ex["input"])
+    return len(f"Q: {q}\nA: {ex['target']}") + 2
+
+
+if __name__ == "__main__":
+    mem_path = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json"
+    with open(mem_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    examples = data["examples"]
+
+    # Check: for diversity-sim selected examples, what does reordering look like?
+    budget = 29000
+    query = examples[0].get("raw_question", examples[0]["input"])
+    query_bigrams = char_bigrams(query)
+
+    sims = [bigram_similarity(query_bigrams,
+        char_bigrams(ex.get("raw_question", ex["input"]))) for ex in examples]
+
+    # Diversity-sim select
+    selected = set()
+    order = []
+    chars = 0
+    covered = set()
+    BONUS = 0.05
+    while chars < budget:
+        best = None
+        best_s = -1
+        for i in range(len(examples)):
+            if i in selected:
+                continue
+            elen = ex_text_len(examples[i])
+            if chars + elen > budget:
+                continue
+            labels = parse_labels(examples[i]["target"])
+            new_l = len(labels - covered)
+            score = sims[i] + new_l * BONUS
+            if score > best_s:
+                best = i
+                best_s = score
+        if best is None:
+            break
+        selected.add(best)
+        order.append(best)
+        chars += ex_text_len(examples[best])
+        covered.update(parse_labels(examples[best]["target"]))
+
+    # Current order: selection order (interleaved)
+    current_sims = [sims[i] for i in order]
+    print("Selection order (first 10):", [f"{s:.3f}" for s in current_sims[:10]])
+    print("Selection order (last 10):", [f"{s:.3f}" for s in current_sims[-10:]])
+
+    # Reorder: sort by similarity ascending (most similar last, near query)
+    reordered = sorted(order, key=lambda i: sims[i])
+    reord_sims = [sims[i] for i in reordered]
+    print("\nReordered (first 10):", [f"{s:.3f}" for s in reord_sims[:10]])
+    print("Reordered (last 10):", [f"{s:.3f}" for s in reord_sims[-10:]])
+    print(f"\nTotal selected: {len(order)}, covering {len(covered)}/{134} labels")
+
+    # Verify the adaptive thresholds with full distribution
+    focused_count = 0
+    broad_count = 0
+    for qi in range(len(examples)):
+        q = examples[qi].get("raw_question", examples[qi]["input"])
+        qb = char_bigrams(q)
+        s = [bigram_similarity(qb, char_bigrams(ex.get("raw_question", ex["input"])))
+             for j, ex in enumerate(examples) if j != qi]
+        ms = max(s)
+        hsc = sum(1 for x in s if x > 0.15)
+        if ms > 0.25 and hsc >= 3:
+            focused_count += 1
+        else:
+            broad_count += 1
+
+    print(f"\nAdaptive split (excluding self): focused={focused_count}, broad={broad_count}")
+
+    # Try different thresholds
+    for max_thresh in [0.20, 0.25, 0.30]:
+        for count_thresh in [2, 3, 5]:
+            f = 0
+            for qi in range(len(examples)):
+                q = examples[qi].get("raw_question", examples[qi]["input"])
+                qb = char_bigrams(q)
+                s = [bigram_similarity(qb, char_bigrams(ex.get("raw_question", ex["input"])))
+                     for j, ex in enumerate(examples) if j != qi]
+                if max(s) > max_thresh and sum(1 for x in s if x > 0.15) >= count_thresh:
+                    f += 1
+            print(f"  max>{max_thresh}, count>={count_thresh}: focused={f}, broad={200-f}")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\prototype_v3.py (file state is current in your context — no need to Read it back)

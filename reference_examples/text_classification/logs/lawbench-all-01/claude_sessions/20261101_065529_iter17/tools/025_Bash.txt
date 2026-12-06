@@ -1,0 +1,27 @@
+Bash
+
+command:
+PYTHONIOENCODING=utf-8 python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Analyze prediction failures in val results by checking memory logs  
+# Look at val predictions from error_driven_resynthesize
+val_file = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/log.jsonl'
+with open(val_file) as f:
+    lines = f.readlines()
+
+# Find val-related entries
+for l in lines[-15:]:
+    d = json.loads(l)
+    t = d.get('type')
+    if t in ('val_epoch', 'done'):
+        compact = {k:v for k,v in d.items() if k != 'memory_state'}
+        print(json.dumps(compact, ensure_ascii=False)[:500])
+" 2>&1
+
+description: Check val results for error_driven_resynthesize
+
+--- output ---
+{"type": "val_epoch", "t": 130.73, "epoch": 0, "val_acc": 0.42, "val_correct": 21, "val_total": 50}
+{"type": "done", "t": 231.36, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.52, "test_acc": null, "runtime_seconds": 231.36, "memory_context_chars": 29845, "llm_calls": 2276, "llm_input_tokens": 2910908, "llm_output_tokens": 235203}

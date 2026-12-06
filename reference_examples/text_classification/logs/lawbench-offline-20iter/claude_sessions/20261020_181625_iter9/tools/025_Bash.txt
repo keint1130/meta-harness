@@ -1,0 +1,100 @@
+Bash
+
+command:
+cat > /tmp/test_mmr_v2.py << 'PYEOF'
+"""Compare MMR variants for Phase 2 backfill."""
+import json
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+def _parse_labels(target):
+    target = target.replace("\uff1b", ";")
+    return {c.strip() for c in target.split(";") if c.strip()}
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+    examples = data['examples']
+
+bigram_cache = [_char_bigrams(ex.get("raw_question", ex["input"])) for ex in examples]
+
+# Simulate: first 30 indices are from coverage phase
+coverage_indices = set(range(30))
+remaining = [i for i in range(30, len(examples))]
+query_bigrams = bigram_cache[0]
+
+# Standard top-k from remaining
+query_sims = {i: _bigram_similarity(query_bigrams, bigram_cache[i]) for i in remaining}
+
+# Approach 1: Pure similarity top-k
+standard = sorted(remaining, key=lambda i: -query_sims[i])[:20]
+std_labels = set()
+for idx in standard:
+    std_labels.update(_parse_labels(examples[idx]["target"]))
+
+# Approach 2: MMR with lambda=0.7
+def mmr_select(query_bg, bg_cache, candidates, selected_so_far, k, lam=0.7):
+    selected = list(selected_so_far)
+    remaining = set(candidates)
+    new_selected = []
+    for _ in range(k):
+        if not remaining:
+            break
+        best_idx = None
+        best_score = float('-inf')
+        for idx in remaining:
+            rel = _bigram_similarity(query_bg, bg_cache[idx])
+            if selected:
+                max_red = max(_bigram_similarity(bg_cache[idx], bg_cache[s]) for s in selected)
+            else:
+                max_red = 0.0
+            score = lam * rel - (1 - lam) * max_red
+            if score > best_score:
+                best_score = score
+                best_idx = idx
+        if best_idx is not None:
+            selected.append(best_idx)
+            new_selected.append(best_idx)
+            remaining.remove(best_idx)
+    return new_selected
+
+# MMR considering coverage-phase examples as already selected
+mmr = mmr_select(query_bigrams, bigram_cache, remaining, list(coverage_indices), 20, 0.7)
+mmr_labels = set()
+for idx in mmr:
+    mmr_labels.update(_parse_labels(examples[idx]["target"]))
+
+# Approach 3: MMR without considering coverage-phase (only diversity among new selections)
+mmr_fresh = mmr_select(query_bigrams, bigram_cache, remaining, [], 20, 0.7)
+mmr_fresh_labels = set()
+for idx in mmr_fresh:
+    mmr_fresh_labels.update(_parse_labels(examples[idx]["target"]))
+
+print(f"Standard top-k: {len(std_labels)} unique labels")
+print(f"MMR (aware of coverage): {len(mmr_labels)} unique labels")
+print(f"MMR (fresh, not aware): {len(mmr_fresh_labels)} unique labels")
+
+# Key metric: overlap between approaches
+print(f"\nOverlap standard vs MMR-aware: {len(set(standard) & set(mmr))}/20")
+print(f"Overlap standard vs MMR-fresh: {len(set(standard) & set(mmr_fresh))}/20")
+
+print("\nPrototype v2 complete.")
+PYEOF
+PYTHONIOENCODING=utf-8 python /tmp/test_mmr_v2.py 2>&1
+
+description: Test MMR with coverage-phase awareness
+
+--- output ---
+Standard top-k: 20 unique labels
+MMR (aware of coverage): 20 unique labels
+MMR (fresh, not aware): 23 unique labels
+
+Overlap standard vs MMR-aware: 16/20
+Overlap standard vs MMR-fresh: 17/20
+
+Prototype v2 complete.

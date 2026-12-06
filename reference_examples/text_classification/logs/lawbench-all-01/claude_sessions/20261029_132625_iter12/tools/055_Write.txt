@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 12,
+  "candidates": [
+    {
+      "name": "relevance_ordered_guide",
+      "file": "agents/relevance_ordered_guide.py",
+      "hypothesis": "Sorting guide entries by BM25 label relevance per query (most relevant first) will improve accuracy by 2-3% by exploiting LLM positional attention bias — the model processes top-listed guide entries with more attention weight than alphabetically-buried ones",
+      "axis": "exploitation",
+      "base_system": "universal_synth_guide",
+      "components": ["query_adaptive_guide_ordering", "label_level_bm25", "positional_bias_exploitation", "universal_label_synthesis", "self_test_confusion"]
+    },
+    {
+      "name": "confusion_cluster_guide",
+      "file": "agents/confusion_cluster_guide.py",
+      "hypothesis": "Detecting confusion clusters (connected components in the confusion graph) and synthesizing cluster-level comparative guides will improve accuracy by 2-3% by providing holistic within-cluster disambiguation instead of isolated pairwise descriptions",
+      "axis": "exploration",
+      "base_system": "error_driven_resynthesize",
+      "components": ["confusion_graph_analysis", "connected_component_detection", "cluster_level_synthesis", "comparative_guide_section", "universal_label_synthesis"]
+    },
+    {
+      "name": "iterative_refine_guide",
+      "file": "agents/iterative_refine_guide.py",
+      "hypothesis": "Two-pass guide refinement (synthesize → self-test WITH guide → re-synthesize residual confused labels) will improve accuracy by 2-4% by targeting labels that the guide fails to disambiguate, rather than labels the model naturally confuses without any guide",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["iterative_synthesis", "guided_self_test", "residual_confusion_detection", "refinement_aware_resynthesis", "two_pass_learning"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

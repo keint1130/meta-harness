@@ -1,0 +1,11 @@
+Bash [ERROR]
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\reports"
+
+description: Check reports directory exists
+timeout: 5000
+
+--- output ---
+Exit code 2
+ls: cannot access 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\reports': No such file or directory

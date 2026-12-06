@@ -1,0 +1,23 @@
+Bash
+
+command:
+uv run python -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+if isinstance(mem, str):
+    mem = json.loads(mem)
+examples = mem['examples']
+with_reasoning = [e for e in examples if e.get('reasoning')]
+print(f'Total examples: {len(examples)}')
+print(f'With reasoning: {len(with_reasoning)}')
+if with_reasoning:
+    print(f'Avg reasoning len: {sum(len(e[\"reasoning\"]) for e in with_reasoning)/len(with_reasoning):.0f}')
+    print(f'\nSample reasoning: {with_reasoning[0][\"reasoning\"][:400]}')
+"
+
+description: Analyze CoT memory state
+
+--- output ---
+Total examples: 200
+With reasoning: 0

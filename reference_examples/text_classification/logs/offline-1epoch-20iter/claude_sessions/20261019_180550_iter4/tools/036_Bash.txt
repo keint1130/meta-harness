@@ -1,0 +1,31 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I "C:/Users/keinf/tmp/proto_tfidf.py" 2>&1
+
+description: Prototype TF-IDF vs Jaccard retrieval
+timeout: 30000
+
+--- output ---
+Loaded 200 LawBench examples, 143 labels
+
+Query 0 (label: 伪造、变造、买卖国家机关公文、证件、印章)
+  Top-10 overlap: 9/10
+  Jaccard top-5 labels: ['伪造、变造、买卖国家机关公文、证件、印章', '滥伐林木', '贪污', '容留他人吸毒', '掩饰、隐瞒犯罪所得、犯罪所得收益']
+  TF-IDF top-5 labels:  ['伪造、变造、买卖国家机关公文、证件、印章', '伪造、变造、买卖国家机关公文、证件、印章', '诈骗;组织、强迫、引诱、容留、介绍卖淫;', '违法发放贷款', '贪污']
+
+Query 10 (label: 信用卡诈骗)
+  Top-10 overlap: 6/10
+  Jaccard top-5 labels: ['伪造公司、企业、事业单位、人民团体印章', '抢夺', '挪用公款', '违法发放贷款', '信用卡诈骗']
+  TF-IDF top-5 labels:  ['信用卡诈骗', '抢夺', '敲诈勒索', '信用卡诈骗', '信用卡诈骗']
+
+Query 50 (label: 虐待被监管人)
+  Top-10 overlap: 7/10
+  Jaccard top-5 labels: ['故意伤害;组织、强迫、引诱、容留、介绍卖', '故意伤害', '重大责任事故', '故意伤害;非法买卖制毒物品', '重大责任事故']
+  TF-IDF top-5 labels:  ['故意伤害;组织、强迫、引诱、容留、介绍卖', '故意伤害', '故意伤害;非法买卖制毒物品', '故意伤害;编造、故意传播虚假恐怖信息', '危险驾驶;妨害公务']
+  K=10: Jaccard=True, TF-IDF=False <-- DIFFERENT
+
+Query 100 (label: 故意伤害;虐待)
+  Top-10 overlap: 7/10
+  Jaccard top-5 labels: ['故意伤害', '非法携带枪支、弹药、管制刀具、危险物品危', '故意伤害;绑架;寻衅滋事', '窝藏、包庇;包庇毒品犯罪分子', '受贿;滥用职权']
+  TF-IDF top-5 labels:  ['非法携带枪支、弹药、管制刀具、危险物品危', '故意伤害', '故意伤害;绑架;寻衅滋事', '受贿;滥用职权', '走私国家禁止进出口的货物、物品']

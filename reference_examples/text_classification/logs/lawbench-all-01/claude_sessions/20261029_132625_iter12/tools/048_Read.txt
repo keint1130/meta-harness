@@ -1,0 +1,458 @@
+Read: agents\confusion_cluster_guide.py
+
+
+--- output ---
+1	"""Confusion cluster guide — cluster-level comparative synthesis.
+2	
+3	Builds on error_driven_resynthesize (52%) but replaces pairwise confusion
+4	handling with CLUSTER-level synthesis. After self-test reveals confused pairs,
+5	builds a confusion graph and finds connected components (clusters of mutually
+6	confusable labels). For each cluster, synthesizes a single COMPARATIVE guide
+7	entry that contrasts ALL labels in the cluster simultaneously.
+8	
+9	Pairwise synthesis (A vs B) misses transitive relationships: if A↔B and B↔C,
+10	the model needs to distinguish all three simultaneously, not just pairs.
+11	Cluster synthesis generates holistic "within this group, A is X, B is Y, C is Z"
+12	descriptions that capture the full disambiguation structure.
+13	
+14	Key mechanism change: cluster-level comparative synthesis (axis B+F).
+15	"""
+16	
+17	import json
+18	import math
+19	import random
+20	from collections import defaultdict
+21	from typing import Any
+22	
+23	from ..llm import LLMCallable
+24	from ..memory_system import MemorySystem, extract_json_field
+25	
+26	MAX_CHARS = 30000
+27	TRUNC_CHARS = 300
+28	SENTENCE_ENDS = set("。！？；.!?;\n")
+29	SELF_TEST_SAMPLE = 30
+30	
+31	SELF_TEST_PROMPT = """You are classifying criminal cases.
+32	
+33	**All possible charges:**
+34	{label_list}
+35	
+36	**Case to classify:**
+37	{input}
+38	
+39	Respond in JSON: {{"final_answer": "[charge name]"}}"""
+40	
+41	MULTI_EXAMPLE_SYNTHESIS_PROMPT = """Below are {count} case descriptions that all resulted in the charge "{label}".
+42	
+43	{case_summaries}
+44	
+45	Write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge based on these cases. Focus on what makes this charge DIFFERENT from similar charges.
+46	
+47	Respond with just the sentence, nothing else."""
+48	
+49	SINGLE_EXAMPLE_SYNTHESIS_PROMPT = """The charge name is "{label}".
+50	
+51	Here is one case that resulted in this charge:
+52	{case_text}
+53	
+54	Based on the legal meaning of the charge name AND the case facts, write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge. Focus on what makes it DIFFERENT from charges with similar elements.
+55	
+56	Respond with just the sentence, nothing else."""
+57	
+58	CLUSTER_SYNTHESIS_PROMPT = """These charges are frequently confused with each other:
+59	
+60	{cluster_info}
+61	
+62	For EACH charge listed above, write ONE sentence (under 50 characters, in Chinese) that clearly distinguishes it from the others in this group. Focus on the KEY difference that separates each charge.
+63	
+64	Format: one charge per line, as "charge: distinguishing description"
+65	No extra explanation."""
+66	
+67	
+68	PROMPT_TEMPLATE = """You are classifying criminal cases.
+69	
+70	**Classification guide (charge → key features):**
+71	{guide_section}
+72	
+73	{cluster_section}
+74	
+75	{examples_section}
+76	
+77	**New case to classify:**
+78	{input}
+79	
+80	**Rules:**
+81	- Your answer MUST use EXACT charge names from the guide above
+82	- If multiple charges apply, separate them with semicolons
+83	- Pay special attention to the "Commonly confused charges" section
+84	- Use the guide to understand what distinguishes each charge
+85	- Use the reference cases for detailed matching
+86	- Respond in JSON format
+87	
+88	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+89	
+90	
+91	def _tokenize(text: str) -> list[str]:
+92	    tokens = []
+93	    for ch in text:
+94	        if "一" <= ch <= "鿿":
+95	            tokens.append(ch)
+96	        elif ch.isalnum():
+97	            tokens.append(ch.lower())
+98	    return tokens
+99	
+100	
+101	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+102	    if len(text) <= limit:
+103	        return text
+104	    for i in range(limit, max(limit - 80, 0), -1):
+105	        if text[i] in SENTENCE_ENDS:
+106	            return text[: i + 1]
+107	    return text[:limit]
+108	
+109	
+110	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+111	    parts = []
+112	    for segment in answer.split(";"):
+113	        segment = segment.strip()
+114	        if not segment:
+115	            continue
+116	        for prefix in ["[罪名]", "[答案]"]:
+117	            if segment.startswith(prefix):
+118	                segment = segment[len(prefix):]
+119	        for suffix in ["<eoa>", "</eoa>"]:
+120	            if segment.endswith(suffix):
+121	                segment = segment[: -len(suffix)]
+122	        segment = segment.strip()
+123	        if not segment:
+124	            continue
+125	        if segment in known_labels:
+126	            parts.append(segment)
+127	            continue
+128	        if segment.endswith("罪") and segment[:-1] in known_labels:
+129	            parts.append(segment[:-1])
+130	            continue
+131	        parts.append(segment)
+132	    return ";".join(parts)
+133	
+134	
+135	class ConfusionClusterGuide(MemorySystem):
+136	
+137	    def __init__(self, llm: LLMCallable):
+138	        super().__init__(llm)
+139	        self.examples: list[dict[str, str]] = []
+140	        self._known_labels: set[str] = set()
+141	        self._label_descriptions: dict[str, str] = {}
+142	        self._label_examples: dict[str, list[str]] = defaultdict(list)
+143	        self._confused_labels: dict[str, str] = {}
+144	        self._clusters: list[set[str]] = []
+145	        self._cluster_descriptions: list[str] = []
+146	        self._distilled = False
+147	        self._index_dirty = True
+148	        self._tf_docs: list[dict[str, int]] = []
+149	        self._doc_lens: list[int] = []
+150	        self._idf: dict[str, float] = {}
+151	        self._avgdl: float = 1.0
+152	
+153	    def _rebuild_index(self) -> None:
+154	        if not self._index_dirty:
+155	            return
+156	        n = len(self.examples)
+157	        self._tf_docs = []
+158	        self._doc_lens = []
+159	        df: dict[str, int] = defaultdict(int)
+160	
+161	        for ex in self.examples:
+162	            text = ex.get("raw_question", ex["input"])
+163	            tokens = _tokenize(text)
+164	            self._doc_lens.append(len(tokens))
+165	            tf: dict[str, int] = {}
+166	            for t in tokens:
+167	                tf[t] = tf.get(t, 0) + 1
+168	            self._tf_docs.append(tf)
+169	            for t in set(tokens):
+170	                df[t] += 1
+171	
+172	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+173	        self._idf = {}
+174	        for t, freq in df.items():
+175	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+176	        self._index_dirty = False
+177	
+178	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+179	        tf = self._tf_docs[doc_idx]
+180	        dl = self._doc_lens[doc_idx]
+181	        k1, b = 1.2, 0.75
+182	        score = 0.0
+183	        for t in query_tokens:
+184	            if t not in tf:
+185	                continue
+186	            idf = self._idf.get(t, 0)
+187	            term_tf = tf[t]
+188	            score += idf * (term_tf * (k1 + 1)) / (
+189	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+190	            )
+191	        return score
+192	
+193	    def _self_test(self) -> dict[str, str]:
+194	        if not self.examples:
+195	            return {}
+196	
+197	        label_list = "、".join(sorted(self._known_labels))
+198	        rng = random.Random(42)
+199	        sample_indices = rng.sample(
+200	            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+201	        )
+202	
+203	        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+204	
+205	        for idx in sample_indices:
+206	            ex = self.examples[idx]
+207	            input_text = ex.get("raw_question", ex["input"])
+208	            true_labels = {l.strip() for l in ex["target"].split(";")}
+209	
+210	            prompt = SELF_TEST_PROMPT.format(
+211	                label_list=label_list,
+212	                input=input_text[:300],
+213	            )
+214	            response = self.call_llm(prompt)
+215	            pred = extract_json_field(response, "final_answer")
+216	            pred = _normalize_answer(pred, self._known_labels)
+217	            pred_labels = {l.strip() for l in pred.split(";") if l.strip()}
+218	
+219	            if pred_labels != true_labels:
+220	                for tl in true_labels:
+221	                    for pl in pred_labels - true_labels:
+222	                        confusion[tl][pl] += 1
+223	
+224	        result: dict[str, str] = {}
+225	        for true_label, preds in confusion.items():
+226	            if preds:
+227	                most_confused = max(preds, key=preds.get)
+228	                result[true_label] = most_confused
+229	
+230	        return result
+231	
+232	    def _find_clusters(self) -> list[set[str]]:
+233	        graph: dict[str, set[str]] = defaultdict(set)
+234	        for a, b in self._confused_labels.items():
+235	            if a in self._known_labels and b in self._known_labels:
+236	                graph[a].add(b)
+237	                graph[b].add(a)
+238	
+239	        visited: set[str] = set()
+240	        clusters: list[set[str]] = []
+241	        for node in graph:
+242	            if node in visited:
+243	                continue
+244	            cluster: set[str] = set()
+245	            stack = [node]
+246	            while stack:
+247	                n = stack.pop()
+248	                if n in visited:
+249	                    continue
+250	                visited.add(n)
+251	                cluster.add(n)
+252	                for neighbor in graph.get(n, set()):
+253	                    if neighbor not in visited:
+254	                        stack.append(neighbor)
+255	            if len(cluster) >= 2:
+256	                clusters.append(cluster)
+257	
+258	        clusters.sort(key=len, reverse=True)
+259	        return clusters
+260	
+261	    def _synthesize_cluster(self, cluster: set[str]) -> str:
+262	        cluster_info_parts = []
+263	        for label in sorted(cluster):
+264	            texts = self._label_examples.get(label, [])
+265	            if texts:
+266	                snippet = texts[0][:120]
+267	                cluster_info_parts.append(f"- {label}\n  Example case: {snippet}")
+268	            else:
+269	                cluster_info_parts.append(f"- {label}")
+270	
+271	        prompt = CLUSTER_SYNTHESIS_PROMPT.format(
+272	            cluster_info="\n".join(cluster_info_parts),
+273	        )
+274	        response = self.call_llm(prompt).strip()
+275	        lines = [l.strip() for l in response.split("\n") if l.strip()]
+276	
+277	        result_lines = []
+278	        for line in lines:
+279	            if len(line) < 100:
+280	                result_lines.append(line)
+281	        return "\n".join(result_lines) if result_lines else ""
+282	
+283	    def _distill_labels(self) -> None:
+284	        if self._distilled:
+285	            return
+286	
+287	        self._confused_labels = self._self_test()
+288	        self._clusters = self._find_clusters()
+289	
+290	        clustered_labels: set[str] = set()
+291	        self._cluster_descriptions = []
+292	        for cluster in self._clusters:
+293	            desc = self._synthesize_cluster(cluster)
+294	            if desc:
+295	                self._cluster_descriptions.append(desc)
+296	            clustered_labels.update(cluster)
+297	
+298	        for label in sorted(self._known_labels):
+299	            texts = self._label_examples.get(label, [])
+300	
+301	            if label in clustered_labels:
+302	                pass
+303	
+304	            if len(texts) >= 3:
+305	                summaries = [f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:5])]
+306	                prompt = MULTI_EXAMPLE_SYNTHESIS_PROMPT.format(
+307	                    count=min(len(texts), 5),
+308	                    label=label,
+309	                    case_summaries="\n".join(summaries),
+310	                )
+311	                response = self.call_llm(prompt).strip()
+312	                if len(response) < 100:
+313	                    self._label_descriptions[label] = response
+314	                else:
+315	                    self._label_descriptions[label] = label
+316	            elif texts:
+317	                prompt = SINGLE_EXAMPLE_SYNTHESIS_PROMPT.format(
+318	                    label=label,
+319	                    case_text=texts[0][:200],
+320	                )
+321	                response = self.call_llm(prompt).strip()
+322	                if len(response) < 100:
+323	                    self._label_descriptions[label] = response
+324	                else:
+325	                    self._label_descriptions[label] = label
+326	            else:
+327	                self._label_descriptions[label] = ""
+328	
+329	        self._distilled = True
+330	
+331	    def _build_guide_section(self) -> str:
+332	        if not self._label_descriptions:
+333	            return "（no labels learned yet）"
+334	        lines = []
+335	        for label in sorted(self._label_descriptions):
+336	            desc = self._label_descriptions[label]
+337	            if desc and desc != label:
+338	                lines.append(f"{label}: {desc}")
+339	            else:
+340	                lines.append(label)
+341	        return "\n".join(lines)
+342	
+343	    def _build_cluster_section(self) -> str:
+344	        if not self._cluster_descriptions:
+345	            return ""
+346	        parts = []
+347	        for i, desc in enumerate(self._cluster_descriptions):
+348	            parts.append(f"Group {i+1}:\n{desc}")
+349	        return "**Commonly confused charges (pay special attention):**\n\n" + "\n\n".join(parts)
+350	
+351	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+352	        self._distill_labels()
+353	        self._rebuild_index()
+354	
+355	        guide_section = self._build_guide_section()
+356	        cluster_section = self._build_cluster_section()
+357	
+358	        if not self.examples:
+359	            prompt = PROMPT_TEMPLATE.format(
+360	                guide_section=guide_section,
+361	                cluster_section=cluster_section,
+362	                examples_section="",
+363	                input=input,
+364	            )
+365	            response = self.call_llm(prompt)
+366	            answer = extract_json_field(response, "final_answer")
+367	            answer = _normalize_answer(answer, self._known_labels)
+368	            return answer, {"full_response": response, "num_examples": 0}
+369	
+370	        query_tokens = _tokenize(input)
+371	        scores = [
+372	            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+373	        ]
+374	        scores.sort(key=lambda x: -x[1])
+375	
+376	        overhead = len(guide_section) + len(cluster_section) + 600
+377	        example_budget = MAX_CHARS - overhead
+378	
+379	        parts = []
+380	        total = 0
+381	        for idx, _ in scores:
+382	            ex = self.examples[idx]
+383	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+384	            part = f"Case: {question}\nCharge: {ex['target']}"
+385	            if total + len(part) > example_budget:
+386	                break
+387	            parts.append(part)
+388	            total += len(part) + 2
+389	
+390	        if parts:
+391	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+392	        else:
+393	            examples_section = ""
+394	
+395	        prompt = PROMPT_TEMPLATE.format(
+396	            guide_section=guide_section,
+397	            cluster_section=cluster_section,
+398	            examples_section=examples_section,
+399	            input=input,
+400	        )
+401	        response = self.call_llm(prompt)
+402	        answer = extract_json_field(response, "final_answer")
+403	        answer = _normalize_answer(answer, self._known_labels)
+404	        return answer, {
+405	            "full_response": response,
+406	            "num_examples": len(parts),
+407	            "guide_size": len(guide_section),
+408	            "cluster_size": len(cluster_section),
+409	            "num_clusters": len(self._clusters),
+410	            "confused_labels": len(self._confused_labels),
+411	        }
+412	
+413	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+414	        for r in batch_results:
+415	            ex = {"input": r["input"], "target": r["ground_truth"]}
+416	            if "raw_question" in r:
+417	                ex["raw_question"] = r["raw_question"]
+418	            self.examples.append(ex)
+419	
+420	            raw_text = r.get("raw_question", r["input"])
+421	            for label in r["ground_truth"].split(";"):
+422	                label = label.strip()
+423	                self._known_labels.add(label)
+424	                self._label_examples[label].append(raw_text)
+425	
+426	        self._index_dirty = True
+427	
+428	    def get_state(self) -> str:
+429	        return json.dumps({
+430	            "examples": self.examples,
+431	            "known_labels": sorted(self._known_labels),
+432	            "label_descriptions": self._label_descriptions,
+433	            "confused_labels": self._confused_labels,
+434	            "clusters": [sorted(c) for c in self._clusters],
+435	            "cluster_descriptions": self._cluster_descriptions,
+436	            "distilled": self._distilled,
+437	        })
+438	
+439	    def set_state(self, state: str) -> None:
+440	        data = json.loads(state)
+441	        self.examples = data.get("examples", [])
+442	        self._known_labels = set(data.get("known_labels", []))
+443	        self._label_descriptions = data.get("label_descriptions", {})
+444	        self._confused_labels = data.get("confused_labels", {})
+445	        self._clusters = [set(c) for c in data.get("clusters", [])]
+446	        self._cluster_descriptions = data.get("cluster_descriptions", [])
+447	        self._distilled = data.get("distilled", False)
+448	        self._label_examples = defaultdict(list)
+449	        for ex in self.examples:
+450	            raw_text = ex.get("raw_question", ex["input"])
+451	            for label in ex["target"].split(";"):
+452	                self._label_examples[label.strip()].append(raw_text)
+453	        self._index_dirty = True
+454	

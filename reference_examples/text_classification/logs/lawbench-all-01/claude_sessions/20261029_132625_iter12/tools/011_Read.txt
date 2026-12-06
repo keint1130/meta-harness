@@ -1,0 +1,490 @@
+Read: agents\selective_reverify.py
+
+
+--- output ---
+1	"""Selective reverification for hard labels.
+2	
+3	Builds on error_driven_resynthesize (52%) and adds a conditional second-pass
+4	verification step at prediction time. After the initial prediction, if the
+5	predicted label is in the "hard" set (labels frequently confused during
+6	self-test), a focused verification call is made showing only the confused
+7	pair with contrastive examples. For "easy" labels, the initial prediction
+8	is accepted as-is.
+9	
+10	Different from predict_then_verify (iter 7, 44%) which ALWAYS did 2 calls
+11	per prediction, often changing correct predictions to incorrect ones. This
+12	system only triggers verification for known-hard labels, preserving correct
+13	predictions on easy labels while focusing extra effort on confusable ones.
+14	
+15	Key mechanism change: conditional prediction refinement (axis A+C).
+16	"""
+17	
+18	import json
+19	import math
+20	import random
+21	from collections import defaultdict
+22	from typing import Any
+23	
+24	from ..llm import LLMCallable
+25	from ..memory_system import MemorySystem, extract_json_field
+26	
+27	MAX_CHARS = 30000
+28	TRUNC_CHARS = 300
+29	SENTENCE_ENDS = set("。！？；.!?;\n")
+30	SELF_TEST_SAMPLE = 30
+31	
+32	SELF_TEST_PROMPT = """You are classifying criminal cases.
+33	
+34	**All possible charges:**
+35	{label_list}
+36	
+37	**Case to classify:**
+38	{input}
+39	
+40	Respond in JSON: {{"final_answer": "[charge name]"}}"""
+41	
+42	STANDARD_SYNTHESIS_PROMPT = """Below are {count} case descriptions that all resulted in the charge "{label}".
+43	
+44	{case_summaries}
+45	
+46	Write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge based on these cases. Focus on what makes this charge DIFFERENT from similar charges.
+47	
+48	Respond with just the sentence, nothing else."""
+49	
+50	ENHANCED_SYNTHESIS_PROMPT = """The charge "{label}" is frequently confused with {confused_with}.
+51	
+52	**Cases for "{label}":**
+53	{target_cases}
+54	
+55	**Cases for commonly confused "{confused_label}":**
+56	{confused_cases}
+57	
+58	Write ONE sentence (under 80 characters, in Chinese) that clearly distinguishes "{label}" from "{confused_label}". Focus on the KEY difference a classifier should look for.
+59	
+60	Respond with just the sentence, nothing else."""
+61	
+62	PROMPT_TEMPLATE = """You are classifying criminal cases.
+63	
+64	**Classification guide (charge → key features):**
+65	{guide_section}
+66	
+67	{examples_section}
+68	
+69	**New case to classify:**
+70	{input}
+71	
+72	**Rules:**
+73	- Your answer MUST use EXACT charge names from the guide above
+74	- If multiple charges apply, separate them with semicolons
+75	- Use the guide to understand what distinguishes each charge
+76	- Use the reference cases for detailed matching
+77	- Respond in JSON format
+78	
+79	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+80	
+81	REVERIFY_PROMPT = """You are verifying a criminal case classification.
+82	
+83	The initial classifier predicted "{initial_prediction}" for this case. However, this charge is commonly confused with "{alternative}".
+84	
+85	**How to distinguish them:**
+86	- {label_a}: {desc_a}
+87	- {label_b}: {desc_b}
+88	
+89	**Cases for "{label_a}":**
+90	{examples_a}
+91	
+92	**Cases for "{label_b}":**
+93	{examples_b}
+94	
+95	**Case to classify:**
+96	{input}
+97	
+98	Which charge is correct: "{label_a}" or "{label_b}"? Consider the specific distinguishing features above.
+99	
+100	Respond in JSON: {{"reasoning": "[your reasoning]", "final_answer": "[exact charge name]"}}"""
+101	
+102	
+103	def _tokenize(text: str) -> list[str]:
+104	    tokens = []
+105	    for ch in text:
+106	        if "一" <= ch <= "鿿":
+107	            tokens.append(ch)
+108	        elif ch.isalnum():
+109	            tokens.append(ch.lower())
+110	    return tokens
+111	
+112	
+113	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+114	    if len(text) <= limit:
+115	        return text
+116	    for i in range(limit, max(limit - 80, 0), -1):
+117	        if text[i] in SENTENCE_ENDS:
+118	            return text[: i + 1]
+119	    return text[:limit]
+120	
+121	
+122	def _extract_snippet(text: str, limit: int = 50) -> str:
+123	    s = text.strip()
+124	    for prefix in ["事实:", "事实：", "经审理查明，", "经审理查明:"]:
+125	        if s.startswith(prefix):
+126	            s = s[len(prefix):].lstrip()
+127	    s = s.lstrip("\n\r\t ")
+128	    if len(s) <= limit:
+129	        return s
+130	    for i in range(limit, max(limit - 20, 0), -1):
+131	        if s[i] in SENTENCE_ENDS:
+132	            return s[: i + 1]
+133	    return s[:limit] + "…"
+134	
+135	
+136	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+137	    parts = []
+138	    for segment in answer.split(";"):
+139	        segment = segment.strip()
+140	        if not segment:
+141	            continue
+142	        for prefix in ["[罪名]", "[答案]"]:
+143	            if segment.startswith(prefix):
+144	                segment = segment[len(prefix):]
+145	        for suffix in ["<eoa>", "</eoa>"]:
+146	            if segment.endswith(suffix):
+147	                segment = segment[: -len(suffix)]
+148	        segment = segment.strip()
+149	        if not segment:
+150	            continue
+151	        if segment in known_labels:
+152	            parts.append(segment)
+153	            continue
+154	        if segment.endswith("罪") and segment[:-1] in known_labels:
+155	            parts.append(segment[:-1])
+156	            continue
+157	        parts.append(segment)
+158	    return ";".join(parts)
+159	
+160	
+161	class SelectiveReverify(MemorySystem):
+162	
+163	    def __init__(self, llm: LLMCallable):
+164	        super().__init__(llm)
+165	        self.examples: list[dict[str, str]] = []
+166	        self._known_labels: set[str] = set()
+167	        self._label_descriptions: dict[str, str] = {}
+168	        self._label_examples: dict[str, list[str]] = defaultdict(list)
+169	        self._confused_labels: dict[str, str] = {}
+170	        self._hard_labels: set[str] = set()
+171	        self._distilled = False
+172	        self._index_dirty = True
+173	        self._tf_docs: list[dict[str, int]] = []
+174	        self._doc_lens: list[int] = []
+175	        self._idf: dict[str, float] = {}
+176	        self._avgdl: float = 1.0
+177	
+178	    def _rebuild_index(self) -> None:
+179	        if not self._index_dirty:
+180	            return
+181	        n = len(self.examples)
+182	        self._tf_docs = []
+183	        self._doc_lens = []
+184	        df: dict[str, int] = defaultdict(int)
+185	
+186	        for ex in self.examples:
+187	            text = ex.get("raw_question", ex["input"])
+188	            tokens = _tokenize(text)
+189	            self._doc_lens.append(len(tokens))
+190	            tf: dict[str, int] = {}
+191	            for t in tokens:
+192	                tf[t] = tf.get(t, 0) + 1
+193	            self._tf_docs.append(tf)
+194	            for t in set(tokens):
+195	                df[t] += 1
+196	
+197	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+198	        self._idf = {}
+199	        for t, freq in df.items():
+200	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+201	        self._index_dirty = False
+202	
+203	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+204	        tf = self._tf_docs[doc_idx]
+205	        dl = self._doc_lens[doc_idx]
+206	        k1, b = 1.2, 0.75
+207	        score = 0.0
+208	        for t in query_tokens:
+209	            if t not in tf:
+210	                continue
+211	            idf = self._idf.get(t, 0)
+212	            term_tf = tf[t]
+213	            score += idf * (term_tf * (k1 + 1)) / (
+214	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+215	            )
+216	        return score
+217	
+218	    def _self_test(self) -> dict[str, str]:
+219	        if not self.examples:
+220	            return {}
+221	
+222	        label_list = "、".join(sorted(self._known_labels))
+223	        rng = random.Random(42)
+224	        sample_indices = rng.sample(
+225	            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+226	        )
+227	
+228	        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+229	
+230	        for idx in sample_indices:
+231	            ex = self.examples[idx]
+232	            input_text = ex.get("raw_question", ex["input"])
+233	            true_labels = {l.strip() for l in ex["target"].split(";")}
+234	
+235	            prompt = SELF_TEST_PROMPT.format(
+236	                label_list=label_list,
+237	                input=input_text[:300],
+238	            )
+239	            response = self.call_llm(prompt)
+240	            pred = extract_json_field(response, "final_answer")
+241	            pred = _normalize_answer(pred, self._known_labels)
+242	            pred_labels = {l.strip() for l in pred.split(";") if l.strip()}
+243	
+244	            if pred_labels != true_labels:
+245	                for tl in true_labels:
+246	                    for pl in pred_labels - true_labels:
+247	                        confusion[tl][pl] += 1
+248	
+249	        result: dict[str, str] = {}
+250	        for true_label, preds in confusion.items():
+251	            if preds:
+252	                most_confused = max(preds, key=preds.get)
+253	                result[true_label] = most_confused
+254	
+255	        self._hard_labels = set(result.keys())
+256	        for v in result.values():
+257	            self._hard_labels.add(v)
+258	
+259	        return result
+260	
+261	    def _distill_labels(self) -> None:
+262	        if self._distilled:
+263	            return
+264	
+265	        self._confused_labels = self._self_test()
+266	
+267	        for label in sorted(self._known_labels):
+268	            texts = self._label_examples.get(label, [])
+269	
+270	            if label in self._confused_labels and texts:
+271	                confused_with = self._confused_labels[label]
+272	                confused_texts = self._label_examples.get(confused_with, [])
+273	
+274	                if confused_texts:
+275	                    target_cases = "\n".join(
+276	                        f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:4])
+277	                    )
+278	                    confused_cases = "\n".join(
+279	                        f"{i+1}. {t[:150]}" for i, t in enumerate(confused_texts[:3])
+280	                    )
+281	                    prompt = ENHANCED_SYNTHESIS_PROMPT.format(
+282	                        label=label,
+283	                        confused_with=f'"{confused_with}"',
+284	                        target_cases=target_cases,
+285	                        confused_label=confused_with,
+286	                        confused_cases=confused_cases,
+287	                    )
+288	                    response = self.call_llm(prompt).strip()
+289	                    if len(response) < 120:
+290	                        self._label_descriptions[label] = response
+291	                        continue
+292	
+293	            if len(texts) >= 3:
+294	                summaries = [f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:5])]
+295	                prompt = STANDARD_SYNTHESIS_PROMPT.format(
+296	                    count=min(len(texts), 5),
+297	                    label=label,
+298	                    case_summaries="\n".join(summaries),
+299	                )
+300	                response = self.call_llm(prompt).strip()
+301	                if len(response) < 100:
+302	                    self._label_descriptions[label] = response
+303	                else:
+304	                    self._label_descriptions[label] = _extract_snippet(texts[0])
+305	            elif texts:
+306	                self._label_descriptions[label] = _extract_snippet(texts[0])
+307	            else:
+308	                self._label_descriptions[label] = ""
+309	
+310	        self._distilled = True
+311	
+312	    def _build_guide_section(self) -> str:
+313	        if not self._label_descriptions:
+314	            return "（no labels learned yet）"
+315	        lines = []
+316	        for label in sorted(self._label_descriptions):
+317	            desc = self._label_descriptions[label]
+318	            if desc:
+319	                lines.append(f"{label}: {desc}")
+320	            else:
+321	                lines.append(label)
+322	        return "\n".join(lines)
+323	
+324	    def _find_best_examples_for_label(self, label: str, query_tokens: list[str], n: int = 2) -> list[str]:
+325	        texts = self._label_examples.get(label, [])
+326	        if not texts:
+327	            return []
+328	        label_indices = []
+329	        for i, ex in enumerate(self.examples):
+330	            if label in ex["target"]:
+331	                label_indices.append(i)
+332	        if not label_indices:
+333	            return [_truncate_sentence(t, 150) for t in texts[:n]]
+334	        scored = [(i, self._bm25_score(query_tokens, i)) for i in label_indices]
+335	        scored.sort(key=lambda x: -x[1])
+336	        result = []
+337	        for idx, _ in scored[:n]:
+338	            result.append(_truncate_sentence(
+339	                self.examples[idx].get("raw_question", self.examples[idx]["input"]), 150
+340	            ))
+341	        return result
+342	
+343	    def _reverify(self, initial_pred: str, input_text: str, query_tokens: list[str]) -> str:
+344	        pred_labels = [l.strip() for l in initial_pred.split(";") if l.strip()]
+345	
+346	        for pred_label in pred_labels:
+347	            if pred_label not in self._confused_labels:
+348	                continue
+349	
+350	            alternative = self._confused_labels[pred_label]
+351	            desc_a = self._label_descriptions.get(pred_label, pred_label)
+352	            desc_b = self._label_descriptions.get(alternative, alternative)
+353	
+354	            examples_a = self._find_best_examples_for_label(pred_label, query_tokens)
+355	            examples_b = self._find_best_examples_for_label(alternative, query_tokens)
+356	
+357	            examples_a_text = "\n".join(f"  {i+1}. {e}" for i, e in enumerate(examples_a)) if examples_a else "  (no examples)"
+358	            examples_b_text = "\n".join(f"  {i+1}. {e}" for i, e in enumerate(examples_b)) if examples_b else "  (no examples)"
+359	
+360	            prompt = REVERIFY_PROMPT.format(
+361	                initial_prediction=pred_label,
+362	                alternative=alternative,
+363	                label_a=pred_label,
+364	                label_b=alternative,
+365	                desc_a=desc_a,
+366	                desc_b=desc_b,
+367	                examples_a=examples_a_text,
+368	                examples_b=examples_b_text,
+369	                input=input_text[:500],
+370	            )
+371	            response = self.call_llm(prompt)
+372	            verified = extract_json_field(response, "final_answer")
+373	            verified = _normalize_answer(verified, self._known_labels)
+374	
+375	            if verified and verified in (pred_label, alternative):
+376	                pred_labels = [verified if l == pred_label else l for l in pred_labels]
+377	
+378	        return ";".join(pred_labels)
+379	
+380	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+381	        self._distill_labels()
+382	        self._rebuild_index()
+383	
+384	        guide_section = self._build_guide_section()
+385	
+386	        if not self.examples:
+387	            prompt = PROMPT_TEMPLATE.format(
+388	                guide_section=guide_section,
+389	                examples_section="",
+390	                input=input,
+391	            )
+392	            response = self.call_llm(prompt)
+393	            answer = extract_json_field(response, "final_answer")
+394	            answer = _normalize_answer(answer, self._known_labels)
+395	            return answer, {"full_response": response, "num_examples": 0}
+396	
+397	        query_tokens = _tokenize(input)
+398	        scores = [
+399	            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+400	        ]
+401	        scores.sort(key=lambda x: -x[1])
+402	
+403	        overhead = len(guide_section) + 500
+404	        example_budget = MAX_CHARS - overhead
+405	
+406	        parts = []
+407	        total = 0
+408	        for idx, _ in scores:
+409	            ex = self.examples[idx]
+410	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+411	            part = f"Case: {question}\nCharge: {ex['target']}"
+412	            if total + len(part) > example_budget:
+413	                break
+414	            parts.append(part)
+415	            total += len(part) + 2
+416	
+417	        if parts:
+418	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+419	        else:
+420	            examples_section = ""
+421	
+422	        prompt = PROMPT_TEMPLATE.format(
+423	            guide_section=guide_section,
+424	            examples_section=examples_section,
+425	            input=input,
+426	        )
+427	        response = self.call_llm(prompt)
+428	        initial_answer = extract_json_field(response, "final_answer")
+429	        initial_answer = _normalize_answer(initial_answer, self._known_labels)
+430	
+431	        reverified = False
+432	        answer = initial_answer
+433	        pred_labels = {l.strip() for l in initial_answer.split(";") if l.strip()}
+434	        if pred_labels & self._hard_labels:
+435	            answer = self._reverify(initial_answer, input, query_tokens)
+436	            reverified = answer != initial_answer
+437	
+438	        return answer, {
+439	            "full_response": response,
+440	            "num_examples": len(parts),
+441	            "guide_size": len(guide_section),
+442	            "confused_labels": len(self._confused_labels),
+443	            "reverified": reverified,
+444	            "initial_answer": initial_answer,
+445	        }
+446	
+447	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+448	        for r in batch_results:
+449	            ex = {"input": r["input"], "target": r["ground_truth"]}
+450	            if "raw_question" in r:
+451	                ex["raw_question"] = r["raw_question"]
+452	            self.examples.append(ex)
+453	
+454	            raw_text = r.get("raw_question", r["input"])
+455	            for label in r["ground_truth"].split(";"):
+456	                label = label.strip()
+457	                self._known_labels.add(label)
+458	                self._label_examples[label].append(raw_text)
+459	
+460	        self._index_dirty = True
+461	
+462	    def get_state(self) -> str:
+463	        return json.dumps({
+464	            "examples": self.examples,
+465	            "known_labels": sorted(self._known_labels),
+466	            "label_descriptions": self._label_descriptions,
+467	            "confused_labels": self._confused_labels,
+468	            "hard_labels": sorted(self._hard_labels),
+469	            "distilled": self._distilled,
+470	        })
+471	
+472	    def set_state(self, state: str) -> None:
+473	        data = json.loads(state)
+474	        self.examples = data.get("examples", [])
+475	        self._known_labels = set(data.get("known_labels", []))
+476	        self._label_descriptions = data.get("label_descriptions", {})
+477	        self._confused_labels = data.get("confused_labels", {})
+478	        self._hard_labels = set(data.get("hard_labels", []))
+479	        self._distilled = data.get("distilled", False)
+480	        self._label_examples = defaultdict(list)
+481	        for ex in self.examples:
+482	            raw_text = ex.get("raw_question", ex["input"])
+483	            for label in ex["target"].split(";"):
+484	                self._label_examples[label.strip()].append(raw_text)
+485	        self._index_dirty = True
+486	

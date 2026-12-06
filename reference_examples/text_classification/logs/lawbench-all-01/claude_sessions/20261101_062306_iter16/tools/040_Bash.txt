@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/tmp_proto_taxonomy.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/tmp_proto_confusion.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/tmp_proto_focused.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/tmp_proto_realistic_test.py"
+
+description: Clean up prototype files
+
+--- output ---
+(Bash completed with no output)

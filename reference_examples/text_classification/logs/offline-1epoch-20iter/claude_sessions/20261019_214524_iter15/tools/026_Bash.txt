@@ -1,0 +1,126 @@
+Bash
+
+command:
+python -I -c "
+import json, re
+from collections import Counter
+
+mem_f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json'
+mem = json.load(open(mem_f))
+examples = mem['examples']
+
+# Character n-gram tokenization (4-grams)
+def char_ngrams(text, n=4):
+    text = text.lower()
+    grams = set()
+    for i in range(len(text) - n + 1):
+        gram = text[i:i+n]
+        if gram.strip():
+            grams.add(gram)
+    return grams
+
+# Word-level tokenization (current approach)
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Build both caches
+word_cache = [tokenize_set(ex.get('raw_question', ex['input'])) for ex in examples]
+ngram_cache = [char_ngrams(ex.get('raw_question', ex['input'])) for ex in examples]
+
+# Compare coverage-first label recall with word-level vs char n-gram scoring
+test_indices = list(range(180, 200))
+
+for method_name, cache in [('word-jaccard', word_cache), ('4gram-jaccard', ngram_cache)]:
+    correct_in_top20 = 0
+    correct_in_top50 = 0
+    correct_in_top80 = 0
+    
+    for idx in test_indices:
+        query = examples[idx].get('raw_question', examples[idx]['input'])
+        gt = examples[idx]['target']
+        
+        if method_name == 'word-jaccard':
+            qt = tokenize_set(query)
+        else:
+            qt = char_ngrams(query)
+        
+        scored = [(jaccard(qt, cache[i]), i) for i in range(len(examples)) if i != idx]
+        scored.sort(reverse=True)
+        
+        # Coverage-first label ordering
+        seen = set()
+        labels_in_order = []
+        for _, i in scored:
+            label = examples[i]['target']
+            if label not in seen:
+                seen.add(label)
+                labels_in_order.append(label)
+        
+        if gt in labels_in_order[:20]:
+            correct_in_top20 += 1
+        if gt in labels_in_order[:50]:
+            correct_in_top50 += 1
+        if gt in labels_in_order[:80]:
+            correct_in_top80 += 1
+    
+    print(f'{method_name}: top-20 recall={correct_in_top20}/20, top-50={correct_in_top50}/20, top-80={correct_in_top80}/20')
+
+# Also try combined: word + ngram Jaccard averaged
+for weight_w, weight_n in [(0.5, 0.5), (0.7, 0.3), (0.3, 0.7)]:
+    correct_in_top20 = 0
+    correct_in_top50 = 0
+    correct_in_top80 = 0
+    
+    for idx in test_indices:
+        query = examples[idx].get('raw_question', examples[idx]['input'])
+        gt = examples[idx]['target']
+        
+        qt_w = tokenize_set(query)
+        qt_n = char_ngrams(query)
+        
+        scored = []
+        for i in range(len(examples)):
+            if i == idx:
+                continue
+            s_w = jaccard(qt_w, word_cache[i])
+            s_n = jaccard(qt_n, ngram_cache[i])
+            scored.append((weight_w * s_w + weight_n * s_n, i))
+        scored.sort(reverse=True)
+        
+        seen = set()
+        labels_in_order = []
+        for _, i in scored:
+            label = examples[i]['target']
+            if label not in seen:
+                seen.add(label)
+                labels_in_order.append(label)
+        
+        if gt in labels_in_order[:20]:
+            correct_in_top20 += 1
+        if gt in labels_in_order[:50]:
+            correct_in_top50 += 1
+        if gt in labels_in_order[:80]:
+            correct_in_top80 += 1
+    
+    print(f'combined(w={weight_w},n={weight_n}): top-20 recall={correct_in_top20}/20, top-50={correct_in_top50}/20, top-80={correct_in_top80}/20')
+" 2>&1
+
+description: Compare word-level vs char n-gram retrieval quality on LawBench
+timeout: 120000
+
+--- output ---
+word-jaccard: top-20 recall=3/20, top-50=4/20, top-80=8/20
+4gram-jaccard: top-20 recall=3/20, top-50=4/20, top-80=5/20
+combined(w=0.5,n=0.5): top-20 recall=4/20, top-50=4/20, top-80=7/20
+combined(w=0.7,n=0.3): top-20 recall=4/20, top-50=4/20, top-80=7/20
+combined(w=0.3,n=0.7): top-20 recall=4/20, top-50=4/20, top-80=5/20

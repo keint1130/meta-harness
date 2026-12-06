@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f "C:\Users\keinf\AppData\Local\Temp\proto_interleaved.py" "C:\Users\keinf\AppData\Local\Temp\proto_voter.py" "C:\Users\keinf\AppData\Local\Temp\proto_exclusion.py"
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

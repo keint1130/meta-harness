@@ -1,0 +1,11 @@
+Bash
+
+command:
+ls /tmp/proto_self_verify.py 2>/dev/null || echo "not found in bash /tmp"
+ls C:/tmp/proto_self_verify.py 2>/dev/null || echo "not found in C:/tmp"
+
+description: Find the prototype file
+
+--- output ---
+not found in bash /tmp
+C:/tmp/proto_self_verify.py

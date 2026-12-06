@@ -1,0 +1,100 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, math, sys
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    data = json.loads(f.read())
+if isinstance(data, str):
+    data = json.loads(data)
+
+examples = data['examples']
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# ---- Prototype 3: TF-IDF centroid per label ----
+label_examples = defaultdict(list)
+for i, ex in enumerate(examples):
+    for label in ex['target'].split(';'):
+        label_examples[label.strip()].append(i)
+
+# Build doc-level TF-IDF
+all_texts = [ex.get('raw_question', ex['input']) for ex in examples]
+n = len(all_texts)
+df = Counter()
+doc_tfs = []
+doc_lens = []
+for text in all_texts:
+    toks = tokenize(text)
+    doc_lens.append(len(toks))
+    tf = Counter(toks)
+    doc_tfs.append(tf)
+    for t in set(toks):
+        df[t] += 1
+
+idf = {t: math.log((n + 1)/(freq + 1)) for t, freq in df.items()}
+
+# Compute centroid per label
+centroids = {}
+for label, indices in label_examples.items():
+    centroid = Counter()
+    for idx in indices:
+        for t, count in doc_tfs[idx].items():
+            centroid[t] += count * idf.get(t, 0) / len(indices)
+    # Normalize
+    norm = math.sqrt(sum(v*v for v in centroid.values())) or 1
+    centroids[label] = {t: v/norm for t, v in centroid.items()}
+
+# Test: take a validation-like example and score all labels
+test_text = examples[0].get('raw_question', examples[0]['input'])
+test_label = examples[0]['target']
+test_toks = tokenize(test_text)
+test_tf = Counter(test_toks)
+test_norm = math.sqrt(sum((count * idf.get(t, 0))**2 for t, count in test_tf.items())) or 1
+
+scores = {}
+for label, centroid in centroids.items():
+    score = sum(centroid.get(t, 0) * (count * idf.get(t, 0) / test_norm) 
+                for t, count in test_tf.items())
+    scores[label] = score
+
+ranked = sorted(scores.items(), key=lambda x: -x[1])
+print(f'Test case label: {test_label}')
+print(f'Top 10 centroid-scored labels:')
+for label, score in ranked[:10]:
+    print(f'  {label}: {score:.4f}')
+
+# Check: how often is the correct label in top-5/10/15?
+in_top5 = test_label in [l for l, _ in ranked[:5]]
+in_top10 = test_label in [l for l, _ in ranked[:10]]
+in_top15 = test_label in [l for l, _ in ranked[:15]]
+print(f'Correct label in top-5: {in_top5}, top-10: {in_top10}, top-15: {in_top15}')
+"
+
+
+description: Prototype TF-IDF centroid scoring
+
+--- output ---
+Test case label: 伪造、变造、买卖国家机关公文、证件、印章
+Top 10 centroid-scored labels:
+  伪造、变造、买卖国家机关公文、证件、印章: 0.5152
+  贷款诈骗: 0.2819
+  非国家工作人员受贿: 0.2195
+  非法占用农用地: 0.2184
+  介绍贿赂: 0.1898
+  集资诈骗: 0.1816
+  单位行贿: 0.1723
+  诈骗: 0.1699
+  受贿: 0.1631
+  非法行医: 0.1605
+Correct label in top-5: True, top-10: True, top-15: True

@@ -1,0 +1,63 @@
+Bash
+
+command:
+cat > /tmp/proto_query_contrastive.py << 'PYEOF'
+"""Prototype: query-adaptive contrastive section."""
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Simulate the mechanism
+confusion_matrix = {
+    "合同诈骗": "诈骗",
+    "故意伤害": "寻衅滋事",
+    "寻衅滋事": "故意伤害",
+    "职务侵占": "盗窃",
+}
+
+retrieved_examples = [
+    {"label": "合同诈骗", "text": "case1...", "score": 10},
+    {"label": "合同诈骗", "text": "case2...", "score": 9},
+    {"label": "诈骗", "text": "case3...", "score": 8},
+    {"label": "盗窃", "text": "case4...", "score": 7},
+    {"label": "故意伤害", "text": "case5...", "score": 6},
+]
+
+# Step 1: BM25 label voting from retrieved examples
+from collections import Counter
+label_counts = Counter(ex["label"] for ex in retrieved_examples)
+top_labels = [l for l, _ in label_counts.most_common(3)]
+print(f"Top candidate labels: {top_labels}")
+
+# Step 2: Check if any candidate label pair is in confusion matrix
+active_confusions = []
+for label in top_labels:
+    if label in confusion_matrix:
+        confused_with = confusion_matrix[label]
+        if confused_with in [ex["label"] for ex in retrieved_examples]:
+            active_confusions.append((label, confused_with))
+            print(f"  ACTIVE confusion: {label} <-> {confused_with}")
+
+# Step 3: Build contrastive section
+if active_confusions:
+    print("\n=== Query-Adaptive Contrastive Section ===")
+    for label_a, label_b in active_confusions:
+        ex_a = next(ex for ex in retrieved_examples if ex["label"] == label_a)
+        ex_b = next(ex for ex in retrieved_examples if ex["label"] == label_b)
+        print(f"⚠ {label_a} vs {label_b}:")
+        print(f"  THIS IS {label_a}: {ex_a['text']}")
+        print(f"  THIS IS {label_b}: {ex_b['text']}")
+else:
+    print("No active confusions for this query")
+PYEOF
+python -I /tmp/proto_query_contrastive.py
+
+description: Prototype query-adaptive contrastive section
+
+--- output ---
+Top candidate labels: ['合同诈骗', '诈骗', '盗窃']
+  ACTIVE confusion: 合同诈骗 <-> 诈骗
+
+=== Query-Adaptive Contrastive Section ===
+⚠ 合同诈骗 vs 诈骗:
+  THIS IS 合同诈骗: case1...
+  THIS IS 诈骗: case3...

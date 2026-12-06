@@ -1,0 +1,53 @@
+Bash
+
+command:
+python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    raw = json.load(f)
+    if isinstance(raw, str):
+        state = json.loads(raw)
+    else:
+        state = raw
+    descs = state.get('label_descriptions', {})
+    confused = state.get('confused_labels', {})
+    print(f'Total labels: {len(state.get(\"known_labels\", []))}')
+    print(f'Labels with descriptions: {len([d for d in descs.values() if d])}')
+    print(f'Confused pairs: {len(confused)}')
+    print()
+    print('=== Confused pairs (first 15) ===')
+    for i, (k, v) in enumerate(sorted(confused.items())[:15]):
+        print(f'{k} -> {v}')
+    print()
+    desc_lens = [len(v) for v in descs.values() if v]
+    print(f'Avg desc length: {sum(desc_lens)/len(desc_lens):.0f} chars')
+    print(f'Total guide chars: {sum(desc_lens)}')
+"
+
+description: Analyze guide and confusion stats
+
+--- output ---
+Total labels: 134
+Labels with descriptions: 134
+Confused pairs: 32
+
+=== Confused pairs (first 15) ===
+伪造公司、企业、事业单位、人民团体印章 -> 诈骗
+假冒注册商标 -> 生产、销售伪劣产品
+协助组织卖淫 -> 强迫卖淫
+单位行贿 -> 行贿
+合同诈骗 -> 诈骗
+失火 -> 过失以危险方法危害公共安全
+妨害信用卡管理 -> 盗窃
+寻衅滋事 -> 故意伤害
+开设赌场 -> 诈骗
+引诱、容留、介绍卖淫 -> 盗窃
+拒不支付劳动报酬 -> 诈骗
+挪用特定款物 -> 挪用公款
+提供侵入、非法控制计算机信息系统程序、工具 -> 诈骗
+故意伤害 -> 妨害公务
+故意毁坏财物 -> 聚众斗殴
+
+Avg desc length: 29 chars
+Total guide chars: 3843

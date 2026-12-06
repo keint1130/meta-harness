@@ -1,0 +1,31 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, sys
+f = sys.argv[1]
+with open(f) as fh:
+    lines = fh.readlines()
+types = {}
+for l in lines:
+    d = json.loads(l)
+    t = d.get('type','?')
+    types[t] = types.get(t,0) + 1
+print(types)
+# Show first few non-train entries
+for l in lines:
+    d = json.loads(l)
+    if d.get('type') != 'train_batch':
+        print(json.dumps(d)[:300])
+" "$base/USPTO/tfidf_retrieval/gpt-oss-120b/log.jsonl"
+
+description: Examine log structure for USPTO
+
+--- output ---
+{'meta': 1, 'train_batch': 50, 'checkpoint': 2, 'val_epoch': 1, 'done': 1}
+{"type": "meta", "t": 0.0, "dataset": "USPTO", "memory": "tfidf_retrieval", "model": "openrouter/openai/gpt-oss-120b", "seed": 42, "mode": "offline", "num_epochs": 1, "start_time": "2026-10-20T03:06:24.760507"}
+{"type": "checkpoint", "t": 0.01, "step": 0, "memory_state": "{\n  \"examples\": [\n    {\n      \"input\": \"You are an expert organic chemist specializing in retrosynthesis analysis.\\n\\nRetrosynthesis Problem:\\nContext: The reaction type is Protections.\\nInput: COC(=O)[C@@H](NC(=O)OC(C)(C)C)c1
+{"type": "checkpoint", "t": 0.1, "step": 49, "memory_state": "{\n  \"examples\": [\n    {\n      \"input\": \"You are an expert organic chemist specializing in retrosynthesis analysis.\\n\\nRetrosynthesis Problem:\\nContext: The reaction type is Protections.\\nInput: COC(=O)[C@@H](NC(=O)OC(C)(C)C)c1
+{"type": "val_epoch", "t": 130.11, "epoch": 0, "val_acc": 0.2333, "val_correct": 7, "val_total": 30}
+{"type": "done", "t": 130.7, "train_acc": 0.0, "train_correct": 0, "train_total": 50, "val_acc": 0.2333, "test_acc": null, "runtime_seconds": 130.7, "memory_context_chars": 8897, "llm_calls": 60, "llm_input_tokens": 140711, "llm_output_tokens": 51164}

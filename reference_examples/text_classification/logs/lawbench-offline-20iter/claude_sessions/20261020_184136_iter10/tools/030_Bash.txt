@@ -1,0 +1,72 @@
+Bash
+
+command:
+python -c "
+import json, sys, re
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data['examples']
+
+# Try approach: label bigram to query bigram Jaccard
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def label_query_bigram_sim(query_bigrams, label):
+    label_clean = label.replace('、', '').replace('；', '').replace(';', '').replace(' ', '')
+    label_bg = char_bigrams(label_clean)
+    if not label_bg or not query_bigrams:
+        return 0.0
+    return len(label_bg & query_bigrams) / len(label_bg)
+
+# Test with same queries
+test_indices = [0, 3, 6, 7, 9]
+for idx in test_indices:
+    ex = examples[idx]
+    true_label = ex['target']
+    q = ex.get('raw_question', ex['input'])
+    q_bg = char_bigrams(q)
+    
+    scores = []
+    for i, e in enumerate(examples):
+        label = e['target']
+        score = label_query_bigram_sim(q_bg, label)
+        scores.append((i, label, score))
+    
+    scores.sort(key=lambda x: -x[2])
+    
+    print(f'True: {true_label}')
+    print(f'Top 3: {[(l, f\"{s:.3f}\") for _, l, s in scores[:3]]}')
+    for rank, (_, label, score) in enumerate(scores):
+        labels = set(label.replace('\uff1b', ';').split(';'))
+        true_labels = set(true_label.replace('\uff1b', ';').split(';'))
+        if labels & true_labels:
+            print(f'True label rank: {rank+1} (score={score:.3f})')
+            break
+    print()
+"
+
+
+description: Prototype label-query bigram similarity
+
+--- output ---
+True: 伪造、变造、买卖国家机关公文、证件、印章
+Top 3: [('伪造、变造、买卖国家机关公文、证件、印章', '0.333'), ('贷款诈骗', '0.333'), ('挪用资金', '0.333')]
+True label rank: 1 (score=0.333)
+
+True: 拐骗儿童
+Top 3: [('重大责任事故', '0.200'), ('重大责任事故', '0.200'), ('重大责任事故', '0.200')]
+True label rank: 17 (score=0.000)
+
+True: 行贿
+Top 3: [('行贿', '1.000'), ('行贿', '1.000'), ('行贿', '1.000')]
+True label rank: 1 (score=1.000)
+
+True: 诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫
+Top 3: [('重大责任事故', '0.200'), ('重大责任事故', '0.200'), ('重大责任事故', '0.200')]
+True label rank: 5 (score=0.143)
+
+True: 非法获取公民个人信息
+Top 3: [('非国家工作人员受贿', '0.375'), ('非国家工作人员受贿', '0.375'), ('非法获取公民个人信息', '0.333')]
+True label rank: 3 (score=0.333)

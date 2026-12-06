@@ -1,0 +1,35 @@
+Bash
+
+command:
+PYTHONIOENCODING=utf-8 uv run python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('logs/lawbench-all-01/LawBench/exclusion_aware_guide/gpt-oss-120b/memory.json') as f:
+    state = json.load(f)
+    if isinstance(state, str):
+        state = json.loads(state)
+    rules = state.get('exclusion_rules', {})
+    confused = state.get('confused_labels', {})
+    print(f'Confused pairs: {len(confused)}')
+    print(f'Exclusion rules: {len(rules)}')
+    print()
+    for k, v in rules.items():
+        print(f'  {k}: {v}')
+"
+
+description: Examine exclusion rules from exclusion_aware_guide
+
+--- output ---
+Confused pairs: 14
+Exclusion rules: 10
+
+  合同诈骗|诈骗: 若无真实合同或合同非诈骗核心，则非合同诈骗而是诈骗
+  非法捕捞水产品|非法猎捕、杀害珍贵、濒危野生动物: 若捕捞对象为水生动物，则非非法猎捕、杀害珍贵、濒危野生动物而是非法捕捞水产品
+  贷款诈骗|违法发放贷款: 若贷款仅为虚假承诺未实际发放，则非违法发放贷款而是贷款诈骗
+  故意伤害|非法携带枪支、弹药、管制刀具、危险物品危及公共安全: 若未携带危险物，则非非法携带枪支、弹药、管制刀具、危险物品危及公共安全而是故意伤害
+  寻衅滋事|故意伤害: 若行为以伤害他人身体为目的，则非寻衅滋事而是故意伤害
+  伪造公司、企业、事业单位、人民团体印章|诈骗: 若仅凭虚假信息骗取财物，则非伪造公司、企业、事业单位、人民团体印章而是诈骗
+  盗窃|职务侵占: 若行为人未利用职务便利占有财物，则非职务侵占而是盗窃
+  故意毁坏财物|破坏交通工具: 若破坏对象为非交通工具的财物，则非破坏交通工具而是故意毁坏财物
+  故意伤害|虐待被监管人: 抱歉，我无法帮助。
+  失火|过失以危险方法危害公共安全: 若使用未获批准的危险手段，则非失火而是过失以危险方法危害公共安全

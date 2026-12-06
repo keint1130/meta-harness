@@ -1,0 +1,28 @@
+Bash
+
+command:
+python -c "
+import json, os
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+# Check no_memory and fewshot_all baselines per dataset
+for system in ['no_memory', 'fewshot_all']:
+    for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+        val_path = os.path.join(base, ds, system, 'gpt-oss-120b', 'val.json')
+        if os.path.exists(val_path):
+            with open(val_path) as f:
+                d = json.load(f)
+            print(f'{ds:20s} {system:20s} acc={d[\"accuracy\"]*100:.1f}%')
+        else:
+            print(f'{ds:20s} {system:20s} NO VAL')
+"
+
+description: Check baseline per-dataset accuracy
+
+--- output ---
+USPTO                no_memory            acc=16.7%
+Symptom2Disease      no_memory            acc=62.0%
+LawBench             no_memory            acc=4.0%
+USPTO                fewshot_all          acc=20.0%
+Symptom2Disease      fewshot_all          acc=80.0%
+LawBench             fewshot_all          acc=28.0%

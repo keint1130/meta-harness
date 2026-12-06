@@ -1,0 +1,33 @@
+Bash
+
+command:
+python -I -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+# find lines with train step results
+train_entries = []
+for l in lines:
+    r = json.loads(l)
+    if r.get('type') == 'step' and 'prediction' in r:
+        train_entries.append(r)
+print(f'Train steps with predictions: {len(train_entries)}')
+# count errors  
+errors = [e for e in train_entries if not e.get('was_correct')]
+print(f'Train errors: {len(errors)}')
+for e in errors[:8]:
+    print(f'  step={e.get(\"step\")} pred={e.get(\"prediction\",\"\")[:50]} truth={e.get(\"ground_truth\",\"\")[:50]}')
+# Check final val result
+for l in lines[-5:]:
+    r = json.loads(l)
+    if 'val_acc' in r:
+        print(f'Final: val_acc={r[\"val_acc\"]}')
+"
+
+description: Analyze train steps and errors
+
+--- output ---
+Train steps with predictions: 0
+Train errors: 0
+Final: val_acc=0.5
+Final: val_acc=0.5

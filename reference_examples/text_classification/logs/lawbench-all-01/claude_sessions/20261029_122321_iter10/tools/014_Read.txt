@@ -1,0 +1,346 @@
+Read: agents\compressed_exemplars_guide.py
+
+
+--- output ---
+1	"""Compressed exemplars guide — LLM-compressed examples for higher density.
+2	
+3	Builds on llm_distilled_guide but adds LLM-based compression of training
+4	examples during the distillation phase. Each case description (avg ~500 chars)
+5	is compressed into a ~60-char key-fact summary using the LLM. BM25 retrieval
+6	still runs on the full text for accuracy, but the prompt displays compressed
+7	versions, fitting ~3x more examples in the same context budget.
+8	
+9	Unlike sentence_retrieval_guide (mechanical decomposition) this uses semantic
+10	compression that preserves the legally-relevant facts while discarding narrative.
+11	
+12	Key mechanism: dual-representation memory (full text for retrieval, compressed
+13	for display) with LLM-based semantic compression during learning.
+14	"""
+15	
+16	import json
+17	import math
+18	from collections import defaultdict
+19	from typing import Any
+20	
+21	from ..llm import LLMCallable
+22	from ..memory_system import MemorySystem, extract_json_field
+23	
+24	MAX_CHARS = 30000
+25	TRUNC_CHARS = 300
+26	SNIPPET_CHARS = 50
+27	SENTENCE_ENDS = set("。！？；.!?;\n")
+28	MIN_EXAMPLES_FOR_SYNTHESIS = 3
+29	COMPRESS_CHAR_LIMIT = 80
+30	
+31	SYNTHESIS_PROMPT = """Below are {count} case descriptions that all resulted in the charge "{label}".
+32	
+33	{case_summaries}
+34	
+35	Write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge based on these cases. Focus on what makes this charge DIFFERENT from similar charges.
+36	
+37	Respond with just the sentence, nothing else."""
+38	
+39	COMPRESS_PROMPT = """Compress the following criminal case description into a single line of under {limit} Chinese characters. Keep ONLY the key criminal facts (what crime was committed, how, key amounts/injuries). Remove all procedural language, dates, names, and court references.
+40	
+41	Case: {text}
+42	
+43	Respond with just the compressed version, nothing else."""
+44	
+45	PROMPT_TEMPLATE = """You are classifying criminal cases.
+46	
+47	**Classification guide (charge → key features):**
+48	{guide_section}
+49	
+50	{examples_section}
+51	
+52	**New case to classify:**
+53	{input}
+54	
+55	**Rules:**
+56	- Your answer MUST use EXACT charge names from the guide above
+57	- If multiple charges apply, separate them with semicolons
+58	- Use the guide to understand what distinguishes each charge
+59	- Use the reference cases for detailed matching
+60	- Respond in JSON format
+61	
+62	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+63	
+64	
+65	def _tokenize(text: str) -> list[str]:
+66	    tokens = []
+67	    for ch in text:
+68	        if "一" <= ch <= "鿿":
+69	            tokens.append(ch)
+70	        elif ch.isalnum():
+71	            tokens.append(ch.lower())
+72	    return tokens
+73	
+74	
+75	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+76	    if len(text) <= limit:
+77	        return text
+78	    for i in range(limit, max(limit - 80, 0), -1):
+79	        if text[i] in SENTENCE_ENDS:
+80	            return text[: i + 1]
+81	    return text[:limit]
+82	
+83	
+84	def _extract_snippet(text: str, limit: int = SNIPPET_CHARS) -> str:
+85	    s = text.strip()
+86	    for prefix in ["事实:", "事实：", "经审理查明，", "经审理查明:"]:
+87	        if s.startswith(prefix):
+88	            s = s[len(prefix):].lstrip()
+89	    s = s.lstrip("\n\r\t ")
+90	    if len(s) <= limit:
+91	        return s
+92	    for i in range(limit, max(limit - 20, 0), -1):
+93	        if s[i] in SENTENCE_ENDS:
+94	            return s[: i + 1]
+95	    return s[:limit] + "…"
+96	
+97	
+98	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+99	    parts = []
+100	    for segment in answer.split(";"):
+101	        segment = segment.strip()
+102	        if not segment:
+103	            continue
+104	        for prefix in ["[罪名]", "[答案]"]:
+105	            if segment.startswith(prefix):
+106	                segment = segment[len(prefix):]
+107	        for suffix in ["<eoa>", "</eoa>"]:
+108	            if segment.endswith(suffix):
+109	                segment = segment[: -len(suffix)]
+110	        segment = segment.strip()
+111	        if not segment:
+112	            continue
+113	        if segment in known_labels:
+114	            parts.append(segment)
+115	            continue
+116	        if segment.endswith("罪") and segment[:-1] in known_labels:
+117	            parts.append(segment[:-1])
+118	            continue
+119	        parts.append(segment)
+120	    return ";".join(parts)
+121	
+122	
+123	class CompressedExemplarsGuide(MemorySystem):
+124	
+125	    def __init__(self, llm: LLMCallable):
+126	        super().__init__(llm)
+127	        self.examples: list[dict[str, str]] = []
+128	        self._known_labels: set[str] = set()
+129	        self._label_descriptions: dict[str, str] = {}
+130	        self._label_examples: dict[str, list[str]] = defaultdict(list)
+131	        self._compressed: dict[int, str] = {}
+132	        self._distilled = False
+133	        self._index_dirty = True
+134	        self._tf_docs: list[dict[str, int]] = []
+135	        self._doc_lens: list[int] = []
+136	        self._idf: dict[str, float] = {}
+137	        self._avgdl: float = 1.0
+138	
+139	    def _rebuild_index(self) -> None:
+140	        if not self._index_dirty:
+141	            return
+142	        n = len(self.examples)
+143	        self._tf_docs = []
+144	        self._doc_lens = []
+145	        df: dict[str, int] = defaultdict(int)
+146	
+147	        for ex in self.examples:
+148	            text = ex.get("raw_question", ex["input"])
+149	            tokens = _tokenize(text)
+150	            self._doc_lens.append(len(tokens))
+151	            tf: dict[str, int] = {}
+152	            for t in tokens:
+153	                tf[t] = tf.get(t, 0) + 1
+154	            self._tf_docs.append(tf)
+155	            for t in set(tokens):
+156	                df[t] += 1
+157	
+158	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+159	        self._idf = {}
+160	        for t, freq in df.items():
+161	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+162	        self._index_dirty = False
+163	
+164	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+165	        tf = self._tf_docs[doc_idx]
+166	        dl = self._doc_lens[doc_idx]
+167	        k1, b = 1.2, 0.75
+168	        score = 0.0
+169	        for t in query_tokens:
+170	            if t not in tf:
+171	                continue
+172	            idf = self._idf.get(t, 0)
+173	            term_tf = tf[t]
+174	            score += idf * (term_tf * (k1 + 1)) / (
+175	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+176	            )
+177	        return score
+178	
+179	    def _compress_examples(self) -> None:
+180	        """Compress all examples that haven't been compressed yet."""
+181	        for i, ex in enumerate(self.examples):
+182	            if i in self._compressed:
+183	                continue
+184	            raw = ex.get("raw_question", ex["input"])
+185	            if len(raw) <= COMPRESS_CHAR_LIMIT:
+186	                self._compressed[i] = raw
+187	                continue
+188	            prompt = COMPRESS_PROMPT.format(
+189	                limit=COMPRESS_CHAR_LIMIT,
+190	                text=raw[:500],
+191	            )
+192	            response = self.call_llm(prompt).strip()
+193	            if len(response) <= COMPRESS_CHAR_LIMIT + 20 and len(response) > 5:
+194	                self._compressed[i] = response
+195	            else:
+196	                self._compressed[i] = _extract_snippet(raw, COMPRESS_CHAR_LIMIT)
+197	
+198	    def _distill_labels(self) -> None:
+199	        if self._distilled:
+200	            return
+201	
+202	        for label in sorted(self._known_labels):
+203	            texts = self._label_examples.get(label, [])
+204	            if len(texts) >= MIN_EXAMPLES_FOR_SYNTHESIS:
+205	                summaries = []
+206	                for i, text in enumerate(texts[:5]):
+207	                    snippet = text[:150]
+208	                    summaries.append(f"{i+1}. {snippet}")
+209	
+210	                prompt = SYNTHESIS_PROMPT.format(
+211	                    count=min(len(texts), 5),
+212	                    label=label,
+213	                    case_summaries="\n".join(summaries),
+214	                )
+215	                response = self.call_llm(prompt).strip()
+216	                if len(response) < 100:
+217	                    self._label_descriptions[label] = response
+218	                else:
+219	                    self._label_descriptions[label] = _extract_snippet(texts[0])
+220	            else:
+221	                if texts:
+222	                    self._label_descriptions[label] = _extract_snippet(texts[0])
+223	                else:
+224	                    self._label_descriptions[label] = ""
+225	
+226	        self._compress_examples()
+227	        self._distilled = True
+228	
+229	    def _build_guide_section(self) -> str:
+230	        if not self._label_descriptions:
+231	            return "（no labels learned yet）"
+232	        lines = []
+233	        for label in sorted(self._label_descriptions):
+234	            desc = self._label_descriptions[label]
+235	            if desc:
+236	                lines.append(f"{label}: {desc}")
+237	            else:
+238	                lines.append(label)
+239	        return "\n".join(lines)
+240	
+241	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+242	        self._distill_labels()
+243	        self._rebuild_index()
+244	
+245	        guide_section = self._build_guide_section()
+246	
+247	        if not self.examples:
+248	            prompt = PROMPT_TEMPLATE.format(
+249	                guide_section=guide_section,
+250	                examples_section="",
+251	                input=input,
+252	            )
+253	            response = self.call_llm(prompt)
+254	            answer = extract_json_field(response, "final_answer")
+255	            answer = _normalize_answer(answer, self._known_labels)
+256	            return answer, {"full_response": response, "num_examples": 0}
+257	
+258	        query_tokens = _tokenize(input)
+259	        scores = [
+260	            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+261	        ]
+262	        scores.sort(key=lambda x: -x[1])
+263	
+264	        overhead = len(guide_section) + 500
+265	        example_budget = MAX_CHARS - overhead
+266	
+267	        parts = []
+268	        total = 0
+269	        for idx, _ in scores:
+270	            ex = self.examples[idx]
+271	            compressed = self._compressed.get(idx, "")
+272	            if not compressed:
+273	                compressed = _extract_snippet(
+274	                    ex.get("raw_question", ex["input"]), COMPRESS_CHAR_LIMIT
+275	                )
+276	            part = f"{compressed} → {ex['target']}"
+277	            if total + len(part) > example_budget:
+278	                break
+279	            parts.append(part)
+280	            total += len(part) + 1
+281	
+282	        if parts:
+283	            examples_section = (
+284	                "**Reference cases (compressed):**\n" + "\n".join(parts)
+285	            )
+286	        else:
+287	            examples_section = ""
+288	
+289	        prompt = PROMPT_TEMPLATE.format(
+290	            guide_section=guide_section,
+291	            examples_section=examples_section,
+292	            input=input,
+293	        )
+294	        response = self.call_llm(prompt)
+295	        answer = extract_json_field(response, "final_answer")
+296	        answer = _normalize_answer(answer, self._known_labels)
+297	        return answer, {
+298	            "full_response": response,
+299	            "num_examples": len(parts),
+300	            "guide_size": len(guide_section),
+301	            "compressed_count": len(self._compressed),
+302	        }
+303	
+304	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+305	        for r in batch_results:
+306	            ex = {"input": r["input"], "target": r["ground_truth"]}
+307	            if "raw_question" in r:
+308	                ex["raw_question"] = r["raw_question"]
+309	            self.examples.append(ex)
+310	
+311	            raw_text = r.get("raw_question", r["input"])
+312	            for label in r["ground_truth"].split(";"):
+313	                label = label.strip()
+314	                self._known_labels.add(label)
+315	                self._label_examples[label].append(raw_text)
+316	
+317	        self._index_dirty = True
+318	
+319	    def get_state(self) -> str:
+320	        return json.dumps({
+321	            "examples": self.examples,
+322	            "known_labels": sorted(self._known_labels),
+323	            "label_descriptions": self._label_descriptions,
+324	            "compressed": {str(k): v for k, v in self._compressed.items()},
+325	            "distilled": self._distilled,
+326	        })
+327	
+328	    def set_state(self, state: str) -> None:
+329	        data = json.loads(state)
+330	        self.examples = data.get("examples", [])
+331	        self._known_labels = set(data.get("known_labels", []))
+332	        self._label_descriptions = data.get("label_descriptions", {})
+333	        raw_compressed = data.get("compressed", {})
+334	        self._compressed = {int(k): v for k, v in raw_compressed.items()}
+335	        self._distilled = data.get("distilled", False)
+336	        self._label_examples = defaultdict(list)
+337	        for ex in self.examples:
+338	            raw_text = ex.get("raw_question", ex["input"])
+339	            for label in ex["target"].split(";"):
+340	                self._label_examples[label.strip()].append(raw_text)
+341	        self._index_dirty = True
+342	

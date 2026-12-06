@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f /tmp/proto_taxonomy.py /tmp/proto_knn.py /tmp/proto_knn2.py /tmp/proto_knn3.py /tmp/proto_mmr.py /tmp/proto_mmr_fast.py /tmp/proto_mmr_time.py
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

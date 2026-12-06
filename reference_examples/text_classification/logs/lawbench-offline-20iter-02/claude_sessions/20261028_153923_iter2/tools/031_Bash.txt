@@ -1,0 +1,9 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\reports"
+
+description: Check if reports directory exists
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,9 @@
+Bash
+
+command:
+grep '"type": "eval"' "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\log.jsonl" | head -25
+
+description: Read evaluation entries from log
+
+--- output ---
+(Bash completed with no output)

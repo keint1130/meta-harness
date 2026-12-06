@@ -1,0 +1,18 @@
+Glob
+
+pattern: logs/lawbench-offline-20iter-02/LawBench/**/*.json
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+logs\lawbench-offline-20iter-02\LawBench\no_memory\gpt-oss-120b\memory.json
+logs\lawbench-offline-20iter-02\LawBench\no_memory\gpt-oss-120b\val.json
+logs\lawbench-offline-20iter-02\LawBench\fewshot_all\gpt-oss-120b\memory.json
+logs\lawbench-offline-20iter-02\LawBench\fewshot_all\gpt-oss-120b\val.json
+logs\lawbench-offline-20iter-02\LawBench\label_informed_retriever\gpt-oss-120b\memory.json
+logs\lawbench-offline-20iter-02\LawBench\label_informed_retriever\gpt-oss-120b\val.json
+logs\lawbench-offline-20iter-02\LawBench\decomposed_charge\gpt-oss-120b\memory.json
+logs\lawbench-offline-20iter-02\LawBench\decomposed_charge\gpt-oss-120b\val.json
+logs\lawbench-offline-20iter-02\LawBench\summary_rules_memory\gpt-oss-120b\memory.json
+logs\lawbench-offline-20iter-02\LawBench\summary_rules_memory\gpt-oss-120b\val.json

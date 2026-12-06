@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/logs/" 2>/dev/null
+
+description: List dataset directories in logs
+
+--- output ---
+Exit code 2

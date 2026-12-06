@@ -1,0 +1,21 @@
+Bash [ERROR]
+
+command:
+python3 -I -c "
+import json, sys
+errors = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        r = json.loads(line.strip())
+        if r.get('phase') == 'val' and not r.get('was_correct'):
+            errors.append({'pred': r.get('prediction','')[:60], 'truth': r.get('ground_truth','')[:60]})
+print(f'Val errors: {len(errors)}')
+for e in errors[:15]:
+    print(f'  pred={e[\"pred\"]} | truth={e[\"truth\"]}')
+"
+
+description: Analyze val errors from frontier system
+
+--- output ---
+Exit code 49
+Python

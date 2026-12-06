@@ -1,0 +1,28 @@
+Bash
+
+command:
+ls 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/' 2>/dev/null | tail -20
+
+description: List remaining agent directories
+
+--- output ---
+forced_reasoning_memory
+frequency_stratified_retrieval
+greedy_coverage
+hybrid_retrieval
+knn_label_boost_memory
+label_graph_retrieval
+label_organized
+label_prior_prompt
+label_summary_memory
+mmr_retrieval
+nearest_then_cover
+no_memory
+query_first_prompt
+role_format_hybrid
+rrf_retrieval
+self_verify_predict
+sim_tiebreak_coverage
+stripped_unigram_memory
+tfidf_retrieval
+two_pass_classify

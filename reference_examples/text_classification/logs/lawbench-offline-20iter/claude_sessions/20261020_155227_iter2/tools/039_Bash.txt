@@ -1,0 +1,10 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\reports" 2>&1 || echo "reports dir does not exist"
+
+description: Check if reports directory exists
+
+--- output ---
+ls: cannot access 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\reports': No such file or directory
+reports dir does not exist

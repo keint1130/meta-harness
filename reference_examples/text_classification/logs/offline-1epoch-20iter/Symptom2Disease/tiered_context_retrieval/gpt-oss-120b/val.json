@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.88,
+  "correct": 44,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/tiered_context_retrieval.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T07:14:42.981915",
+  "runtime_seconds": 2.29,
+  "memory_context_chars": 30194,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}

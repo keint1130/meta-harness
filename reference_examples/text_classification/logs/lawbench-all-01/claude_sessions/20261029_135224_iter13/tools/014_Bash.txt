@@ -1,0 +1,17 @@
+Bash
+
+command:
+tail -5 "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl" | python3 -c "
+import sys,json
+for line in sys.stdin:
+    d=json.loads(line.strip())
+    if d.get('type')=='eval':
+        print(json.dumps({k:d[k] for k in ['type','prediction','ground_truth','was_correct'] if k in d}, ensure_ascii=False))
+    elif d.get('type')=='predict':
+        print(json.dumps({k:d[k] for k in ['type','prediction','ground_truth','was_correct'] if k in d}, ensure_ascii=False))
+" 2>/dev/null || echo "Trying alternative approach"
+
+description: Check prediction patterns from universal_synth_guide logs
+
+--- output ---
+Trying alternative approach

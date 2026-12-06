@@ -1,0 +1,41 @@
+Read: inner_loop.py
+
+offset: 476
+limit: 35
+
+--- output ---
+476	    }
+477	
+478	
+479	def load_memory_system(path: str, llm) -> MemorySystem:
+480	    """Load a memory system from a file path.
+481	
+482	    Accepts paths like:
+483	    - 'agents/no_memory.py'
+484	    - 'agents/my_candidate.py'
+485	    - 'no_memory' (searches built-in and generated agents)
+486	    """
+487	    import importlib
+488	    import inspect
+489	
+490	    # Handle short names (without directory)
+491	    if "/" not in path and not path.endswith(".py"):
+492	        try:
+493	            return load_memory_system(f"agents/{path}.py", llm)
+494	        except (ModuleNotFoundError, ValueError):
+495	            raise ValueError(f"Memory system '{path}' not found in agents") from None
+496	
+497	    module_path = path.replace("/", ".").replace(".py", "")
+498	    module = importlib.import_module(f".{module_path}", package="text_classification")
+499	
+500	    for _, obj in inspect.getmembers(module, inspect.isclass):
+501	        if issubclass(obj, MemorySystem) and obj is not MemorySystem:
+502	            return obj(llm=llm)
+503	
+504	    raise ValueError(f"No MemorySystem subclass found in {path}")
+505	
+506	
+507	def load_config() -> dict:
+508	    """Load config from config.yaml."""
+509	    import yaml
+510	

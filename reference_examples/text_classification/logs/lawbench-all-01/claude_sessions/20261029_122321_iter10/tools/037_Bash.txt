@@ -1,0 +1,26 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && PYTHONIOENCODING=utf-8 python "C:/tmp/proto_error_driven.py" 2>&1
+
+description: Run error-driven prototype
+
+--- output ---
+=== Error-Driven Resynthesis Design ===
+Total training examples: 200
+Self-test sample size: 30 (15% of training)
+Estimated confused labels: ~15-25 (based on 50% val accuracy)
+Extra LLM calls: ~30 (self-test) + ~15 (re-synthesis) = ~45
+Frontier LLM calls: ~31 (synthesis for >=3 example labels)
+Total: ~76 calls (vs ~31 for frontier, ~2.5x)
+
+=== Key Differences from self_verify_contrastive ===
+self_verify_contrastive: confusion -> retrieval selection (context budget cost)
+error_driven_resynthesize: confusion -> better synthesis (no prediction-time cost)
+The confusion signal improves the GUIDE quality, not the example selection
+
+=== Label Distribution ===
+Labels with 1 example: 80
+Labels with 2 examples: 23
+Labels with 3-5 examples: 26
+Labels with >5 examples: 5

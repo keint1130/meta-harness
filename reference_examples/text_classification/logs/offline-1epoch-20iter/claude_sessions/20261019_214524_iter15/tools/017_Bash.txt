@@ -1,0 +1,35 @@
+Bash
+
+command:
+python -I -c "
+import json
+lines = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        lines.append(json.loads(line))
+# Find prediction entries
+pred_lines = [l for l in lines if 'prediction' in l]
+print(f'Lines with prediction: {len(pred_lines)}')
+other_types = set(l.get('type','?') for l in lines)
+print(f'Types: {other_types}')
+# Show a prediction line
+for l in lines:
+    if l.get('type') == 'prediction':
+        print(json.dumps(l, indent=2)[:1000])
+        break
+    if 'prediction' in l:
+        print(json.dumps(l, indent=2)[:1000])
+        break
+# Try to find val eval entries
+for l in lines[-20:]:
+    print(l.get('type','?'), end=' ')
+print()
+"
+
+
+description: Inspect log entry types and structure
+
+--- output ---
+Lines with prediction: 0
+Types: {'done', 'checkpoint', 'train_batch', 'meta', 'val_epoch'}
+train_batch train_batch train_batch train_batch train_batch train_batch train_batch train_batch train_batch train_batch train_batch train_batch train_batch train_batch train_batch train_batch train_batch checkpoint val_epoch done

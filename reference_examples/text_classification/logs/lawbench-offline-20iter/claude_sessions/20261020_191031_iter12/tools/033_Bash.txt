@@ -1,0 +1,70 @@
+Bash
+
+command:
+uv run python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+if isinstance(mem, str):
+    mem = json.loads(mem)
+examples = mem['examples']
+
+from collections import defaultdict
+all_labels = set()
+label_to_idx = defaultdict(list)
+for i, ex in enumerate(examples):
+    target = ex['target'].replace(chr(0xff1b), ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            all_labels.add(label)
+            label_to_idx[label].append(i)
+
+# For a sample query, check how many labels have character overlap
+sample_queries = []
+for ex in examples[:10]:
+    q = ex.get('raw_question', ex['input'])
+    query_chars = set(q)
+    
+    # Count labels with char overlap
+    relevant_labels = set()
+    for label in all_labels:
+        if any(c in query_chars for c in label):
+            relevant_labels.add(label)
+    
+    target = ex['target']
+    correct_in_relevant = all(l.strip() in relevant_labels for l in target.replace(chr(0xff1b), ';').split(';') if l.strip())
+    
+    sample_queries.append({
+        'total_labels': len(all_labels),
+        'relevant': len(relevant_labels),
+        'correct_in_relevant': correct_in_relevant,
+        'target': target
+    })
+
+for i, sq in enumerate(sample_queries):
+    print(f'Q{i}: {sq[\"relevant\"]}/{sq[\"total_labels\"]} relevant, correct_covered={sq[\"correct_in_relevant\"]}')
+
+# Check if correct label is always in the relevant set
+all_correct = all(sq['correct_in_relevant'] for sq in sample_queries)
+print(f'\nAll correct labels in relevant set: {all_correct}')
+"
+
+
+description: Prototype query-filtered coverage
+
+--- output ---
+Q0: 99/134 relevant, correct_covered=True
+Q1: 100/134 relevant, correct_covered=True
+Q2: 78/134 relevant, correct_covered=True
+Q3: 92/134 relevant, correct_covered=True
+Q4: 97/134 relevant, correct_covered=True
+Q5: 99/134 relevant, correct_covered=True
+Q6: 98/134 relevant, correct_covered=True
+Q7: 82/134 relevant, correct_covered=False
+Q8: 99/134 relevant, correct_covered=True
+Q9: 91/134 relevant, correct_covered=True
+
+All correct labels in relevant set: False

@@ -1,0 +1,32 @@
+Bash [ERROR]
+
+command:
+python3 -c "
+import json
+# Read USPTO val log entries (predictions)
+lines = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/similarity_retrieval/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'val_prediction':
+            lines.append(d)
+print(f'Total val predictions: {len(lines)}')
+wrong = [l for l in lines if not l.get('was_correct')]
+print(f'Wrong predictions: {len(wrong)}')
+for w in wrong[:5]:
+    print(f'  Predicted: {repr(w[\"prediction\"][:80])}')
+    print(f'  Ground truth: {repr(w[\"ground_truth\"][:80])}')
+    print()
+# Show correct ones too
+correct = [l for l in lines if l.get('was_correct')]
+print(f'Correct predictions: {len(correct)}')
+for c in correct[:2]:
+    print(f'  Predicted: {repr(c[\"prediction\"][:80])}')
+    print(f'  Ground truth: {repr(c[\"ground_truth\"][:80])}')
+"
+
+description: Analyze USPTO val prediction errors
+
+--- output ---
+Exit code 49
+Python

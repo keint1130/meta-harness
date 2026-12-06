@@ -1,0 +1,91 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import defaultdict
+
+mem = json.load(open('logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = mem['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+# Build label->examples index
+label_to_examples = defaultdict(list)
+for ex in examples:
+    for label in parse_labels(ex['target']):
+        label_to_examples[label].append(ex)
+
+all_labels = sorted(label_to_examples.keys())
+print(f'Total labels: {len(all_labels)}')
+
+# Two-pass approach:
+# Pass 1 prompt: case + full label catalog → identify top-5 candidates
+# Pass 2 prompt: case + examples for those 5 labels → final classification
+
+# Simulate: for a given set of 5 candidate labels, how much context does pass 2 use?
+def pass2_context_size(candidate_labels, label_to_examples):
+    total = 0
+    examples_used = 0
+    for label in candidate_labels:
+        exs = label_to_examples.get(label, [])
+        for ex in exs[:3]:  # max 3 examples per candidate label
+            q = ex.get('raw_question', ex['input'])
+            total += len(f'[{label}]\nQ: {q}\nA: {ex[\"target\"]}\n') + 2
+            examples_used += 1
+    return total, examples_used
+
+# Test with different numbers of candidate labels
+for n_candidates in [3, 5, 7, 10]:
+    # Take first n_candidates labels as mock candidates
+    candidates = all_labels[:n_candidates]
+    size, n_ex = pass2_context_size(candidates, label_to_examples)
+    print(f'{n_candidates} candidate labels: {size} chars, {n_ex} examples')
+
+# Pass 1 prompt size
+catalog = ', '.join(all_labels)
+pass1_template = f'''Given the case facts below, identify the top 5 most likely criminal charges from this list:
+{catalog}
+
+Case:
+[CASE TEXT ~500 chars]
+
+Output the 5 most likely charges as a JSON array.'''
+print(f'\\nPass 1 prompt size: ~{len(pass1_template)} chars (+ case text)')
+
+# Pass 2 with 5 labels, 3 examples each
+candidates = all_labels[:5]
+size, n_ex = pass2_context_size(candidates, label_to_examples)
+pass2_template = f'''You previously identified these candidate charges: {candidates}
+
+Here are example cases for each charge:
+[EXAMPLES ~{size} chars]
+
+Now classify this case:
+[CASE TEXT ~500 chars]
+
+Output in JSON format.'''
+print(f'Pass 2 prompt size: ~{len(pass2_template) + size} chars (with examples)')
+
+# Key advantage: Pass 2 context is MUCH smaller than greedy_coverage (28K chars)
+print(f'\\nContext reduction: {size} chars (pass 2) vs ~28,000 chars (greedy_coverage)')
+print(f'This is {size/28000*100:.1f}% of the greedy context — much more focused')
+"
+
+description: Prototype two-pass adaptive classification context sizes
+
+--- output ---
+Total labels: 134
+3 candidate labels: 1241 chars, 3 examples
+5 candidate labels: 3166 chars, 7 examples
+7 candidate labels: 4042 chars, 9 examples
+10 candidate labels: 5190 chars, 12 examples
+
+Pass 1 prompt size: ~1460 chars (+ case text)
+Pass 2 prompt size: ~3417 chars (with examples)
+
+Context reduction: 3166 chars (pass 2) vs ~28,000 chars (greedy_coverage)
+This is 11.3% of the greedy context — much more focused

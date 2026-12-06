@@ -1,0 +1,214 @@
+Write: proto_ngram_graph.py
+
+content:
+"""Prototype: compare word-level TF-IDF vs character n-gram retrieval,
+and test spreading activation on a similarity graph.
+"""
+import json
+import math
+import re
+from collections import Counter
+
+def _tokenize_words(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[一-鿿]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _tokenize_ngrams(text, ns=(3, 4)):
+    """Character n-gram tokenization."""
+    text_lower = text.lower()
+    ngrams = set()
+    for n in ns:
+        for i in range(len(text_lower) - n + 1):
+            ngrams.add(text_lower[i:i+n])
+    return ngrams
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+
+    def add_document(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+
+    def tfidf_vector(self, tokens):
+        return {t: math.log(1.0 + self.num_docs / self.doc_freqs[t])
+                for t in tokens if self.doc_freqs.get(t, 0) > 0}
+
+    def cosine_similarity(self, vec_a, vec_b):
+        common = vec_a.keys() & vec_b.keys()
+        if not common:
+            return 0.0
+        dot = sum(vec_a[k] * vec_b[k] for k in common)
+        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+        if norm_a == 0.0 or norm_b == 0.0:
+            return 0.0
+        return dot / (norm_a * norm_b)
+
+
+def eval_retrieval(examples, tokenize_fn, label="method"):
+    """Evaluate label recall @K with leave-one-out."""
+    index = TFIDFIndex()
+    token_cache = []
+    for ex in examples:
+        raw_q = ex.get("raw_question", ex["input"])
+        tokens = tokenize_fn(raw_q)
+        token_cache.append(tokens)
+        index.add_document(tokens)
+
+    vec_cache = [index.tfidf_vector(t) for t in token_cache]
+
+    label_recall = {1: 0, 3: 0, 5: 0, 10: 0, 20: 0}
+    total = len(examples)
+
+    for qi in range(total):
+        query_vec = vec_cache[qi]
+        scored = []
+        for i in range(total):
+            if i == qi:
+                continue
+            sim = index.cosine_similarity(query_vec, vec_cache[i])
+            scored.append((sim, i))
+        scored.sort(reverse=True)
+
+        target = examples[qi]["target"]
+        for k in label_recall:
+            top_labels = set(examples[scored[j][1]]["target"] for j in range(min(k, len(scored))))
+            if target in top_labels:
+                label_recall[k] += 1
+
+    print(f"\n{label} - Label recall @K (leave-one-out, N={total}):")
+    for k, count in label_recall.items():
+        print(f"  @{k}: {count}/{total} = {count/total*100:.1f}%")
+    return vec_cache, token_cache, index
+
+
+def eval_graph_retrieval(examples, tokenize_fn, graph_k=10, decay=0.3, label="graph"):
+    """Evaluate spreading activation retrieval."""
+    index = TFIDFIndex()
+    token_cache = []
+    for ex in examples:
+        raw_q = ex.get("raw_question", ex["input"])
+        tokens = tokenize_fn(raw_q)
+        token_cache.append(tokens)
+        index.add_document(tokens)
+
+    vec_cache = [index.tfidf_vector(t) for t in token_cache]
+    N = len(examples)
+
+    # Build similarity graph: top-K neighbors per node
+    graph = {}  # node -> [(neighbor, weight)]
+    for i in range(N):
+        scored = []
+        for j in range(N):
+            if i == j:
+                continue
+            sim = index.cosine_similarity(vec_cache[i], vec_cache[j])
+            scored.append((sim, j))
+        scored.sort(reverse=True)
+        graph[i] = [(j, sim) for sim, j in scored[:graph_k]]
+
+    label_recall_direct = {1: 0, 5: 0, 10: 0, 20: 0}
+    label_recall_spread = {1: 0, 5: 0, 10: 0, 20: 0}
+    total = N
+
+    for qi in range(N):
+        query_vec = vec_cache[qi]
+
+        # Direct similarity scores
+        direct_scores = []
+        for i in range(N):
+            if i == qi:
+                continue
+            sim = index.cosine_similarity(query_vec, vec_cache[i])
+            direct_scores.append((sim, i))
+        direct_scores.sort(reverse=True)
+
+        # Spreading activation
+        activation = {}
+        for sim, i in direct_scores:
+            activation[i] = sim
+
+        # Spread: each active node propagates to its graph neighbors
+        spread = {}
+        for node, act in activation.items():
+            for neighbor, edge_weight in graph.get(node, []):
+                if neighbor == qi:
+                    continue
+                added = act * edge_weight * decay
+                spread[neighbor] = spread.get(neighbor, 0.0) + added
+
+        # Combine direct + spread
+        final_scores = {}
+        for i in range(N):
+            if i == qi:
+                continue
+            final_scores[i] = activation.get(i, 0.0) + spread.get(i, 0.0)
+
+        spread_ranked = sorted(final_scores.items(), key=lambda x: -x[1])
+
+        target = examples[qi]["target"]
+        for k in label_recall_direct:
+            top_labels_d = set(examples[direct_scores[j][1]]["target"] for j in range(min(k, len(direct_scores))))
+            if target in top_labels_d:
+                label_recall_direct[k] += 1
+
+            top_labels_s = set(examples[spread_ranked[j][1]]["target"] for j in range(min(k, len(spread_ranked))))
+            if target in top_labels_s:
+                label_recall_spread[k] += 1
+
+    print(f"\n{label} - Direct vs Spread Activation (graph_k={graph_k}, decay={decay}):")
+    for k in label_recall_direct:
+        d = label_recall_direct[k]
+        s = label_recall_spread[k]
+        delta = s - d
+        print(f"  @{k}: direct={d}/{total} ({d/total*100:.1f}%), spread={s}/{total} ({s/total*100:.1f}%), delta={delta:+d}")
+
+
+# Load data for both datasets
+for ds in ["LawBench", "USPTO"]:
+    mem_path = f"logs/offline-1epoch-20iter/{ds}/metric_router/gpt-oss-120b/memory.json"
+    try:
+        with open(mem_path) as f:
+            state = json.load(f)
+            if isinstance(state, str):
+                state = json.loads(state)
+            examples = state["examples"]
+    except Exception as e:
+        print(f"Skipping {ds}: {e}")
+        continue
+
+    labels = Counter(e["target"] for e in examples)
+    print(f"\n{'='*60}")
+    print(f"Dataset: {ds} ({len(examples)} examples, {len(labels)} labels)")
+    print(f"{'='*60}")
+
+    # Compare word-level vs n-gram retrieval
+    print("\n--- Word-level TF-IDF ---")
+    eval_retrieval(examples, _tokenize_words, f"{ds}/words")
+
+    print("\n--- Character n-gram (3,4) TF-IDF ---")
+    eval_retrieval(examples, _tokenize_ngrams, f"{ds}/ngrams")
+
+    # Combined: word + ngram features
+    def _tokenize_combined(text):
+        return _tokenize_words(text) | _tokenize_ngrams(text)
+
+    print("\n--- Combined (words + ngrams) TF-IDF ---")
+    eval_retrieval(examples, _tokenize_combined, f"{ds}/combined")
+
+    # Graph retrieval with spreading activation
+    print("\n--- Graph spreading activation ---")
+    for decay_val in [0.2, 0.4]:
+        eval_graph_retrieval(examples, _tokenize_words, graph_k=10, decay=decay_val, label=f"{ds}/graph")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_ngram_graph.py (file state is current in your context — no need to Read it back)

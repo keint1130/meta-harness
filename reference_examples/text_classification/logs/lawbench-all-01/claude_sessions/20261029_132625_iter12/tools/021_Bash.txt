@@ -1,0 +1,35 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json') as f:
+    state = json.load(f)
+data = json.loads(state)
+descs = data.get('label_descriptions', {})
+confused = data.get('confused_labels', {})
+labels = data.get('known_labels', [])
+print(f'Total labels: {len(labels)}')
+print(f'Descriptions: {len(descs)}')
+print(f'Confused label pairs: {len(confused)}')
+print()
+print('=== CONFUSED PAIRS ===')
+for k, v in confused.items():
+    print(f'  {k} -> {v}')
+print()
+print('=== SAMPLE DESCRIPTIONS (first 20) ===')
+for i, (label, desc) in enumerate(sorted(descs.items())[:20]):
+    print(f'  {label}: {desc}')
+" 2>&1
+
+description: Analyze memory state of frontier system
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    data = json.loads(state)
+  File "C:\Users\keinf\AppData\Roaming\uv\python\cpython-3.13.5-windows-x86_64-none\Lib\json\__init__.py", line 339, in loads
+    raise TypeError(f'the JSON object must be str, bytes or bytearray, '
+                    f'not {s.__class__.__name__}')
+TypeError: the JSON object must be str, bytes or bytearray, not dict

@@ -1,0 +1,45 @@
+Bash
+
+command:
+for sys in focused_similarity knn_discriminative dual_budget compact_retrieval fewshot_all similarity_retrieval tfidf_retrieval; do
+  echo "=== $sys ==="
+  for ds in USPTO Symptom2Disease LawBench; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python -I -c "import json; d=json.load(open('$f')); print(d.get('accuracy','?'))")
+      echo "  $ds: $acc"
+    fi
+  done
+done
+
+description: Read per-dataset val accuracy for key systems
+
+--- output ---
+=== focused_similarity ===
+  USPTO: 0.23333333333333334
+  Symptom2Disease: 0.84
+  LawBench: 0.4
+=== knn_discriminative ===
+  USPTO: 0.23333333333333334
+  Symptom2Disease: 0.86
+  LawBench: 0.38
+=== dual_budget ===
+  USPTO: 0.23333333333333334
+  Symptom2Disease: 0.82
+  LawBench: 0.36
+=== compact_retrieval ===
+  USPTO: 0.23333333333333334
+  Symptom2Disease: 0.88
+  LawBench: 0.34
+=== fewshot_all ===
+  USPTO: 0.2
+  Symptom2Disease: 0.8
+  LawBench: 0.28
+=== similarity_retrieval ===
+  USPTO: 0.23333333333333334
+  Symptom2Disease: 0.88
+  LawBench: 0.36
+=== tfidf_retrieval ===
+  USPTO: 0.23333333333333334
+  Symptom2Disease: 0.86
+  LawBench: 0.38

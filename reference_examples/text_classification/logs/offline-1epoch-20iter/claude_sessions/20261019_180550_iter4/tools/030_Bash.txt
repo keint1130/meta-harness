@@ -1,0 +1,36 @@
+Bash
+
+command:
+python -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/similarity_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.loads(f.read())
+examples = data['examples']
+print(f'Total examples: {len(examples)}')
+from collections import Counter
+labels = Counter(ex['target'] for ex in examples)
+print(f'Unique labels: {len(labels)}')
+print('Top 10 labels:')
+for label, count in labels.most_common(10):
+    print(f'  {label}: {count}')
+lengths = [len(ex.get('raw_question', ex['input'])) for ex in examples]
+print(f'Avg example length: {sum(lengths)/len(lengths):.0f} chars')
+" 2>&1 | head -30
+
+description: Analyze Symptom2Disease training data
+
+--- output ---
+Total examples: 200
+Unique labels: 22
+Top 10 labels:
+  dengue: 10
+  impetigo: 10
+  chicken pox: 10
+  diabetes: 10
+  arthritis: 10
+  allergy: 10
+  typhoid: 9
+  psoriasis: 9
+  fungal infection: 9
+  common cold: 9
+Avg example length: 150 chars

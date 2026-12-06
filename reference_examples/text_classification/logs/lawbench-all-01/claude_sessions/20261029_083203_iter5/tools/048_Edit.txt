@@ -1,0 +1,104 @@
+Edit: agents\grouped_by_label.py
+
+replace_all: False
+old_string:
+    def _build_grouped_section(self, query_tokens: list[str], budget: int) -> tuple[str, int]:
+        """Select BM25 examples and group them by label."""
+        if not self.examples:
+            return "", 0
+
+        scores = [
+            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+        ]
+        scores.sort(key=lambda x: -x[1])
+
+        selected: list[tuple[int, float]] = []
+        total = 0
+        for idx, sc in scores:
+            ex = self.examples[idx]
+            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+            part_len = len(question) + 10
+            if total + part_len > budget:
+                break
+            selected.append((idx, sc))
+            total += part_len
+
+        groups: dict[str, list[tuple[str, float]]] = defaultdict(list)
+        for idx, sc in selected:
+            ex = self.examples[idx]
+            label = ex["target"]
+            text = _truncate_sentence(ex.get("raw_question", ex["input"]))
+            groups[label].append((text, sc))
+
+        group_max_score: dict[str, float] = {}
+        for label, cases in groups.items():
+            group_max_score[label] = max(sc for _, sc in cases)
+        sorted_labels = sorted(groups.keys(), key=lambda l: -group_max_score[l])
+
+        sections = []
+        count = 0
+        for label in sorted_labels:
+            cases = groups[label]
+            cases.sort(key=lambda x: -x[1])
+            section = f"【{label}】"
+            for text, _ in cases:
+                section += f"\n  {text}"
+                count += 1
+            sections.append(section)
+
+        return "\n\n".join(sections), count
+
+new_string:
+    def _build_grouped_section(self, query_tokens: list[str], budget: int) -> tuple[str, int]:
+        """Select BM25 examples and group them by label."""
+        if not self.examples:
+            return "", 0
+
+        scores = [
+            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+        ]
+        scores.sort(key=lambda x: -x[1])
+
+        selected: list[tuple[int, float]] = []
+        total = 0
+        labels_seen: set[str] = set()
+        for idx, sc in scores:
+            ex = self.examples[idx]
+            label = ex["target"]
+            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+            header_cost = (len(label) + 6) if label not in labels_seen else 0
+            part_len = len(question) + 4 + header_cost
+            if total + part_len > budget:
+                break
+            selected.append((idx, sc))
+            total += part_len
+            labels_seen.add(label)
+
+        groups: dict[str, list[tuple[str, float]]] = defaultdict(list)
+        for idx, sc in selected:
+            ex = self.examples[idx]
+            label = ex["target"]
+            text = _truncate_sentence(ex.get("raw_question", ex["input"]))
+            groups[label].append((text, sc))
+
+        group_max_score: dict[str, float] = {}
+        for label, cases in groups.items():
+            group_max_score[label] = max(sc for _, sc in cases)
+        sorted_labels = sorted(groups.keys(), key=lambda l: -group_max_score[l])
+
+        sections = []
+        count = 0
+        for label in sorted_labels:
+            cases = groups[label]
+            cases.sort(key=lambda x: -x[1])
+            section = f"【{label}】"
+            for text, _ in cases:
+                section += f"\n  {text}"
+                count += 1
+            sections.append(section)
+
+        return "\n\n".join(sections), count
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\grouped_by_label.py has been updated successfully. (file state is current in your context — no need to Read it back)

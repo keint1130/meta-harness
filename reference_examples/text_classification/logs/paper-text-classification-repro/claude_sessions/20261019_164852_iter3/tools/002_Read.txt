@@ -1,0 +1,38 @@
+Read: logs\paper-text-classification-repro\frontier_val.json
+
+
+--- output ---
+1	{
+2	  "USPTO": {
+3	    "best_system": "knn_retrieval_memory",
+4	    "accuracy": 26.666666666666668,
+5	    "ctx_len": 8897.0
+6	  },
+7	  "Symptom2Disease": {
+8	    "best_system": "knn_retrieval_memory",
+9	    "accuracy": 86.0,
+10	    "ctx_len": 30150.0
+11	  },
+12	  "LawBench": {
+13	    "best_system": "label_catalog_memory",
+14	    "accuracy": 32.0,
+15	    "ctx_len": 30295.0
+16	  },
+17	  "_pareto": [
+18	    {
+19	      "system": "knn_retrieval_memory",
+20	      "val_accuracy": 45.6,
+21	      "ctx_len": 22924
+22	    },
+23	    {
+24	      "system": "fewshot_all",
+25	      "val_accuracy": 42.7,
+26	      "ctx_len": 22716
+27	    },
+28	    {
+29	      "system": "no_memory",
+30	      "val_accuracy": 27.6,
+31	      "ctx_len": 191
+32	    }
+33	  ]
+34	}

@@ -1,0 +1,128 @@
+Bash
+
+command:
+python -I -c "
+import json, re, math
+from collections import Counter
+
+mem_f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json'
+mem = json.load(open(mem_f))
+examples = mem['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Simulate training: for each example i, use nearest-neighbor of examples 0..i-1
+# to predict, simulating what the model would predict
+set_cache = [tokenize_set(ex.get('raw_question', ex['input'])) for ex in examples]
+
+predicted_counts = Counter()  # how often each label is predicted
+actual_counts = Counter()  # how often each label appears as ground truth
+confusion_pairs = Counter()  # (predicted, actual) error pairs
+
+for i in range(10, len(examples)):  # start after 10 examples
+    query = set_cache[i]
+    gt = examples[i]['target']
+    actual_counts[gt] += 1
+    
+    # Find nearest neighbor in 0..i-1
+    best_sim = -1
+    best_j = -1
+    for j in range(i):
+        sim = jaccard(query, set_cache[j])
+        if sim > best_sim:
+            best_sim = sim
+            best_j = j
+    
+    pred = examples[best_j]['target']
+    predicted_counts[pred] += 1
+    
+    if pred != gt:
+        confusion_pairs[(pred, gt)] += 1
+
+# Find over-predicted labels (predicted much more than actual)
+over_predicted = []
+for label in predicted_counts:
+    pred_c = predicted_counts[label]
+    actual_c = actual_counts.get(label, 0)
+    if pred_c > actual_c + 2:  # predicted at least 3 more times than it appears
+        over_predicted.append((label, pred_c, actual_c))
+
+print('Over-predicted labels (false positives):')
+for label, pred_c, actual_c in sorted(over_predicted, key=lambda x: -(x[1]-x[2]))[:10]:
+    # Don't try to print Chinese, just count
+    print(f'  predicted {pred_c}x, actual {actual_c}x, excess={pred_c-actual_c}')
+
+# Find under-predicted labels (appears but rarely predicted)
+under_predicted = []
+for label in actual_counts:
+    actual_c = actual_counts[label]
+    pred_c = predicted_counts.get(label, 0)
+    if actual_c > pred_c + 1:
+        under_predicted.append((label, pred_c, actual_c))
+
+print(f'\nUnder-predicted labels: {len(under_predicted)}')
+print(f'Over-predicted labels: {len(over_predicted)}')
+
+# Check: how many unique confusion pairs?
+print(f'\nTotal confusion pairs: {len(confusion_pairs)}')
+print(f'Top confusion pairs by frequency:')
+for (pred, gt), count in confusion_pairs.most_common(10):
+    print(f'  count={count}')
+
+# Build calibration note
+n_errors = sum(1 for i in range(10, len(examples)) if True)  # just count
+total_preds = len(examples) - 10
+nn_correct = sum(1 for (p, g), c in confusion_pairs.items()) 
+print(f'\nSimulated NN predictions: {total_preds}')
+print(f'Unique error types: {len(confusion_pairs)}')
+print(f'Total errors: {sum(confusion_pairs.values())}')
+print(f'NN accuracy: {(total_preds - sum(confusion_pairs.values()))/total_preds*100:.1f}%')
+" 2>&1
+
+description: Prototype self-calibration mechanism on LawBench data
+timeout: 60000
+
+--- output ---
+Over-predicted labels (false positives):
+  predicted 11x, actual 1x, excess=10
+  predicted 8x, actual 0x, excess=8
+  predicted 10x, actual 3x, excess=7
+  predicted 11x, actual 4x, excess=7
+  predicted 8x, actual 1x, excess=7
+  predicted 7x, actual 1x, excess=6
+  predicted 9x, actual 4x, excess=5
+  predicted 6x, actual 2x, excess=4
+  predicted 7x, actual 3x, excess=4
+  predicted 5x, actual 1x, excess=4
+
+Under-predicted labels: 13
+Over-predicted labels: 13
+
+Total confusion pairs: 175
+Top confusion pairs by frequency:
+  count=2
+  count=2
+  count=1
+  count=1
+  count=1
+  count=1
+  count=1
+  count=1
+  count=1
+  count=1
+
+Simulated NN predictions: 190
+Unique error types: 175
+Total errors: 177
+NN accuracy: 6.8%

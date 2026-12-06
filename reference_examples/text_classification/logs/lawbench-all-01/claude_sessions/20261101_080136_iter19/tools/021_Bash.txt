@@ -1,0 +1,32 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    d = json.load(f)
+state = json.loads(d) if isinstance(d, str) else d
+confused = state['confused_labels']
+print(f'Confused labels: {len(confused)} entries')
+for k, v in list(confused.items())[:5]:
+    print(f'  {k}: {v}')
+descs = state['label_descriptions']
+for k, v in list(descs.items())[:2]:
+    print(f'desc[{k}]: {str(v)[:150]}')
+ex = state['examples'][0]
+print(f'Example keys: {list(ex.keys())}')
+"
+
+description: Examine memory state with UTF-8
+
+--- output ---
+Confused labels: 32 entries
+  生产、销售假药: 非法生产、买卖、运输、邮寄、储存
+  提供侵入、非法控制计算机信息系统程序、工具: 诈骗
+  行贿: 受贿
+  诈骗: 盗窃
+  妨害信用卡管理: 盗窃
+desc[介绍贿赂]: 介绍贿赂指中介撮合行贿受贿，未直接收送贿赂。
+desc[传授犯罪方法]: 传授犯罪方法罪在于向他人传授实施犯罪的技术手段，而非直接实施犯罪。
+Example keys: ['input', 'target', 'raw_question']

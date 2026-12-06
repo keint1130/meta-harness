@@ -1,0 +1,11 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && ls *.toml pyproject.toml setup.py 2>/dev/null; ls ../*.toml ../pyproject.toml 2>/dev/null
+
+description: Find project config for module resolution
+
+--- output ---
+Exit code 2
+pyproject.toml
+pyproject.toml

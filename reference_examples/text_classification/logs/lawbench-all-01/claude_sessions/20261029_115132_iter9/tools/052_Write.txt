@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 9,
+  "candidates": [
+    {
+      "name": "tiered_label_guide",
+      "file": "agents/tiered_label_guide.py",
+      "hypothesis": "Label-level BM25 scoring with 3-tier context allocation (top 15 labels get full description + dedicated example, next 35 get description only, rest get names only) will improve accuracy by 2-3% by concentrating context budget on the most query-relevant labels instead of uniform allocation",
+      "axis": "exploitation",
+      "base_system": "llm_distilled_guide",
+      "components": ["label_level_bm25", "tiered_context_allocation", "dedicated_per_label_examples", "query_adaptive_guide", "llm_label_synthesis"]
+    },
+    {
+      "name": "pairwise_distinction_guide",
+      "file": "agents/pairwise_distinction_guide.py",
+      "hypothesis": "LLM-synthesized pairwise distinction notes for text-similar label pairs (detected via centroid cosine, not prediction errors) will reduce confusion between similar charges by 2-3%, adding compact disambiguation without the context cost of inline contrastive examples",
+      "axis": "exploration",
+      "base_system": "llm_distilled_guide",
+      "components": ["centroid_cosine_similarity", "pairwise_distinction_synthesis", "query_adaptive_distinction_selection", "llm_label_synthesis", "bm25_ranking"]
+    },
+    {
+      "name": "compressed_exemplars_guide",
+      "file": "agents/compressed_exemplars_guide.py",
+      "hypothesis": "LLM-compressed case summaries (~80 chars each instead of ~300 truncated) will fit 3x more examples in the context budget, improving accuracy by 2-3% through better label coverage in the examples section while maintaining retrieval quality via full-text BM25",
+      "axis": "exploration",
+      "base_system": "llm_distilled_guide",
+      "components": ["llm_case_compression", "dual_representation_memory", "compressed_display", "full_text_retrieval", "llm_label_synthesis", "bm25_ranking"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

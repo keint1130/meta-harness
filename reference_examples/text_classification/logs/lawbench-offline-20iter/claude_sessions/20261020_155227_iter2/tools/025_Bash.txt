@@ -1,0 +1,43 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json
+
+# Read val.json for greedy_coverage to see individual predictions
+with open('logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/val.json', encoding='utf-8') as f:
+    data = json.load(f)
+
+# Show structure
+print('Keys:', list(data.keys()))
+if 'predictions' in data:
+    preds = data['predictions']
+    print(f'Num predictions: {len(preds)}')
+    # Show first few
+    for p in preds[:3]:
+        print('Keys in pred:', list(p.keys()))
+        pred_val = p.get('prediction','')[:80]
+        gt = p.get('ground_truth','')[:80]
+        correct = p.get('was_correct')
+        print(f'  correct={correct}, pred={repr(pred_val)}, gt={repr(gt)}')
+    
+    # Count error types
+    wrong = [p for p in preds if not p.get('was_correct')]
+    print(f'\\nTotal wrong: {len(wrong)} / {len(preds)}')
+    
+    # Analyze prediction vs ground truth similarity for wrong ones
+    for p in wrong[:8]:
+        pred = p.get('prediction','')[:60]
+        gt = p.get('ground_truth','')[:60]
+        print(f'  WRONG: pred={repr(pred)} vs gt={repr(gt)}')
+elif 'accuracy' in data:
+    print('accuracy:', data['accuracy'])
+    print('Other keys:', [k for k in data.keys() if k != 'accuracy'])
+"
+
+description: Analyze val prediction errors from greedy_coverage
+
+--- output ---
+Keys: ['accuracy', 'correct', 'total', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'timestamp', 'runtime_seconds', 'memory_context_chars', 'llm_calls', 'llm_input_tokens', 'llm_output_tokens', 'llm_total_tokens']
+accuracy: 0.38
+Other keys: ['correct', 'total', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'timestamp', 'runtime_seconds', 'memory_context_chars', 'llm_calls', 'llm_input_tokens', 'llm_output_tokens', 'llm_total_tokens']

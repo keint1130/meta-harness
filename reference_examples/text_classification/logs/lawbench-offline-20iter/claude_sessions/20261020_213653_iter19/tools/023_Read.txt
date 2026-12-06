@@ -1,0 +1,318 @@
+Read: agents\forced_reasoning_memory.py
+
+
+--- output ---
+1	"""Forced reasoning memory: proactively generate reasoning for training examples via batched LLM calls.
+2	
+3	Key insight: in offline mode, cot_exemplar_memory and corrective_cot_memory both capture 0 reasoning
+4	entries because their triggers depend on prediction accuracy (was_correct/prediction fields), which
+5	are always True/ground_truth in offline training. This system generates reasoning proactively from
+6	ground truth labels, ensuring CoT actually populates in the examples shown during prediction.
+7	"""
+8	
+9	import hashlib
+10	import json
+11	import random
+12	from collections import defaultdict
+13	from typing import Any
+14	
+15	from ..llm import LLMCallable
+16	from ..memory_system import MemorySystem, extract_json_field
+17	
+18	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+19	
+20	{label_catalog}
+21	
+22	{examples_section}
+23	
+24	**Problem:**
+25	{input}
+26	
+27	**Instructions:**
+28	- Use the examples above as reference for how to answer
+29	- Pay attention to the reasoning shown in examples — it demonstrates how to analyze cases
+30	- Your answer must use the exact label names shown in the examples
+31	- Respond in JSON format
+32	
+33	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+34	
+35	REASONING_PROMPT = """For each case below, explain in one sentence why it was classified with the given charge.
+36	Focus on the key distinguishing facts (actions, victims, amounts, methods).
+37	
+38	{cases}
+39	
+40	Respond in JSON: {{"reasonings": ["reasoning for case 1", "reasoning for case 2", ...]}}"""
+41	
+42	MAX_CHARS = 30000
+43	CATALOG_PREFIX = "Known labels:\n"
+44	COVERAGE_BUDGET_RATIO = 0.6
+45	REASONING_BATCH_SIZE = 10
+46	REASONING_TRIGGER_INTERVAL = 10
+47	
+48	
+49	def _seed_for_input(input_text: str) -> int:
+50	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+51	
+52	
+53	def _parse_labels(target: str) -> set[str]:
+54	    target = target.replace("；", ";")
+55	    return {c.strip() for c in target.split(";") if c.strip()}
+56	
+57	
+58	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+59	    return set(zip(text, text[1:]))
+60	
+61	
+62	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+63	    if not a_bigrams or not b_bigrams:
+64	        return 0.0
+65	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+66	
+67	
+68	class ForcedReasoningMemory(MemorySystem):
+69	    def __init__(self, llm: LLMCallable):
+70	        super().__init__(llm)
+71	        self.examples: list[dict[str, str]] = []
+72	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+73	        self._all_labels: set[str] = set()
+74	        self._bigram_cache: list[set] = []
+75	        self._total_seen: int = 0
+76	        self._unreasoned_indices: list[int] = []
+77	
+78	    def _rebuild_index(self):
+79	        self._label_to_indices = defaultdict(list)
+80	        self._all_labels = set()
+81	        self._bigram_cache = []
+82	        for i, ex in enumerate(self.examples):
+83	            labels = _parse_labels(ex["target"])
+84	            self._all_labels.update(labels)
+85	            for label in labels:
+86	                self._label_to_indices[label].append(i)
+87	            text = ex.get("raw_question", ex["input"])
+88	            self._bigram_cache.append(_char_bigrams(text))
+89	
+90	    def _build_label_catalog(self) -> str:
+91	        if not self._all_labels:
+92	            return ""
+93	        labels_str = ", ".join(sorted(self._all_labels))
+94	        return CATALOG_PREFIX + labels_str
+95	
+96	    def _ex_text_len(self, ex: dict, with_reasoning: bool = False) -> int:
+97	        q = ex.get("raw_question", ex["input"])
+98	        base = len(f"Q: {q}\nA: {ex['target']}") + 2
+99	        if with_reasoning and ex.get("reasoning"):
+100	            base += len(f"\nReasoning: {ex['reasoning']}")
+101	        return base
+102	
+103	    def _format_example(self, ex: dict, with_reasoning: bool = False) -> str:
+104	        q = ex.get("raw_question", ex["input"])
+105	        if with_reasoning and ex.get("reasoning"):
+106	            return f"Q: {q}\nReasoning: {ex['reasoning']}\nA: {ex['target']}"
+107	        return f"Q: {q}\nA: {ex['target']}"
+108	
+109	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> tuple[list[int], list[int]]:
+110	        if not self.examples:
+111	            return [], []
+112	
+113	        rng = random.Random(seed)
+114	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+115	
+116	        uncovered = set(self._all_labels)
+117	        selected_idx = set()
+118	        coverage_order = []
+119	        total_chars = 0
+120	        indices = list(range(len(self.examples)))
+121	
+122	        while uncovered:
+123	            best_idx = None
+124	            best_coverage = 0
+125	            best_len = float("inf")
+126	
+127	            rng.shuffle(indices)
+128	            for idx in indices:
+129	                if idx in selected_idx:
+130	                    continue
+131	                ex = self.examples[idx]
+132	                labels = _parse_labels(ex["target"])
+133	                new_cov = len(labels & uncovered)
+134	                elen = self._ex_text_len(ex, with_reasoning=False)
+135	
+136	                if total_chars + elen > coverage_budget:
+137	                    continue
+138	
+139	                if new_cov > best_coverage or (
+140	                    new_cov == best_coverage and elen < best_len
+141	                ):
+142	                    best_idx = idx
+143	                    best_coverage = new_cov
+144	                    best_len = elen
+145	
+146	            if best_idx is None or best_coverage == 0:
+147	                break
+148	
+149	            selected_idx.add(best_idx)
+150	            coverage_order.append(best_idx)
+151	            total_chars += self._ex_text_len(self.examples[best_idx], with_reasoning=False)
+152	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+153	
+154	        query_bigrams = _char_bigrams(query_text)
+155	        remaining = []
+156	        for i in range(len(self.examples)):
+157	            if i in selected_idx:
+158	                continue
+159	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+160	            remaining.append((i, sim))
+161	
+162	        remaining.sort(key=lambda x: -x[1])
+163	
+164	        similarity_order = []
+165	        for idx, _sim in remaining:
+166	            elen = self._ex_text_len(self.examples[idx], with_reasoning=True)
+167	            if total_chars + elen > budget:
+168	                elen_no_cot = self._ex_text_len(self.examples[idx], with_reasoning=False)
+169	                if total_chars + elen_no_cot > budget:
+170	                    continue
+171	                similarity_order.append(idx)
+172	                selected_idx.add(idx)
+173	                total_chars += elen_no_cot
+174	            else:
+175	                selected_idx.add(idx)
+176	                similarity_order.append(idx)
+177	                total_chars += elen
+178	
+179	        return coverage_order, similarity_order
+180	
+181	    def _format_examples_section(self, input_text: str, seed: int):
+182	        catalog = self._build_label_catalog()
+183	        example_budget = MAX_CHARS - len(catalog) - 100
+184	
+185	        coverage_indices, sim_indices = self._hybrid_select(input_text, seed, example_budget)
+186	
+187	        parts = []
+188	        for idx in coverage_indices:
+189	            parts.append(self._format_example(self.examples[idx], with_reasoning=False))
+190	
+191	        for idx in sim_indices:
+192	            parts.append(self._format_example(self.examples[idx], with_reasoning=True))
+193	
+194	        return catalog, "\n\n".join(parts)
+195	
+196	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+197	        seed = _seed_for_input(input)
+198	        label_catalog, examples_section = self._format_examples_section(input, seed)
+199	        prompt = PROMPT_TEMPLATE.format(
+200	            label_catalog=label_catalog,
+201	            examples_section=examples_section,
+202	            input=input,
+203	        )
+204	
+205	        response = self.call_llm(prompt)
+206	        answer = extract_json_field(response, "final_answer")
+207	
+208	        return answer, {
+209	            "full_response": response,
+210	            "num_examples": len(self.examples),
+211	            "num_with_reasoning": sum(1 for ex in self.examples if ex.get("reasoning")),
+212	        }
+213	
+214	    def _generate_reasoning_batch(self, indices: list[int]):
+215	        case_parts = []
+216	        valid_indices = []
+217	        for i, idx in enumerate(indices):
+218	            if idx >= len(self.examples):
+219	                continue
+220	            ex = self.examples[idx]
+221	            case_text = ex.get("raw_question", ex["input"])[:300]
+222	            charge = ex["target"]
+223	            case_parts.append(f"Case {i+1}:\nFacts: {case_text}\nCharge: {charge}")
+224	            valid_indices.append(idx)
+225	
+226	        if not case_parts:
+227	            return
+228	
+229	        prompt = REASONING_PROMPT.format(cases="\n\n".join(case_parts))
+230	        response = self.call_llm(prompt)
+231	
+232	        reasonings = self._parse_reasonings(response)
+233	
+234	        for idx, reasoning in zip(valid_indices, reasonings):
+235	            if reasoning and len(reasoning) > 10 and idx < len(self.examples):
+236	                self.examples[idx]["reasoning"] = reasoning
+237	
+238	    def _parse_reasonings(self, response: str) -> list[str]:
+239	        import re
+240	        # Try direct JSON parse
+241	        try:
+242	            data = json.loads(response)
+243	            if isinstance(data, dict) and "reasonings" in data:
+244	                return [str(r) for r in data["reasonings"] if r]
+245	        except (json.JSONDecodeError, TypeError):
+246	            pass
+247	
+248	        # Try extracting from code blocks
+249	        for match in re.finditer(r"```(?:json)?\s*([\s\S]*?)\s*```", response):
+250	            try:
+251	                data = json.loads(match.group(1))
+252	                if isinstance(data, dict) and "reasonings" in data:
+253	                    return [str(r) for r in data["reasonings"] if r]
+254	            except (json.JSONDecodeError, TypeError):
+255	                pass
+256	
+257	        # Try extract_json_field
+258	        field = extract_json_field(response, "reasonings")
+259	        if field:
+260	            try:
+261	                parsed = json.loads(field)
+262	                if isinstance(parsed, list):
+263	                    return [str(r) for r in parsed if r]
+264	            except (json.JSONDecodeError, TypeError):
+265	                pass
+266	
+267	        return []
+268	
+269	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+270	        for r in batch_results:
+271	            ex = {"input": r["input"], "target": r["ground_truth"]}
+272	            if "raw_question" in r:
+273	                ex["raw_question"] = r["raw_question"]
+274	            idx = len(self.examples)
+275	            self.examples.append(ex)
+276	            self._unreasoned_indices.append(idx)
+277	            self._total_seen += 1
+278	
+279	        self._rebuild_index()
+280	
+281	        if (
+282	            self._unreasoned_indices
+283	            and self._total_seen >= REASONING_TRIGGER_INTERVAL
+284	            and self._total_seen % REASONING_TRIGGER_INTERVAL == 0
+285	        ):
+286	            batch = self._unreasoned_indices[:REASONING_BATCH_SIZE]
+287	            self._unreasoned_indices = self._unreasoned_indices[REASONING_BATCH_SIZE:]
+288	            self._generate_reasoning_batch(batch)
+289	
+290	    def get_context_length(self) -> int:
+291	        catalog = self._build_label_catalog()
+292	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+293	        cov, sim = self._hybrid_select(dummy_query, 42, MAX_CHARS - len(catalog) - 100)
+294	        total = len(catalog)
+295	        for idx in cov:
+296	            total += self._ex_text_len(self.examples[idx], with_reasoning=False)
+297	        for idx in sim:
+298	            total += self._ex_text_len(self.examples[idx], with_reasoning=True)
+299	        return total
+300	
+301	    def get_state(self) -> str:
+302	        return json.dumps({
+303	            "examples": self.examples,
+304	            "total_seen": self._total_seen,
+305	            "unreasoned_indices": self._unreasoned_indices,
+306	        }, indent=2)
+307	
+308	    def set_state(self, state: str) -> None:
+309	        data = json.loads(state)
+310	        self.examples = data.get("examples", [])
+311	        self._total_seen = data.get("total_seen", 0)
+312	        self._unreasoned_indices = data.get("unreasoned_indices", [])
+313	        self._rebuild_index()
+314	

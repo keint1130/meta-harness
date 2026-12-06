@@ -1,0 +1,44 @@
+Bash
+
+command:
+python -I -c "
+import json
+
+# Load some real examples from the training data
+f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/similarity_retrieval/gpt-oss-120b/memory.json'
+d = json.load(open(f))
+examples = d.get('examples', [])
+print(f'Total examples: {len(examples)}')
+
+# Show label distribution
+from collections import Counter
+labels = Counter(e['target'] for e in examples)
+print(f'Labels: {len(labels)}')
+for label, count in labels.most_common(10):
+    print(f'  {label}: {count}')
+    
+# Show a sample raw_question
+for ex in examples[:2]:
+    rq = ex.get('raw_question', ex['input'])
+    print(f'\\nSample Q ({ex[\"target\"]}): {rq[:200]}')
+"
+
+description: Examine Symptom2Disease training data
+
+--- output ---
+Total examples: 200
+Labels: 22
+  dengue: 10
+  impetigo: 10
+  chicken pox: 10
+  diabetes: 10
+  arthritis: 10
+  allergy: 10
+  typhoid: 9
+  psoriasis: 9
+  fungal infection: 9
+  common cold: 9
+
+Sample Q (typhoid): I've been vomiting and having diarrhea for a few days, and I'm having a hard time staying hydrated. I also have a mild fever and stomach pain.
+
+Sample Q (psoriasis): I have a skin condition that causes dry, flaky patches on my skin. I also have joint pain and the skin on my knees and elbows is peeling off.

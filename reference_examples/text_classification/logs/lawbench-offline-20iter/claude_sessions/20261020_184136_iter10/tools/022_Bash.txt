@@ -1,0 +1,43 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data.get('examples', [])
+# Show a few examples with their labels
+for ex in examples[:3]:
+    q = ex.get('raw_question', ex['input'])[:200]
+    print(f'Q: {q}...')
+    print(f'A: {ex[\"target\"]}')
+    print()
+
+# How many examples can fit in 30K chars?
+total = 0
+count = 0
+for ex in sorted(examples, key=lambda x: len(x.get('raw_question', x['input']))):
+    q = ex.get('raw_question', ex['input'])
+    entry_len = len(f'Q: {q}\nA: {ex[\"target\"]}') + 2
+    if total + entry_len > 28000:
+        break
+    total += entry_len
+    count += 1
+print(f'Can fit {count} examples in 28K chars')
+"
+
+
+description: Show example data and capacity analysis
+
+--- output ---
+Q: 事实:龙口市人民检察院起诉书指控，2012年至2014年间，被告人林某为筹措资金，陆续从马某某处借款73万元用于经营，并于2012年间，将登记在其儿子刘某名下的位于龙口市东莱街道福海苑小区的房子的房产证，抵押给马某某。2013年7、8月份的一天，被告人林某为办理该处房产的土地证，将房产证从马某某手中借回，因缺少经营资金，其又将该处房产抵押给银行贷款，并伪造了假的房产证交还给马某某。马某某于2015...
+A: 伪造、变造、买卖国家机关公文、证件、印章
+
+Q: 事实:经审理查明，被告人梅某于2017年1月至2月期间，在安徽省宣城市开发区飞彩办事处莲花塘社区创业路金瑞中心城1幢3305室住所的个人电脑上，通过从互联网购买的苹果设备账户信息及密码，远程锁定他人的苹果设备，将他人苹果设备设置为“丢失模式”或“抹除模式”，使他人苹果设备无法使用，并以此向被害人索要解锁费用。被告人梅某通过上述手段，锁定被害人宋某、周某等人的苹果设备共计23台，违法所得人民币115...
+A: 破坏计算机信息系统
+
+Q: 事实:湖北省十堰市茅箭区人民检察院指控，2015年2月8日至2015年3月19日期间，被告人李某甲以十堰市某商务酒店有限公司股东之间存在纠纷为由，先后于2015年2月8日、2015年2月9日、2015年2月13日、2015年2月28日、2015年3月2日、2015年3月15日、2015年3月19日多次到十堰市某商务酒店有限公司对酒店物品进行打砸，造成物品损坏。经物价部门鉴定，被损坏物品价值人民币3...
+A: 故意毁坏财物
+
+Can fit 106 examples in 28K chars

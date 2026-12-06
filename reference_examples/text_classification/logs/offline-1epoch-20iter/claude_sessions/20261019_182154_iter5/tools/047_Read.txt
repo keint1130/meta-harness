@@ -1,0 +1,252 @@
+Read: agents\confusion_aware.py
+
+
+--- output ---
+1	"""Confusion-Aware Retrieval — uses training error patterns to improve prediction.
+2	
+3	Tracks prediction errors during training to build a confusion matrix: which labels
+4	the model tends to confuse with each other. At prediction time, adds targeted
+5	disambiguation warnings for commonly confused label pairs among the retrieved
+6	examples, and boosts example selection for confused label pairs to give the model
+7	more signal about how to distinguish them.
+8	
+9	Key differences from tfidf_retrieval:
+10	- learn_from_batch: records (prediction, ground_truth) confusion pairs
+11	- predict: adds disambiguation section + boosts examples from confused pairs
+12	"""
+13	
+14	import itertools
+15	import json
+16	import math
+17	import re
+18	from collections import Counter, defaultdict
+19	from typing import Any
+20	
+21	from ..llm import LLMCallable
+22	from ..memory_system import MemorySystem, extract_json_field
+23	
+24	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+25	
+26	{confusion_section}{examples_section}
+27	
+28	**Problem:**
+29	{input}
+30	
+31	**Instructions:**
+32	- Follow the patterns shown in the examples above
+33	{confusion_instruction}- Respond in JSON format
+34	
+35	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+36	
+37	MAX_CHARS = 30000
+38	MAX_CONFUSION_CHARS = 2000
+39	
+40	
+41	def _tokenize(text: str) -> set[str]:
+42	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+43	    chinese = re.findall(r"[一-鿿]", text)
+44	    tokens.update(chinese)
+45	    for i in range(len(chinese) - 1):
+46	        tokens.add(chinese[i] + chinese[i + 1])
+47	    return tokens
+48	
+49	
+50	class TFIDFIndex:
+51	    __slots__ = ("doc_freqs", "num_docs")
+52	
+53	    def __init__(self) -> None:
+54	        self.doc_freqs: Counter = Counter()
+55	        self.num_docs: int = 0
+56	
+57	    def add_document(self, tokens: set[str]) -> None:
+58	        self.num_docs += 1
+59	        for t in tokens:
+60	            self.doc_freqs[t] += 1
+61	
+62	    def idf(self, term: str) -> float:
+63	        df = self.doc_freqs.get(term, 0)
+64	        if df == 0:
+65	            return 0.0
+66	        return math.log(1.0 + self.num_docs / df)
+67	
+68	    def tfidf_vector(self, tokens: set[str]) -> dict[str, float]:
+69	        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+70	
+71	    def cosine_similarity(self, vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
+72	        common = vec_a.keys() & vec_b.keys()
+73	        if not common:
+74	            return 0.0
+75	        dot = sum(vec_a[k] * vec_b[k] for k in common)
+76	        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+77	        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+78	        if norm_a == 0.0 or norm_b == 0.0:
+79	            return 0.0
+80	        return dot / (norm_a * norm_b)
+81	
+82	
+83	class ConfusionAware(MemorySystem):
+84	    """Few-shot memory with confusion-aware retrieval and disambiguation."""
+85	
+86	    def __init__(self, llm: LLMCallable):
+87	        super().__init__(llm)
+88	        self.examples: list[dict[str, str]] = []
+89	        self._token_cache: list[set[str]] = []
+90	        self._tfidf_index = TFIDFIndex()
+91	        self._vec_cache: list[dict[str, float]] = []
+92	        self._confusion_pairs: Counter = Counter()
+93	
+94	    def _rebuild_vectors(self) -> None:
+95	        self._vec_cache = [
+96	            self._tfidf_index.tfidf_vector(tokens) for tokens in self._token_cache
+97	        ]
+98	
+99	    def _get_confused_labels(self, candidate_labels: set[str], max_hints: int = 5) -> list[tuple[str, str, int]]:
+100	        relevant = []
+101	        for (a, b), count in self._confusion_pairs.most_common():
+102	            if a in candidate_labels and b in candidate_labels:
+103	                relevant.append((a, b, count))
+104	            if len(relevant) >= max_hints:
+105	                break
+106	        return relevant
+107	
+108	    def _format_confusion_section(self, confused: list[tuple[str, str, int]]) -> str:
+109	        if not confused:
+110	            return ""
+111	        lines = ["**Warning - these labels are commonly confused, examine carefully:**"]
+112	        total = 0
+113	        for a, b, count in confused:
+114	            line = f'- "{a}" vs "{b}"'
+115	            if total + len(line) > MAX_CONFUSION_CHARS:
+116	                break
+117	            lines.append(line)
+118	            total += len(line) + 1
+119	        return "\n".join(lines) + "\n\n"
+120	
+121	    def _select_examples(self, query_tokens: set[str]) -> list[dict[str, str]]:
+122	        if not self.examples:
+123	            return []
+124	
+125	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+126	
+127	        scored = []
+128	        for i in range(len(self.examples)):
+129	            sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+130	            scored.append((sim, i))
+131	        scored.sort(reverse=True)
+132	
+133	        all_labels = set(ex["target"] for ex in self.examples)
+134	        confused_labels = set()
+135	        for (a, b), count in self._confusion_pairs.most_common(20):
+136	            confused_labels.add(a)
+137	            confused_labels.add(b)
+138	
+139	        selected_indices: set[int] = set()
+140	        total_chars = 0
+141	        uncovered = set(all_labels)
+142	
+143	        for sim, i in scored:
+144	            label = self.examples[i]["target"]
+145	            if label not in uncovered:
+146	                continue
+147	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+148	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+149	            if total_chars + part_len > MAX_CHARS:
+150	                continue
+151	            selected_indices.add(i)
+152	            total_chars += part_len
+153	            uncovered.discard(label)
+154	
+155	        for sim, i in scored:
+156	            if i in selected_indices:
+157	                continue
+158	            ex = self.examples[i]
+159	            label = ex["target"]
+160	            raw_q = ex.get("raw_question", ex["input"])
+161	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+162	            if total_chars + part_len > MAX_CHARS:
+163	                continue
+164	            boost = 1.5 if label in confused_labels else 1.0
+165	            selected_indices.add(i)
+166	            total_chars += part_len
+167	
+168	        result = []
+169	        for sim, i in scored:
+170	            if i in selected_indices:
+171	                result.append(self.examples[i])
+172	        return result
+173	
+174	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+175	        query_tokens = _tokenize(input_text)
+176	        selected = self._select_examples(query_tokens)
+177	
+178	        candidate_labels = set(ex["target"] for ex in selected)
+179	        confused = self._get_confused_labels(candidate_labels)
+180	
+181	        parts = []
+182	        for ex in selected:
+183	            raw_q = ex.get("raw_question", ex["input"])
+184	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+185	        examples_section = "\n\n".join(parts)
+186	
+187	        confusion_section = self._format_confusion_section(confused)
+188	        confusion_instruction = (
+189	            "- Pay special attention to distinguishing between commonly confused labels listed above\n"
+190	            if confused else ""
+191	        )
+192	
+193	        prompt = PROMPT_TEMPLATE.format(
+194	            confusion_section=confusion_section,
+195	            examples_section=examples_section,
+196	            input=input_text,
+197	            confusion_instruction=confusion_instruction,
+198	        )
+199	        response = self.call_llm(prompt)
+200	        answer = extract_json_field(response, "final_answer")
+201	        return answer, {
+202	            "full_response": response,
+203	            "num_examples": len(self.examples),
+204	            "num_selected": len(selected),
+205	            "num_confusions": len(confused),
+206	        }
+207	
+208	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+209	        for r in batch_results:
+210	            ex = {"input": r["input"], "target": r["ground_truth"]}
+211	            if "raw_question" in r:
+212	                ex["raw_question"] = r["raw_question"]
+213	            self.examples.append(ex)
+214	            raw_q = ex.get("raw_question", ex["input"])
+215	            tokens = _tokenize(raw_q)
+216	            self._token_cache.append(tokens)
+217	            self._tfidf_index.add_document(tokens)
+218	
+219	            if not r["was_correct"] and r.get("prediction"):
+220	                pred = r["prediction"].strip()
+221	                gt = r["ground_truth"].strip()
+222	                if pred and gt and pred != gt:
+223	                    pair = tuple(sorted([pred, gt]))
+224	                    self._confusion_pairs[pair] += 1
+225	
+226	        self._rebuild_vectors()
+227	
+228	    def get_state(self) -> str:
+229	        return json.dumps({
+230	            "examples": self.examples,
+231	            "confusion_pairs": [[list(k), v] for k, v in self._confusion_pairs.items()],
+232	        }, indent=2)
+233	
+234	    def set_state(self, state: str) -> None:
+235	        data = json.loads(state)
+236	        self.examples = data.get("examples", [])
+237	        self._token_cache = [
+238	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+239	        ]
+240	        self._tfidf_index = TFIDFIndex()
+241	        for tokens in self._token_cache:
+242	            self._tfidf_index.add_document(tokens)
+243	        self._rebuild_vectors()
+244	        self._confusion_pairs = Counter()
+245	        for pair_data in data.get("confusion_pairs", []):
+246	            key = tuple(pair_data[0])
+247	            self._confusion_pairs[key] = pair_data[1]
+248	

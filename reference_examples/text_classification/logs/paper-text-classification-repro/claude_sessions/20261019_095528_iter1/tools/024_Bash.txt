@@ -1,0 +1,21 @@
+Bash [ERROR]
+
+command:
+# USPTO: see if labels are unique or repeated
+python3 -I -c "
+import json
+from collections import Counter
+targets = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/paper-text-classification-repro/USPTO/fewshot_all/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step':
+            targets.append(d['tgt'])
+print(f'Total: {len(targets)}, Unique: {len(set(targets))}')
+# Show how many examples per reaction type by looking at input
+" 2>&1
+
+
+--- output ---
+Exit code 49
+Python

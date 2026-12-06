@@ -1,0 +1,21 @@
+Bash
+
+command:
+python -c "
+import json
+# Read the log file, find val predictions 
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\log.jsonl', encoding='utf-8') as f:
+    lines = [json.loads(l) for l in f]
+    val_preds = [l for l in lines if l.get('type') == 'val_predict']
+    print(f'Total val predictions: {len(val_preds)}')
+    errors = [v for v in val_preds if not v.get('was_correct', False)]
+    print(f'Errors: {len(errors)}')
+    for e in errors[:8]:
+        print(f'  Predicted: {e.get(\"prediction\",\"?\")[:60]}  Ground truth: {e.get(\"ground_truth\",\"?\")[:60]}')
+" 2>&1 | head -30
+
+description: Analyze hybrid_retrieval val prediction errors
+
+--- output ---
+Total val predictions: 0
+Errors: 0

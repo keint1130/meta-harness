@@ -1,0 +1,131 @@
+Bash
+
+command:
+cat > /tmp/proto_mmr_fast.py << 'PYEOF'
+import json, re, sys, io, time
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def precompute_pairwise(token_cache):
+    """Pre-compute upper-triangle pairwise similarities."""
+    n = len(token_cache)
+    sim = {}
+    for i in range(n):
+        for j in range(i+1, n):
+            s = _jaccard(token_cache[i], token_cache[j])
+            if s > 0:
+                sim[(i,j)] = s
+    return sim
+
+def get_pair_sim(sim_matrix, i, j):
+    if i == j: return 1.0
+    key = (min(i,j), max(i,j))
+    return sim_matrix.get(key, 0.0)
+
+def select_mmr_fast(examples, query_tokens, token_cache, pair_sim, max_chars=30000, lam=0.7):
+    query_sims = [_jaccard(query_tokens, token_cache[i]) for i in range(len(examples))]
+    
+    selected_indices = []
+    selected_set = set()
+    total_chars = 0
+    
+    # Track max redundancy for each candidate incrementally
+    max_redundancy = [0.0] * len(examples)
+    
+    while True:
+        best_score = -float('inf')
+        best_idx = -1
+        
+        for i in range(len(examples)):
+            if i in selected_set:
+                continue
+            ex = examples[i]
+            rq = ex.get("raw_question", ex["input"])
+            part_len = len(f"Q: {rq}\nA: {ex['target']}") + 2
+            if total_chars + part_len > max_chars:
+                continue
+            
+            score = lam * query_sims[i] - (1 - lam) * max_redundancy[i]
+            if score > best_score:
+                best_score = score
+                best_idx = i
+        
+        if best_idx < 0:
+            break
+        
+        # Update max_redundancy for all remaining candidates
+        for i in range(len(examples)):
+            if i in selected_set or i == best_idx:
+                continue
+            sim_to_new = get_pair_sim(pair_sim, i, best_idx)
+            if sim_to_new > max_redundancy[i]:
+                max_redundancy[i] = sim_to_new
+        
+        ex = examples[best_idx]
+        rq = ex.get("raw_question", ex["input"])
+        total_chars += len(f"Q: {rq}\nA: {ex['target']}") + 2
+        selected_indices.append(best_idx)
+        selected_set.add(best_idx)
+    
+    return selected_indices
+
+f = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/memory.json"
+d = json.load(open(f))
+examples = d["examples"]
+token_cache = [_tokenize(e.get("raw_question", e["input"])) for e in examples]
+
+print(f"Pre-computing pairwise similarities for {len(examples)} examples...")
+start = time.time()
+pair_sim = precompute_pairwise(token_cache)
+precomp_time = time.time() - start
+print(f"Precompute: {precomp_time:.3f}s ({len(pair_sim)} non-zero pairs)")
+
+query = examples[5].get("raw_question", examples[5]["input"])
+query_tokens = _tokenize(query)
+
+start = time.time()
+for _ in range(5):
+    result = select_mmr_fast(examples, query_tokens, token_cache, pair_sim, lam=0.7)
+elapsed = (time.time() - start) / 5
+labels_covered = len(set(examples[i]["target"] for i in result))
+print(f"MMR (fast): {elapsed:.3f}s per query, selected {len(result)} examples, {labels_covered} labels")
+print(f"Total overhead per query (including precompute): {precomp_time + elapsed:.3f}s")
+
+# Also test with Symptom2Disease
+f2 = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/similarity_retrieval/gpt-oss-120b/memory.json"
+d2 = json.load(open(f2))
+examples2 = d2["examples"]
+tc2 = [_tokenize(e.get("raw_question", e["input"])) for e in examples2]
+start = time.time()
+ps2 = precompute_pairwise(tc2)
+pt2 = time.time() - start
+q2 = examples2[5].get("raw_question", examples2[5]["input"])
+qt2 = _tokenize(q2)
+start = time.time()
+r2 = select_mmr_fast(examples2, qt2, tc2, ps2, lam=0.7)
+et2 = time.time() - start
+print(f"\nSymptom2Disease: precompute {pt2:.3f}s, query {et2:.3f}s, {len(r2)} examples, {len(set(examples2[i]['target'] for i in r2))} labels")
+PYEOF
+python -I /tmp/proto_mmr_fast.py
+
+description: Prototype optimized MMR with precomputed pairwise sims
+timeout: 120000
+
+--- output ---
+Pre-computing pairwise similarities for 200 examples...
+Precompute: 1.086s (19900 non-zero pairs)
+MMR (fast): 0.017s per query, selected 83 examples, 69 labels
+Total overhead per query (including precompute): 1.103s
+
+Symptom2Disease: precompute 0.051s, query 0.012s, 177 examples, 22 labels

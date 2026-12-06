@@ -1,0 +1,9 @@
+Bash
+
+command:
+wc -l "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\top3_selftest_guide\openrouter-openai-gpt-oss-120b\log.jsonl" 2>/dev/null && head -c 3000 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\top3_selftest_guide\openrouter-openai-gpt-oss-120b\log.jsonl" || echo "NO LOG"
+
+description: Check log file size and first entries
+
+--- output ---
+NO LOG

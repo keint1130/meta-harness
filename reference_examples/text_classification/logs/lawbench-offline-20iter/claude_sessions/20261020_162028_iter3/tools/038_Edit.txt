@@ -1,0 +1,21 @@
+Edit: agents\dense_sparse_memory.py
+
+replace_all: False
+old_string:
+            if total_chars + elen > budget:
+                continue
+            selected.append(entry)
+            total_chars += elen
+            uncovered -= ex_labels
+
+new_string:
+            if total_chars + elen > budget:
+                continue
+            selected.append(entry)
+            selected_idx.add(idx)
+            total_chars += elen
+            uncovered -= ex_labels
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\dense_sparse_memory.py has been updated successfully.

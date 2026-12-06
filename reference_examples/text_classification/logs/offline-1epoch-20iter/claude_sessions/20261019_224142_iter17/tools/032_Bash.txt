@@ -1,0 +1,36 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re, sys, io
+from collections import Counter
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+# Analyze S2D — where does the model fail?
+mem = json.load(open('logs/offline-1epoch-20iter/Symptom2Disease/coverage_bm25/gpt-oss-120b/memory.json','r',encoding='utf-8'))
+examples = mem['examples']
+labels = set(e['target'] for e in examples)
+print(f'S2D: {len(examples)} examples, {len(labels)} labels')
+label_counts = Counter(e['target'] for e in examples)
+print(f'Labels: {dict(label_counts)}')
+
+# Check example lengths
+avg_len = sum(len(e.get('raw_question', e['input'])) for e in examples) / len(examples)
+print(f'Avg example length: {avg_len:.0f} chars')
+
+# Check total context size
+total = sum(len(f\"Q: {e.get('raw_question', e['input'])}\\nA: {e['target']}\") + 2 for e in examples)
+print(f'Total example chars (all): {total}')
+print(f'With 30K budget: fits all? {total < 30000}')
+" 2>&1
+
+
+description: Analyze S2D dataset structure and example properties
+
+--- output ---
+S2D: 200 examples, 22 labels
+Labels: {'typhoid': 9, 'psoriasis': 9, 'fungal infection': 9, 'dengue': 10, 'impetigo': 10, 'common cold': 9, 'cervical spondylosis': 9, 'migraine': 7, 'hypertension': 9, 'bronchial asthma': 9, 'varicose veins': 9, 'chicken pox': 10, 'jaundice': 7, 'malaria': 9, 'drug reaction': 9, 'diabetes': 10, 'peptic ulcer disease': 9, 'arthritis': 10, 'pneumonia': 9, 'allergy': 10, 'urinary tract infection': 9, 'gastroesophageal reflux disease': 9}
+Avg example length: 150 chars
+Total example chars (all): 34178
+With 30K budget: fits all? False

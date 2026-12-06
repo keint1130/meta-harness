@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 17,
+  "candidates": [
+    {
+      "name": "stripped_unigram_memory",
+      "file": "agents/stripped_unigram_memory.py",
+      "hypothesis": "Boilerplate-stripped character unigram Jaccard will improve accuracy by 2%+ over the 48% frontier because Chinese characters are semantically dense (each char ~ a concept) and stripping legal boilerplate removes noise, improving retrieval recall@10 from 52% to 60% (+8pp)",
+      "axis": "exploitation",
+      "base_system": "cot_exemplar_memory",
+      "components": ["boilerplate_stripping", "unigram_jaccard", "preprocessing_pipeline", "stripped_similarity"]
+    },
+    {
+      "name": "candidate_comparison_memory",
+      "file": "agents/candidate_comparison_memory.py",
+      "hypothesis": "Organizing similarity-phase examples by candidate label in a structured comparison format will improve accuracy by 2%+ because explicit charge-by-charge comparison helps the model distinguish between confusable categories, unlike flat example lists that leave discrimination implicit",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["candidate_label_organization", "structured_comparison_prompt", "two_section_architecture", "stripped_unigram_retrieval"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

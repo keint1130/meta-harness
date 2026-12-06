@@ -1,0 +1,68 @@
+Bash
+
+command:
+python -I -c "
+import json
+from collections import defaultdict
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+
+examples = data['examples']
+
+# Test hybrid approach: compressed majority + full top-K similar
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Variant A: all examples at 120 chars
+total_a = 3700  # catalog + overhead
+for ex in examples:
+    q = ex.get('raw_question', ex['input'])[:120]
+    total_a += len(q) + len(ex['target']) + 6  # '-> ' + newlines
+print(f'Variant A (all 200 @ 120ch): {total_a} chars, fits={total_a<30000}')
+
+# Variant B: 195 compressed + 5 full similar  
+# Simulate: pick 5 most similar, rest compressed
+bg_cache = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+query_bg = bg_cache[10]  # arbitrary query
+sims = [(i, bigram_sim(query_bg, bg_cache[i])) for i in range(len(examples)) if i != 10]
+sims.sort(key=lambda x: -x[1])
+full_idx = set(i for i, s in sims[:5])
+
+total_b = 3700
+for i, ex in enumerate(examples):
+    q = ex.get('raw_question', ex['input'])
+    if i in full_idx:
+        total_b += len(q) + len(ex['target']) + 8
+    else:
+        total_b += min(len(q), 120) + len(ex['target']) + 10
+print(f'Variant B (195 @ 120ch + 5 full): {total_b} chars, fits={total_b<30000}')
+
+# Variant C: compressed all at 100ch + top-10 full similar
+full_idx_c = set(i for i, s in sims[:10])
+total_c = 3700
+for i, ex in enumerate(examples):
+    q = ex.get('raw_question', ex['input'])
+    if i in full_idx_c:
+        total_c += len(q) + len(ex['target']) + 8
+    else:
+        total_c += min(len(q), 100) + len(ex['target']) + 10
+print(f'Variant C (190 @ 100ch + 10 full): {total_c} chars, fits={total_c<30000}')
+
+print()
+print('Going with Variant A (clean, all 200 @ 120ch) - simplest and most novel')
+" 2>&1
+
+description: Compare compressed format variants
+
+--- output ---
+Variant A (all 200 @ 120ch): 30581 chars, fits=False
+Variant B (195 @ 120ch + 5 full): 32975 chars, fits=False
+Variant C (190 @ 100ch + 10 full): 31364 chars, fits=False
+
+Going with Variant A (clean, all 200 @ 120ch) - simplest and most novel

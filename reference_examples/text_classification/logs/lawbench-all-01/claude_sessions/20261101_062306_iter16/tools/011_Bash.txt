@@ -1,0 +1,28 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/" 2>/dev/null | head -20
+
+description: List LawBench subdirectories
+
+--- output ---
+adaptive_multi_label
+bm25_coverage
+bm25_difficulty_guide
+boundary_exemplar_guide
+capped_label_bm25
+centroid_label_ranker
+compressed_exemplars_guide
+confusion_cluster_guide
+confusion_contrastive
+contrast_aware_synthesis
+decision_rule_guide
+dual_score_coverage
+error_driven_resynthesize
+exact_label_coverage
+exclusion_aware_guide
+fewshot_all
+grouped_by_label
+guide_contrastive_fusion
+interleaved_label_evidence
+iterative_refine_guide

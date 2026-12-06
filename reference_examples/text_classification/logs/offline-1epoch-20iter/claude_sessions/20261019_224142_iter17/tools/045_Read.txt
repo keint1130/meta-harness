@@ -1,0 +1,359 @@
+Read: agents\compressed_deep_coverage.py
+
+
+--- output ---
+1	"""Compressed Deep Coverage — maximize label coverage via aggressive truncation
+2	plus full-text anchors for top candidates.
+3	
+4	Two-tier prompt architecture for the sparse regime:
+5	1. Anchor tier: Top-5 BM25 matches shown at FULL text (detailed evidence for
+6	   most likely candidates)
+7	2. Coverage tier: All remaining labels shown with 150-char truncation
+8	   (maximize label awareness)
+9	
+10	Prototype shows this achieves ~99% label coverage (141/143 on LawBench)
+11	vs ~80% (114/143) with standard 300-char coverage. The 5 full-text
+12	anchors preserve detailed evidence for the most relevant candidates.
+13	
+14	Dense regime is unchanged (Jaccard+diversity, full text).
+15	"""
+16	
+17	import json
+18	import math
+19	import re
+20	from collections import Counter
+21	from typing import Any
+22	
+23	from ..llm import LLMCallable
+24	from ..memory_system import MemorySystem, extract_json_field
+25	
+26	PROMPT_SIMPLE = """Solve the problem below based on the examples provided.
+27	
+28	{examples_section}
+29	
+30	**Problem:**
+31	{input}
+32	
+33	**Instructions:**
+34	- Follow the patterns shown in the examples above
+35	- Respond in JSON format
+36	
+37	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+38	
+39	PROMPT_DEEP_COVERAGE = """Solve the problem below based on the examples provided.
+40	
+41	{label_hint}**Most similar examples (detailed):**
+42	{anchor_section}
+43	
+44	**Additional reference examples:**
+45	{coverage_section}
+46	
+47	**Problem:**
+48	{input}
+49	
+50	**Instructions:**
+51	- Pay special attention to the detailed examples above — they are most similar to the problem
+52	- Use the reference examples to identify the full range of possible categories
+53	- Choose from the labels shown in the examples when possible
+54	- Respond in JSON format
+55	
+56	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+57	
+58	MAX_CHARS = 30000
+59	ANCHOR_COUNT = 5
+60	TRUNC_CHARS = 150
+61	LABEL_HINT_K = 20
+62	DENSITY_THRESHOLD = 3.0
+63	BM25_K1 = 1.5
+64	BM25_B = 0.75
+65	
+66	
+67	def _tokenize_set(text: str) -> set[str]:
+68	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+69	    chinese = re.findall(r"[一-鿿]", text)
+70	    tokens.update(chinese)
+71	    for i in range(len(chinese) - 1):
+72	        tokens.add(chinese[i] + chinese[i + 1])
+73	    return tokens
+74	
+75	
+76	def _tokenize_counter(text: str) -> Counter:
+77	    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+78	    chinese = re.findall(r"[一-鿿]", text)
+79	    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+80	    tf: Counter = Counter(words)
+81	    tf.update(chinese)
+82	    tf.update(bigrams)
+83	    return tf
+84	
+85	
+86	def _jaccard(a: set[str], b: set[str]) -> float:
+87	    if not a or not b:
+88	        return 0.0
+89	    return len(a & b) / len(a | b)
+90	
+91	
+92	def _truncate(text: str, max_len: int) -> str:
+93	    if len(text) <= max_len:
+94	        return text
+95	    cut = text[:max_len]
+96	    for sep in ("\n", "。", ".", "；", "，", ",", " "):
+97	        last = cut.rfind(sep)
+98	        if last > max_len * 0.5:
+99	            return cut[: last + 1].rstrip()
+100	    return cut
+101	
+102	
+103	class BM25Index:
+104	
+105	    def __init__(self, k1: float = BM25_K1, b: float = BM25_B) -> None:
+106	        self.k1 = k1
+107	        self.b = b
+108	        self.doc_freqs: Counter = Counter()
+109	        self.num_docs: int = 0
+110	        self.total_doc_len: int = 0
+111	        self.doc_lengths: list[int] = []
+112	        self.doc_tfs: list[Counter] = []
+113	
+114	    @property
+115	    def avgdl(self) -> float:
+116	        return self.total_doc_len / self.num_docs if self.num_docs > 0 else 1.0
+117	
+118	    def add_document(self, tf: Counter) -> None:
+119	        self.num_docs += 1
+120	        doc_len = sum(tf.values())
+121	        self.total_doc_len += doc_len
+122	        self.doc_lengths.append(doc_len)
+123	        self.doc_tfs.append(tf)
+124	        for term in tf:
+125	            self.doc_freqs[term] += 1
+126	
+127	    def idf(self, term: str) -> float:
+128	        df = self.doc_freqs.get(term, 0)
+129	        if df == 0:
+130	            return 0.0
+131	        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+132	
+133	    def score(self, query_terms: set[str], doc_idx: int) -> float:
+134	        doc_tf = self.doc_tfs[doc_idx]
+135	        doc_len = self.doc_lengths[doc_idx]
+136	        avg = self.avgdl
+137	
+138	        score = 0.0
+139	        for term in query_terms:
+140	            if term not in doc_tf:
+141	                continue
+142	            tf = doc_tf[term]
+143	            term_idf = self.idf(term)
+144	            numerator = tf * (self.k1 + 1)
+145	            denominator = tf + self.k1 * (1 - self.b + self.b * doc_len / avg)
+146	            score += term_idf * numerator / denominator
+147	        return score
+148	
+149	
+150	class CompressedDeepCoverage(MemorySystem):
+151	    """Two-tier coverage: full-text anchors + aggressively truncated coverage."""
+152	
+153	    def __init__(self, llm: LLMCallable):
+154	        super().__init__(llm)
+155	        self.examples: list[dict[str, str]] = []
+156	        self._set_cache: list[set[str]] = []
+157	        self._bm25_index = BM25Index()
+158	        self._label_set: set[str] = set()
+159	
+160	    def _is_dense(self) -> bool:
+161	        if not self._label_set:
+162	            return False
+163	        return len(self.examples) / len(self._label_set) >= DENSITY_THRESHOLD
+164	
+165	    def _predict_dense(self, input_text: str, query_tokens: set[str]) -> tuple[str, dict[str, Any]]:
+166	        scored = []
+167	        for i in range(len(self.examples)):
+168	            sim = _jaccard(query_tokens, self._set_cache[i])
+169	            scored.append((sim, i))
+170	        scored.sort(reverse=True)
+171	
+172	        all_labels = set(self._label_set)
+173	        uncovered = set(all_labels)
+174	        selected_indices: set[int] = set()
+175	        total_chars = 0
+176	
+177	        for sim, i in scored:
+178	            label = self.examples[i]["target"]
+179	            if label not in uncovered:
+180	                continue
+181	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+182	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+183	            if total_chars + part_len > MAX_CHARS:
+184	                continue
+185	            selected_indices.add(i)
+186	            total_chars += part_len
+187	            uncovered.discard(label)
+188	
+189	        for sim, i in scored:
+190	            if i in selected_indices:
+191	                continue
+192	            ex = self.examples[i]
+193	            raw_q = ex.get("raw_question", ex["input"])
+194	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+195	            if total_chars + part_len > MAX_CHARS:
+196	                continue
+197	            selected_indices.add(i)
+198	            total_chars += part_len
+199	
+200	        result = []
+201	        for sim, i in scored:
+202	            if i in selected_indices:
+203	                result.append(self.examples[i])
+204	
+205	        parts = []
+206	        for ex in result:
+207	            raw_q = ex.get("raw_question", ex["input"])
+208	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+209	        examples_section = "\n\n".join(parts)
+210	
+211	        prompt = PROMPT_SIMPLE.format(
+212	            examples_section=examples_section,
+213	            input=input_text,
+214	        )
+215	        response = self.call_llm(prompt)
+216	        answer = extract_json_field(response, "final_answer")
+217	        return answer, {
+218	            "full_response": response,
+219	            "num_selected": len(result),
+220	            "strategy": "dense_jaccard_diversity",
+221	        }
+222	
+223	    def _build_label_hint(self, scored: list[tuple[float, int]]) -> str:
+224	        k = min(LABEL_HINT_K, len(scored))
+225	        if k == 0:
+226	            return ""
+227	        label_votes = Counter()
+228	        for _, i in scored[:k]:
+229	            label_votes[self.examples[i]["target"]] += 1
+230	        if not label_votes:
+231	            return ""
+232	        lines = ["**Labels most frequently seen for similar inputs:**"]
+233	        for label, count in label_votes.most_common(10):
+234	            lines.append(f"- {label} ({count}x)")
+235	        return "\n".join(lines) + "\n\n"
+236	
+237	    def _predict_sparse(self, input_text: str, query_terms: set[str]) -> tuple[str, dict[str, Any]]:
+238	        scored = []
+239	        for i in range(len(self.examples)):
+240	            sim = self._bm25_index.score(query_terms, i)
+241	            scored.append((sim, i))
+242	        scored.sort(reverse=True)
+243	
+244	        label_hint = self._build_label_hint(scored)
+245	
+246	        # Tier 1: Full-text anchors (top BM25 matches)
+247	        anchor_indices: list[int] = []
+248	        anchor_labels: set[str] = set()
+249	        anchor_chars = 0
+250	        for sim, i in scored:
+251	            if len(anchor_indices) >= ANCHOR_COUNT:
+252	                break
+253	            ex = self.examples[i]
+254	            raw_q = ex.get("raw_question", ex["input"])
+255	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+256	            anchor_indices.append(i)
+257	            anchor_labels.add(ex["target"])
+258	            anchor_chars += part_len
+259	
+260	        anchor_parts = []
+261	        for i in anchor_indices:
+262	            ex = self.examples[i]
+263	            raw_q = ex.get("raw_question", ex["input"])
+264	            anchor_parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+265	        anchor_section = "\n\n".join(anchor_parts)
+266	
+267	        # Tier 2: Compressed coverage (150-char truncation, 1 per label)
+268	        remaining_budget = MAX_CHARS - anchor_chars - 500  # 500 for prompt template overhead
+269	        seen_labels: set[str] = set(anchor_labels)
+270	        coverage_selected: list[tuple[float, int]] = []
+271	        total_coverage_chars = 0
+272	
+273	        for sim, i in scored:
+274	            ex = self.examples[i]
+275	            label = ex["target"]
+276	            if label in seen_labels:
+277	                continue
+278	            raw_q = ex.get("raw_question", ex["input"])
+279	            display_q = _truncate(raw_q, TRUNC_CHARS)
+280	            part_len = len(f"Q: {display_q}\nA: {label}") + 2
+281	            if total_coverage_chars + part_len > remaining_budget:
+282	                continue
+283	            coverage_selected.append((sim, i))
+284	            total_coverage_chars += part_len
+285	            seen_labels.add(label)
+286	
+287	        # Reverse coverage examples (least similar first, most similar last)
+288	        coverage_selected.reverse()
+289	
+290	        coverage_parts = []
+291	        for _, i in coverage_selected:
+292	            ex = self.examples[i]
+293	            raw_q = ex.get("raw_question", ex["input"])
+294	            display_q = _truncate(raw_q, TRUNC_CHARS)
+295	            coverage_parts.append(f"Q: {display_q}\nA: {ex['target']}")
+296	        coverage_section = "\n\n".join(coverage_parts)
+297	
+298	        prompt = PROMPT_DEEP_COVERAGE.format(
+299	            label_hint=label_hint,
+300	            anchor_section=anchor_section,
+301	            coverage_section=coverage_section,
+302	            input=input_text,
+303	        )
+304	        response = self.call_llm(prompt)
+305	        answer = extract_json_field(response, "final_answer")
+306	        return answer, {
+307	            "full_response": response,
+308	            "num_anchors": len(anchor_indices),
+309	            "num_coverage": len(coverage_selected),
+310	            "num_labels_covered": len(seen_labels),
+311	            "strategy": "sparse_compressed_deep_coverage",
+312	        }
+313	
+314	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+315	        if not self.examples:
+316	            prompt = PROMPT_SIMPLE.format(
+317	                examples_section="", input=input_text
+318	            )
+319	            response = self.call_llm(prompt)
+320	            answer = extract_json_field(response, "final_answer")
+321	            return answer, {"full_response": response, "num_selected": 0}
+322	
+323	        query_tokens = _tokenize_set(input_text)
+324	
+325	        if self._is_dense():
+326	            return self._predict_dense(input_text, query_tokens)
+327	        else:
+328	            return self._predict_sparse(input_text, query_tokens)
+329	
+330	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+331	        for r in batch_results:
+332	            ex = {"input": r["input"], "target": r["ground_truth"]}
+333	            if "raw_question" in r:
+334	                ex["raw_question"] = r["raw_question"]
+335	            self.examples.append(ex)
+336	            self._label_set.add(ex["target"])
+337	            raw_q = ex.get("raw_question", ex["input"])
+338	            self._set_cache.append(_tokenize_set(raw_q))
+339	            self._bm25_index.add_document(_tokenize_counter(raw_q))
+340	
+341	    def get_state(self) -> str:
+342	        return json.dumps({"examples": self.examples}, indent=2)
+343	
+344	    def set_state(self, state: str) -> None:
+345	        data = json.loads(state)
+346	        self.examples = data.get("examples", [])
+347	        self._set_cache = [
+348	            _tokenize_set(ex.get("raw_question", ex["input"])) for ex in self.examples
+349	        ]
+350	        self._label_set = set(ex["target"] for ex in self.examples)
+351	        self._bm25_index = BM25Index()
+352	        for ex in self.examples:
+353	            raw_q = ex.get("raw_question", ex["input"])
+354	            self._bm25_index.add_document(_tokenize_counter(raw_q))
+355	

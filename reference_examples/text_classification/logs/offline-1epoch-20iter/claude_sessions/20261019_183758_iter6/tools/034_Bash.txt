@@ -1,0 +1,79 @@
+Bash
+
+command:
+python -I -c "
+import json, os, sys, math, re
+from collections import Counter, defaultdict
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Prototype 2: knn_guided mechanism
+# Compute kNN vote from retrieved examples, present top labels as prior
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+for ds in ['Symptom2Disease', 'LawBench', 'USPTO']:
+    f = os.path.join(base, ds, 'tfidf_retrieval', 'gpt-oss-120b', 'memory.json')
+    data = json.load(open(f))
+    if isinstance(data, str):
+        data = json.loads(data)
+    examples = data.get('examples', [])
+    
+    # Tokenize all examples
+    all_tokens = [tokenize(e.get('raw_question', e['input'])) for e in examples]
+    
+    # Simulate: for each val query (use last 10 train examples as proxy)
+    test_examples = examples[-10:]
+    test_tokens = [tokenize(e.get('raw_question', e['input'])) for e in test_examples]
+    
+    hits = 0
+    total = 0
+    for qi, qtok in enumerate(test_tokens):
+        # kNN vote: find top-K similar, vote on label
+        sims = []
+        for i, etok in enumerate(all_tokens[:-10]):  # exclude test set proxy
+            s = jaccard(qtok, etok)
+            sims.append((s, i))
+        sims.sort(reverse=True)
+        
+        # Weighted vote from top-10
+        label_votes = defaultdict(float)
+        for sim, idx in sims[:10]:
+            if sim > 0:
+                label_votes[examples[idx]['target']] += sim
+        
+        # Top 5 labels by vote
+        top_labels = sorted(label_votes.items(), key=lambda x: x[1], reverse=True)[:5]
+        top_label_names = [l[0] for l in top_labels]
+        
+        gt = test_examples[qi]['target']
+        if gt in top_label_names:
+            hits += 1
+        total += 1
+    
+    print(f'{ds}: ground truth in top-5 kNN labels: {hits}/{total} ({100*hits/total:.0f}%)')
+    print()
+"
+
+
+description: Prototype knn_guided mechanism - test if kNN voting finds correct labels
+
+--- output ---
+Symptom2Disease: ground truth in top-5 kNN labels: 8/10 (80%)
+
+LawBench: ground truth in top-5 kNN labels: 0/10 (0%)
+
+USPTO: ground truth in top-5 kNN labels: 0/10 (0%)

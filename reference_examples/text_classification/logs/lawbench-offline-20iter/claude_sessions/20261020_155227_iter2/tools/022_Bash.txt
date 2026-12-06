@@ -1,0 +1,27 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json
+lines = open('logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/log.jsonl', encoding='utf-8').readlines()
+types = set()
+for line in lines:
+    d = json.loads(line)
+    types.add(d.get('type'))
+print('Types found:', types)
+print('Total lines:', len(lines))
+
+# Show a sample eval entry
+for line in lines:
+    d = json.loads(line)
+    if d.get('type') == 'eval':
+        print('Sample eval keys:', list(d.keys()))
+        print('was_correct:', d.get('was_correct'), 'prediction:', repr(d.get('prediction','')[:60]), 'ground_truth:', repr(d.get('ground_truth','')[:60]))
+        break
+"
+
+description: Analyze log types and sample eval entry
+
+--- output ---
+Types found: {'done', 'checkpoint', 'train_batch', 'val_epoch', 'meta'}
+Total lines: 205

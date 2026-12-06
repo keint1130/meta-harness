@@ -1,0 +1,75 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, re, math, sys
+sys.stdout.reconfigure(encoding='utf-8')
+from collections import Counter
+
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+examples = data['examples']
+
+# Simulate errors - check label overlap between errors and query
+errors_simulated = []
+seen_labels = set()
+for i, ex in enumerate(examples):
+    label = ex['target']
+    if label not in seen_labels:
+        errors_simulated.append({
+            'input': ex.get('raw_question', ex['input']),
+            'correct_label': label,
+            'step': i
+        })
+    seen_labels.add(label)
+
+print(f'Simulated unique-label errors: {len(errors_simulated)}')
+
+def tokenize(text):
+    tokens = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    return Counter(tokens + chinese + bigrams)
+
+# Check: for queries at step 150+, are BM25-retrieved errors useful?
+df = Counter()
+for e in errors_simulated[:100]:
+    terms = set(tokenize(e['input']).keys())
+    for t in terms: df[t] += 1
+
+N = len(errors_simulated[:100])
+hits = 0
+for qex in examples[150:170]:
+    query = qex.get('raw_question', qex['input'])
+    qlabel = qex['target']
+    qt = set(tokenize(query).keys())
+    scores = []
+    for e in errors_simulated[:100]:
+        et = set(tokenize(e['input']).keys())
+        common = qt & et
+        score = sum(math.log(1 + N / (df.get(t, 1))) for t in common)
+        scores.append((score, e))
+    scores.sort(reverse=True)
+    top_labels = [s[1]['correct_label'] for s in scores[:5]]
+    if qlabel in top_labels:
+        hits += 1
+
+print(f'Label in top-5 errors: {hits}/20 ({hits/20*100:.0f}%)')
+
+# Estimate prompt budget impact
+sample_input = examples[0].get('raw_question', examples[0]['input'])
+error_section = f'Correction: Input similar to above was incorrectly classified. Correct: {examples[0][\"target\"]}'
+print(f'Error section per entry: ~{len(error_section)} chars')
+print(f'Budget for 3 corrections: ~{3*(len(error_section)+100)} chars')
+print(f'Remaining for examples: ~{30000 - 3*(len(error_section)+100)} chars')
+" 2>&1
+
+
+description: Prototype error-aware mechanism with UTF-8 output
+
+--- output ---
+Simulated unique-label errors: 143
+Label in top-5 errors: 2/20 (10%)
+Error section per entry: ~92 chars
+Budget for 3 corrections: ~576 chars
+Remaining for examples: ~29424 chars

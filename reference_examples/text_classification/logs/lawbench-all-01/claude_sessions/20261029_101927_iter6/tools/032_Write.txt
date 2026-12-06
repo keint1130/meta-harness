@@ -1,0 +1,126 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_ngram2.py
+
+content:
+"""Extended n-gram prototype: test more variants"""
+import json
+import math
+from collections import defaultdict
+
+def tokenize_unigram(text):
+    tokens = []
+    for ch in text:
+        if "一" <= ch <= "鿿":
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+def tokenize_ngram(text, ns=(1, 2)):
+    chars = []
+    for ch in text:
+        if "一" <= ch <= "鿿":
+            chars.append(ch)
+        elif ch.isalnum():
+            chars.append(ch.lower())
+        else:
+            chars.append(None)
+
+    tokens = []
+    for n in ns:
+        for i in range(len(chars)):
+            if n == 1:
+                if chars[i] is not None:
+                    tokens.append(chars[i])
+            else:
+                gram = []
+                ok = True
+                for j in range(n):
+                    if i + j >= len(chars) or chars[i + j] is None:
+                        ok = False
+                        break
+                    gram.append(chars[i + j])
+                if ok and len(gram) == n:
+                    tokens.append("".join(gram))
+    return tokens
+
+def tokenize_bigram_only(text):
+    return tokenize_ngram(text, ns=(2,))
+
+def tokenize_trigram(text):
+    return tokenize_ngram(text, ns=(1, 2, 3))
+
+def build_bm25(examples, tokenizer):
+    n = len(examples)
+    tf_docs = []
+    doc_lens = []
+    df = defaultdict(int)
+    for ex in examples:
+        text = ex.get("raw_question", ex["input"])
+        tokens = tokenizer(text)
+        doc_lens.append(len(tokens))
+        tf = {}
+        for t in tokens:
+            tf[t] = tf.get(t, 0) + 1
+        tf_docs.append(tf)
+        for t in set(tokens):
+            df[t] += 1
+    avgdl = sum(doc_lens) / n if n else 1.0
+    idf = {t: math.log((n - freq + 0.5) / (freq + 0.5) + 1) for t, freq in df.items()}
+    return tf_docs, doc_lens, idf, avgdl
+
+def bm25_score(query_tokens, doc_idx, tf_docs, doc_lens, idf, avgdl, k1=1.2, b=0.75):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        iv = idf.get(t, 0)
+        term_tf = tf[t]
+        score += iv * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+with open("C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json", encoding="utf-8") as f:
+    state = json.load(f)
+examples = state["examples"]
+
+# All examples as queries (leave-one-out)
+test_indices = list(range(200))
+
+tokenizers = {
+    "unigram": tokenize_unigram,
+    "bigram_only": tokenize_bigram_only,
+    "uni+bi": lambda t: tokenize_ngram(t, (1, 2)),
+    "uni+bi+tri": tokenize_trigram,
+}
+
+for name, tok in tokenizers.items():
+    tf_docs, doc_lens, idf, avgdl = build_bm25(examples, tok)
+
+    hits = {k: 0 for k in [1, 5, 10, 20]}
+
+    for qi in test_indices:
+        query = examples[qi].get("raw_question", examples[qi]["input"])
+        target_labels = set(examples[qi]["target"].split(";"))
+
+        qtok = tok(query)
+        scores = [(i, bm25_score(qtok, i, tf_docs, doc_lens, idf, avgdl)) for i in range(len(examples)) if i != qi]
+        scores.sort(key=lambda x: -x[1])
+
+        for k in hits:
+            topk_labels = set()
+            for i, _ in scores[:k]:
+                for l in examples[i]["target"].split(";"):
+                    topk_labels.add(l.strip())
+            if target_labels & topk_labels:
+                hits[k] += 1
+
+    print(f"{name}:")
+    for k in hits:
+        print(f"  top-{k}: {hits[k]}/{len(test_indices)} = {hits[k]/len(test_indices)*100:.1f}%")
+    print()
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_ngram2.py (file state is current in your context — no need to Read it back)

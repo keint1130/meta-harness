@@ -1,0 +1,28 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/"
+
+description: List LawBench memory systems
+
+--- output ---
+adaptive_context
+compressed_full_coverage
+confusion_contrastive
+dense_sparse_memory
+diversity_similarity
+ensemble_predict
+error_boosted_retrieval
+error_rule_learner
+fewshot_all
+greedy_coverage
+hybrid_retrieval
+label_graph_retrieval
+label_organized
+mmr_retrieval
+nearest_then_cover
+no_memory
+role_format_hybrid
+sim_tiebreak_coverage
+tfidf_retrieval
+two_pass_classify

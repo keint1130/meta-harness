@@ -1,0 +1,45 @@
+Edit: agents\confusion_aware.py
+
+replace_all: False
+old_string:
+        for sim, i in scored:
+            if i in selected_indices:
+                continue
+            ex = self.examples[i]
+            label = ex["target"]
+            raw_q = ex.get("raw_question", ex["input"])
+            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+            if total_chars + part_len > MAX_CHARS:
+                continue
+            boost = 1.5 if label in confused_labels else 1.0
+            selected_indices.add(i)
+            total_chars += part_len
+
+        result = []
+        for sim, i in scored:
+
+new_string:
+        boosted = []
+        for sim, i in scored:
+            if i in selected_indices:
+                continue
+            label = self.examples[i]["target"]
+            boost = 2.0 if label in confused_labels else 1.0
+            boosted.append((sim * boost, i))
+        boosted.sort(reverse=True)
+
+        for boosted_sim, i in boosted:
+            ex = self.examples[i]
+            raw_q = ex.get("raw_question", ex["input"])
+            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+            if total_chars + part_len > MAX_CHARS:
+                continue
+            selected_indices.add(i)
+            total_chars += part_len
+
+        result = []
+        for sim, i in scored:
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\confusion_aware.py has been updated successfully.

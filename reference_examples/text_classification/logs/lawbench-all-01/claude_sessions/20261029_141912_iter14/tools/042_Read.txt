@@ -1,0 +1,10 @@
+Read: agents\multi_perspective_voter.py
+
+limit: 5
+
+--- output ---
+1	"""Universal synthesis guide — synthesize descriptions for ALL labels.
+2	
+3	Builds on error_driven_resynthesize (52%) but addresses its biggest gap:
+4	103/134 labels only have raw 50-char snippets instead of synthesized descriptions.
+5	Those snippets are often uninformative (just the start of case text, sometimes

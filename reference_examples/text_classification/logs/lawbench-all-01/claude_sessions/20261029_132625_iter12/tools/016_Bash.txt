@@ -1,0 +1,19 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+lines = open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl').readlines()
+types = set()
+for line in lines:
+    d = json.loads(line)
+    types.add(d.get('type',''))
+    if d.get('type') == 'eval':
+        print(json.dumps({k:v for k,v in d.items() if k != 'full_response'}, ensure_ascii=False)[:200])
+print('Types:', types)
+" 2>&1 | head -60
+
+description: Check log entry types and eval format
+
+--- output ---
+Types: {'checkpoint', 'done', 'meta', 'val_epoch', 'train_batch'}

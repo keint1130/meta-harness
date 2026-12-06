@@ -1,0 +1,39 @@
+Edit: agents\stratified_label_retrieval.py
+
+replace_all: False
+old_string:
+"""Universal synthesis guide — synthesize descriptions for ALL labels.
+
+Builds on error_driven_resynthesize (52%) but addresses its biggest gap:
+103/134 labels only have raw 50-char snippets instead of synthesized descriptions.
+Those snippets are often uninformative (just the start of case text, sometimes
+from a multi-label case where the snippet describes a different charge).
+
+Key mechanism change: a new single-example synthesis prompt that leverages the
+charge name's inherent legal meaning. Chinese charge names encode rich semantics
+(e.g., "故意伤害" = intentional injury), so the LLM can generate a meaningful
+distinguishing description from just one case + the label name itself.
+
+Axis F (LLM usage in learning): universal synthesis vs threshold-gated synthesis.
+"""
+
+new_string:
+"""Stratified label retrieval — label-aware example selection.
+
+Builds on universal_synth_guide (52%) but changes the retrieval/selection
+algorithm. Instead of pure BM25 top-K (which may over-represent one label),
+this system uses BM25 label voting to identify top candidate labels, then
+guarantees representative coverage: for each top-5 candidate label, it
+selects both the highest-scoring AND a mid-ranked example. Remaining budget
+is filled with BM25 top-K from other labels.
+
+This ensures the model sees diverse evidence across candidate labels rather
+than many examples from the single most BM25-similar label. The stratification
+is purely in the SELECTION, not scoring — BM25 scoring is unchanged.
+
+Axis C (selection algorithm): label-stratified selection vs pure top-K.
+"""
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\stratified_label_retrieval.py has been updated successfully. (file state is current in your context — no need to Read it back)

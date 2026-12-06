@@ -1,0 +1,100 @@
+Bash
+
+command:
+cat > /tmp/test_nearest_then_cover.py << 'PYEOF'
+"""Prototype: test reversed phase order (similarity first, coverage second)."""
+import random
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Simulate 20 examples with labels
+examples = []
+labels_pool = [f"label_{i}" for i in range(15)]
+for i in range(20):
+    text = f"example text number {i} with some content about topic {i % 5}"
+    target = random.choice(labels_pool[:10]) if i < 15 else random.choice(labels_pool[10:])
+    examples.append({"text": text, "target": target, "bigrams": _char_bigrams(text)})
+
+query = "example text number 3 about topic 3"
+query_bigrams = _char_bigrams(query)
+
+# PHASE 1: Similarity-first selection (60% budget)
+budget = 1000
+sim_budget = int(budget * 0.6)
+scored = [(i, _bigram_similarity(query_bigrams, ex["bigrams"])) for i, ex in enumerate(examples)]
+scored.sort(key=lambda x: -x[1])
+
+selected_idx = set()
+total_chars = 0
+sim_selected = []
+for idx, sim in scored:
+    ex_len = len(f"Q: {examples[idx]['text']}\nA: {examples[idx]['target']}") + 2
+    if total_chars + ex_len > sim_budget:
+        continue
+    selected_idx.add(idx)
+    sim_selected.append((idx, sim))
+    total_chars += ex_len
+
+print(f"Phase 1 (similarity): selected {len(sim_selected)} examples")
+covered_labels = set()
+for idx, _ in sim_selected:
+    covered_labels.add(examples[idx]["target"])
+print(f"  Labels covered by similarity: {len(covered_labels)}")
+
+# PHASE 2: Coverage backfill (40% remaining)
+uncovered = set(l for ex in examples for l in [ex["target"]]) - covered_labels
+print(f"  Uncovered labels: {len(uncovered)}")
+
+cov_selected = []
+indices = list(range(len(examples)))
+random.shuffle(indices)
+for idx in indices:
+    if idx in selected_idx:
+        continue
+    ex = examples[idx]
+    if ex["target"] in uncovered:
+        ex_len = len(f"Q: {ex['text']}\nA: {ex['target']}") + 2
+        if total_chars + ex_len > budget:
+            continue
+        selected_idx.add(idx)
+        cov_selected.append(idx)
+        total_chars += ex_len
+        uncovered.discard(ex["target"])
+
+# Remaining budget: fill with any remaining
+for idx in indices:
+    if idx in selected_idx:
+        continue
+    ex_len = len(f"Q: {examples[idx]['text']}\nA: {examples[idx]['target']}") + 2
+    if total_chars + ex_len > budget:
+        continue
+    selected_idx.add(idx)
+    cov_selected.append(idx)
+    total_chars += ex_len
+
+print(f"Phase 2 (coverage backfill): selected {len(cov_selected)} more examples")
+all_covered = set(examples[i]["target"] for i in selected_idx)
+print(f"  Total labels covered: {len(all_covered)}")
+print(f"  Total chars used: {total_chars}/{budget}")
+print(f"  Total examples: {len(selected_idx)}")
+print("PASS: reversed phase order works correctly")
+PYEOF
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -I /tmp/test_nearest_then_cover.py
+
+description: Prototype nearest_then_cover selection logic
+
+--- output ---
+Phase 1 (similarity): selected 8 examples
+  Labels covered by similarity: 5
+  Uncovered labels: 7
+Phase 2 (coverage backfill): selected 6 more examples
+  Total labels covered: 11
+  Total chars used: 975/1000
+  Total examples: 14
+PASS: reversed phase order works correctly

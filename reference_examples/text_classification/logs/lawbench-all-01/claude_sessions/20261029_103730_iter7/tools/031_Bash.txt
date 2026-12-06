@@ -1,0 +1,89 @@
+Bash
+
+command:
+python -I -c "
+import json, math, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import defaultdict
+
+mem = json.load(open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = mem['examples']
+known_labels = set(mem['known_labels'])
+
+# Prototype: difficulty scoring via BM25 neighborhood label purity
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Build BM25 index
+n = len(examples)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n
+idf = {}
+for t, freq in df.items():
+    idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf: continue
+        term_tf = tf[t]
+        score += idf.get(t, 0) * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# For each example, find 5 nearest BM25 neighbors and check label purity
+difficulties = []
+for i in range(n):
+    query_tokens = tokenize(examples[i].get('raw_question', examples[i]['input']))
+    scores = [(j, bm25_score(query_tokens, j)) for j in range(n) if j != i]
+    scores.sort(key=lambda x: -x[1])
+    top5 = scores[:5]
+    true_label = examples[i]['target']
+    same_label = sum(1 for j, _ in top5 if examples[j]['target'] == true_label)
+    difficulty = 1.0 - same_label / 5.0  # 0=easy (all same), 1=hard (all different)
+    difficulties.append(difficulty)
+
+easy = sum(1 for d in difficulties if d < 0.3)
+medium = sum(1 for d in difficulties if 0.3 <= d < 0.7)
+hard = sum(1 for d in difficulties if d >= 0.7)
+print(f'Difficulty distribution: easy={easy}, medium={medium}, hard={hard}')
+print(f'Average difficulty: {sum(difficulties)/len(difficulties):.3f}')
+
+# Check: do hard examples have rarer labels?
+label_counts = defaultdict(int)
+for ex in examples:
+    for l in ex['target'].split(';'):
+        label_counts[l.strip()] += 1
+
+hard_rare = sum(1 for i in range(n) if difficulties[i] >= 0.7 and label_counts[examples[i]['target']] <= 2)
+hard_total = sum(1 for d in difficulties if d >= 0.7)
+print(f'Hard examples with rare labels: {hard_rare}/{hard_total}')
+" 2>&1 | head -20
+
+description: Prototype difficulty scoring mechanism
+
+--- output ---
+Difficulty distribution: easy=0, medium=17, hard=183
+Average difficulty: 0.926
+Hard examples with rare labels: 133/183

@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\llm_distilled_guide.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\compressed_exemplars_guide.py"
+
+description: Copy base system for compressed_exemplars_guide
+
+--- output ---
+(Bash completed with no output)

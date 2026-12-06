@@ -1,0 +1,28 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I -c "
+import json
+with open('logs/offline-1epoch-20iter/LawBench/focused_similarity/gpt-oss-120b/log.jsonl') as f:
+    lines = [json.loads(l) for l in f if l.strip()]
+# Show types
+types = {}
+for l in lines:
+    t = l.get('type', 'unknown')
+    types[t] = types.get(t, 0) + 1
+print('Types:', types)
+# Show first prediction entry
+for l in lines:
+    if l.get('type') == 'prediction':
+        print('Keys:', list(l.keys()))
+        print('was_correct:', l.get('was_correct'))
+        print('prediction:', str(l.get('prediction',''))[:80])
+        print('ground_truth:', str(l.get('ground_truth',''))[:80])
+        print('input:', str(l.get('input',''))[:120])
+        break
+"
+
+description: Check log entry types and structure
+
+--- output ---
+Types: {'meta': 1, 'train_batch': 200, 'checkpoint': 2, 'val_epoch': 1, 'done': 1}

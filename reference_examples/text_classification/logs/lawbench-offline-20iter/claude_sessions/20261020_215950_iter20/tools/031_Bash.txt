@@ -1,0 +1,123 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+data = json.load(open('logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = data['examples']
+
+# Prototype: Focused label evidence approach
+# For each test example, compute kNN, get top-3 labels, include ALL examples of those labels
+# Then measure how many characters that uses vs. the budget
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def parse_labels(target):
+    return {l.strip() for l in target.replace(chr(0xff1b), ';').split(';') if l.strip()}
+
+bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+
+from collections import defaultdict
+label_to_indices = defaultdict(list)
+for i, ex in enumerate(examples):
+    for l in parse_labels(ex['target']):
+        label_to_indices[l].append(i)
+
+# Simulate focused retrieval for 10 random examples
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), 10)
+
+for qi in test_indices:
+    query = examples[qi]
+    query_bg = bigrams[qi]
+    
+    # kNN voting
+    sims = [(j, bigram_sim(query_bg, bigrams[j])) for j in range(len(examples)) if j != qi]
+    sims.sort(key=lambda x: -x[1])
+    
+    label_votes = defaultdict(float)
+    for idx, sim in sims[:10]:
+        for l in parse_labels(examples[idx]['target']):
+            label_votes[l] += sim
+    
+    ranked = sorted(label_votes.items(), key=lambda x: -x[1])[:3]
+    top_labels = {l for l, _ in ranked}
+    
+    # Get all examples for top-3 labels
+    focused_indices = set()
+    for l in top_labels:
+        focused_indices.update(label_to_indices[l])
+    focused_indices.discard(qi)
+    
+    # Count chars for focused examples
+    focused_chars = sum(len(examples[i].get('raw_question', examples[i]['input'])) + len(examples[i]['target']) + 10 for i in focused_indices)
+    
+    true_labels = parse_labels(query['target'])
+    hit = bool(true_labels & top_labels)
+    
+    print(f'Query {qi}: top3={[l for l,_ in ranked][:3]}, focused={len(focused_indices)} examples ({focused_chars} chars), hit={hit}')
+
+print()
+# Count overall: how many focused examples on avg, and chars
+total_focused = 0
+total_chars = 0
+hits = 0
+for qi in range(len(examples)):
+    query_bg = bigrams[qi]
+    sims = [(j, bigram_sim(query_bg, bigrams[j])) for j in range(len(examples)) if j != qi]
+    sims.sort(key=lambda x: -x[1])
+    
+    label_votes = defaultdict(float)
+    for idx, sim in sims[:10]:
+        for l in parse_labels(examples[idx]['target']):
+            label_votes[l] += sim
+    
+    ranked = sorted(label_votes.items(), key=lambda x: -x[1])[:3]
+    top_labels = {l for l, _ in ranked}
+    
+    focused_indices = set()
+    for l in top_labels:
+        focused_indices.update(label_to_indices[l])
+    focused_indices.discard(qi)
+    
+    focused_chars = sum(len(examples[i].get('raw_question', examples[i]['input'])) + len(examples[i]['target']) + 10 for i in focused_indices)
+    total_focused += len(focused_indices)
+    total_chars += focused_chars
+    
+    true_labels = parse_labels(examples[qi]['target'])
+    if true_labels & top_labels:
+        hits += 1
+
+print(f'Avg focused examples: {total_focused/len(examples):.1f}')
+print(f'Avg focused chars: {total_chars/len(examples):.0f}')
+print(f'kNN@3 hit rate: {hits}/{len(examples)} = {hits/len(examples):.1%}')
+print(f'Budget available after catalog (~2500): ~{30000-2500} chars')
+"
+
+
+description: Prototype focused label evidence approach
+timeout: 120000
+
+--- output ---
+Query 163: top3=['非法行医', '赌博', '非法获取公民个人信息'], focused=6 examples (2983 chars), hit=False
+Query 28: top3=['虚开增值税专用发票、用于骗取出口退税、抵扣税款发票', '经济犯', '开设赌场'], focused=8 examples (4959 chars), hit=False
+Query 6: top3=['伪造、变造、买卖国家机关公文、证件、印章', '诈骗', '聚众扰乱公共场所秩序、交通秩序'], focused=10 examples (3453 chars), hit=False
+Query 189: top3=['非国家工作人员受贿', '诈骗', '失火'], focused=10 examples (2788 chars), hit=True
+Query 70: top3=['开设赌场', '非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物', '放火'], focused=8 examples (3541 chars), hit=False
+Query 62: top3=['容留他人吸毒', '虚开增值税专用发票、用于骗取出口退税、抵扣税款发票', '挪用公款'], focused=10 examples (4647 chars), hit=False
+Query 57: top3=['非国家工作人员受贿', '挪用资金', '职务侵占'], focused=7 examples (2268 chars), hit=False
+Query 35: top3=['非法吸收公众存款', '贪污', '伪造、变造、买卖国家机关公文、证件、印章'], focused=12 examples (6577 chars), hit=False
+Query 188: top3=['职务侵占', '挪用资金', '放火'], focused=8 examples (2806 chars), hit=False
+Query 26: top3=['诈骗', '猥亵儿童', '伪造、变造、买卖国家机关公文、证件、印章'], focused=11 examples (3648 chars), hit=False
+
+Avg focused examples: 12.6
+Avg focused chars: 8731
+kNN@3 hit rate: 58/200 = 29.0%
+Budget available after catalog (~2500): ~27500 chars

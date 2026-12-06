@@ -1,0 +1,34 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+print('Confusion matrix entries:', len(data.get('confusion', {})))
+# Check avg example length
+lens = []
+for ex in data.get('examples', []):
+    lens.append(len(ex.get('raw_question', ex['input'])))
+print(f'Example lengths: min={min(lens)}, max={max(lens)}, avg={sum(lens)/len(lens):.0f}, median={sorted(lens)[len(lens)//2]}')
+# Check what 300 char truncation covers
+under300 = sum(1 for l in lens if l <= 300)
+print(f'Under 300 chars: {under300}/{len(lens)}')
+# How many examples fit at 300 chars?
+total_budget = 30000 - 5000  # overhead for labels, prompt
+at_300 = total_budget // 320  # ~320 per formatted example
+print(f'Examples fitting at 300 char trunc: ~{at_300}')
+print(f'Examples fitting at 200 char trunc: ~{total_budget // 220}')
+print(f'Examples fitting at 150 char trunc: ~{total_budget // 170}')
+" 2>&1
+
+description: Check confusion matrix and example lengths
+
+--- output ---
+Confusion matrix entries: 0
+Example lengths: min=30, max=9784, avg=508, median=361
+Under 300 chars: 83/200
+Examples fitting at 300 char trunc: ~78
+Examples fitting at 200 char trunc: ~113
+Examples fitting at 150 char trunc: ~147

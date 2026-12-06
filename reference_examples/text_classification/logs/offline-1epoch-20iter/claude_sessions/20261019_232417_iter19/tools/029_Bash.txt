@@ -1,0 +1,15 @@
+Bash [ERROR]
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I tmp_proto_prf.py
+
+description: Run PRF prototype on LawBench data
+timeout: 30000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\tmp_proto_prf.py", line 133, in <module>
+    print(f"Query {qi}: target='{target[:30]}...' | std_rank={std_rank} | prf_rank={exp_rank} | delta={std_rank - exp_rank}")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 17: illegal multibyte sequence

@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 15,
+  "candidates": [
+    {
+      "name": "anchor_expand_retrieval",
+      "file": "agents/anchor_expand_retrieval.py",
+      "hypothesis": "Pseudo-relevance feedback in Phase 2 — using labels from the top-5 most text-similar examples to expand retrieval with same-label examples interleaved with similarity examples — will improve accuracy by 2%+ over hybrid_retrieval's 46%, because when anchor labels match the true label (35.5% of cases), concentrated evidence for the correct charge helps the model confirm its prediction",
+      "axis": "exploitation",
+      "base_system": "hybrid_retrieval",
+      "components": ["pseudo_relevance_feedback", "anchor_label_expansion", "interleaved_selection", "two_phase_retrieval"]
+    },
+    {
+      "name": "analytical_framework_prompt",
+      "file": "agents/analytical_framework_prompt.py",
+      "hypothesis": "Replacing the generic 'solve the problem' prompt with a structured analytical framework (identify criminal acts, match to charges, handle multi-charge cases) and domain-specific example formatting (Case/Charge instead of Q/A) will improve accuracy by 2%+ over the 48% frontier, because the structured analysis steps guide the model through systematic charge classification rather than pattern-matching",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["structured_analysis_prompt", "legal_reasoning_framework", "multi_charge_guidance", "domain_example_format"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

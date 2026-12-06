@@ -1,0 +1,18 @@
+Bash
+
+command:
+find "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter" -name "val.json" 2>/dev/null | head -10
+
+description: Find val result files
+
+--- output ---
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/fewshot_all/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/label_stratified/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/no_memory/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/reflexion_learner/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/two_stage_classifier/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/fewshot_all/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/label_stratified/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/no_memory/gpt-oss-120b/val.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/reflexion_learner/gpt-oss-120b/val.json

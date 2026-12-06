@@ -1,0 +1,72 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    d = json.load(f)
+state = json.loads(d) if isinstance(d, str) else d
+confused = state['confused_labels']
+descs = state['label_descriptions']
+
+# Prototype bidirectional confusion
+# For each A->B, also create B->A reverse entry
+reverse_confused = {}
+for a, b in confused.items():
+    if b not in confused:  # B not already a key
+        # B is falsely predicted when A is correct
+        # We need a 'false positive defense' description for B
+        reverse_confused[b] = a
+
+print(f'Forward confusion pairs: {len(confused)}')
+print(f'New reverse pairs to add: {len(reverse_confused)}')
+print(f'Total with bidirectional: {len(confused) + len(reverse_confused)}')
+print()
+
+# Show what reverse synthesis would look like
+print('Reverse pairs (false positive defense):')
+for b, a in list(reverse_confused.items())[:8]:
+    # Find ALL labels that falsely predict B
+    false_sources = [k for k, v in confused.items() if v == b]
+    print(f'  {b} is falsely predicted by: {false_sources}')
+    # B's description should note 'often confused FOR this when actually X'
+    desc_b = descs.get(b, '')
+    print(f'    Current desc: {desc_b}')
+    # Enhanced desc would add: 当实际为{sources}时容易误判为{b}
+    
+# Check guide size with bidirectional (rough estimate)
+current_guide_size = sum(len(f'{k}: {v}') for k, v in descs.items())
+# Each reverse entry adds ~30 chars of contrastive note
+added = len(reverse_confused) * 30
+print(f'\\nEstimated guide size increase: ~{added} chars')
+print(f'Total guide: ~{current_guide_size + added} chars (from {current_guide_size})')
+"
+
+description: Prototype bidirectional confusion mechanism
+
+--- output ---
+Forward confusion pairs: 32
+New reverse pairs to add: 15
+Total with bidirectional: 47
+
+Reverse pairs (false positive defense):
+  非法生产、买卖、运输、邮寄、储存 is falsely predicted by: ['生产、销售假药']
+    Current desc: 
+  受贿 is falsely predicted by: ['行贿']
+    Current desc: 受贿指官员利用职权收受他人财物换取不正当利益，不同于挪用、贪污，仅为收受贿赂。
+  盗窃 is falsely predicted by: ['诈骗', '妨害信用卡管理', '引诱、容留、介绍卖淫', '组织、强迫、引诱、容留、介绍卖淫']
+    Current desc: 盗窃指以非法占有为目的，秘密或非暴力手段窃取他人财物。
+  生产、销售伪劣产品 is falsely predicted by: ['假冒注册商标']
+    Current desc: 伪装、冒用受保护品种标识，低价销售假冒伪劣种子。
+  挪用公款 is falsely predicted by: ['贪污', '挪用特定款物', '职务侵占']
+    Current desc: 利用职务便利将公款暂转个人账户用于投资，虽有归还意图，但构成挪用公款。
+  过失致人死亡 is falsely predicted by: ['重大责任事故']
+    Current desc: 因疏忽大意致人死亡，无故意亦非重大过失。
+  破坏生产经营 is falsely predicted by: ['非法占用农用地']
+    Current desc: 破坏生产经营指故意或重大过失损毁生产设施、妨碍经营活动。
+  妨害公务 is falsely predicted by: ['编造、故意传播虚假恐怖信息', '故意伤害']
+    Current desc: 区别于普通伤害，必须针对执行公务的公职人员进行阻碍。
+
+Estimated guide size increase: ~450 chars
+Total guide: ~5582 chars (from 5132)

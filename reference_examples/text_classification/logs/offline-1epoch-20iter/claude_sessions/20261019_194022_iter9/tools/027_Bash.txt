@@ -1,0 +1,45 @@
+Bash [ERROR]
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I -c "
+import json
+
+# Check dataset label cardinality from memory states
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    f = f'logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f) as fh:
+        data = json.loads(fh.read())
+    examples = data.get('examples', [])
+    labels = set(ex['target'] for ex in examples)
+    print(f'{ds}: {len(examples)} examples, {len(labels)} unique labels')
+    # Show label distribution
+    from collections import Counter
+    counts = Counter(ex['target'] for ex in examples)
+    top = counts.most_common(5)
+    print(f'  Top labels: {top}')
+    least = counts.most_common()[-3:]
+    print(f'  Least common: {least}')
+    print(f'  Avg examples per label: {len(examples)/len(labels):.1f}')
+    print()
+"
+
+description: Analyze dataset label statistics
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    print(f'  Top labels: {top}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 19: illegal multibyte sequence
+USPTO: 50 examples, 50 unique labels
+  Top labels: [('CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COC(=O)[C@@H]([NH3+])c1ccccc1C', 1), ('C#Cc1ccccc1.Clc1ncncc1I', 1), ('O=C(NCC(=O)N1CCN(C(=O)c2ccccc2C(F)(F)F)CC1)c1ccc(-c2ccccc2OCc2ccccc2)cc1', 1), ('COc1cc([N+](=O)[O-])ccc1Oc1ccc(Cl)c(Cl)c1', 1), ('Cc1c(-c2ccc(=O)n(Cc3cccc(F)c3F)c2)c2cc(F)ccc2n1CC(=O)O', 1)]
+  Least common: [('COc1cccc(Nc2c(C(N)=O)cnc3c(C)cc(S(=O)(=O)c4cccc(C(=O)Nc5ccc(-c6ccc(CO)cc6)cc5)c4)cc23)c1', 1), ('CCNc1nccc2c1c(C(=O)OC)nn2-c1cccc(C#C[C@]2(O)CCN(C)C2=O)c1.N', 1), ('CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COc1cccc(F)c1C1CCN(c2cn[nH]c(=O)c2Br)CC1', 1)]
+  Avg examples per label: 1.0
+
+Symptom2Disease: 200 examples, 22 unique labels
+  Top labels: [('dengue', 10), ('impetigo', 10), ('chicken pox', 10), ('diabetes', 10), ('arthritis', 10)]
+  Least common: [('gastroesophageal reflux disease', 9), ('migraine', 7), ('jaundice', 7)]
+  Avg examples per label: 9.1
+
+LawBench: 200 examples, 143 unique labels

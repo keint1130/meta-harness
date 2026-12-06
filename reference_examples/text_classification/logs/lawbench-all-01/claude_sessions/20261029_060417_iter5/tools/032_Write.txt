@@ -1,0 +1,117 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_label_level_bm25.py
+
+content:
+"""Prototype: label-level BM25 ranking."""
+import json, math, sys, io
+from collections import defaultdict
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if "\u4e00" <= ch <= "\u9fff":
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+data = json.load(open(r"C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\memory.json", encoding="utf-8"))
+examples = data["examples"]
+
+n = len(examples)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+label_to_indices = defaultdict(list)
+
+for i, ex in enumerate(examples):
+    text = ex.get("raw_question", ex["input"])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+    for label in ex["target"].split(";"):
+        label_to_indices[label.strip()].append(i)
+
+avgdl = sum(doc_lens) / n
+idf = {}
+for t, freq in df.items():
+    idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        idf_val = idf.get(t, 0)
+        term_tf = tf[t]
+        score += idf_val * (term_tf * (k1 + 1)) / (
+            term_tf + k1 * (1 - b + b * dl / avgdl)
+        )
+    return score
+
+# Test with multiple queries
+test_indices = [10, 30, 50, 80, 120, 150]
+for qi in test_indices:
+    query = examples[qi].get("raw_question", examples[qi]["input"])
+    query_tokens = tokenize(query)
+    correct_label = examples[qi]["target"]
+
+    # Doc-level BM25
+    doc_scores = [(i, bm25_score(query_tokens, i)) for i in range(n) if i != qi]
+    doc_scores.sort(key=lambda x: -x[1])
+
+    # Label-level BM25
+    label_scores = {}
+    label_best_idx = {}
+    for label, indices in label_to_indices.items():
+        best_score = -1
+        best_i = -1
+        for i in indices:
+            if i == qi:
+                continue
+            s = bm25_score(query_tokens, i)
+            if s > best_score:
+                best_score = s
+                best_i = i
+        if best_i >= 0:
+            label_scores[label] = best_score
+            label_best_idx[label] = best_i
+
+    ranked_labels = sorted(label_scores.items(), key=lambda x: -x[1])
+
+    # Find correct label rank in each method
+    doc_correct_rank = -1
+    seen_labels_doc = set()
+    for rank, (idx, _) in enumerate(doc_scores):
+        seen_labels_doc.add(examples[idx]["target"])
+        if examples[idx]["target"] == correct_label and doc_correct_rank < 0:
+            doc_correct_rank = rank + 1
+
+    label_correct_rank = -1
+    for rank, (label, _) in enumerate(ranked_labels):
+        if label == correct_label:
+            label_correct_rank = rank + 1
+            break
+
+    # Count unique labels in top-70 docs
+    doc_unique_70 = set()
+    for idx, _ in doc_scores[:70]:
+        doc_unique_70.add(examples[idx]["target"])
+
+    print(f"Query {qi} (label={correct_label}):")
+    print(f"  Doc-BM25: first correct doc at rank {doc_correct_rank}, unique labels in top-70: {len(doc_unique_70)}")
+    print(f"  Label-BM25: correct label at rank {label_correct_rank}, always 70 unique labels in top-70")
+    print()
+
+
+
+--- output ---
+The file C:/tmp/proto_label_level_bm25.py has been updated successfully. (file state is current in your context — no need to Read it back)

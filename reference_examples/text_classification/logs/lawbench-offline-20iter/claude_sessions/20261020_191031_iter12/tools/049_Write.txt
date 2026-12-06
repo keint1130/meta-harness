@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 12,
+  "candidates": [
+    {
+      "name": "confusion_aware_prompt",
+      "file": "agents/confusion_aware_prompt.py",
+      "hypothesis": "Adding explicit disambiguation warnings to the prompt based on a confusion matrix tracked during training will reduce systematic classification errors by 2%+, because the model will be alerted to its own common mistakes (e.g. confusing theft with robbery) before making a prediction",
+      "axis": "exploitation",
+      "base_system": "cot_exemplar_memory",
+      "components": ["confusion_matrix_tracking", "disambiguation_warnings_prompt", "error_driven_learning", "hybrid_selection"]
+    },
+    {
+      "name": "frequency_stratified_retrieval",
+      "file": "agents/frequency_stratified_retrieval.py",
+      "hypothesis": "Replacing the coverage phase's equal-weight label objective with inverse-frequency-weighted selection (prioritizing rare labels) plus a frequency-annotated catalog will improve accuracy by 2%+, because rare labels benefit more from being shown as examples while common labels are already well-represented in the similarity phase",
+      "axis": "exploration",
+      "base_system": "cot_exemplar_memory",
+      "components": ["inverse_frequency_coverage", "frequency_annotated_catalog", "stratified_selection", "frequency_prior_instruction"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

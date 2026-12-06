@@ -1,0 +1,87 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, sys, os
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+
+# Load memory states for all 3 datasets
+datasets = {}
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    f = f'{sys.argv[1]}/{ds}/tfidf_retrieval/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        state = json.load(fh)
+    datasets[ds] = state.get('examples', [])
+
+# Simulate KNN voting for LawBench (the most challenging dataset)
+import re, math
+from collections import Counter
+
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+# Build TF-IDF index for LawBench
+examples = datasets['LawBench']
+doc_freqs = Counter()
+num_docs = len(examples)
+token_sets = []
+for ex in examples:
+    raw = ex.get('raw_question', ex['input'])
+    tokens = tokenize(raw)
+    token_sets.append(tokens)
+    for t in tokens:
+        doc_freqs[t] += 1
+
+def idf(term):
+    df = doc_freqs.get(term, 0)
+    return math.log(1.0 + num_docs / df) if df > 0 else 0.0
+
+def tfidf_vec(tokens):
+    return {t: idf(t) for t in tokens if doc_freqs.get(t, 0) > 0}
+
+def cosine(a, b):
+    common = a.keys() & b.keys()
+    if not common: return 0.0
+    dot = sum(a[k]*b[k] for k in common)
+    na = math.sqrt(sum(v*v for v in a.values()))
+    nb = math.sqrt(sum(v*v for v in b.values()))
+    if na == 0 or nb == 0: return 0.0
+    return dot / (na * nb)
+
+vecs = [tfidf_vec(ts) for ts in token_sets]
+
+# Simulate: for each example (leave-one-out), do KNN vote
+# Check how often true label is in top-3 candidates
+k_values = [3, 5, 7]
+for K in k_values:
+    correct_in_topk = 0
+    for i in range(len(examples)):
+        query_vec = vecs[i]
+        scores = []
+        for j in range(len(examples)):
+            if i == j: continue
+            scores.append((cosine(query_vec, vecs[j]), j))
+        scores.sort(reverse=True)
+        # KNN vote from top-K neighbors
+        label_votes = Counter()
+        for _, j in scores[:K]:
+            label_votes[examples[j]['target']] += 1
+        top_labels = [l for l, _ in label_votes.most_common(3)]
+        if examples[i]['target'] in top_labels:
+            correct_in_topk += 1
+    print(f'LawBench: K={K}, true label in top-3 candidates: {correct_in_topk}/{len(examples)} ({correct_in_topk*100/len(examples):.1f}%)')
+" "$base" 2>&1
+
+description: Prototype KNN voting - check if true label is in top-3 candidates
+timeout: 300000
+
+--- output ---
+LawBench: K=3, true label in top-3 candidates: 54/200 (27.0%)
+LawBench: K=5, true label in top-3 candidates: 55/200 (27.5%)
+LawBench: K=7, true label in top-3 candidates: 56/200 (28.0%)

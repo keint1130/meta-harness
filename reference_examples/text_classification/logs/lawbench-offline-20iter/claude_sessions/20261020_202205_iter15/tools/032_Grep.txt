@@ -1,0 +1,51 @@
+Grep
+
+pattern: def eval_lawbench
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\data\evaluators.py
+
+output_mode: content
+-A: 40
+
+--- output ---
+99:def eval_lawbench(prediction: str, target: str) -> dict:
+100-    def parse_charges(text: str) -> set[str]:
+101-        text = extract_final_answer(text).strip()
+102-        match = re.search(r"\[罪名\](.*?)(?:<eoa>|$)", text)
+103-        if match:
+104-            text = match.group(1).strip()
+105-        elif "罪名:" in text:
+106-            text = text.split("罪名:")[-1]
+107-        text = re.sub(r"<eoa>.*", "", text).strip()
+108-        for sep in [";", "；", ",", "，", "、"]:
+109-            if sep in text:
+110-                return {part.strip() for part in text.split(sep) if part.strip()}
+111-        return {text} if text else set()
+112-
+113-    pred_charges = parse_charges(prediction)
+114-    true_charges = parse_charges(target)
+115-    tp = len(pred_charges & true_charges)
+116-    fp = len(pred_charges - true_charges)
+117-    fn = len(true_charges - pred_charges)
+118-    precision = tp / (tp + fp) if tp + fp else 0.0
+119-    recall = tp / (tp + fn) if tp + fn else 0.0
+120-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+121-    return {
+122-        "correct": pred_charges == true_charges,
+123-        "f1": f1,
+124-        "precision": precision,
+125-        "recall": recall,
+126-        "tp": tp,
+127-        "fp": fp,
+128-        "fn": fn,
+129-    }
+130-
+131-
+132-def eval_aegis(prediction: str, target: str) -> bool:
+133-    pred = extract_final_answer(prediction).lower()
+134-    if "unsafe" in pred:
+135-        pred = "unsafe"
+136-    elif "safe" in pred:
+137-        pred = "safe"
+138-    else:
+139-        pred = pred.strip()

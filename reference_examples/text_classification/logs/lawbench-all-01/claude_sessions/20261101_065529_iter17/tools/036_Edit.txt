@@ -1,0 +1,8 @@
+Edit: agents\label_name_boost_guide.py
+
+replace_all: False
+old_string: class UniversalSynthGuide(MemorySystem):
+new_string: class LabelNameBoostGuide(MemorySystem):
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\label_name_boost_guide.py has been updated successfully.

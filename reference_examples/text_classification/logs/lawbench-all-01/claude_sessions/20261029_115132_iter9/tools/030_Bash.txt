@@ -1,0 +1,79 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && PYTHONIOENCODING=utf-8 uv run python -c "
+import json, math, sys
+from collections import defaultdict
+
+with open('logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+
+checkpoints = [json.loads(l) for l in lines if json.loads(l).get('type') == 'checkpoint']
+state = json.loads(checkpoints[-1]['memory_state'])
+examples = state['examples']
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+n = len(examples)
+tf_docs, doc_lens = [], []
+df = defaultdict(int)
+
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n
+idf = {t: math.log((n - freq + 0.5) / (freq + 0.5) + 1) for t, freq in df.items()}
+
+def bm25(q_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    return sum(idf.get(t, 0) * (tf.get(t, 0) * (k1 + 1)) / (tf.get(t, 0) + k1 * (1 - b + b * dl / avgdl)) for t in q_tokens if t in tf)
+
+label_indices = defaultdict(list)
+for i, ex in enumerate(examples):
+    for lbl in ex['target'].split(';'):
+        label_indices[lbl.strip()].append(i)
+
+# Check: for each training example, is the correct label in the top-N by label-level BM25?
+for topN in [10, 15, 20, 30]:
+    correct = 0
+    for ex_idx in range(n):
+        q_tokens = tokenize(examples[ex_idx].get('raw_question', examples[ex_idx]['input']))
+        true_labels = {l.strip() for l in examples[ex_idx]['target'].split(';')}
+        
+        ls = {}
+        for lbl, indices in label_indices.items():
+            others = [i for i in indices if i != ex_idx]
+            ls[lbl] = max((bm25(q_tokens, i) for i in others), default=0) if others else 0
+        
+        topN_labels = {l for l, _ in sorted(ls.items(), key=lambda x: -x[1])[:topN]}
+        if true_labels & topN_labels:
+            correct += 1
+    
+    print(f'Correct in top-{topN}: {correct}/{n} = {correct/n:.1%}')
+" 2>&1
+
+description: Prototype label-level BM25 recall at different thresholds
+timeout: 300000
+
+--- output ---
+Correct in top-10: 116/200 = 58.0%
+Correct in top-15: 125/200 = 62.5%
+Correct in top-20: 128/200 = 64.0%
+Correct in top-30: 138/200 = 69.0%

@@ -1,0 +1,104 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+labels = data.get('known_labels', [])
+print(f'Total labels: {len(labels)}')
+from collections import Counter
+label_counts = Counter()
+for ex in data.get('examples', []):
+    for l in ex['target'].split(';'):
+        label_counts[l.strip()] += 1
+print(f'Total examples: {len(data.get(\"examples\", []))}')
+for l, c in label_counts.most_common(15):
+    print(f'  {c:3d}x {l}')
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2 examples: {sum(1 for c in label_counts.values() if c == 2)}')
+print(f'Labels with 3+ examples: {sum(1 for c in label_counts.values() if c >= 3)}')
+print()
+for l in sorted(labels)[:40]:
+    print(f'  {l} ({label_counts.get(l, 0)}x)')
+print('...')
+for l in sorted(labels)[-10:]:
+    print(f'  {l} ({label_counts.get(l, 0)}x)')
+" 2>&1
+
+description: Analyze label distribution with UTF-8
+
+--- output ---
+Total labels: 134
+Total examples: 200
+   20x 盗窃
+   11x 故意伤害
+    6x 诈骗
+    6x 受贿
+    6x 合同诈骗
+    5x 信用卡诈骗
+    5x 重大责任事故
+    5x 窝藏、包庇
+    5x 非法吸收公众存款
+    4x 伪造、变造、买卖国家机关公文、证件、印章
+    4x 行贿
+    4x 组织、强迫、引诱、容留、介绍卖淫
+    4x 容留他人吸毒
+    4x 虚开增值税专用发票、用于骗取出口退税、抵扣税款发票
+    4x 危险驾驶
+Labels with 1 example: 80
+Labels with 2 examples: 23
+Labels with 3+ examples: 31
+
+  介绍贿赂 (1x)
+  传授犯罪方法 (1x)
+  传播性病 (1x)
+  伪造、变造、买卖国家机关公文、证件、印章 (4x)
+  伪造、变造居民身份证 (1x)
+  伪造公司、企业、事业单位、人民团体印章 (1x)
+  侮辱 (1x)
+  侵占 (1x)
+  侵犯著作权 (1x)
+  保险诈骗 (1x)
+  信用卡诈骗 (5x)
+  倒卖车票、船票 (1x)
+  假冒注册商标 (1x)
+  冒充军人招摇撞骗 (1x)
+  出售、购买、运输假币 (1x)
+  利用影响力受贿 (1x)
+  动植物检疫徇私舞弊 (1x)
+  劫持船只、汽车 (1x)
+  包庇毒品犯罪分子 (2x)
+  协助组织卖淫 (1x)
+  单位受贿 (1x)
+  单位行贿 (3x)
+  危险物品肇事 (1x)
+  危险驾驶 (4x)
+  受贿 (6x)
+  合同诈骗 (6x)
+  失火 (3x)
+  妨害作证 (2x)
+  妨害信用卡管理 (1x)
+  妨害公务 (3x)
+  容留他人吸毒 (4x)
+  对单位行贿 (1x)
+  对非国家工作人员行贿 (2x)
+  寻衅滋事 (2x)
+  开设赌场 (4x)
+  引诱、容留、介绍卖淫 (2x)
+  引诱、教唆、欺骗他人吸毒 (1x)
+  强制猥亵、侮辱妇女 (2x)
+  强奸 (1x)
+  强迫卖淫 (1x)
+...
+  非法生产、买卖警用装备 (1x)
+  非法种植毒品原植物 (1x)
+  非法组织卖血 (1x)
+  非法经营 (1x)
+  非法获取公民个人信息 (1x)
+  非法获取国家秘密 (1x)
+  非法行医 (3x)
+  非法转让、倒卖土地使用权 (1x)
+  非法进行节育手术 (2x)
+  非法采伐、毁坏国家重点保护植物 (1x)

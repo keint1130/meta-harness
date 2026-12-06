@@ -1,0 +1,16 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "
+import sys; sys.path.insert(0, '..')
+from text_classification.agents.label_anchor_retriever import *
+print('label_anchor_retriever OK')
+from text_classification.agents.tfidf_centroid_classifier import *
+print('tfidf_centroid_classifier OK')
+"
+
+description: Validate remaining imports
+
+--- output ---
+label_anchor_retriever OK
+tfidf_centroid_classifier OK

@@ -1,0 +1,117 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -u -c "
+import json, sys, math, re
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-offline-20iter-02/LawBench/mmr_diversity_retriever/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+
+examples = mem['examples']
+print(f'Loaded {len(examples)} examples')
+
+# === PROTOTYPE 1: BM25 retrieval ===
+def tokenize(text):
+    tokens = list(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.extend(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.append(chinese[i] + chinese[i+1])
+    return tokens
+
+def tokenize_set(text):
+    return set(tokenize(text))
+
+# Build document frequency table
+doc_tokens = []
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    doc_tokens.append(tokenize_set(raw_q))
+
+all_terms = set()
+for dt in doc_tokens:
+    all_terms.update(dt)
+
+df = Counter()
+for dt in doc_tokens:
+    for term in dt:
+        df[term] += 1
+
+N = len(examples)
+print(f'Vocabulary size: {len(all_terms)}')
+print(f'Terms appearing in only 1 doc: {sum(1 for t,c in df.items() if c == 1)}')
+print(f'Terms appearing in >50% docs: {sum(1 for t,c in df.items() if c > N/2)}')
+
+# BM25 scoring
+def bm25_score(query_tokens, doc_idx, k1=1.5, b=0.75):
+    doc_toks = tokenize(examples[doc_idx].get('raw_question', examples[doc_idx]['input']))
+    doc_len = len(doc_toks)
+    avg_dl = sum(len(tokenize(ex.get('raw_question', ex['input']))) for ex in examples) / N
+    tf = Counter(doc_toks)
+    score = 0.0
+    for qt in set(query_tokens):
+        if qt not in tf:
+            continue
+        idf = math.log((N - df.get(qt,0) + 0.5) / (df.get(qt,0) + 0.5) + 1)
+        tf_norm = (tf[qt] * (k1 + 1)) / (tf[qt] + k1 * (1 - b + b * doc_len / avg_dl))
+        score += idf * tf_norm
+    return score
+
+# Compare BM25 vs Jaccard on a few examples
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Test with first 3 examples as queries
+for qi in [0, 50, 100]:
+    query = examples[qi].get('raw_question', examples[qi]['input'])
+    query_tokens = tokenize(query)
+    query_set = tokenize_set(query)
+    
+    # Jaccard scores
+    jac_scores = [(jaccard(query_set, doc_tokens[i]), i) for i in range(N) if i != qi]
+    jac_scores.sort(reverse=True)
+    
+    # BM25 scores
+    bm25_scores = [(bm25_score(query_tokens, i), i) for i in range(N) if i != qi]
+    bm25_scores.sort(reverse=True)
+    
+    jac_top5_labels = [examples[i]['target'] for _, i in jac_scores[:5]]
+    bm25_top5_labels = [examples[i]['target'] for _, i in bm25_scores[:5]]
+    
+    target = examples[qi]['target']
+    jac_has_match = target in jac_top5_labels
+    bm25_has_match = target in bm25_top5_labels
+    
+    print(f'Query {qi} target: {target}')
+    print(f'  Jaccard top5 has match: {jac_has_match}, BM25 top5 has match: {bm25_has_match}')
+    print(f'  Jaccard top5 labels: {jac_top5_labels}')
+    print(f'  BM25 top5 labels:    {bm25_top5_labels}')
+    print()
+" 2>&1
+
+description: Prototype BM25 vs Jaccard retrieval
+timeout: 60000
+
+--- output ---
+Loaded 200 examples
+Vocabulary size: 26937
+Terms appearing in only 1 doc: 19421
+Terms appearing in >50% docs: 83
+Query 0 target: 伪造、变造、买卖国家机关公文、证件、印章
+  Jaccard top5 has match: True, BM25 top5 has match: True
+  Jaccard top5 labels: ['伪造、变造、买卖国家机关公文、证件、印章', '滥伐林木', '贪污', '容留他人吸毒', '掩饰、隐瞒犯罪所得、犯罪所得收益']
+  BM25 top5 labels:    ['伪造、变造、买卖国家机关公文、证件、印章', '贪污', '伪造公司、企业、事业单位、人民团体印章', '非法吸收公众存款', '集资诈骗']
+
+Query 50 target: 虐待被监管人
+  Jaccard top5 has match: False, BM25 top5 has match: False
+  Jaccard top5 labels: ['故意伤害;组织、强迫、引诱、容留、介绍卖淫;强迫卖淫', '故意伤害', '重大责任事故', '故意伤害;非法买卖制毒物品', '重大责任事故']
+  BM25 top5 labels:    ['故意伤害;组织、强迫、引诱、容留、介绍卖淫;强迫卖淫', '故意伤害;非法买卖制毒物品', '诽谤', '故意伤害', '故意伤害;编造、故意传播虚假恐怖信息']
+
+Query 100 target: 故意伤害;虐待
+  Jaccard top5 has match: False, BM25 top5 has match: False
+  Jaccard top5 labels: ['故意伤害', '非法携带枪支、弹药、管制刀具、危险物品危及公共安全;寻衅滋事', '故意伤害;绑架;寻衅滋事', '窝藏、包庇;包庇毒品犯罪分子', '受贿;滥用职权']
+  BM25 top5 labels:    ['非法携带枪支、弹药、管制刀具、危险物品危及公共安全;寻衅滋事', '故意伤害', '故意伤害;绑架;寻衅滋事', '盗窃;非法持有毒品', '受贿;滥用职权']

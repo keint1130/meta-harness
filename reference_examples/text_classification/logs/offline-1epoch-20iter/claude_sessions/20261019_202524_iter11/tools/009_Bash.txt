@@ -1,0 +1,85 @@
+Bash
+
+command:
+# Get per-dataset results for all systems
+for ds in USPTO Symptom2Disease LawBench; do
+  echo "=== $ds ==="
+  for f in "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds"/*/gpt-oss-120b/val.json; do
+    if [ -f "$f" ]; then
+      sys=$(echo "$f" | sed 's|.*'"$ds"'/||' | sed 's|/.*||')
+      acc=$(python -I -c "import json; d=json.load(open(r'$f')); print(d.get('accuracy', 'N/A'))")
+      echo "  $sys: $acc"
+    fi
+  done
+done
+
+description: Get per-dataset accuracy for all systems
+
+--- output ---
+=== USPTO ===
+  adaptive_coverage: 0.2
+  centroid_retrieval: 0.23333333333333334
+  compact_retrieval: 0.23333333333333334
+  confusion_aware: 0.23333333333333334
+  contrastive_retrieval: 0.2
+  difficulty_aware: 0.23333333333333334
+  dual_budget: 0.23333333333333334
+  ensemble_predict: 0.23333333333333334
+  fewshot_all: 0.2
+  focused_similarity: 0.23333333333333334
+  ilf_retrieval: 0.2
+  knn_discriminative: 0.23333333333333334
+  label_grouped: 0.13333333333333333
+  label_stratified: 0.16666666666666666
+  metric_router: 0.23333333333333334
+  mmr_retrieval: 0.16666666666666666
+  no_memory: 0.16666666666666666
+  reflexion_learner: 0.13333333333333333
+  similarity_retrieval: 0.23333333333333334
+  taxonomy_similarity: 0.13333333333333333
+  tfidf_retrieval: 0.23333333333333334
+=== Symptom2Disease ===
+  adaptive_coverage: 0.88
+  centroid_retrieval: 0.84
+  compact_retrieval: 0.88
+  confusion_aware: 0.86
+  contrastive_retrieval: 0.86
+  difficulty_aware: 0.86
+  dual_budget: 0.82
+  ensemble_predict: 0.88
+  fewshot_all: 0.8
+  focused_similarity: 0.84
+  ilf_retrieval: 0.84
+  knn_discriminative: 0.86
+  label_grouped: 0.84
+  label_stratified: 0.8
+  metric_router: 0.88
+  mmr_retrieval: 0.84
+  no_memory: 0.62
+  reflexion_learner: 0.8
+  similarity_retrieval: 0.88
+  taxonomy_similarity: 0.86
+  tfidf_retrieval: 0.86
+=== LawBench ===
+  adaptive_coverage: 0.32
+  centroid_retrieval: 0.4
+  compact_retrieval: 0.34
+  confusion_aware: 0.38
+  contrastive_retrieval: 0.38
+  difficulty_aware: 0.38
+  dual_budget: 0.36
+  ensemble_predict: 0.36
+  fewshot_all: 0.28
+  focused_similarity: 0.4
+  ilf_retrieval: 0.32
+  knn_discriminative: 0.38
+  label_grouped: 0.36
+  label_stratified: 0.26
+  metric_router: 0.4
+  mmr_retrieval: 0.38
+  no_memory: 0.04
+  reflexion_learner: 0.24
+  similarity_retrieval: 0.36
+  taxonomy_similarity: 0.32
+  tfidf_retrieval: 0.38
+  two_stage_classifier: 0.38

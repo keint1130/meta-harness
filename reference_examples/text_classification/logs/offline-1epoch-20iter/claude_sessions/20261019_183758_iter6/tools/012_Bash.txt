@@ -1,0 +1,30 @@
+Bash [ERROR]
+
+command:
+# Read some log traces for confusion_aware on each dataset to understand error patterns
+for ds in LawBench USPTO; do
+  f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/tfidf_retrieval/gpt-oss-120b/log.jsonl"
+  if [ -f "$f" ]; then
+    echo "=== $ds / tfidf_retrieval (sample 5 errors) ==="
+    python3 -I -c "
+import json
+lines = open('$f').readlines()
+errors = []
+for line in lines:
+    d = json.loads(line)
+    if not d.get('was_correct', True):
+        errors.append(d)
+    if len(errors) >= 5:
+        break
+for e in errors:
+    print(f\"  pred={e.get('prediction','?')} gt={e.get('ground_truth','?')} input={e.get('input','')[:80]}...\")
+" 2>/dev/null
+  fi
+done
+
+description: Read error patterns from tfidf_retrieval logs
+
+--- output ---
+Exit code 49
+=== LawBench / tfidf_retrieval (sample 5 errors) ===
+=== USPTO / tfidf_retrieval (sample 5 errors) ===

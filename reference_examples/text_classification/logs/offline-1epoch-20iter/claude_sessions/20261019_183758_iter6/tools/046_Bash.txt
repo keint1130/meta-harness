@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "from text_classification.agents.difficulty_aware import *; print('difficulty_aware OK')"
+
+description: Validate difficulty_aware imports
+
+--- output ---
+difficulty_aware OK

@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "from text_classification.agents.multi_neighbor_synthesis import *; print('multi_neighbor_synthesis OK')" && uv run python -c "from text_classification.agents.disjoint_refinement_guide import *; print('disjoint_refinement_guide OK')"
+
+description: Validate remaining two imports
+
+--- output ---
+multi_neighbor_synthesis OK
+disjoint_refinement_guide OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

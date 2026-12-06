@@ -1,0 +1,18 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/" | head -10
+
+description: List project root structure
+
+--- output ---
+__init__.py
+__pycache__
+agents
+benchmark.py
+claude_wrapper.py
+config.yaml
+data
+inner_loop.py
+llm.py
+logs

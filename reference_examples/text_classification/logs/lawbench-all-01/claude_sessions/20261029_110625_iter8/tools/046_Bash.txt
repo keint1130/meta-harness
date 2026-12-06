@@ -1,0 +1,10 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/__init__.py" 2>/dev/null; ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/__init__.py" 2>/dev/null
+
+description: Check init files
+
+--- output ---
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/__init__.py
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/__init__.py

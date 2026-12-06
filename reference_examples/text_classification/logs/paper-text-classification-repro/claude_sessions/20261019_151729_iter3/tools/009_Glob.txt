@@ -1,0 +1,11 @@
+Glob
+
+pattern: logs/paper-text-classification-repro/**/label_catalog_memory/**/val.json
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+logs\paper-text-classification-repro\Symptom2Disease\label_catalog_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\USPTO\label_catalog_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\LawBench\label_catalog_memory\gpt-oss-120b\val.json

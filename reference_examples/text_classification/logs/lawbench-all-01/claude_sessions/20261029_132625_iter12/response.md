@@ -1,0 +1,17 @@
+I'll start by reading all the state files to understand what's been tried and what's working.I need to write a report for iteration 11 (missing), then analyze and design 3 new candidates. Let me read the top-performing systems and recent logs.Let me look at prediction traces for key systems and the iteration 11 systems.Let me check the prediction traces and the memory_system base class.Let me look at val predictions to understand error patterns.Let me look at the memory state of the frontier to understand the guide content and error patterns.Good. Now I have a comprehensive picture. Let me write the iteration 11 report, then design 3 new candidates.Now let me check the agents `__init__.py` to understand the import convention.Now I have a comprehensive picture. Let me analyze the evolution history:
+
+**Frontier:** 52% (error_driven_resynthesize, universal_synth_guide) - both use guide+BM25+self-test confusion synthesis
+**Key patterns:** LLM-synthesized guide + BM25 examples is the winning architecture. Two-call approaches, retrieval parameter tuning, meta-instructions all regress.
+**Recent axes explored:** A, C, E, F heavily covered in iters 9-11. Need novel mechanisms.
+
+## Step 2: Prototype
+
+Let me prototype the core mechanisms for my 3 candidates.Good data. BM25 label recall is only 65% at top-20, but guide ordering could still help attention. Let me now implement all 3 candidates. I'll base them on the frontier systems.Good prototyping data. Now implementing the 3 candidates. Let me start with all three.Now let me implement candidate 1: relevance_ordered_guide. The key change is sorting guide entries by BM25 label relevance per query instead of alphabetically.Now candidate 2: confusion_cluster_guide.Now candidate 3: iterative_refine_guide. This does a two-pass synthesis: synthesize guide, self-test WITH the guide, re-synthesize labels that are still confused.Now let me validate all 3 imports.All 3 candidates import cleanly. Let me do the self-critique step — re-read each file and verify they implement genuinely novel mechanisms.Good critique. There's a bug in confusion_cluster_guide — the `if label in clustered_labels: pass` does nothing. Let me fix it — clustered labels should get the cluster synthesis but skip individual enhanced synthesis (since the cluster already handles disambiguation).Now validate the fix imports correctly:All 3 systems validate. Now let me write the pending_eval.json.CANDIDATES: relevance_ordered_guide, confusion_cluster_guide, iterative_refine_guide
+
+**Iteration 12 summary:**
+
+1. **relevance_ordered_guide** (exploitation, axis A) — Sorts guide entries by BM25 label relevance per query instead of alphabetically. Exploits positional attention bias so the model focuses on the most likely charges first.
+
+2. **confusion_cluster_guide** (exploration, axis B+F) — Builds a confusion graph from self-test errors, finds connected components (clusters of mutually confusable labels), and synthesizes cluster-level comparative guides that contrast all labels in each cluster simultaneously. Adds a dedicated "Commonly confused charges" section to the prompt.
+
+3. **iterative_refine_guide** (exploration, axis E+F) — Two-pass synthesis: first synthesizes the full guide, then self-tests WITH the guide to find residual confusion (labels still confused despite having descriptions), then re-synthesizes those labels with a refinement prompt that references the failing descriptions. Targets the actual bottleneck rather than the model's natural bare confusion.

@@ -1,0 +1,14 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "from text_classification.agents.parametric_legal_guide import *; print('parametric_legal_guide OK')"
+
+description: Validate parametric_legal_guide import
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    from text_classification.agents.parametric_legal_guide import *; print('parametric_legal_guide OK')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'text_classification'

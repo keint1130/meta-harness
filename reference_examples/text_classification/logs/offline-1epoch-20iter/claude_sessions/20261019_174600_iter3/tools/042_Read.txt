@@ -1,0 +1,148 @@
+Read: agents\mmr_retrieval.py
+
+
+--- output ---
+1	"""Similarity Retrieval — content-based nearest-neighbor example selection.
+2	
+3	Instead of random sampling, retrieves the most textually similar training
+4	examples to each query using Jaccard similarity on word/character tokens.
+5	Ensures label diversity by guaranteeing at least one example per label
+6	before filling remaining budget with most similar examples.
+7	"""
+8	
+9	import hashlib
+10	import json
+11	import re
+12	from collections import defaultdict
+13	from typing import Any
+14	
+15	from ..llm import LLMCallable
+16	from ..memory_system import MemorySystem, extract_json_field
+17	
+18	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+19	
+20	{examples_section}
+21	
+22	**Problem:**
+23	{input}
+24	
+25	**Instructions:**
+26	- Follow the patterns shown in the examples above
+27	- Respond in JSON format
+28	
+29	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+30	
+31	MAX_CHARS = 30000
+32	
+33	
+34	def _tokenize(text: str) -> set[str]:
+35	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+36	    chinese = re.findall(r"[一-鿿]", text)
+37	    tokens.update(chinese)
+38	    for i in range(len(chinese) - 1):
+39	        tokens.add(chinese[i] + chinese[i + 1])
+40	    return tokens
+41	
+42	
+43	def _jaccard(a: set[str], b: set[str]) -> float:
+44	    if not a or not b:
+45	        return 0.0
+46	    return len(a & b) / len(a | b)
+47	
+48	
+49	class SimilarityRetrieval(MemorySystem):
+50	    """Few-shot memory with similarity-based retrieval and label diversity."""
+51	
+52	    def __init__(self, llm: LLMCallable):
+53	        super().__init__(llm)
+54	        self.examples: list[dict[str, str]] = []
+55	        self._token_cache: list[set[str]] = []
+56	
+57	    def _select_examples(self, query_tokens: set[str]) -> list[dict[str, str]]:
+58	        if not self.examples:
+59	            return []
+60	
+61	        scored = []
+62	        for i, ex in enumerate(self.examples):
+63	            sim = _jaccard(query_tokens, self._token_cache[i])
+64	            scored.append((sim, i))
+65	        scored.sort(reverse=True)
+66	
+67	        selected_indices: set[int] = set()
+68	        total_chars = 0
+69	        all_labels = set(ex["target"] for ex in self.examples)
+70	        uncovered = set(all_labels)
+71	
+72	        # Pass 1: one example per uncovered label, prioritized by similarity
+73	        for sim, i in scored:
+74	            label = self.examples[i]["target"]
+75	            if label not in uncovered:
+76	                continue
+77	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+78	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+79	            if total_chars + part_len > MAX_CHARS:
+80	                continue
+81	            selected_indices.add(i)
+82	            total_chars += part_len
+83	            uncovered.discard(label)
+84	
+85	        # Pass 2: fill remaining budget with most similar
+86	        for sim, i in scored:
+87	            if i in selected_indices:
+88	                continue
+89	            ex = self.examples[i]
+90	            raw_q = ex.get("raw_question", ex["input"])
+91	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+92	            if total_chars + part_len > MAX_CHARS:
+93	                continue
+94	            selected_indices.add(i)
+95	            total_chars += part_len
+96	
+97	        # Return in similarity order (most similar first)
+98	        result = []
+99	        for sim, i in scored:
+100	            if i in selected_indices:
+101	                result.append(self.examples[i])
+102	        return result
+103	
+104	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+105	        query_tokens = _tokenize(input_text)
+106	        selected = self._select_examples(query_tokens)
+107	
+108	        parts = []
+109	        for ex in selected:
+110	            raw_q = ex.get("raw_question", ex["input"])
+111	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+112	        examples_section = "\n\n".join(parts)
+113	
+114	        prompt = PROMPT_TEMPLATE.format(
+115	            examples_section=examples_section,
+116	            input=input_text,
+117	        )
+118	        response = self.call_llm(prompt)
+119	        answer = extract_json_field(response, "final_answer")
+120	        return answer, {
+121	            "full_response": response,
+122	            "num_examples": len(self.examples),
+123	            "num_selected": len(selected),
+124	        }
+125	
+126	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+127	        for r in batch_results:
+128	            ex = {"input": r["input"], "target": r["ground_truth"]}
+129	            if "raw_question" in r:
+130	                ex["raw_question"] = r["raw_question"]
+131	            self.examples.append(ex)
+132	            raw_q = ex.get("raw_question", ex["input"])
+133	            self._token_cache.append(_tokenize(raw_q))
+134	
+135	    def get_state(self) -> str:
+136	        return json.dumps({"examples": self.examples}, indent=2)
+137	
+138	    def set_state(self, state: str) -> None:
+139	        data = json.loads(state)
+140	        self.examples = data.get("examples", [])
+141	        self._token_cache = [
+142	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+143	        ]
+144	

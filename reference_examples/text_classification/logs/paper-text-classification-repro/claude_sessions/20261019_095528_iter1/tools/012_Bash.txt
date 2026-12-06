@@ -1,0 +1,13 @@
+Bash
+
+command:
+find "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs" -name "log.jsonl" 2>/dev/null | head -20
+
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/paper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/paper-text-classification-repro/LawBench/no_memory/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/paper-text-classification-repro/Symptom2Disease/fewshot_all/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/paper-text-classification-repro/Symptom2Disease/no_memory/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/paper-text-classification-repro/USPTO/fewshot_all/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/paper-text-classification-repro/USPTO/no_memory/gpt-oss-120b/log.jsonl

@@ -1,0 +1,289 @@
+Read: agents\dual_budget.py
+
+
+--- output ---
+1	"""Dual-Budget Retrieval — non-uniform context allocation by relevance rank.
+2	
+3	Splits the context budget into two tiers:
+4	1. Anchor examples (most similar to query): shown in full text for detailed signal
+5	2. Coverage examples (remaining labels): truncated to key sentences for broad
+6	   label coverage
+7	
+8	This addresses the coverage problem on high-cardinality tasks (e.g., 143 labels
+9	but only 59 full examples fit) by fitting ALL labels via truncation while
+10	preserving full detail for the most relevant examples.
+11	"""
+12	
+13	import json
+14	import math
+15	import re
+16	from collections import Counter
+17	from typing import Any
+18	
+19	from ..llm import LLMCallable
+20	from ..memory_system import MemorySystem, extract_json_field
+21	
+22	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+23	
+24	**Most relevant examples (detailed):**
+25	{anchor_section}
+26	
+27	**Additional reference examples:**
+28	{coverage_section}
+29	
+30	**Problem:**
+31	{input}
+32	
+33	**Instructions:**
+34	- Follow the patterns shown in the examples above
+35	- Respond in JSON format
+36	
+37	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+38	
+39	PROMPT_TEMPLATE_ANCHORS_ONLY = """Solve the problem below based on the examples provided.
+40	
+41	{anchor_section}
+42	
+43	**Problem:**
+44	{input}
+45	
+46	**Instructions:**
+47	- Follow the patterns shown in the examples above
+48	- Respond in JSON format
+49	
+50	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+51	
+52	MAX_CHARS = 30000
+53	MAX_ANCHORS = 10
+54	ANCHOR_BUDGET_FRAC = 0.4
+55	TRUNCATE_LEN = 120
+56	
+57	
+58	def _tokenize(text: str) -> set[str]:
+59	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+60	    chinese = re.findall(r"[一-鿿]", text)
+61	    tokens.update(chinese)
+62	    for i in range(len(chinese) - 1):
+63	        tokens.add(chinese[i] + chinese[i + 1])
+64	    return tokens
+65	
+66	
+67	def _truncate(text: str, max_chars: int = TRUNCATE_LEN) -> str:
+68	    if len(text) <= max_chars:
+69	        return text
+70	    for sep in [". ", "。", "，", ", ", "; ", "\n"]:
+71	        idx = text.rfind(sep, 0, max_chars)
+72	        if idx > max_chars // 3:
+73	            return text[: idx + len(sep)] + "..."
+74	    return text[:max_chars] + "..."
+75	
+76	
+77	class TFIDFIndex:
+78	    __slots__ = ("doc_freqs", "num_docs")
+79	
+80	    def __init__(self) -> None:
+81	        self.doc_freqs: Counter = Counter()
+82	        self.num_docs: int = 0
+83	
+84	    def add_document(self, tokens: set[str]) -> None:
+85	        self.num_docs += 1
+86	        for t in tokens:
+87	            self.doc_freqs[t] += 1
+88	
+89	    def idf(self, term: str) -> float:
+90	        df = self.doc_freqs.get(term, 0)
+91	        if df == 0:
+92	            return 0.0
+93	        return math.log(1.0 + self.num_docs / df)
+94	
+95	    def tfidf_vector(self, tokens: set[str]) -> dict[str, float]:
+96	        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+97	
+98	    def cosine_similarity(self, vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
+99	        common = vec_a.keys() & vec_b.keys()
+100	        if not common:
+101	            return 0.0
+102	        dot = sum(vec_a[k] * vec_b[k] for k in common)
+103	        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+104	        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+105	        if norm_a == 0.0 or norm_b == 0.0:
+106	            return 0.0
+107	        return dot / (norm_a * norm_b)
+108	
+109	
+110	class DualBudget(MemorySystem):
+111	    """Few-shot memory with dual-tier context allocation."""
+112	
+113	    def __init__(self, llm: LLMCallable):
+114	        super().__init__(llm)
+115	        self.examples: list[dict[str, str]] = []
+116	        self._token_cache: list[set[str]] = []
+117	        self._tfidf_index = TFIDFIndex()
+118	        self._vec_cache: list[dict[str, float]] = []
+119	
+120	    def _rebuild_vectors(self) -> None:
+121	        self._vec_cache = [
+122	            self._tfidf_index.tfidf_vector(tokens) for tokens in self._token_cache
+123	        ]
+124	
+125	    def _select_examples(
+126	        self, query_tokens: set[str]
+127	    ) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+128	        if not self.examples:
+129	            return [], []
+130	
+131	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+132	
+133	        scored = []
+134	        for i in range(len(self.examples)):
+135	            sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+136	            scored.append((sim, i))
+137	        scored.sort(reverse=True)
+138	
+139	        all_labels = set(ex["target"] for ex in self.examples)
+140	        anchor_budget = int(MAX_CHARS * ANCHOR_BUDGET_FRAC)
+141	
+142	        # Tier 1: Anchor examples — full text, most similar, label-diverse first
+143	        anchor_indices: set[int] = set()
+144	        anchor_chars = 0
+145	        anchor_labels: set[str] = set()
+146	
+147	        for sim, i in scored:
+148	            if len(anchor_indices) >= MAX_ANCHORS:
+149	                break
+150	            ex = self.examples[i]
+151	            label = ex["target"]
+152	            if label in anchor_labels:
+153	                continue
+154	            raw_q = ex.get("raw_question", ex["input"])
+155	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+156	            if anchor_chars + part_len > anchor_budget:
+157	                continue
+158	            anchor_indices.add(i)
+159	            anchor_chars += part_len
+160	            anchor_labels.add(label)
+161	
+162	        for sim, i in scored:
+163	            if len(anchor_indices) >= MAX_ANCHORS:
+164	                break
+165	            if i in anchor_indices:
+166	                continue
+167	            ex = self.examples[i]
+168	            raw_q = ex.get("raw_question", ex["input"])
+169	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+170	            if anchor_chars + part_len > anchor_budget:
+171	                continue
+172	            anchor_indices.add(i)
+173	            anchor_chars += part_len
+174	            anchor_labels.add(ex["target"])
+175	
+176	        # Tier 2: Coverage examples — truncated, label-diverse first
+177	        coverage_budget = MAX_CHARS - anchor_chars
+178	        coverage_indices: set[int] = set()
+179	        coverage_chars = 0
+180	        covered_labels = set(anchor_labels)
+181	
+182	        for sim, i in scored:
+183	            if i in anchor_indices:
+184	                continue
+185	            ex = self.examples[i]
+186	            label = ex["target"]
+187	            if label in covered_labels:
+188	                continue
+189	            raw_q = ex.get("raw_question", ex["input"])
+190	            trunc_q = _truncate(raw_q)
+191	            part_len = len(f"Q: {trunc_q}\nA: {label}") + 2
+192	            if coverage_chars + part_len > coverage_budget:
+193	                continue
+194	            coverage_indices.add(i)
+195	            coverage_chars += part_len
+196	            covered_labels.add(label)
+197	
+198	        for sim, i in scored:
+199	            if i in anchor_indices or i in coverage_indices:
+200	                continue
+201	            ex = self.examples[i]
+202	            raw_q = ex.get("raw_question", ex["input"])
+203	            trunc_q = _truncate(raw_q)
+204	            part_len = len(f"Q: {trunc_q}\nA: {ex['target']}") + 2
+205	            if coverage_chars + part_len > coverage_budget:
+206	                continue
+207	            coverage_indices.add(i)
+208	            coverage_chars += part_len
+209	
+210	        anchors = []
+211	        for sim, i in scored:
+212	            if i in anchor_indices:
+213	                anchors.append(self.examples[i])
+214	
+215	        coverages = []
+216	        for sim, i in scored:
+217	            if i in coverage_indices:
+218	                coverages.append(self.examples[i])
+219	
+220	        return anchors, coverages
+221	
+222	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+223	        query_tokens = _tokenize(input_text)
+224	        anchors, coverages = self._select_examples(query_tokens)
+225	
+226	        anchor_parts = []
+227	        for ex in anchors:
+228	            raw_q = ex.get("raw_question", ex["input"])
+229	            anchor_parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+230	        anchor_section = "\n\n".join(anchor_parts)
+231	
+232	        if coverages:
+233	            coverage_parts = []
+234	            for ex in coverages:
+235	                raw_q = ex.get("raw_question", ex["input"])
+236	                trunc_q = _truncate(raw_q)
+237	                coverage_parts.append(f"Q: {trunc_q}\nA: {ex['target']}")
+238	            coverage_section = "\n\n".join(coverage_parts)
+239	
+240	            prompt = PROMPT_TEMPLATE.format(
+241	                anchor_section=anchor_section,
+242	                coverage_section=coverage_section,
+243	                input=input_text,
+244	            )
+245	        else:
+246	            prompt = PROMPT_TEMPLATE_ANCHORS_ONLY.format(
+247	                anchor_section=anchor_section,
+248	                input=input_text,
+249	            )
+250	
+251	        response = self.call_llm(prompt)
+252	        answer = extract_json_field(response, "final_answer")
+253	        return answer, {
+254	            "full_response": response,
+255	            "num_examples": len(self.examples),
+256	            "num_anchors": len(anchors),
+257	            "num_coverage": len(coverages),
+258	        }
+259	
+260	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+261	        for r in batch_results:
+262	            ex = {"input": r["input"], "target": r["ground_truth"]}
+263	            if "raw_question" in r:
+264	                ex["raw_question"] = r["raw_question"]
+265	            self.examples.append(ex)
+266	            raw_q = ex.get("raw_question", ex["input"])
+267	            tokens = _tokenize(raw_q)
+268	            self._token_cache.append(tokens)
+269	            self._tfidf_index.add_document(tokens)
+270	        self._rebuild_vectors()
+271	
+272	    def get_state(self) -> str:
+273	        return json.dumps({"examples": self.examples}, indent=2)
+274	
+275	    def set_state(self, state: str) -> None:
+276	        data = json.loads(state)
+277	        self.examples = data.get("examples", [])
+278	        self._token_cache = [
+279	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+280	        ]
+281	        self._tfidf_index = TFIDFIndex()
+282	        for tokens in self._token_cache:
+283	            self._tfidf_index.add_document(tokens)
+284	        self._rebuild_vectors()
+285	

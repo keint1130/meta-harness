@@ -1,0 +1,30 @@
+Bash
+
+command:
+python -c "
+import json
+types = set()
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        types.add(d.get('type',''))
+print('Types:', types)
+# Count entries per type
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/log.jsonl') as f:
+    entries = [json.loads(l) for l in f]
+from collections import Counter
+c = Counter(e.get('type') for e in entries)
+print(c)
+# Show non-meta/checkpoint/train_batch
+for e in entries:
+    if e.get('type') not in ('meta','checkpoint','train_batch'):
+        print(json.dumps(e, ensure_ascii=False)[:200])
+"
+
+description: Check log entry types
+
+--- output ---
+Types: {'done', 'train_batch', 'val_epoch', 'meta', 'checkpoint'}
+Counter({'train_batch': 200, 'checkpoint': 2, 'meta': 1, 'val_epoch': 1, 'done': 1})
+{"type": "val_epoch", "t": 41.46, "epoch": 0, "val_acc": 0.36, "val_correct": 18, "val_total": 50}
+{"type": "done", "t": 43.28, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.36, "test_acc": null, "runtime_seconds": 43.27, "memory_context_chars": 30205, "llm_calls": 100, "ll

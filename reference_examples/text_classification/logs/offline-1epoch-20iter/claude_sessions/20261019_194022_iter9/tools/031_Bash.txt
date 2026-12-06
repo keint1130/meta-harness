@@ -1,0 +1,114 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I -c "
+import json, math, re, sys
+from collections import Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Prototype: Compare word-tokenization vs n-gram tokenization for retrieval quality
+
+def tokenize_words(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_ngrams(text, ns=(3, 4, 5)):
+    # Word tokens + character n-grams
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    # Add character n-grams from the raw text
+    clean = text.lower()
+    for n in ns:
+        for i in range(len(clean) - n + 1):
+            gram = clean[i:i+n]
+            if not gram.isspace():
+                tokens.add(f'ng{n}_{gram}')
+    return tokens
+
+# Load USPTO data
+f = 'logs/offline-1epoch-20iter/USPTO/focused_similarity/gpt-oss-120b/memory.json'
+with open(f, encoding='utf-8') as fh:
+    data = json.loads(fh.read())
+examples = data.get('examples', [])
+
+# Test retrieval: for each example, can we retrieve the correct one?
+# Simulate leave-one-out
+
+def build_idf(token_sets):
+    df = Counter()
+    n = len(token_sets)
+    for ts in token_sets:
+        for t in ts:
+            df[t] += 1
+    return {t: math.log(1.0 + n / c) for t, c in df.items()}, n
+
+def tfidf_vec(tokens, idf_dict):
+    return {t: idf_dict.get(t, 0) for t in tokens if t in idf_dict}
+
+def cosine(a, b):
+    common = a.keys() & b.keys()
+    if not common: return 0.0
+    dot = sum(a[k]*b[k] for k in common)
+    na = math.sqrt(sum(v*v for v in a.values()))
+    nb = math.sqrt(sum(v*v for v in b.values()))
+    if na == 0 or nb == 0: return 0.0
+    return dot / (na * nb)
+
+def bm25_score(query_tokens, doc_tokens, idf_dict, avgdl, k1=1.5, b=0.75):
+    dl = len(doc_tokens)
+    score = 0.0
+    doc_tf = Counter(doc_tokens) if isinstance(doc_tokens, list) else {t:1 for t in doc_tokens}
+    for t in query_tokens:
+        if t not in idf_dict or t not in doc_tf:
+            continue
+        tf = doc_tf[t]
+        idf = idf_dict[t]
+        score += idf * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# Test word-level TF-IDF retrieval
+word_tokens = [tokenize_words(ex.get('raw_question', ex['input'])) for ex in examples]
+idf_w, _ = build_idf(word_tokens)
+vecs_w = [tfidf_vec(ts, idf_w) for ts in word_tokens]
+
+# Test n-gram TF-IDF retrieval  
+ngram_tokens = [tokenize_ngrams(ex.get('raw_question', ex['input'])) for ex in examples]
+idf_n, _ = build_idf(ngram_tokens)
+vecs_n = [tfidf_vec(ts, idf_n) for ts in ngram_tokens]
+
+# Leave-one-out: for each query, find top-1 match
+def test_retrieval(vecs, name):
+    top1_hits = 0
+    top5_hits = 0
+    for i in range(len(vecs)):
+        scores = []
+        for j in range(len(vecs)):
+            if i == j: continue
+            scores.append((cosine(vecs[i], vecs[j]), j))
+        scores.sort(reverse=True)
+        # For USPTO each label is unique, so 'correct' = same label
+        target = examples[i]['target']
+        if scores and examples[scores[0][1]]['target'] == target:
+            top1_hits += 1
+        for s, j in scores[:5]:
+            if examples[j]['target'] == target:
+                top5_hits += 1
+                break
+    print(f'{name}: top-1={top1_hits}/{len(vecs)} top-5={top5_hits}/{len(vecs)}')
+
+test_retrieval(vecs_w, 'Word TF-IDF')
+test_retrieval(vecs_n, 'N-gram TF-IDF')
+" 2>&1
+
+description: Prototype n-gram vs word retrieval on USPTO
+
+--- output ---
+Word TF-IDF: top-1=0/50 top-5=0/50
+N-gram TF-IDF: top-1=0/50 top-5=0/50

@@ -1,0 +1,18 @@
+Bash
+
+command:
+python -I -c "
+import json
+# Check reflexion_learner memory to see if lessons were generated
+mem = json.load(open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/reflexion_learner/gpt-oss-120b/memory.json'))
+print('Lessons:', len(mem.get('lessons', [])))
+for l in mem.get('lessons', [])[:5]:
+    print(f'  {l}')
+print('Seen pairs:', len(mem.get('seen_pairs', [])))
+"
+
+description: Check if reflexion_learner actually generated lessons
+
+--- output ---
+Lessons: 0
+Seen pairs: 0

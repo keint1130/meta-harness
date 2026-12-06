@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 14,
+  "candidates": [
+    {
+      "name": "label_prior_prompt",
+      "file": "agents/label_prior_prompt.py",
+      "hypothesis": "Adding a label-name-to-query bigram similarity prior section to the prompt (top 10 matching charge names) will improve accuracy by 2%+ over the 48% frontier, because it focuses the model's attention on a smaller subset of likely charges — label-name matching has 63% recall at K=10, much higher than example-based k-NN (34%)",
+      "axis": "exploitation",
+      "base_system": "cot_exemplar_memory",
+      "components": ["label_name_similarity", "prior_prompt_section", "query_aware_label_ranking", "hybrid_selection"]
+    },
+    {
+      "name": "forced_reasoning_memory",
+      "file": "agents/forced_reasoning_memory.py",
+      "hypothesis": "Proactively generating reasoning chains for ALL training examples via batched LLM calls (20 calls total, 10 examples each) during offline training will improve accuracy by 2%+ over the 48% frontier, because both frontier systems have 0 reasoning entries due to offline mode design flaws, and actually having CoT in prompt examples will teach the model case analysis beyond what the instruction text alone provides",
+      "axis": "exploration",
+      "base_system": "cot_exemplar_memory",
+      "components": ["proactive_reasoning_generation", "offline_mode_aware_learning", "batched_llm_reasoning", "ground_truth_based_cot"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

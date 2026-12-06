@@ -1,0 +1,8 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\reports/" 2>/dev/null || echo "No reports dir or empty"
+
+
+--- output ---
+No reports dir or empty

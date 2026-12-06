@@ -1,0 +1,17 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification"/*.py
+
+description: List Python files in the text_classification root
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/__init__.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/benchmark.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/claude_wrapper.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/inner_loop.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/llm.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/memory_system.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/meta_harness.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/plot_evolution.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/plot_pareto.py

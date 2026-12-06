@@ -1,0 +1,44 @@
+{
+  "LawBench": {
+    "summary_rules_memory": {
+      "accuracy": 0.4,
+      "memory_context_chars": 29724.0,
+      "model": "gpt-oss-120b"
+    },
+    "no_memory": {
+      "accuracy": 0.04,
+      "memory_context_chars": 191.0,
+      "model": "gpt-oss-120b"
+    },
+    "mmr_diversity_retriever": {
+      "accuracy": 0.48,
+      "memory_context_chars": 29799.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_informed_retriever": {
+      "accuracy": 0.38,
+      "memory_context_chars": 29998.0,
+      "model": "gpt-oss-120b"
+    },
+    "fewshot_all": {
+      "accuracy": 0.28,
+      "memory_context_chars": 29106.0,
+      "model": "gpt-oss-120b"
+    },
+    "decomposed_charge": {
+      "accuracy": 0.46,
+      "memory_context_chars": 29807.0,
+      "model": "gpt-oss-120b"
+    },
+    "contrastive_error_memory": {
+      "accuracy": 0.4,
+      "memory_context_chars": 23016.0,
+      "model": "gpt-oss-120b"
+    },
+    "compressed_label_reference": {
+      "accuracy": 0.38,
+      "memory_context_chars": 28252.0,
+      "model": "gpt-oss-120b"
+    }
+  }
+}

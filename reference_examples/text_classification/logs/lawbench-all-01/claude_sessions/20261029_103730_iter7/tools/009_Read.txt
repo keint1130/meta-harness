@@ -1,0 +1,35 @@
+Read: logs\lawbench-all-01\reports\iteration_5.md
+
+
+--- output ---
+1	# Iteration 5 Report
+2	
+3	## Candidates
+4	- **mmr_diverse** (42%, -4%): MMR selection balancing BM25 relevance and diversity
+5	- **grouped_by_label** (44%, -2%): BM25 examples grouped by charge label
+6	- **adaptive_multi_label** (30%, -16%): Adaptive truncation + co-occurrence matrix
+7	
+8	## What happened
+9	All three regressed from the 46% frontier.
+10	
+11	**mmr_diverse:** MMR diversity penalty (lambda=0.7) selected less relevant
+12	examples. Pure BM25 relevance beats relevance-diversity tradeoff, consistent
+13	with iteration 4's capped_label_bm25 finding.
+14	
+15	**grouped_by_label:** Grouping by label made patterns within charges more
+16	visible but reduced the total number of examples due to header overhead.
+17	The 2% regression suggests flat BM25-ranked examples are more useful than
+18	grouped presentation.
+19	
+20	**adaptive_multi_label:** Shorter truncation for common labels + co-occurrence
+21	matrix was the biggest regression. Aggressive truncation (150 chars) loses
+22	critical case details, and the co-occurrence section consumed context budget
+23	without useful signal.
+24	
+25	## Key takeaway
+26	All selection diversity and prompt restructuring approaches regress from
+27	pure BM25 + flat example list + full label vocabulary. The 46% frontier
+28	is robust. To break through, iteration 6 should try fundamentally new
+29	mechanisms: different tokenization (n-grams), different prompt reasoning
+30	structure (CoT), or different example compression (extractive vs truncation).
+31	

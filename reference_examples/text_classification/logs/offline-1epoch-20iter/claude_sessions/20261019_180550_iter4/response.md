@@ -1,0 +1,19 @@
+I'll start by reading all the state files to understand what's been tried and what's working.Iter3 report is missing. Let me read the current top system and training logs to understand patterns.Now let me read training logs for error patterns, plus the base class and recent systems.Let me find the log files and read some prediction traces.Let me examine prediction traces for similarity_retrieval on the hard datasets and check all val scores.Let me look at actual val predictions to understand error patterns.Let me look at the training data to understand example characteristics.Now I understand the data. LawBench has 143 unique labels (near one-per-example), USPTO has 50 unique targets. Let me read the base class and prototype.Good. Now I have a complete picture. Let me first write the iter3 report, then prototype and implement.
+
+**Step 0: Write iter3 report****Step 2: Prototype** — testing TF-IDF vs Jaccard and KNN label narrowing on real data.TF-IDF shows different rankings — sometimes better, sometimes worse. Now let me prototype the KNN label narrowing approach.Good data on KNN label recall. Let me now prototype the truncation/compression approach for fitting more examples.The truncation data is compelling — for LawBench, truncating to 200 chars covers 111/143 labels vs 56/143 without. Now let me prototype both candidates more carefully and test the truncation quality.Excellent results! Truncation@200 gives 46% label coverage vs 38.5% without — a 7.5pp improvement. Now let me implement both systems.
+
+**Step 3: Implement the two candidates**Now the exploration candidate — compact retrieval with truncation for maximizing label coverage.Now let me validate both systems import correctly.Both import cleanly. Now let me do the self-critique check — re-read both files and verify they're genuinely novel mechanisms, not parameter variants.
+
+**Self-critique:**
+
+- **tfidf_retrieval**: The `predict()` and `learn_from_batch()` flow is the same as similarity_retrieval, BUT the core similarity function is fundamentally different. Jaccard computes `|A∩B| / |A∪B|` (set overlap), while TF-IDF cosine computes weighted dot product in vector space with IDF-based term weighting. This is a different mathematical framework (vector space model vs set overlap). The `_rebuild_vectors()` and `TFIDFIndex` class are entirely new code. **Verdict: genuinely novel mechanism.**
+
+- **compact_retrieval**: Same retrieval mechanism as similarity_retrieval (Jaccard), BUT a fundamentally different memory content strategy. The key innovation is `_truncate()` with sentence-boundary-aware cutting, applied only in the prompt (not in similarity computation). The prototype showed this increases label coverage from 38.5% to 46% on LawBench. The `_select_examples` method budgets using truncated lengths, a different budgeting approach. **Verdict: genuinely novel mechanism (axis B/D).**
+
+Now let me clean up prototype files and write pending_eval.json.**Step 4: Write pending_eval.json**CANDIDATES: tfidf_retrieval, compact_retrieval
+
+**Summary of iteration 4:**
+
+- Wrote missing iter3 report (taxonomy_similarity and mmr_retrieval both regressed — taxonomy consumed context budget, MMR diversity penalty hurt relevance)
+- **tfidf_retrieval** (exploitation): Replaces Jaccard set-overlap with TF-IDF cosine similarity. IDF weights downweight common terms and amplify distinctive vocabulary. Prototype showed meaningfully different rankings (6-9/10 overlap in top-10), with TF-IDF sometimes surfacing correct-label matches that Jaccard missed.
+- **compact_retrieval** (exploration): Truncates examples to 200 chars in the prompt while using full text for similarity computation. Sentence-boundary-aware truncation preserves readability. Prototype showed this increases label coverage from 38.5% to 46% for LawBench (142 examples fitting vs 58), which should directly improve accuracy on high-cardinality tasks.

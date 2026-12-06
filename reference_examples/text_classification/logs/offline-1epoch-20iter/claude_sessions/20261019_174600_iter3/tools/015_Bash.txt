@@ -1,0 +1,27 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  echo "=== $ds ==="
+  for sys in similarity_retrieval fewshot_all two_stage_classifier; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python -I -c "import json; d=json.load(open('$f')); print(d.get('accuracy','N/A'))")
+      echo "  $sys: $acc"
+    fi
+  done
+done
+
+description: Show per-dataset val accuracy for top systems
+
+--- output ---
+=== USPTO ===
+  similarity_retrieval: 0.23333333333333334
+  fewshot_all: 0.2
+=== Symptom2Disease ===
+  similarity_retrieval: 0.88
+  fewshot_all: 0.8
+=== LawBench ===
+  similarity_retrieval: 0.36
+  fewshot_all: 0.28
+  two_stage_classifier: 0.38

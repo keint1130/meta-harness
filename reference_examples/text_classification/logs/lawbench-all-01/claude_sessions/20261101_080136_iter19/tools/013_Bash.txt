@@ -1,0 +1,22 @@
+Bash [ERROR]
+
+command:
+python3 -c "
+import json
+# Read val predictions from reasoning_enriched_synthesis (iter 18) to see what went wrong
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\reasoning_enriched_synthesis\gpt-oss-120b\log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+val = [l for l in lines if l.get('type') == 'val_predict']
+correct = sum(1 for v in val if v.get('was_correct'))
+total = len(val)
+print(f'Val: {correct}/{total} = {100*correct/total:.1f}%')
+# errors
+errors = [v for v in val if not v.get('was_correct')]
+for e in errors[:10]:
+    print(f'  pred={e.get(\"prediction\",\"?\")[:40]} | gt={e.get(\"ground_truth\",\"?\")[:40]}')
+" 2>/dev/null
+
+description: Analyze iter 18 system errors
+
+--- output ---
+Exit code 49

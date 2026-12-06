@@ -1,0 +1,26 @@
+Read: agents\stepwise_coverage.py
+
+offset: 33
+limit: 20
+
+--- output ---
+33	- Respond in JSON format
+34	
+35	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+36	
+37	PROMPT_STEPWISE = """Classify the problem below based on the examples provided.
+38	
+39	{label_hint}{examples_section}
+40	
+41	**Problem:**
+42	{input}
+43	
+44	**Instructions:**
+45	Think step by step before answering:
+46	1. What are the key features of this problem?
+47	2. Which 3 labels from the examples above are the strongest candidates?
+48	3. For each candidate, what evidence supports or contradicts it?
+49	4. Which candidate is the best match?
+50	
+51	Respond in JSON format:
+52	{{"key_features": "[key features of the input]", "candidates": "[top 3 label candidates]", "comparison": "[brief evidence for/against each]", "final_answer": "[your chosen label]"}}"""

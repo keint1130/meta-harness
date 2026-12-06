@@ -1,0 +1,24 @@
+Bash
+
+command:
+python -c "
+import json
+# Check val.json for more details
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\val.json') as f:
+    d = json.load(f)
+print(list(d.keys())[:10])
+print('accuracy:', d.get('accuracy'))
+if 'predictions' in d:
+    preds = d['predictions']
+    print(f'{len(preds)} predictions')
+    errors = [p for p in preds if not p.get('was_correct', p.get('correct'))]
+    print(f'{len(errors)} errors')
+    for e in errors[:10]:
+        print(f'  pred={str(e.get(\"prediction\",\"?\"))[:50]} | gt={str(e.get(\"ground_truth\",\"?\"))[:50]}')
+"
+
+description: Read val.json for prediction details
+
+--- output ---
+['accuracy', 'correct', 'total', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'timestamp']
+accuracy: 0.52

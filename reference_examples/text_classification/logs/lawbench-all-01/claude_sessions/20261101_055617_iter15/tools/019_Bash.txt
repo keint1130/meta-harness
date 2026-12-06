@@ -1,0 +1,18 @@
+Bash
+
+command:
+python -I -c "
+import json
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\universal_synth_guide\gpt-oss-120b\log.jsonl', encoding='utf-8') as f:
+    types = {}
+    for line in f:
+        obj = json.loads(line)
+        t = obj.get('type','?')
+        types[t] = types.get(t, 0) + 1
+    print('Type counts:', types)
+" 2>&1
+
+description: Count all log entry types
+
+--- output ---
+Type counts: {'meta': 1, 'train_batch': 200, 'checkpoint': 2, 'val_epoch': 1, 'done': 1}

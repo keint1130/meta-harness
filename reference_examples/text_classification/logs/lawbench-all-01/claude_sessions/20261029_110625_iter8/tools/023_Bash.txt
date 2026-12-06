@@ -1,0 +1,25 @@
+Bash
+
+command:
+python -I -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+print(f'Total lines: {len(lines)}')
+for i in [0, 1, len(lines)-3, len(lines)-2, len(lines)-1]:
+    r = json.loads(lines[i])
+    keys = list(r.keys())
+    phase = r.get('phase','?')
+    wc = r.get('was_correct','?')
+    print(f'Line {i}: phase={phase} was_correct={wc} keys={keys[:8]}')
+"
+
+description: Check log structure
+
+--- output ---
+Total lines: 205
+Line 0: phase=? was_correct=? keys=['type', 't', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs']
+Line 1: phase=? was_correct=? keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+Line 202: phase=? was_correct=? keys=['type', 't', 'step', 'memory_state']
+Line 203: phase=? was_correct=? keys=['type', 't', 'epoch', 'val_acc', 'val_correct', 'val_total']
+Line 204: phase=? was_correct=? keys=['type', 't', 'train_acc', 'train_correct', 'train_total', 'val_acc', 'test_acc', 'runtime_seconds']

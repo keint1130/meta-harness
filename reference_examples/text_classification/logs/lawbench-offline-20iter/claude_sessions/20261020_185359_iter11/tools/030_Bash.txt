@@ -1,0 +1,35 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I C:/tmp/proto_cot_exemplar.py
+
+description: Run CoT exemplar prototype
+
+--- output ---
+Reasoning: The defendant forged a real estate certificate, which constitutes forging nation...
+
+Reasoning: The case involves the defendant stealing valuables from a store at night. The ke...
+
+Reasoning: The defendant used violence to take property from the victim. This distinguishes...
+
+Standard format (25 chars):
+Q: 事实：被告人偷了商店的财物...
+A: 盗窃
+
+CoT format (135 chars):
+Q: 事实：被告人偷了商店的财物...
+Reasoning: The case involves taking property secretly without the owner's knowledge, which constitutes theft.
+A: 盗窃
+
+=== BUDGET IMPACT ===
+Standard format: ~68 examples fit in 28000 char budget
+CoT format: ~49 examples fit in 28000 char budget
+Reduction: 28% fewer examples
+
+=== MIXED APPROACH ===
+Coverage phase (standard): ~40 examples
+Similarity phase (CoT): ~19 examples
+vs Similarity phase (standard): ~27 examples
+Total examples (mixed): 59
+Total examples (all standard): 67
+Trade-off: 8 fewer sim examples, but with reasoning

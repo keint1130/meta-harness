@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\_proto_examples.json"
+
+description: Clean up prototype data file
+
+--- output ---
+(Bash completed with no output)

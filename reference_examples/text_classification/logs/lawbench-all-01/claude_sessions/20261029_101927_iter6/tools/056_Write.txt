@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 6,
+  "candidates": [
+    {
+      "name": "ngram_bm25_retrieval",
+      "file": "agents/ngram_bm25_retrieval.py",
+      "hypothesis": "Character bigram+unigram BM25 tokenization will improve retrieval precision by ~4% at top-10 (from 59.5% to 62%) by matching multi-character legal terms (e.g., 故意伤害, 诈骗) instead of individual characters, translating to 2-3% higher classification accuracy",
+      "axis": "exploitation",
+      "base_system": "confusion_contrastive",
+      "components": ["ngram_tokenization", "bigram_bm25", "character_compound_matching", "label_normalization"]
+    },
+    {
+      "name": "structured_legal_cot",
+      "file": "agents/structured_legal_cot.py",
+      "hypothesis": "A structured 3-step legal analysis prompt (identify acts → analyze elements → match charges) with multi-field JSON output will improve accuracy by 2-4% by guiding the LLM through systematic legal reasoning instead of one-shot classification",
+      "axis": "exploration",
+      "base_system": "confusion_contrastive",
+      "components": ["chain_of_thought_prompt", "legal_element_decomposition", "multi_field_json", "bm25_ranking"]
+    },
+    {
+      "name": "knn_label_prior",
+      "file": "agents/knn_label_prior.py",
+      "hypothesis": "BM25 k-NN label voting (frequency-normalized) injected as a soft statistical prior in the prompt + relevance-ordered label list will improve accuracy by 2-3% by giving the LLM an additional signal about likely charges without restricting the label space",
+      "axis": "exploration",
+      "base_system": "confusion_contrastive",
+      "components": ["knn_label_voting", "frequency_normalized_scoring", "relevance_ordered_labels", "soft_prior_prompt", "bm25_ranking"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

@@ -1,0 +1,22 @@
+Bash
+
+command:
+cd 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification' && python -I tmp_proto_knn_cot.py
+
+description: Run knn_cot prototype test
+
+--- output ---
+kNN votes: [('fraud', 0.08823529411764706), ('robbery', 0.05405405405405406), ('theft', 0.027777777777777776)]
+  CoT example: Q: case about theft
+Reasoning: The defendant stole property
+...
+  CoT example: Q: case about robbery
+Reasoning: The defendant used force to...
+  CoT example: Q: case about assault
+Reasoning: Physical violence was used
+...
+Label prior: Suggested charges: fraud (0.088), robbery (0.054), theft (0.028)
+Boosted scores: [('fraud', 0.1765), ('robbery', 0.1081), ('theft', 0.0417), ('assault', 0.0278), ('theft', 0.0)]
+
+Combined prompt length: 294
+ALL TESTS PASSED

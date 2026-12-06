@@ -1,0 +1,105 @@
+Write: ..\..\..\..\..\..\..\tmp\prototype_explore.py
+
+content:
+"""Prototype exploration: per-label shortest example as compact reference."""
+import json
+import sys
+import io
+from collections import defaultdict
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def _parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Load data
+log_path = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl'
+last_checkpoint = None
+with open(log_path, encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'checkpoint':
+            last_checkpoint = d
+
+state = json.loads(last_checkpoint['memory_state'])
+examples = state['examples']
+
+# Analyze per-label example lengths
+label_to_examples = defaultdict(list)
+all_labels = set()
+for i, ex in enumerate(examples):
+    labels = _parse_labels(ex['target'])
+    all_labels.update(labels)
+    text = ex.get('raw_question', ex['input'])
+    for label in labels:
+        label_to_examples[label].append((i, len(text)))
+
+# For each label, find shortest example
+shortest_per_label = {}
+for label, exs in label_to_examples.items():
+    exs.sort(key=lambda x: x[1])
+    shortest_per_label[label] = exs[0]
+
+lengths = [v[1] for v in shortest_per_label.values()]
+print(f"Per-label shortest examples:")
+print(f"  Min: {min(lengths)}")
+print(f"  Max: {max(lengths)}")
+print(f"  Avg: {sum(lengths)//len(lengths)}")
+print(f"  Median: {sorted(lengths)[len(lengths)//2]}")
+print(f"  Total chars (all shortest): {sum(lengths)}")
+
+# How many fit in 15K budget?
+sorted_by_length = sorted(shortest_per_label.items(), key=lambda x: x[1][1])
+total = 0
+count = 0
+for label, (idx, length) in sorted_by_length:
+    ex = examples[idx]
+    q = ex.get('raw_question', ex['input'])
+    entry_len = len(f"Q: {q}\nA: {ex['target']}") + 2
+    if total + entry_len > 15000:
+        break
+    total += entry_len
+    count += 1
+
+print(f"\n  Labels coverable in 15K: {count}/{len(all_labels)}")
+
+total = 0
+count = 0
+for label, (idx, length) in sorted_by_length:
+    ex = examples[idx]
+    q = ex.get('raw_question', ex['input'])
+    entry_len = len(f"Q: {q}\nA: {ex['target']}") + 2
+    if total + entry_len > 25000:
+        break
+    total += entry_len
+    count += 1
+
+print(f"  Labels coverable in 25K: {count}/{len(all_labels)}")
+
+# Distribution
+print(f"\n  Examples <= 100 chars: {sum(1 for l in lengths if l <= 100)}")
+print(f"  Examples <= 200 chars: {sum(1 for l in lengths if l <= 200)}")
+print(f"  Examples <= 500 chars: {sum(1 for l in lengths if l <= 500)}")
+print(f"  Examples <= 1000 chars: {sum(1 for l in lengths if l <= 1000)}")
+print(f"  Examples > 1000 chars: {sum(1 for l in lengths if l > 1000)}")
+
+# What about multi-label examples? Those are extra valuable because they cover multiple labels with one slot
+multi_label_examples = [(i, ex) for i, ex in enumerate(examples) if len(_parse_labels(ex['target'])) > 1]
+print(f"\n  Multi-label examples: {len(multi_label_examples)}")
+for i, ex in multi_label_examples[:5]:
+    q = ex.get('raw_question', ex['input'])
+    print(f"    Example {i}: {len(q)} chars, labels={ex['target'][:80]}")
+
+
+
+--- output ---
+File created successfully at: C:\tmp\prototype_explore.py (file state is current in your context — no need to Read it back)

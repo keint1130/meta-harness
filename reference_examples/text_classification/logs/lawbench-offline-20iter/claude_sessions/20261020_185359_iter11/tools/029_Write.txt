@@ -1,0 +1,96 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_cot_exemplar.py
+
+content:
+"""Prototype: CoT exemplar memory mechanism.
+
+Test the core logic of:
+1. Extracting reasoning from LLM responses
+2. Storing reasoning alongside examples
+3. Formatting examples with reasoning chains
+4. Budget impact analysis
+"""
+import sys, io, json, re
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+# Simulate an LLM response with reasoning
+sample_responses = [
+    '{"reasoning": "The defendant forged a real estate certificate, which constitutes forging national government documents. This falls under the crime of forging, altering, or trading national government documents, certificates, and seals.", "final_answer": "伪造、变造、买卖国家机关公文、证件、印章"}',
+    '{"reasoning": "The case involves the defendant stealing valuables from a store at night. The key elements are: taking property secretly, without the owner\'s knowledge. This is classic theft.", "final_answer": "盗窃"}',
+    '{"reasoning": "The defendant used violence to take property from the victim. This distinguishes it from theft (secret taking) and constitutes robbery.", "final_answer": "抢劫"}',
+]
+
+def extract_reasoning(response_text):
+    """Extract the reasoning field from an LLM JSON response."""
+    try:
+        data = json.loads(response_text)
+        if isinstance(data, dict):
+            return data.get("reasoning", "")
+    except json.JSONDecodeError:
+        pass
+    match = re.search(r'"reasoning"\s*:\s*"([^"]*)"', response_text)
+    return match.group(1) if match else ""
+
+
+# Test reasoning extraction
+for resp in sample_responses:
+    reasoning = extract_reasoning(resp)
+    print(f"Reasoning: {reasoning[:80]}...")
+    print()
+
+# Test format comparison
+example = {
+    "input": "事实：被告人偷了商店的财物...",
+    "target": "盗窃",
+    "raw_question": "事实：被告人偷了商店的财物...",
+    "reasoning": "The case involves taking property secretly without the owner's knowledge, which constitutes theft.",
+}
+
+# Format without reasoning (standard)
+standard_format = f"Q: {example['raw_question']}\nA: {example['target']}"
+print(f"Standard format ({len(standard_format)} chars):")
+print(standard_format)
+print()
+
+# Format with reasoning (CoT)
+cot_format = f"Q: {example['raw_question']}\nReasoning: {example['reasoning']}\nA: {example['target']}"
+print(f"CoT format ({len(cot_format)} chars):")
+print(cot_format)
+print()
+
+# Budget impact analysis
+avg_case_len = 400
+avg_reasoning_len = 150
+standard_per_example = avg_case_len + 10  # Q: + \nA: + label
+cot_per_example = avg_case_len + avg_reasoning_len + 20  # Q: + \nReasoning: + \nA: + label
+
+budget = 28000  # after catalog
+standard_count = budget // standard_per_example
+cot_count = budget // cot_per_example
+
+print(f"=== BUDGET IMPACT ===")
+print(f"Standard format: ~{standard_count} examples fit in {budget} char budget")
+print(f"CoT format: ~{cot_count} examples fit in {budget} char budget")
+print(f"Reduction: {(1 - cot_count/standard_count)*100:.0f}% fewer examples")
+print()
+
+# Test: mixed approach - CoT for similarity-phase, standard for coverage-phase
+# Coverage phase examples don't need reasoning (they're for label catalog awareness)
+# Similarity phase examples benefit most from reasoning (they're the closest matches)
+coverage_budget = int(budget * 0.6)
+sim_budget = budget - coverage_budget
+coverage_count = coverage_budget // standard_per_example
+sim_cot_count = sim_budget // cot_per_example
+sim_std_count = sim_budget // standard_per_example
+
+print(f"=== MIXED APPROACH ===")
+print(f"Coverage phase (standard): ~{coverage_count} examples")
+print(f"Similarity phase (CoT): ~{sim_cot_count} examples")
+print(f"vs Similarity phase (standard): ~{sim_std_count} examples")
+print(f"Total examples (mixed): {coverage_count + sim_cot_count}")
+print(f"Total examples (all standard): {coverage_count + sim_std_count}")
+print(f"Trade-off: {sim_std_count - sim_cot_count} fewer sim examples, but with reasoning")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_cot_exemplar.py (file state is current in your context — no need to Read it back)

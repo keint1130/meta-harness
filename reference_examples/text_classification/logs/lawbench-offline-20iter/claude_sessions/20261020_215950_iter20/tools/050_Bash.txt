@@ -1,0 +1,51 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "
+from text_classification.agents.label_priority_retrieval import LabelPriorityRetrieval
+from text_classification.agents.negative_label_memory import NegativeLabelMemory
+
+def mock_llm(prompt):
+    return '{\"reasoning\": \"test\", \"final_answer\": \"test\"}'
+
+sys1 = LabelPriorityRetrieval(mock_llm)
+answer, meta = sys1.predict('test input')
+print(f'label_priority cold start: answer={answer}')
+sys1.learn_from_batch([
+    {'input': 'case1', 'ground_truth': 'label_a', 'prediction': '', 'was_correct': False},
+    {'input': 'case2', 'ground_truth': 'label_b;label_c', 'prediction': '', 'was_correct': False},
+])
+answer, meta = sys1.predict('test input 2')
+print(f'label_priority with examples: answer={answer}, num_examples={meta[\"num_examples\"]}')
+state = sys1.get_state()
+sys1.set_state(state)
+print(f'label_priority state roundtrip: OK')
+
+sys2 = NegativeLabelMemory(mock_llm)
+answer, meta = sys2.predict('test input')
+print(f'negative_label cold start: answer={answer}')
+sys2.learn_from_batch([
+    {'input': 'case1', 'ground_truth': 'label_a', 'prediction': '', 'was_correct': False},
+    {'input': 'case2', 'ground_truth': 'label_b', 'prediction': '', 'was_correct': False},
+])
+answer, meta = sys2.predict('test input 2')
+print(f'negative_label with examples: answer={answer}, confusable_labels={meta[\"num_confusable_labels\"]}')
+state = sys2.get_state()
+sys2.set_state(state)
+print(f'negative_label state roundtrip: OK')
+
+print('All tests passed!')
+"
+
+
+description: End-to-end validation of both candidates
+timeout: 30000
+
+--- output ---
+label_priority cold start: answer=test
+label_priority with examples: answer=test, num_examples=2
+label_priority state roundtrip: OK
+negative_label cold start: answer=test
+negative_label with examples: answer=test, confusable_labels=2
+negative_label state roundtrip: OK
+All tests passed!

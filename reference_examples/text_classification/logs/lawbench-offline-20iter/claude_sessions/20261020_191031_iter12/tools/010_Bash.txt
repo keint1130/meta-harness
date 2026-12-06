@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+head -30 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\cot_exemplar_memory\openrouter_openai_gpt-oss-120b\log.jsonl" 2>/dev/null
+
+description: Read first entries of cot_exemplar_memory log
+
+--- output ---
+Exit code 1

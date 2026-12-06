@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f /tmp/test_nearest_then_cover.py /tmp/test_ensemble_predict.py /tmp/test_ntc_coverage_backfill.py
+
+description: Remove prototype scripts
+
+--- output ---
+(Bash completed with no output)

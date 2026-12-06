@@ -1,0 +1,84 @@
+Write: ..\..\..\..\..\tmp\proto_universal_synth.py
+
+content:
+"""Prototype: Universal synthesis for single-example labels.
+
+Tests whether a single-example synthesis prompt produces better descriptions
+than raw snippets, by checking:
+1. The prompt fits within reasonable size
+2. Output descriptions are more concise and discriminative
+3. Context budget impact of universal descriptions vs snippets
+"""
+import json
+import sys
+from collections import Counter, defaultdict
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+with open("C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/memory.json", encoding="utf-8") as f:
+    data = json.loads(f.read())
+
+descs = data["label_descriptions"]
+examples = data["examples"]
+known_labels = data["known_labels"]
+
+label_examples = defaultdict(list)
+for ex in examples:
+    for lab in ex["target"].split(";"):
+        label_examples[lab.strip()].append(ex.get("raw_question", ex["input"]))
+
+label_counts = Counter()
+for ex in examples:
+    for lab in ex["target"].split(";"):
+        label_counts[lab.strip()] += 1
+
+# 1. Current guide section size
+current_guide = "\n".join(
+    f"{label}: {descs.get(label, '')}" if descs.get(label) else label
+    for label in sorted(known_labels)
+)
+print(f"Current guide section size: {len(current_guide)} chars")
+
+# 2. Analyze description quality by type
+snippet_labels = [l for l in known_labels if label_counts.get(l, 0) < 3]
+synthesized_labels = [l for l in known_labels if label_counts.get(l, 0) >= 3]
+
+snippet_desc_lens = [len(descs.get(l, "")) for l in snippet_labels if descs.get(l)]
+synth_desc_lens = [len(descs.get(l, "")) for l in synthesized_labels if descs.get(l)]
+
+print(f"\nSnippet labels: {len(snippet_labels)}, avg desc len: {sum(snippet_desc_lens)/max(len(snippet_desc_lens),1):.0f} chars")
+print(f"Synthesized labels: {len(synthesized_labels)}, avg desc len: {sum(synth_desc_lens)/max(len(synth_desc_lens),1):.0f} chars")
+
+# 3. Check if single-example synthesis prompt would be reasonable
+SINGLE_SYNTH_PROMPT = '''The charge name is "{label}".
+
+Here is one case that resulted in this charge:
+{case_text}
+
+Based on the charge name and this case, write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge. Focus on what makes it DIFFERENT from other charges with similar elements.
+
+Respond with just the sentence, nothing else.'''
+
+# Test prompt size for a few single-example labels
+for label in list(snippet_labels)[:3]:
+    texts = label_examples.get(label, [])
+    if texts:
+        prompt = SINGLE_SYNTH_PROMPT.format(label=label, case_text=texts[0][:200])
+        print(f"\nSingle-example prompt for '{label}': {len(prompt)} chars")
+
+# 4. Estimate context budget impact
+# If all 134 labels get ~50 char descriptions (like synthesized ones), total guide = ?
+estimated_universal_guide = sum(len(l) + 2 + 50 for l in known_labels)
+print(f"\nEstimated universal guide size (all 50-char descs): {estimated_universal_guide} chars")
+print(f"Context budget for examples: {30000 - estimated_universal_guide - 500} chars")
+print(f"Current examples budget: {30000 - len(current_guide) - 500} chars")
+
+# 5. LLM call budget: 134 synthesis calls + 30 self-test = 164 learning calls
+print(f"\nTotal synthesis calls needed: {len(known_labels)}")
+print(f"With 30 self-test calls: {len(known_labels) + 30} total learning calls")
+print(f"Current system uses: ~{len(synthesized_labels) + 14 + 30} learning calls")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\proto_universal_synth.py (file state is current in your context — no need to Read it back)

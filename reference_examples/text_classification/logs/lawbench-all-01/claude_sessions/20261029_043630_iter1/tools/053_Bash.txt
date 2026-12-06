@@ -1,0 +1,16 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "
+from text_classification.agents.bm25_coverage import *; print('bm25_coverage OK')
+from text_classification.agents.exact_label_coverage import *; print('exact_label_coverage OK')
+from text_classification.agents.dual_score_coverage import *; print('dual_score_coverage OK')
+"
+
+description: Final validation of all 3 candidates
+
+--- output ---
+bm25_coverage OK
+exact_label_coverage OK
+dual_score_coverage OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

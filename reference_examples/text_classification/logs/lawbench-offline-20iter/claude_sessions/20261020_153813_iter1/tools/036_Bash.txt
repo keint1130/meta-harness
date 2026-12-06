@@ -1,0 +1,24 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I "C:\tmp\proto_organized.py" 2>&1
+
+description: Run organized prompt structure prototype
+timeout: 30000
+
+--- output ---
+Seed 42:
+  Flat:       71 examples, 29911 chars,  71 charges
+  Organized:  84 examples, 28835 chars,  61 charges (grouped by label)
+
+Seed 123:
+  Flat:       59 examples, 29362 chars,  56 charges
+  Organized:  79 examples, 28525 chars,  58 charges (grouped by label)
+
+Seed 456:
+  Flat:       54 examples, 21883 chars,  57 charges
+  Organized:  85 examples, 28922 chars,  61 charges (grouped by label)
+
+Seed 42 Compact: 119 examples, 24753 chars, 119 charges (1 per label, truncated)
+Seed 123 Compact: 119 examples, 24869 chars, 119 charges (1 per label, truncated)
+Seed 456 Compact: 119 examples, 24482 chars, 119 charges (1 per label, truncated)

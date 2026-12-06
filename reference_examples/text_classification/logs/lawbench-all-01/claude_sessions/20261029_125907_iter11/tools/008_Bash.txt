@@ -1,0 +1,10 @@
+Bash [ERROR]
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\error_driven_resynthesize\openrouter--openai--gpt-oss-120b/"
+
+description: List error_driven_resynthesize log files
+
+--- output ---
+Exit code 2
+ls: cannot access 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\error_driven_resynthesize\openrouter--openai--gpt-oss-120b/': No such file or directory

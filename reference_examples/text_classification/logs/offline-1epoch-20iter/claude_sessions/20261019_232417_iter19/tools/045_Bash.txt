@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/coverage_bm25.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/min_rank_fuse.py"
+
+description: Copy base system for min_rank_fuse
+
+--- output ---
+(Bash completed with no output)

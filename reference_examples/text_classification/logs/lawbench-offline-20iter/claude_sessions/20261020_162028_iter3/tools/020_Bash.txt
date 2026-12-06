@@ -1,0 +1,57 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+
+# Load memory state
+with open('logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    state = json.load(f)
+
+# Parse memory
+if isinstance(state, str):
+    state = json.loads(state)
+examples = state.get('examples', [])
+print(f'Total examples in memory: {len(examples)}')
+
+# Count labels
+from collections import Counter
+all_labels = Counter()
+for ex in examples:
+    target = ex['target'].replace('；', ';')
+    for c in target.split(';'):
+        c = c.strip()
+        if c:
+            all_labels[c] += 1
+
+print(f'Unique labels: {len(all_labels)}')
+print(f'Labels with 1 example: {sum(1 for v in all_labels.values() if v == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for v in all_labels.values() if v >= 2)}')
+print(f'Top 10 labels:')
+for label, count in all_labels.most_common(10):
+    print(f'  {label}: {count}')
+print(f'Multi-label examples: {sum(1 for ex in examples if \";\" in ex[\"target\"].replace(\"；\", \";\"))}')
+
+# Average example lengths
+avg_q_len = sum(len(ex.get('raw_question', ex['input'])) for ex in examples) / len(examples)
+avg_target_len = sum(len(ex['target']) for ex in examples) / len(examples)
+print(f'Avg question length: {avg_q_len:.0f} chars')
+print(f'Avg target length: {avg_target_len:.0f} chars')
+"
+
+
+description: Analyze label distribution in training data
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 29, in <module>
+    print(f'  {label}: {count}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 4: illegal multibyte sequence
+Total examples in memory: 200
+Unique labels: 134
+Labels with 1 example: 80
+Labels with 2+ examples: 54
+Top 10 labels:
+  ����: 20

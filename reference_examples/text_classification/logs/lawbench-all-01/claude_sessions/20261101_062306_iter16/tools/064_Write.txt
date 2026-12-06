@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 16,
+  "candidates": [
+    {
+      "name": "taxonomy_grouped_guide",
+      "file": "agents/taxonomy_grouped_guide.py",
+      "hypothesis": "Organizing 134 labels into ~12 LLM-generated legal categories with category headers will improve accuracy by 2-4% by changing the cognitive task from flat-list scanning (134 items) to hierarchical navigation (12 categories → labels within), reducing decision complexity",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["llm_taxonomy_generation", "hierarchical_guide_structure", "category_headers", "category_aware_prompt", "universal_label_synthesis", "self_test_confusion"]
+    },
+    {
+      "name": "realistic_selftest_guide",
+      "file": "agents/realistic_selftest_guide.py",
+      "hypothesis": "Self-testing with the full prediction prompt (guide + BM25 examples) instead of a minimal prompt (just label list) will find 30-50% fewer but more actionable confusion pairs — the persistent hard cases that the guide+examples fail to disambiguate — leading to 2-3% accuracy improvement through better-targeted contrastive synthesis",
+      "axis": "exploitation",
+      "base_system": "universal_synth_guide",
+      "components": ["realistic_condition_selftest", "full_prompt_testing", "leave_one_out_examples", "persistent_confusion_detection", "targeted_contrastive_synthesis", "universal_label_synthesis"]
+    },
+    {
+      "name": "candidate_focused_guide",
+      "file": "agents/candidate_focused_guide.py",
+      "hypothesis": "Dynamic per-query context assembly with a focused 'key candidates' section (top-12 BM25-voted labels with description + best example) plus compact all-labels fallback list will improve accuracy by 2-3% by concentrating model attention on the most relevant candidates without restricting the label space",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["bm25_label_voting", "dynamic_candidate_section", "per_candidate_examples", "compact_label_fallback", "query_adaptive_prompt", "self_test_confusion"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

@@ -1,0 +1,26 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Read val predictions from MMR log
+with open('logs/lawbench-offline-20iter-02/LawBench/mmr_diversity_retriever/gpt-oss-120b/log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+val = [l for l in lines if l.get('type') == 'val_result']
+print(f'Total val results: {len(val)}')
+correct = [v for v in val if v.get('correct')]
+wrong = [v for v in val if not v.get('correct')]
+print(f'Correct: {len(correct)}, Wrong: {len(wrong)}')
+print()
+# Show some wrong predictions
+for v in wrong[:8]:
+    print(f'Predicted: {v.get(\"prediction\", \"?\")[:60]}')
+    print(f'Expected:  {v.get(\"ground_truth\", \"?\")[:60]}')
+    print()
+"
+
+description: Analyze val predictions from MMR retriever
+
+--- output ---
+Total val results: 0
+Correct: 0, Wrong: 0

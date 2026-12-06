@@ -1,0 +1,32 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -I "C:/tmp/proto_ngram2.py"
+
+description: Run extended n-gram comparison
+timeout: 120000
+
+--- output ---
+unigram:
+  top-1: 68/200 = 34.0%
+  top-5: 107/200 = 53.5%
+  top-10: 119/200 = 59.5%
+  top-20: 132/200 = 66.0%
+
+bigram_only:
+  top-1: 65/200 = 32.5%
+  top-5: 112/200 = 56.0%
+  top-10: 121/200 = 60.5%
+  top-20: 131/200 = 65.5%
+
+uni+bi:
+  top-1: 68/200 = 34.0%
+  top-5: 112/200 = 56.0%
+  top-10: 124/200 = 62.0%
+  top-20: 132/200 = 66.0%
+
+uni+bi+tri:
+  top-1: 70/200 = 35.0%
+  top-5: 111/200 = 55.5%
+  top-10: 122/200 = 61.0%
+  top-20: 129/200 = 64.5%

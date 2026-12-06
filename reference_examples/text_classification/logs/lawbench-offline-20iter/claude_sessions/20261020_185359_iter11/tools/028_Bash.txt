@@ -1,0 +1,44 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+exec(open('C:/tmp/proto_self_verify.py', encoding='utf-8').read())
+"
+
+description: Run self-verify prototype with forced UTF-8
+
+--- output ---
+Predicted: 诈骗
+Similar labels: ['合同诈骗', '信用卡诈骗', '盗窃']
+
+Predicted: 盗窃
+Similar labels: ['抢劫', '抢夺', '诈骗']
+
+Predicted: 伪造、变造、买卖国家机关公文、证件、印章
+Similar labels: ['伪造公司、企业、事业单位印章', '盗窃', '抢劫']
+
+=== VERIFICATION PROMPT TEMPLATE ===
+You predicted: "诈骗"
+
+Consider these reference cases:
+
+**Cases labeled as "诈骗":**
+Example 1: ...
+Example 2: ...
+
+**Cases labeled as alternatives:**
+[合同诈骗] Example A: ...
+[信用卡诈骗] Example B: ...
+
+**Original case:**
+Case description here...
+
+Is "诈骗" the correct charge, or should it be one of the alternatives?
+Respond in JSON: {"reasoning": "...", "final_answer": "..."}
+
+Verification prompt overhead: ~3600 chars
+Main prompt size: ~30000 chars
+Verification prompt is ~12% of main prompt size
+This is efficient - the verification prompt is focused and small

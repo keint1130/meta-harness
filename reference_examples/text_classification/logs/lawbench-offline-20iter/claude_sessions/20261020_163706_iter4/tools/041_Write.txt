@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 4,
+  "candidates": [
+    {
+      "name": "error_rule_learner",
+      "file": "agents/error_rule_learner.py",
+      "hypothesis": "LLM-generated disambiguation rules from training errors will provide generalizable legal distinctions that raw examples cannot convey, breaking the 46% accuracy plateau by at least 4%",
+      "axis": "exploitation",
+      "base_system": "hybrid_retrieval",
+      "components": ["llm_in_learning", "error_rule_extraction", "tfidf_bigram_retrieval", "rules_prompt_section", "coverage_plus_tfidf"]
+    },
+    {
+      "name": "tfidf_retrieval",
+      "file": "agents/tfidf_retrieval.py",
+      "hypothesis": "TF-IDF weighted bigram scoring will produce substantially better retrieval than Jaccard bigrams by emphasizing rare discriminative terms and down-weighting common legal boilerplate, improving accuracy by 3%+ over hybrid_retrieval",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["tfidf_scoring", "idf_weighting", "bigram_features", "coverage_plus_tfidf"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

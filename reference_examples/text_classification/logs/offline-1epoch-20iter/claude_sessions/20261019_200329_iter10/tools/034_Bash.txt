@@ -1,0 +1,43 @@
+Bash
+
+command:
+cat > /tmp/test_fit.py << 'PYEOF'
+"""Check how many examples fit in 30K chars for each dataset."""
+import json
+
+base = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+
+for ds in ["Symptom2Disease", "LawBench", "USPTO"]:
+    f = f"{base}/{ds}/focused_similarity/gpt-oss-120b/memory.json"
+    with open(f) as fh:
+        examples = json.loads(fh.read())['examples']
+    
+    sizes = [len(f"Q: {ex.get('raw_question', ex['input'])}\nA: {ex['target']}") + 2 for ex in examples]
+    avg_size = sum(sizes) / len(sizes)
+    max_fit = 30000 / avg_size
+    labels = set(ex['target'] for ex in examples)
+    print(f"{ds}: {len(examples)} examples, {len(labels)} labels")
+    print(f"  Avg example size: {avg_size:.0f} chars")
+    print(f"  Can fit ~{max_fit:.0f} examples in 30K")
+    print(f"  Label coverage at full: {min(max_fit, len(labels))}/{len(labels)} = {min(max_fit, len(labels))/len(labels)*100:.0f}%")
+    print()
+PYEOF
+python -I /tmp/test_fit.py
+
+description: Calculate context budget vs label coverage
+
+--- output ---
+Symptom2Disease: 200 examples, 22 labels
+  Avg example size: 171 chars
+  Can fit ~176 examples in 30K
+  Label coverage at full: 22/22 = 100%
+
+LawBench: 200 examples, 143 labels
+  Avg example size: 527 chars
+  Can fit ~57 examples in 30K
+  Label coverage at full: 56.97031846408021/143 = 40%
+
+USPTO: 50 examples, 50 labels
+  Avg example size: 173 chars
+  Can fit ~173 examples in 30K
+  Label coverage at full: 50/50 = 100%

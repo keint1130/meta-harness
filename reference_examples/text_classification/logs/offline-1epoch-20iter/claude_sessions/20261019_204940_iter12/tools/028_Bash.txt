@@ -1,0 +1,169 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+cat > /tmp/proto_progressive.py << 'PYEOF'
+import json, math, re, sys, io
+from collections import Counter, defaultdict
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+class BM25Index:
+    def __init__(self, k1=1.5, b=0.75):
+        self.k1, self.b = k1, b
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_doc_len = 0
+        self.doc_lengths = []
+        self.doc_tfs = []
+
+    @property
+    def avgdl(self):
+        return self.total_doc_len / self.num_docs if self.num_docs else 1.0
+
+    def add_document(self, tf):
+        self.num_docs += 1
+        doc_len = sum(tf.values())
+        self.total_doc_len += doc_len
+        self.doc_lengths.append(doc_len)
+        self.doc_tfs.append(tf)
+        for term in tf:
+            self.doc_freqs[term] += 1
+
+    def idf(self, term):
+        df = self.doc_freqs.get(term, 0)
+        if df == 0: return 0.0
+        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+
+    def score(self, query_terms, doc_idx):
+        doc_tf = self.doc_tfs[doc_idx]
+        doc_len = self.doc_lengths[doc_idx]
+        avg = self.avgdl
+        s = 0.0
+        for term in query_terms:
+            if term not in doc_tf: continue
+            tf = doc_tf[term]
+            s += self.idf(term) * tf * (self.k1 + 1) / (tf + self.k1 * (1 - self.b + self.b * doc_len / avg))
+        return s
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Load data
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.loads(f.read())
+examples = data['examples']
+
+bm25 = BM25Index()
+token_sets = []
+label_to_indices = defaultdict(list)
+
+for i, ex in enumerate(examples):
+    raw_q = ex.get('raw_question', ex['input'])
+    bm25.add_document(tokenize_counter(raw_q))
+    token_sets.append(tokenize_set(raw_q))
+    label_to_indices[ex['target']].append(i)
+
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), 30)
+
+# Standard: BM25 top-K
+# Progressive: BM25 top-K for candidate labels, then retrieve best example per candidate label
+def standard_retrieve(qi, K=20):
+    qset = token_sets[qi]
+    scored = [(bm25.score(qset, i), i) for i in range(len(examples)) if i != qi]
+    scored.sort(reverse=True)
+    return [i for _, i in scored[:K]]
+
+def progressive_retrieve(qi, K1=15, max_candidates=10, final_K=20):
+    qset = token_sets[qi]
+    # Round 1: standard BM25 retrieval
+    scored = [(bm25.score(qset, i), i) for i in range(len(examples)) if i != qi]
+    scored.sort(reverse=True)
+    
+    round1 = scored[:K1]
+    round1_indices = set(i for _, i in round1)
+    
+    # Extract candidate labels from round 1
+    candidate_labels = Counter()
+    for _, i in round1:
+        candidate_labels[examples[i]['target']] += 1
+    
+    # Round 2: for each candidate label NOT already represented,
+    # find the best BM25-scoring example with that label
+    selected = set(round1_indices)
+    additional = []
+    for label, _ in candidate_labels.most_common(max_candidates):
+        # Get indices for this label not already selected
+        for idx in label_to_indices[label]:
+            if idx != qi and idx not in selected:
+                additional.append((bm25.score(qset, idx), idx))
+                selected.add(idx)
+                break
+    
+    # Also: check labels NOT in round 1 neighbors but that have high BM25 score
+    # This adds exploration: find the best example from labels not yet considered
+    uncovered_scored = []
+    for i, (sc, idx) in enumerate(scored):
+        if idx in selected: continue
+        label = examples[idx]['target']
+        if label not in candidate_labels:
+            uncovered_scored.append((sc, idx))
+            if len(uncovered_scored) >= 5:  # add up to 5 new labels
+                break
+    
+    all_selected = list(round1_indices) + [i for _, i in additional] + [i for _, i in uncovered_scored]
+    return all_selected[:final_K]
+
+# Compare label recall
+for method_name, retriever in [
+    ("Standard BM25", standard_retrieve),
+    ("Progressive", progressive_retrieve),
+]:
+    hits = {10: 0, 15: 0, 20: 0, 25: 0, 30: 0}
+    for qi in test_indices:
+        true_label = examples[qi]['target']
+        retrieved = retriever(qi)
+        for K in hits:
+            labels = set(examples[i]['target'] for i in retrieved[:K])
+            if true_label in labels:
+                hits[K] += 1
+    recalls = {K: f"{v/len(test_indices)*100:.1f}%" for K, v in hits.items()}
+    print(f"{method_name:20s} recall@10={recalls[10]}, @15={recalls[15]}, @20={recalls[20]}, @25={recalls[25]}, @30={recalls[30]}")
+
+# Count unique labels in retrieved sets
+for method_name, retriever in [("Standard", standard_retrieve), ("Progressive", progressive_retrieve)]:
+    label_counts = []
+    for qi in test_indices:
+        retrieved = retriever(qi)[:20]
+        labels = set(examples[i]['target'] for i in retrieved)
+        label_counts.append(len(labels))
+    print(f"{method_name:20s} avg unique labels@20: {sum(label_counts)/len(label_counts):.1f}")
+PYEOF
+uv run python -I /tmp/proto_progressive.py 2>&1
+
+description: Prototype progressive two-round retrieval
+
+--- output ---
+Standard BM25        recall@10=23.3%, @15=30.0%, @20=33.3%, @25=33.3%, @30=33.3%
+Progressive          recall@10=20.0%, @15=30.0%, @20=30.0%, @25=30.0%, @30=30.0%
+Standard             avg unique labels@20: 18.9
+Progressive          avg unique labels@20: 15.9

@@ -1,0 +1,74 @@
+Write: ..\..\..\..\..\AppData\Local\Temp\proto_voter.py
+
+content:
+"""Prototype: multi-perspective voting mechanism."""
+
+def multi_perspective_vote(predictions: list[str]) -> str:
+    """Take majority vote from multiple predictions.
+
+    Each prediction is a semicolon-separated list of labels.
+    """
+    from collections import Counter
+
+    # For multi-label: vote on individual labels
+    label_counts = Counter()
+    for pred in predictions:
+        for label in pred.split(";"):
+            label = label.strip()
+            if label:
+                label_counts[label] += 1
+
+    # Include labels that appear in majority of predictions
+    threshold = len(predictions) / 2
+    majority_labels = [label for label, count in label_counts.items() if count > threshold]
+
+    if not majority_labels:
+        # Fallback: use the first prediction (full context)
+        return predictions[0]
+
+    return ";".join(sorted(majority_labels))
+
+
+# Test cases
+# Case 1: All agree
+result = multi_perspective_vote(["故意伤害", "故意伤害", "故意伤害"])
+print(f"All agree: {result}")
+assert result == "故意伤害"
+
+# Case 2: 2-1 split
+result = multi_perspective_vote(["故意伤害", "寻衅滋事", "故意伤害"])
+print(f"2-1 split: {result}")
+assert result == "故意伤害"
+
+# Case 3: All disagree
+result = multi_perspective_vote(["故意伤害", "寻衅滋事", "盗窃"])
+print(f"All disagree (fallback): {result}")
+assert result == "故意伤害"
+
+# Case 4: Multi-label agreement
+result = multi_perspective_vote(["故意伤害;盗窃", "故意伤害;抢劫", "故意伤害;盗窃"])
+print(f"Multi-label: {result}")
+assert "故意伤害" in result
+assert "盗窃" in result
+
+# Case 5: Consider effectiveness
+# If guide-only is ~40% accurate (we know from self-test it finds ~47% accuracy without examples)
+# And examples-only is similar
+# And combined is 52%
+# Then voting between three ~50% classifiers should improve
+# IF errors are uncorrelated
+
+# Key question: ARE the errors uncorrelated?
+# Guide-only: knows features, misses pattern matching
+# Examples-only: good pattern matching, no disambiguation
+# Combined: best of both
+# Errors will be PARTIALLY correlated (all share the same LLM)
+# But context differences should create enough diversity
+
+print("\nVoting mechanism validated. Key risk: error correlation between perspectives.")
+print("Mitigation: third prompt uses a fundamentally different framing (elimination).")
+
+
+
+--- output ---
+File created successfully at: C:/Users/keinf/AppData/Local/Temp/proto_voter.py (file state is current in your context — no need to Read it back)

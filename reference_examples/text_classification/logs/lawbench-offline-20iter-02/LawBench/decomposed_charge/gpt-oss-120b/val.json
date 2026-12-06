@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.46,
+  "correct": 23,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/decomposed_charge.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-29T00:12:09.464312",
+  "runtime_seconds": 39.16,
+  "memory_context_chars": 29807,
+  "llm_calls": 100,
+  "llm_input_tokens": 1207173,
+  "llm_output_tokens": 31704,
+  "llm_total_tokens": 1238877
+}

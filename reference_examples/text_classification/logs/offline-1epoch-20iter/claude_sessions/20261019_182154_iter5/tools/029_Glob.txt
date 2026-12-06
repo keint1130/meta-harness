@@ -1,0 +1,9 @@
+Glob
+
+pattern: agents/fewshot_all.py
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+agents\fewshot_all.py

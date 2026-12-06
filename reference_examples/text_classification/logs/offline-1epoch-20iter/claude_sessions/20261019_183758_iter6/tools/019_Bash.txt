@@ -1,0 +1,27 @@
+Bash
+
+command:
+python -I -c "
+import json, os
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+
+# Look at error patterns for USPTO (worst dataset)
+f = os.path.join(base, 'USPTO', 'tfidf_retrieval', 'gpt-oss-120b', 'log.jsonl')
+lines = open(f).readlines()
+errors = []
+for line in lines:
+    d = json.loads(line)
+    if d.get('type') == 'eval_step' and not d.get('was_correct', True):
+        errors.append(d)
+for e in errors[:5]:
+    print(f'pred={e.get(\"prediction\",\"?\")} gt={e.get(\"ground_truth\",\"?\")}')
+    print(f'  input (first 100): {e.get(\"input\",\"\")[:100]}')
+    print()
+"
+
+
+description: Read USPTO error patterns from tfidf_retrieval logs
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 15,
+  "candidates": [
+    {
+      "name": "stepwise_coverage",
+      "file": "agents/stepwise_coverage.py",
+      "hypothesis": "Structured chain-of-thought reasoning (enumerate 3 candidates, compare evidence, then choose) will reduce premature label selection in sparse regime, improving accuracy on high-cardinality tasks where the model tends to latch onto the first plausible label",
+      "axis": "exploitation",
+      "base_system": "coverage_bm25",
+      "components": ["structured_reasoning", "candidate_enumeration", "stepwise_comparison", "coverage_first_selection", "bm25_scoring"]
+    },
+    {
+      "name": "calibrated_coverage",
+      "file": "agents/calibrated_coverage.py",
+      "hypothesis": "Tracking the model's own prediction bias during training (over-predicted labels, correction pairs) and injecting calibration warnings will reduce systematic false-positive errors in sparse regime without changing retrieval",
+      "axis": "exploration",
+      "base_system": "coverage_bm25",
+      "components": ["self_calibration", "prediction_bias_tracking", "over_prediction_detection", "correction_warnings", "coverage_first_selection", "bm25_scoring"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

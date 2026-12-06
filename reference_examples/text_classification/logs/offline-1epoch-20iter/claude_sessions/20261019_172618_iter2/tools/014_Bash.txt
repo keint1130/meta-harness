@@ -1,0 +1,236 @@
+Bash
+
+command:
+for f in $(find "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter" -name "val.json" -type f); do echo "=== $f ==="; cat "$f"; echo; done
+
+description: Read all val.json results
+
+--- output ---
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/fewshot_all/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.28,
+  "correct": 14,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/fewshot_all.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:06:22.302966",
+  "runtime_seconds": 1.48,
+  "memory_context_chars": 29106,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/label_stratified/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.26,
+  "correct": 13,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/label_stratified.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:17:10.277551",
+  "runtime_seconds": 74.09,
+  "memory_context_chars": 2975,
+  "llm_calls": 100,
+  "llm_input_tokens": 138858,
+  "llm_output_tokens": 30201,
+  "llm_total_tokens": 169059
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/no_memory/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.04,
+  "correct": 2,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/no_memory.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:06:12.026628",
+  "runtime_seconds": 0.99,
+  "memory_context_chars": 191,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/reflexion_learner/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.24,
+  "correct": 12,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/reflexion_learner.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:12:17.579398",
+  "runtime_seconds": 62.52,
+  "memory_context_chars": 25436,
+  "llm_calls": 100,
+  "llm_input_tokens": 1064732,
+  "llm_output_tokens": 22124,
+  "llm_total_tokens": 1086856
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/fewshot_all/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.8,
+  "correct": 40,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/fewshot_all.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:06:21.823684",
+  "runtime_seconds": 1.0,
+  "memory_context_chars": 30145,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/label_stratified/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.8,
+  "correct": 40,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/label_stratified.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:17:30.939678",
+  "runtime_seconds": 94.76,
+  "memory_context_chars": 28281,
+  "llm_calls": 100,
+  "llm_input_tokens": 350737,
+  "llm_output_tokens": 26099,
+  "llm_total_tokens": 376836
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/no_memory/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.62,
+  "correct": 31,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/no_memory.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:06:11.968843",
+  "runtime_seconds": 0.94,
+  "memory_context_chars": 191,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/reflexion_learner/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.8,
+  "correct": 40,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/reflexion_learner.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:15:44.557511",
+  "runtime_seconds": 269.51,
+  "memory_context_chars": 26193,
+  "llm_calls": 100,
+  "llm_input_tokens": 326100,
+  "llm_output_tokens": 20216,
+  "llm_total_tokens": 346316
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/fewshot_all/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.2,
+  "correct": 6,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/fewshot_all.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:06:21.589694",
+  "runtime_seconds": 0.78,
+  "memory_context_chars": 8897,
+  "llm_calls": 60,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/label_stratified/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.16666666666666666,
+  "correct": 5,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/label_stratified.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:18:45.527095",
+  "runtime_seconds": 169.35,
+  "memory_context_chars": 12292,
+  "llm_calls": 60,
+  "llm_input_tokens": 200353,
+  "llm_output_tokens": 62167,
+  "llm_total_tokens": 262520
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/no_memory/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.16666666666666666,
+  "correct": 5,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/no_memory.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:06:12.081689",
+  "runtime_seconds": 1.05,
+  "memory_context_chars": 191,
+  "llm_calls": 60,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+=== C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/reflexion_learner/gpt-oss-120b/val.json ===
+{
+  "accuracy": 0.13333333333333333,
+  "correct": 4,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/reflexion_learner.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T02:13:49.765939",
+  "runtime_seconds": 154.72,
+  "memory_context_chars": 8947,
+  "llm_calls": 60,
+  "llm_input_tokens": 143128,
+  "llm_output_tokens": 58535,
+  "llm_total_tokens": 201663
+}

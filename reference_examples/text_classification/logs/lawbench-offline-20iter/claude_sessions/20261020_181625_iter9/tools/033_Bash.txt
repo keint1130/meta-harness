@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.error_boosted_retrieval import *; print('error_boosted_retrieval OK')" 2>&1
+
+description: Validate error_boosted_retrieval import
+
+--- output ---
+error_boosted_retrieval OK

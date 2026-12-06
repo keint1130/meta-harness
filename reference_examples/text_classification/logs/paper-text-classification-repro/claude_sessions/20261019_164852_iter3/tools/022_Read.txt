@@ -1,0 +1,22 @@
+Read: logs\paper-text-classification-repro\USPTO\label_catalog_memory\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.2,
+3	  "correct": 6,
+4	  "total": 30,
+5	  "dataset": "USPTO",
+6	  "memory": "agents/label_catalog_memory.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "online",
+10	  "num_epochs": null,
+11	  "timestamp": "2026-10-19T23:25:14.275169",
+12	  "runtime_seconds": 4693.0,
+13	  "memory_context_chars": 11761,
+14	  "llm_calls": 80,
+15	  "llm_input_tokens": 367410,
+16	  "llm_output_tokens": 208659,
+17	  "llm_total_tokens": 576069
+18	}

@@ -1,0 +1,51 @@
+Bash
+
+command:
+python -I -c "
+import json, os
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+
+# Look at memory.json to understand what's been stored
+for ds in ['USPTO']:
+    f = os.path.join(base, ds, 'tfidf_retrieval', 'gpt-oss-120b', 'memory.json')
+    if os.path.exists(f):
+        data = json.load(open(f))
+        if isinstance(data, str):
+            data = json.loads(data)
+        examples = data.get('examples', [])
+        labels = set(e['target'] for e in examples)
+        print(f'{ds}: {len(examples)} examples, {len(labels)} unique labels')
+        for label in sorted(labels)[:20]:
+            count = sum(1 for e in examples if e['target'] == label)
+            print(f'  {label}: {count}')
+        if len(labels) > 20:
+            print(f'  ... and {len(labels)-20} more labels')
+"
+
+
+description: Read memory state for USPTO to understand label distribution
+
+--- output ---
+USPTO: 50 examples, 50 unique labels
+  C#CC1(O)CCN(C(=O)Cc2ccc(-n3cnnn3)cc2)CC1.N#Cc1cccc(Br)c1: 1
+  C#Cc1ccccc1.Clc1ncncc1I: 1
+  C/C=C\P(=O)(OC)OC.O=C1CCC(=O)N1Br: 1
+  C=C(C)COc1ccc(OCc2ccccc2)cc1.O=C(OO)c1cccc(Cl)c1: 1
+  C=CC(=O)Cl.OC(COc1ccc2ccccc2c1)COc1ccc2ccccc2c1: 1
+  CC(=O)CCC(=O)c1cc(Br)ccc1OCc1ccc(F)cc1.COC(=O)c1cc(N)ccc1NC(C)=O: 1
+  CC(=O)OC(C)=O.CCCOc1cc(F)cc(CC(N)C(O)[C@H]2CO[C@@H](OCC(C)(C)C)[C@H](C)N2C(=O)OC(C)(C)C)c1: 1
+  CC(C)(C)OC(=O)N1CCc2oc3c(Cl)cc(Sc4ccccc4)cc3c2C1.O=C(OO)c1cccc(Cl)c1: 1
+  CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COC(=O)[C@@H]([NH3+])c1ccccc1C: 1
+  CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COc1cccc(F)c1C1CCN(c2cn[nH]c(=O)c2Br)CC1: 1
+  CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.NCCc1ccc(N)cc1: 1
+  CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.O=C1NCc2ccc([N+](=O)[O-])cc21: 1
+  CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.c1ccc2c(c1)cc1n2CCNC1: 1
+  CC(C)(C)c1cc(C=O)c(O)c(-c2ccc(C(F)(F)F)nc2)c1.NO: 1
+  CC(C)(C)n1ncc(O)c(Cl)c1=O.CCOC(C)COc1ccc(CBr)cc1: 1
+  CC(N)=S.CCOC(=O)C(Br)C(=O)c1ccc(C)cc1: 1
+  CC/C(=C\C(=O)OC)OC.O=C1CCC(=O)N1Br: 1
+  CC1CCCN1.O=C(NC1C2CC3CC(C2)CC1C3)c1cnn(-c2ccccc2)c1Cl: 1
+  CCC1(c2ccc(F)c(C=O)c2OC)OCCO1.C[P+](c1ccccc1)(c1ccccc1)c1ccccc1: 1
+  CCCCOC(=O)/C=C/c1cc(CO[Si](C)(C)C(C)(C)C)cc(OC)n1: 1
+  ... and 30 more labels

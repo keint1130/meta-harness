@@ -1,0 +1,40 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+for sys in coverage_bm25 calibrated_coverage bm25_retrieval stepwise_coverage relevance_window_coverage; do
+  echo "=== $sys ==="
+  for ds in USPTO Symptom2Disease LawBench; do
+    f="$base/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python -I -c "import json; d=json.load(open('$f')); print(d.get('accuracy','N/A'))")
+      echo "  $ds: $acc"
+    else
+      echo "  $ds: no val.json"
+    fi
+  done
+done
+
+description: Get per-dataset val accuracy for top systems
+
+--- output ---
+=== coverage_bm25 ===
+  USPTO: 0.26666666666666666
+  Symptom2Disease: 0.88
+  LawBench: 0.46
+=== calibrated_coverage ===
+  USPTO: 0.26666666666666666
+  Symptom2Disease: 0.88
+  LawBench: 0.46
+=== bm25_retrieval ===
+  USPTO: 0.23333333333333334
+  Symptom2Disease: 0.88
+  LawBench: 0.44
+=== stepwise_coverage ===
+  USPTO: 0.2
+  Symptom2Disease: 0.88
+  LawBench: 0.4
+=== relevance_window_coverage ===
+  USPTO: 0.26666666666666666
+  Symptom2Disease: 0.88
+  LawBench: 0.36

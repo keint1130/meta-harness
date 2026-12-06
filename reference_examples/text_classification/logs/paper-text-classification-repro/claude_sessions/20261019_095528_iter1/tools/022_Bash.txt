@@ -1,0 +1,23 @@
+Bash
+
+command:
+# LawBench: Get prediction vs target pairs for errors
+python3 -I -c "
+import json
+preds = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/paper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step' and not d.get('ok', True):
+            preds.append((d['pred'][:60], d['tgt'][:60]))
+
+# Show first 15 error pairs
+for p, t in preds[:15]:
+    print(f'PRED: {p}')
+    print(f'TRUE: {t}')
+    print()
+" 2>&1 | head -60
+
+
+--- output ---
+Python

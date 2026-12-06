@@ -1,0 +1,68 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  echo "=== $ds ==="
+  for sys in no_memory fewshot_all similarity_retrieval tfidf_retrieval confusion_aware difficulty_aware knn_discriminative focused_similarity centroid_retrieval compact_retrieval dual_budget ilf_retrieval adaptive_coverage contrastive_retrieval label_grouped mmr_retrieval; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python -I -c "import json; d=json.load(open('$f')); print(round(d['accuracy']*100 if d['accuracy']<=1 else d['accuracy'],1))" 2>/dev/null)
+      printf "  %-25s %s%%\n" "$sys" "$acc"
+    fi
+  done
+done
+
+description: Get per-dataset accuracy as percentages
+
+--- output ---
+=== USPTO ===
+  no_memory                 16.7%
+  fewshot_all               20.0%
+  similarity_retrieval      23.3%
+  tfidf_retrieval           23.3%
+  confusion_aware           23.3%
+  difficulty_aware          23.3%
+  knn_discriminative        23.3%
+  focused_similarity        23.3%
+  centroid_retrieval        23.3%
+  compact_retrieval         23.3%
+  dual_budget               23.3%
+  ilf_retrieval             20.0%
+  adaptive_coverage         20.0%
+  contrastive_retrieval     20.0%
+  label_grouped             13.3%
+  mmr_retrieval             16.7%
+=== Symptom2Disease ===
+  no_memory                 62.0%
+  fewshot_all               80.0%
+  similarity_retrieval      88.0%
+  tfidf_retrieval           86.0%
+  confusion_aware           86.0%
+  difficulty_aware          86.0%
+  knn_discriminative        86.0%
+  focused_similarity        84.0%
+  centroid_retrieval        84.0%
+  compact_retrieval         88.0%
+  dual_budget               82.0%
+  ilf_retrieval             84.0%
+  adaptive_coverage         88.0%
+  contrastive_retrieval     86.0%
+  label_grouped             84.0%
+  mmr_retrieval             84.0%
+=== LawBench ===
+  no_memory                 4.0%
+  fewshot_all               28.0%
+  similarity_retrieval      36.0%
+  tfidf_retrieval           38.0%
+  confusion_aware           38.0%
+  difficulty_aware          38.0%
+  knn_discriminative        38.0%
+  focused_similarity        40.0%
+  centroid_retrieval        40.0%
+  compact_retrieval         34.0%
+  dual_budget               36.0%
+  ilf_retrieval             32.0%
+  adaptive_coverage         32.0%
+  contrastive_retrieval     38.0%
+  label_grouped             36.0%
+  mmr_retrieval             38.0%

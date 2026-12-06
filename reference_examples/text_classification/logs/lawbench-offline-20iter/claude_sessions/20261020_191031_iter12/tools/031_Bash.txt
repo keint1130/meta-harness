@@ -1,0 +1,48 @@
+Bash
+
+command:
+uv run python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+if isinstance(mem, str):
+    mem = json.loads(mem)
+examples = mem['examples']
+
+from collections import defaultdict
+label_counts = defaultdict(int)
+for ex in examples:
+    target = ex['target'].replace(chr(0xff1b), ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            label_counts[label] += 1
+
+print(f'Total unique labels: {len(label_counts)}')
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for c in label_counts.values() if c >= 2)}')
+print(f'Top 10 by freq:')
+for label, count in sorted(label_counts.items(), key=lambda x: -x[1])[:10]:
+    print(f'  {count}x: {label}')
+"
+
+
+description: Analyze label distribution with UTF-8
+
+--- output ---
+Total unique labels: 134
+Labels with 1 example: 80
+Labels with 2+ examples: 54
+Top 10 by freq:
+  20x: 盗窃
+  11x: 故意伤害
+  6x: 诈骗
+  6x: 受贿
+  6x: 合同诈骗
+  5x: 信用卡诈骗
+  5x: 重大责任事故
+  5x: 窝藏、包庇
+  5x: 非法吸收公众存款
+  4x: 伪造、变造、买卖国家机关公文、证件、印章

@@ -1,0 +1,51 @@
+Bash [ERROR]
+
+command:
+uv run python -c "
+import json
+
+# Get some training examples from the memory state
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+
+examples = data.get('examples', [])
+print(f'Total examples: {len(examples)}')
+
+# Show some examples with their labels
+from collections import Counter
+labels = Counter()
+for ex in examples:
+    for l in ex['target'].replace('；', ';').split(';'):
+        l = l.strip()
+        if l:
+            labels[l] += 1
+
+print(f'Unique labels: {len(labels)}')
+print(f'Most common:')
+for label, count in labels.most_common(10):
+    print(f'  {label}: {count}')
+print(f'Singletons: {sum(1 for c in labels.values() if c == 1)}')
+
+# Show a few example texts (truncated)
+for ex in examples[:3]:
+    q = ex.get('raw_question', ex['input'])[:100]
+    t = ex['target'][:60]
+    print(f'  Q: {q}...')
+    print(f'  A: {t}')
+    print()
+" 2>&1
+
+
+description: Analyze training examples and label distribution
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 23, in <module>
+    print(f'  {label}: {count}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 4: illegal multibyte sequence
+Total examples: 200
+Unique labels: 134
+Most common:
+  ����: 20

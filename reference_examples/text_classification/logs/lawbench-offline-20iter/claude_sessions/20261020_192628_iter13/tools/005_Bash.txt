@@ -1,0 +1,16 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\reports\iteration_12.md" 2>/dev/null; echo "---"; ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter/" | head -20
+
+description: Check for iteration 12 report and list run directory
+
+--- output ---
+---
+claude_sessions
+evolution_summary.jsonl
+frontier_val.json
+LawBench
+reports
+results
+summary.json

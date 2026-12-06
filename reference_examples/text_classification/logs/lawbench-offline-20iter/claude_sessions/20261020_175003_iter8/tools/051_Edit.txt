@@ -1,0 +1,24 @@
+Edit: agents\sim_tiebreak_coverage.py
+
+replace_all: False
+old_string:
+                if new_cov > best_coverage or (
+                    new_cov == best_coverage
+                    and _bigram_similarity(query_bigrams, self._bigram_cache[idx]) > best_sim
+                ):
+                    best_idx = idx
+                    best_coverage = new_cov
+                    best_sim = _bigram_similarity(query_bigrams, self._bigram_cache[idx])
+
+new_string:
+                ex_sim = _bigram_similarity(query_bigrams, self._bigram_cache[idx])
+                if new_cov > best_coverage or (
+                    new_cov == best_coverage and ex_sim > best_sim
+                ):
+                    best_idx = idx
+                    best_coverage = new_cov
+                    best_sim = ex_sim
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\sim_tiebreak_coverage.py has been updated successfully.

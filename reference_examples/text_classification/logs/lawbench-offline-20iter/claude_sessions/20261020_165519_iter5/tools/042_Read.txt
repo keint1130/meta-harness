@@ -1,0 +1,51 @@
+Read: agents\diversity_similarity.py
+
+offset: 75
+limit: 45
+
+--- output ---
+75	        return CATALOG_PREFIX + labels_str
+76	
+77	    @staticmethod
+78	    def _ex_text_len(ex: dict) -> int:
+79	        q = ex.get("raw_question", ex["input"])
+80	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+81	
+82	    def _unified_select(self, query_text: str, budget: int) -> list[dict[str, str]]:
+83	        if not self.examples:
+84	            return []
+85	
+86	        query_bigrams = _char_bigrams(query_text)
+87	        sims = [_bigram_similarity(query_bigrams, bg) for bg in self._bigram_cache]
+88	
+89	        selected_idx: set[int] = set()
+90	        selected_order: list[int] = []
+91	        total_chars = 0
+92	        covered_labels: set[str] = set()
+93	
+94	        while total_chars < budget:
+95	            best_idx = None
+96	            best_score = -1.0
+97	            best_len = float("inf")
+98	
+99	            for idx in range(len(self.examples)):
+100	                if idx in selected_idx:
+101	                    continue
+102	                elen = self._ex_text_len(self.examples[idx])
+103	                if total_chars + elen > budget:
+104	                    continue
+105	
+106	                labels = _parse_labels(self.examples[idx]["target"])
+107	                new_label_count = len(labels - covered_labels)
+108	                score = sims[idx] + new_label_count * DIVERSITY_BONUS
+109	
+110	                if score > best_score or (
+111	                    score == best_score and elen < best_len
+112	                ):
+113	                    best_idx = idx
+114	                    best_score = score
+115	                    best_len = elen
+116	
+117	            if best_idx is None:
+118	                break
+119	

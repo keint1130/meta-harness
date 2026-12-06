@@ -1,0 +1,66 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+
+# Read paper repro fewshot_all LawBench steps
+steps = []
+with open('logs/paper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step':
+            steps.append(d)
+
+# Analyze val steps (step >= 200 if online mode)
+correct = [s for s in steps if s.get('ok')]
+wrong = [s for s in steps if not s.get('ok')]
+
+print(f'Total steps: {len(steps)}')
+print(f'Correct: {len(correct)}')
+print(f'Wrong: {len(wrong)}')
+print(f'Accuracy: {len(correct)/len(steps)*100:.1f}%' if steps else 'N/A')
+print()
+
+# Categorize errors
+suffix_count = 0
+partial_contain = 0
+for e in wrong:
+    pred = e['pred']
+    tgt = e['tgt']
+    # Check if pred contains tgt or tgt contains pred
+    if tgt in pred or pred in tgt:
+        partial_contain += 1
+    # Check for suffix issues (adding 罪)
+    pred_clean = pred.replace('[罪名]', '').replace('<eoa>', '').strip()
+    tgt_clean = tgt.strip()
+    if pred_clean.endswith('罪') and tgt_clean == pred_clean[:-1]:
+        suffix_count += 1
+
+print(f'Partial containment errors: {partial_contain}')
+print(f'Suffix 罪 errors: {suffix_count}')
+print()
+print('Error samples:')
+for e in wrong[:15]:
+    print(f'  pred={e[\"pred\"][:60]} | tgt={e[\"tgt\"][:60]}')
+" 2>&1 | head -50
+
+
+description: Analyze error patterns in LawBench paper-repro data
+timeout: 30000
+
+--- output ---
+Traceback (most recent call last):
+  File "<string>", line 42, in <module>
+    print(f'  pred={e["pred"][:60]} | tgt={e["tgt"][:60]}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 11: illegal multibyte sequence
+Total steps: 200
+Correct: 48
+Wrong: 152
+Accuracy: 24.0%
+
+Partial containment errors: 19
+Suffix �� errors: 2
+
+Error samples:

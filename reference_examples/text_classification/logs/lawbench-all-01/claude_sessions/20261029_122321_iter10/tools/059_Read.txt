@@ -1,0 +1,46 @@
+Read: agents\llm_distilled_guide.py
+
+offset: 168
+limit: 40
+
+--- output ---
+168	    def _distill_labels(self) -> None:
+169	        """Use LLM to synthesize descriptions for labels with enough examples."""
+170	        if self._distilled:
+171	            return
+172	
+173	        for label in sorted(self._known_labels):
+174	            texts = self._label_examples.get(label, [])
+175	            if len(texts) >= MIN_EXAMPLES_FOR_SYNTHESIS:
+176	                summaries = []
+177	                for i, text in enumerate(texts[:5]):
+178	                    snippet = text[:150]
+179	                    summaries.append(f"{i+1}. {snippet}")
+180	
+181	                prompt = SYNTHESIS_PROMPT.format(
+182	                    count=min(len(texts), 5),
+183	                    label=label,
+184	                    case_summaries="\n".join(summaries),
+185	                )
+186	                response = self.call_llm(prompt).strip()
+187	                if len(response) < 100:
+188	                    self._label_descriptions[label] = response
+189	                else:
+190	                    self._label_descriptions[label] = _extract_snippet(texts[0])
+191	            else:
+192	                if texts:
+193	                    self._label_descriptions[label] = _extract_snippet(texts[0])
+194	                else:
+195	                    self._label_descriptions[label] = ""
+196	
+197	        self._distilled = True
+198	
+199	    def _build_guide_section(self) -> str:
+200	        if not self._label_descriptions:
+201	            return "（no labels learned yet）"
+202	        lines = []
+203	        for label in sorted(self._label_descriptions):
+204	            desc = self._label_descriptions[label]
+205	            if desc:
+206	                lines.append(f"{label}: {desc}")
+207	            else:

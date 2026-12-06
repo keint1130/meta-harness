@@ -1,0 +1,9 @@
+Bash
+
+command:
+head -30 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\openrouter_openai_gpt-oss-120b\val.json" 2>/dev/null || echo "No val found"
+
+description: Read val results for confusion_contrastive
+
+--- output ---
+No val found

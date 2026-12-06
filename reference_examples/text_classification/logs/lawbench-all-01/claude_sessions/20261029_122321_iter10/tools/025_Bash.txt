@@ -1,0 +1,29 @@
+Bash
+
+command:
+python -c "
+import json
+with open(r'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'val_epoch':
+            print(json.dumps({k:v for k,v in d.items() if k != 'results'}, indent=2))
+            results = d.get('results', d.get('predictions', []))
+            print(f'results key exists: {\"results\" in d}')
+            print(f'Keys: {list(d.keys())}')
+            break
+"
+
+description: Inspect val_epoch structure
+
+--- output ---
+{
+  "type": "val_epoch",
+  "t": 124.24,
+  "epoch": 0,
+  "val_acc": 0.5,
+  "val_correct": 25,
+  "val_total": 50
+}
+results key exists: False
+Keys: ['type', 't', 'epoch', 'val_acc', 'val_correct', 'val_total']

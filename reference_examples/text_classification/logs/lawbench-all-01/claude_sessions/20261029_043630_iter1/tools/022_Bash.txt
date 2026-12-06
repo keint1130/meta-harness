@@ -1,0 +1,41 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Read fewshot_all log and check step types
+steps = []
+with open('logs/lawbench-all-01/LawBench/fewshot_all/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step':
+            steps.append(d)
+
+print(f'Total steps: {len(steps)}')
+# Check which are val (step >= 200)
+train_steps = [s for s in steps if s['step'] < 200]
+val_steps = [s for s in steps if s['step'] >= 200]
+print(f'Training steps: {len(train_steps)}')
+print(f'Val steps: {len(val_steps)}')
+
+# Analyze val errors
+val_errors = [s for s in val_steps if not s.get('ok', True)]
+val_correct = [s for s in val_steps if s.get('ok', True)]
+print(f'Val correct: {len(val_correct)}, Val errors: {len(val_errors)}')
+print()
+print('Sample val errors (first 10):')
+for e in val_errors[:10]:
+    print(f'  step {e[\"step\"]}: pred={e[\"pred\"][:80]} | tgt={e[\"tgt\"][:80]}')
+"
+
+
+description: Analyze LawBench val step data from fewshot_all
+timeout: 30000
+
+--- output ---
+Total steps: 0
+Training steps: 0
+Val steps: 0
+Val correct: 0, Val errors: 0
+
+Sample val errors (first 10):

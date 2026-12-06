@@ -1,0 +1,33 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Read val evaluation results from log
+with open('logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl', 'r', encoding='utf-8') as f:
+    lines = [json.loads(l) for l in f]
+
+# Get eval results
+evals = [l for l in lines if l.get('type') == 'eval']
+correct = [e for e in evals if e.get('was_correct')]
+wrong = [e for e in evals if not e.get('was_correct')]
+print(f'Total evals: {len(evals)}, Correct: {len(correct)}, Wrong: {len(wrong)}')
+
+# Show some wrong predictions
+for e in wrong[:5]:
+    pred = e.get('prediction', '')
+    gt = e.get('ground_truth', '')
+    print(f'  WRONG: pred={pred[:60]} gt={gt[:60]}')
+print('...')
+for e in wrong[-5:]:
+    pred = e.get('prediction', '')
+    gt = e.get('ground_truth', '')
+    print(f'  WRONG: pred={pred[:60]} gt={gt[:60]}')
+"
+
+
+description: Analyze prediction errors in hybrid_retrieval
+
+--- output ---
+Total evals: 0, Correct: 0, Wrong: 0
+...

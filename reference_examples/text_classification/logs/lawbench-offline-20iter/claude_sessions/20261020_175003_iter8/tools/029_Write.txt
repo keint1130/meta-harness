@@ -1,0 +1,229 @@
+Write: ..\..\..\..\..\..\..\tmp\prototype_query_focused.py
+
+content:
+"""Prototype: Query-focused coverage selection."""
+import json
+import sys
+import io
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def _parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Load real data from checkpoint
+log_path = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl'
+
+last_checkpoint = None
+with open(log_path, encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'checkpoint':
+            last_checkpoint = d
+
+state = json.loads(last_checkpoint['memory_state'])
+examples = state['examples']
+print(f"Loaded {len(examples)} examples")
+
+# Build label index
+from collections import defaultdict
+label_to_indices = defaultdict(list)
+all_labels = set()
+bigram_cache = []
+
+for i, ex in enumerate(examples):
+    labels = _parse_labels(ex['target'])
+    all_labels.update(labels)
+    for label in labels:
+        label_to_indices[label].append(i)
+    text = ex.get('raw_question', ex['input'])
+    bigram_cache.append(_char_bigrams(text))
+
+print(f"Total labels: {len(all_labels)}")
+
+# Test: compute query-to-label-name similarity
+# Take a sample query
+sample_q = examples[0].get('raw_question', examples[0]['input'])
+query_bigrams = _char_bigrams(sample_q)
+
+# Compute similarity between query and each label name
+label_sims = []
+for label in all_labels:
+    label_bigrams = _char_bigrams(label)
+    sim = _bigram_similarity(query_bigrams, label_bigrams)
+    label_sims.append((label, sim))
+
+label_sims.sort(key=lambda x: -x[1])
+
+print("\nTop 10 labels by query similarity:")
+for label, sim in label_sims[:10]:
+    print(f"  {sim:.4f}: {label}")
+
+print(f"\nTrue label: {examples[0]['target']}")
+
+# Check how often the true label is in the top-K by name similarity
+# Test across multiple examples
+hits = {k: 0 for k in [5, 10, 20, 30, 50]}
+for ex in examples[:50]:
+    q = ex.get('raw_question', ex['input'])
+    qb = _char_bigrams(q)
+    true_labels = _parse_labels(ex['target'])
+
+    sims = []
+    for label in all_labels:
+        lb = _char_bigrams(label)
+        sim = _bigram_similarity(qb, lb)
+        sims.append((label, sim))
+    sims.sort(key=lambda x: -x[1])
+
+    ranked_labels = [l for l, _ in sims]
+    for k in hits:
+        if any(tl in ranked_labels[:k] for tl in true_labels):
+            hits[k] += 1
+
+print("\nTrue label recall at top-K (50 examples):")
+for k, count in hits.items():
+    print(f"  top-{k}: {count}/50 = {count/50:.0%}")
+
+# Now test the query-focused coverage mechanism
+# Compare: standard coverage vs query-focused coverage
+import random
+
+def standard_coverage(examples, all_labels, budget, seed):
+    """hybrid_retrieval's coverage phase."""
+    rng = random.Random(seed)
+    uncovered = set(all_labels)
+    selected = []
+    total = 0
+    indices = list(range(len(examples)))
+
+    while uncovered:
+        best_idx = None
+        best_cov = 0
+        best_len = float('inf')
+
+        rng.shuffle(indices)
+        for idx in indices:
+            if idx in {s for s in selected}:
+                continue
+            ex = examples[idx]
+            labels = _parse_labels(ex['target'])
+            new_cov = len(labels & uncovered)
+            q = ex.get('raw_question', ex['input'])
+            elen = len(f"Q: {q}\nA: {ex['target']}") + 2
+
+            if total + elen > budget:
+                continue
+            if new_cov > best_cov or (new_cov == best_cov and elen < best_len):
+                best_idx = idx
+                best_cov = new_cov
+                best_len = elen
+
+        if best_idx is None or best_cov == 0:
+            break
+        selected.append(best_idx)
+        q = examples[best_idx].get('raw_question', examples[best_idx]['input'])
+        total += len(f"Q: {q}\nA: {examples[best_idx]['target']}") + 2
+        uncovered -= _parse_labels(examples[best_idx]['target'])
+
+    return selected, total
+
+def query_focused_coverage(examples, all_labels, query_text, budget, seed, bigram_cache):
+    """Coverage phase that prioritizes query-relevant labels."""
+    rng = random.Random(seed)
+    query_bigrams = _char_bigrams(query_text)
+
+    # Compute query-to-label similarity
+    label_priority = {}
+    for label in all_labels:
+        label_bigrams = _char_bigrams(label)
+        label_priority[label] = _bigram_similarity(query_bigrams, label_bigrams)
+
+    uncovered = set(all_labels)
+    selected = set()
+    selected_order = []
+    total = 0
+    indices = list(range(len(examples)))
+
+    while uncovered:
+        best_idx = None
+        best_score = -1
+
+        rng.shuffle(indices)
+        for idx in indices:
+            if idx in selected:
+                continue
+            ex = examples[idx]
+            labels = _parse_labels(ex['target'])
+            new_labels = labels & uncovered
+            if not new_labels:
+                continue
+
+            q = ex.get('raw_question', ex['input'])
+            elen = len(f"Q: {q}\nA: {ex['target']}") + 2
+            if total + elen > budget:
+                continue
+
+            # Score = weighted coverage (labels weighted by query relevance)
+            weighted_cov = sum(label_priority.get(l, 0) for l in new_labels)
+            # Also add a small bonus for covering more labels regardless
+            score = weighted_cov + 0.001 * len(new_labels)
+
+            # Add query-to-example similarity as tiebreaker
+            ex_sim = _bigram_similarity(query_bigrams, bigram_cache[idx])
+            score += 0.0001 * ex_sim
+
+            if score > best_score:
+                best_idx = idx
+                best_score = score
+
+        if best_idx is None:
+            break
+        selected.add(best_idx)
+        selected_order.append(best_idx)
+        q = examples[best_idx].get('raw_question', examples[best_idx]['input'])
+        total += len(f"Q: {q}\nA: {examples[best_idx]['target']}") + 2
+        uncovered -= _parse_labels(examples[best_idx]['target'])
+
+    return selected_order, total
+
+# Compare coverage for a few queries
+budget = 18000  # 60% of 30000
+print("\n\nCoverage comparison (budget=18000):")
+
+for i in range(5):
+    ex = examples[i]
+    q = ex.get('raw_question', ex['input'])
+    true_labels = _parse_labels(ex['target'])
+
+    std_sel, std_total = standard_coverage(examples, all_labels, budget, 42)
+    qf_sel, qf_total = query_focused_coverage(examples, all_labels, q, budget, 42, bigram_cache)
+
+    std_covered = set()
+    for idx in std_sel:
+        std_covered.update(_parse_labels(examples[idx]['target']))
+
+    qf_covered = set()
+    for idx in qf_sel:
+        qf_covered.update(_parse_labels(examples[idx]['target']))
+
+    std_has_true = any(tl in std_covered for tl in true_labels)
+    qf_has_true = any(tl in qf_covered for tl in true_labels)
+
+    print(f"\n  Example {i}: true={list(true_labels)[:1]}")
+    print(f"    Standard: {len(std_sel)} examples, {len(std_covered)} labels covered, has_true={std_has_true}")
+    print(f"    QFocused: {len(qf_sel)} examples, {len(qf_covered)} labels covered, has_true={qf_has_true}")
+
+
+
+--- output ---
+File created successfully at: C:\tmp\prototype_query_focused.py (file state is current in your context — no need to Read it back)

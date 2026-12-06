@@ -1,0 +1,5 @@
+Read: agents\knn_retrieval_memory.py
+
+
+--- output ---
+Wasted call — file unchanged since your last Read. Refer to that earlier tool_result instead.

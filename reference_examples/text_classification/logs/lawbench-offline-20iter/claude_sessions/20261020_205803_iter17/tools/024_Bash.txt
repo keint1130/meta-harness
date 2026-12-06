@@ -1,0 +1,46 @@
+Bash
+
+command:
+python -c "
+import json
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\cot_exemplar_memory\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+examples = data.get('examples', [])
+print(f'Total examples: {len(examples)}')
+print(f'With reasoning: {sum(1 for e in examples if e.get(\"reasoning\"))}')
+labels = set()
+for e in examples:
+    t = e['target'].replace('；', ';')
+    for l in t.split(';'):
+        l = l.strip()
+        if l: labels.add(l)
+print(f'Unique labels: {len(labels)}')
+# Show label distribution
+from collections import Counter
+label_counts = Counter()
+for e in examples:
+    t = e['target'].replace('；', ';')
+    for l in t.split(';'):
+        l = l.strip()
+        if l: label_counts[l] += 1
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for c in label_counts.values() if c >= 2)}')
+print(f'Labels with 3+ examples: {sum(1 for c in label_counts.values() if c >= 3)}')
+# Show avg example length
+import statistics
+lens = [len(e.get('raw_question', e['input'])) for e in examples]
+print(f'Avg example text length: {statistics.mean(lens):.0f} chars')
+print(f'Min/max: {min(lens)}/{max(lens)}')
+" 2>&1
+
+description: Analyze memory state statistics
+
+--- output ---
+Total examples: 200
+With reasoning: 0
+Unique labels: 134
+Labels with 1 example: 80
+Labels with 2+ examples: 54
+Labels with 3+ examples: 31
+Avg example text length: 508 chars
+Min/max: 30/9784

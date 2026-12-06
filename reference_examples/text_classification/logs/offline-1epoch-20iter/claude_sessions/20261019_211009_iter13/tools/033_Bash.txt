@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/bm25_retrieval.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/label_grounding_bm25.py"
+
+description: Copy bm25_retrieval as base for label_grounding_bm25
+
+--- output ---
+(Bash completed with no output)

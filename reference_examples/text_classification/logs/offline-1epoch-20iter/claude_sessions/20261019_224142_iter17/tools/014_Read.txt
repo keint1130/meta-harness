@@ -1,0 +1,22 @@
+Read: logs\offline-1epoch-20iter\USPTO\tiered_context_retrieval\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.13333333333333333,
+3	  "correct": 4,
+4	  "total": 30,
+5	  "dataset": "USPTO",
+6	  "memory": "agents/tiered_context_retrieval.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "offline",
+10	  "num_epochs": 1,
+11	  "timestamp": "2026-10-20T07:17:40.664184",
+12	  "runtime_seconds": 179.97,
+13	  "memory_context_chars": 9154,
+14	  "llm_calls": 60,
+15	  "llm_input_tokens": 144286,
+16	  "llm_output_tokens": 58352,
+17	  "llm_total_tokens": 202638
+18	}

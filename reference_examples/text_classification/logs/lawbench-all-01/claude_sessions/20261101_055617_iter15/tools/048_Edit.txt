@@ -1,0 +1,188 @@
+Edit: agents\query_contrastive_examples.py
+
+replace_all: False
+old_string:
+    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+        self._distill_labels()
+        self._rebuild_index()
+
+        guide_section = self._build_guide_section()
+
+        if not self.examples:
+            prompt = PROMPT_TEMPLATE.format(
+                guide_section=guide_section,
+                examples_section="",
+                input=input,
+            )
+            response = self.call_llm(prompt)
+            answer = extract_json_field(response, "final_answer")
+            answer = _normalize_answer(answer, self._known_labels)
+            return answer, {"full_response": response, "num_examples": 0}
+
+        query_tokens = _tokenize(input)
+        scores = [
+            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+        ]
+        scores.sort(key=lambda x: -x[1])
+
+        overhead = len(guide_section) + 500
+        example_budget = MAX_CHARS - overhead
+
+        parts = []
+        total = 0
+        for idx, _ in scores:
+            ex = self.examples[idx]
+            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+            part = f"Case: {question}\nCharge: {ex['target']}"
+            if total + len(part) > example_budget:
+                break
+            parts.append(part)
+            total += len(part) + 2
+
+        if parts:
+            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+        else:
+            examples_section = ""
+
+        prompt = PROMPT_TEMPLATE.format(
+            guide_section=guide_section,
+            examples_section=examples_section,
+            input=input,
+        )
+        response = self.call_llm(prompt)
+        answer = extract_json_field(response, "final_answer")
+        answer = _normalize_answer(answer, self._known_labels)
+        return answer, {
+            "full_response": response,
+            "num_examples": len(parts),
+            "guide_size": len(guide_section),
+            "confused_labels": len(self._confused_labels),
+        }
+
+new_string:
+    def _find_active_confusion(
+        self, scores: list[tuple[int, float]]
+    ) -> tuple[str, str] | None:
+        """Check if top BM25 candidate labels form a known confusion pair."""
+        label_counts: Counter = Counter()
+        for idx, _ in scores[:LABEL_VOTE_TOP_N]:
+            label = self.examples[idx]["target"]
+            for lbl in label.split(";"):
+                label_counts[lbl.strip()] += 1
+
+        top_labels = [l for l, _ in label_counts.most_common(5)]
+
+        all_confused = set()
+        for label in self._confused_labels:
+            other = self._confused_labels[label]
+            all_confused.add((label, other))
+            all_confused.add((other, label))
+
+        for i, la in enumerate(top_labels):
+            for lb in top_labels[i + 1:]:
+                if (la, lb) in all_confused:
+                    return (la, lb)
+        return None
+
+    def _build_contrastive_section(
+        self, label_a: str, label_b: str
+    ) -> str:
+        """Build annotated contrastive example pair."""
+        texts_a = self._label_examples.get(label_a, [])
+        texts_b = self._label_examples.get(label_b, [])
+        if not texts_a or not texts_b:
+            return ""
+
+        snippet_a = _truncate_sentence(texts_a[0], 200)
+        snippet_b = _truncate_sentence(texts_b[0], 200)
+
+        desc_a = self._label_descriptions.get(label_a, "")
+        desc_b = self._label_descriptions.get(label_b, "")
+
+        lines = [
+            f"**⚠ This case may involve {label_a} or {label_b} — compare carefully:**",
+        ]
+        if desc_a:
+            lines.append(f"- {label_a}: {desc_a}")
+        if desc_b:
+            lines.append(f"- {label_b}: {desc_b}")
+        lines.append(f"- Example of {label_a}: {snippet_a}")
+        lines.append(f"- Example of {label_b}: {snippet_b}")
+
+        return "\n".join(lines)
+
+    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+        self._distill_labels()
+        self._rebuild_index()
+
+        guide_section = self._build_guide_section()
+
+        if not self.examples:
+            prompt = PROMPT_TEMPLATE.format(
+                guide_section=guide_section,
+                contrastive_section="",
+                examples_section="",
+                contrastive_rule="",
+                input=input,
+            )
+            response = self.call_llm(prompt)
+            answer = extract_json_field(response, "final_answer")
+            answer = _normalize_answer(answer, self._known_labels)
+            return answer, {"full_response": response, "num_examples": 0}
+
+        query_tokens = _tokenize(input)
+        scores = [
+            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+        ]
+        scores.sort(key=lambda x: -x[1])
+
+        confusion_pair = self._find_active_confusion(scores)
+        contrastive_section = ""
+        contrastive_rule = ""
+        if confusion_pair:
+            contrastive_section = self._build_contrastive_section(*confusion_pair)
+            contrastive_rule = (
+                "\n- Pay special attention to the disambiguation warning above"
+            )
+
+        overhead = len(guide_section) + len(contrastive_section) + 600
+        example_budget = MAX_CHARS - overhead
+
+        parts = []
+        total = 0
+        for idx, _ in scores:
+            ex = self.examples[idx]
+            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+            part = f"Case: {question}\nCharge: {ex['target']}"
+            if total + len(part) > example_budget:
+                break
+            parts.append(part)
+            total += len(part) + 2
+
+        if parts:
+            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+        else:
+            examples_section = ""
+
+        prompt = PROMPT_TEMPLATE.format(
+            guide_section=guide_section,
+            contrastive_section=contrastive_section,
+            examples_section=examples_section,
+            contrastive_rule=contrastive_rule,
+            input=input,
+        )
+        response = self.call_llm(prompt)
+        answer = extract_json_field(response, "final_answer")
+        answer = _normalize_answer(answer, self._known_labels)
+        return answer, {
+            "full_response": response,
+            "num_examples": len(parts),
+            "guide_size": len(guide_section),
+            "confused_labels": len(self._confused_labels),
+            "active_confusion": confusion_pair is not None,
+            "confusion_pair": list(confusion_pair) if confusion_pair else None,
+        }
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\query_contrastive_examples.py has been updated successfully. (file state is current in your context — no need to Read it back)

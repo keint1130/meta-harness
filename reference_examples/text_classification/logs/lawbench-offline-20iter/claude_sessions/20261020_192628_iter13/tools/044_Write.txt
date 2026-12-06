@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 13,
+  "candidates": [
+    {
+      "name": "corrective_cot_memory",
+      "file": "agents/corrective_cot_memory.py",
+      "hypothesis": "Generating corrective reasoning via LLM calls during training for incorrect predictions will improve accuracy by 2%+ over cot_exemplar_memory, because the original CoT mechanism never fires (0 CoT captured due to cold-start training failures) while corrective CoT actively produces per-example disambiguation logic from the abundant errors",
+      "axis": "exploitation",
+      "base_system": "cot_exemplar_memory",
+      "components": ["corrective_cot_generation", "error_driven_reasoning", "llm_in_learning", "batched_correction"]
+    },
+    {
+      "name": "label_summary_memory",
+      "file": "agents/label_summary_memory.py",
+      "hypothesis": "Enriching the label catalog with LLM-generated per-label descriptions (for labels with 3+ examples) will improve accuracy by 2%+ over hybrid_retrieval, because the flat label list provides only names while descriptions convey the key legal elements that distinguish each charge, helping the model match case facts to charges",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["llm_label_summaries", "enriched_catalog", "per_label_descriptions", "llm_in_learning"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

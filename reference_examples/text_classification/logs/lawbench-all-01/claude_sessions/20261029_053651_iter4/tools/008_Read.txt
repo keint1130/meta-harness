@@ -1,0 +1,269 @@
+Read: agents\two_pass_narrower.py
+
+
+--- output ---
+1	"""Two-pass prediction: narrow candidates then classify with focused examples.
+2	
+3	First LLM call: present the full label vocabulary and the case, ask the model to
+4	shortlist the top-8 most likely labels. Second LLM call: retrieve all training
+5	examples for those 8 labels and present them with full detail for final classification.
+6	
+7	Key mechanism: the prediction architecture changes from single-pass to two-stage,
+8	using the first pass to focus the context budget where it matters most. This lets
+9	the second pass show many more examples per candidate label than a single-pass
+10	system that must spread examples across all 134 labels.
+11	"""
+12	
+13	import json
+14	import math
+15	from collections import defaultdict
+16	from typing import Any
+17	
+18	from ..llm import LLMCallable
+19	from ..memory_system import MemorySystem, extract_json_field
+20	
+21	MAX_CHARS = 30000
+22	TRUNC_CHARS = 400
+23	SENTENCE_ENDS = set("。！？；.!?;\n")
+24	NUM_CANDIDATES = 8
+25	
+26	STAGE1_TEMPLATE = """You are classifying criminal cases into charges (罪名).
+27	
+28	**All possible charges:**
+29	{label_list}
+30	
+31	**Case to classify:**
+32	{input}
+33	
+34	Which {num_candidates} charges from the list above are most likely for this case? Consider the facts carefully.
+35	
+36	Respond in JSON format:
+37	{{"reasoning": "[brief analysis]", "top_labels": ["charge1", "charge2", ...]}}"""
+38	
+39	STAGE2_TEMPLATE = """You are classifying a criminal case. Choose from ONLY these candidate charges:
+40	
+41	{candidate_labels}
+42	
+43	{examples_section}
+44	
+45	**Case to classify:**
+46	{input}
+47	
+48	**Rules:**
+49	- Choose ONLY from the candidate charges listed above
+50	- Use EXACT charge names
+51	- If multiple charges apply, separate them with semicolons
+52	- Respond in JSON format
+53	
+54	{{"reasoning": "[detailed reasoning comparing candidates]", "final_answer": "[charge(s)]"}}"""
+55	
+56	
+57	def _tokenize(text: str) -> list[str]:
+58	    tokens = []
+59	    for ch in text:
+60	        if "一" <= ch <= "鿿":
+61	            tokens.append(ch)
+62	        elif ch.isalnum():
+63	            tokens.append(ch.lower())
+64	    return tokens
+65	
+66	
+67	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+68	    if len(text) <= limit:
+69	        return text
+70	    for i in range(limit, max(limit - 80, 0), -1):
+71	        if text[i] in SENTENCE_ENDS:
+72	            return text[: i + 1]
+73	    return text[:limit]
+74	
+75	
+76	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+77	    parts = []
+78	    for segment in answer.split(";"):
+79	        segment = segment.strip()
+80	        if not segment:
+81	            continue
+82	        for prefix in ["[罪名]", "[答案]"]:
+83	            if segment.startswith(prefix):
+84	                segment = segment[len(prefix) :]
+85	        for suffix in ["<eoa>", "</eoa>"]:
+86	            if segment.endswith(suffix):
+87	                segment = segment[: -len(suffix)]
+88	        segment = segment.strip()
+89	        if not segment:
+90	            continue
+91	        if segment in known_labels:
+92	            parts.append(segment)
+93	            continue
+94	        if segment.endswith("罪") and segment[:-1] in known_labels:
+95	            parts.append(segment[:-1])
+96	            continue
+97	        parts.append(segment)
+98	    return ";".join(parts)
+99	
+100	
+101	class TwoPassNarrower(MemorySystem):
+102	
+103	    def __init__(self, llm: LLMCallable):
+104	        super().__init__(llm)
+105	        self.examples: list[dict[str, str]] = []
+106	        self._known_labels: set[str] = set()
+107	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+108	        self._index_dirty = True
+109	        self._tf_docs: list[dict[str, int]] = []
+110	        self._doc_lens: list[int] = []
+111	        self._idf: dict[str, float] = {}
+112	        self._avgdl: float = 1.0
+113	
+114	    def _rebuild_index(self) -> None:
+115	        if not self._index_dirty:
+116	            return
+117	        n = len(self.examples)
+118	        self._tf_docs = []
+119	        self._doc_lens = []
+120	        self._label_to_indices = defaultdict(list)
+121	        df: dict[str, int] = defaultdict(int)
+122	
+123	        for i, ex in enumerate(self.examples):
+124	            text = ex.get("raw_question", ex["input"])
+125	            tokens = _tokenize(text)
+126	            self._doc_lens.append(len(tokens))
+127	            tf: dict[str, int] = {}
+128	            for t in tokens:
+129	                tf[t] = tf.get(t, 0) + 1
+130	            self._tf_docs.append(tf)
+131	            for t in set(tokens):
+132	                df[t] += 1
+133	            for label in ex["target"].split(";"):
+134	                self._label_to_indices[label.strip()].append(i)
+135	
+136	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+137	        self._idf = {}
+138	        for t, freq in df.items():
+139	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+140	        self._index_dirty = False
+141	
+142	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+143	        tf = self._tf_docs[doc_idx]
+144	        dl = self._doc_lens[doc_idx]
+145	        k1, b = 1.2, 0.75
+146	        score = 0.0
+147	        for t in query_tokens:
+148	            if t not in tf:
+149	                continue
+150	            idf = self._idf.get(t, 0)
+151	            term_tf = tf[t]
+152	            score += idf * (term_tf * (k1 + 1)) / (
+153	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+154	            )
+155	        return score
+156	
+157	    def _stage1_narrow(self, input_text: str) -> list[str]:
+158	        label_list = "、".join(sorted(self._known_labels))
+159	        prompt = STAGE1_TEMPLATE.format(
+160	            label_list=label_list,
+161	            input=input_text,
+162	            num_candidates=NUM_CANDIDATES,
+163	        )
+164	        response = self.call_llm(prompt)
+165	
+166	        try:
+167	            raw = extract_json_field(response, "top_labels")
+168	            if raw.startswith("["):
+169	                candidates = json.loads(raw)
+170	            else:
+171	                candidates = [s.strip().strip('"\'') for s in raw.split(",")]
+172	        except (json.JSONDecodeError, ValueError):
+173	            candidates = []
+174	
+175	        valid = []
+176	        for c in candidates:
+177	            c = c.strip()
+178	            if c in self._known_labels:
+179	                valid.append(c)
+180	            elif c.endswith("罪") and c[:-1] in self._known_labels:
+181	                valid.append(c[:-1])
+182	        return valid[:NUM_CANDIDATES] if valid else sorted(self._known_labels)[:NUM_CANDIDATES]
+183	
+184	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+185	        self._rebuild_index()
+186	
+187	        if not self._known_labels:
+188	            prompt = STAGE2_TEMPLATE.format(
+189	                candidate_labels="（no labels learned yet）",
+190	                examples_section="",
+191	                input=input,
+192	            )
+193	            response = self.call_llm(prompt)
+194	            answer = extract_json_field(response, "final_answer")
+195	            return answer, {"full_response": response, "num_examples": 0, "stage": "cold_start"}
+196	
+197	        candidates = self._stage1_narrow(input)
+198	
+199	        query_tokens = _tokenize(input)
+200	        candidate_indices: set[int] = set()
+201	        for label in candidates:
+202	            candidate_indices.update(self._label_to_indices.get(label, []))
+203	
+204	        scored = []
+205	        for idx in candidate_indices:
+206	            scored.append((idx, self._bm25_score(query_tokens, idx)))
+207	        scored.sort(key=lambda x: -x[1])
+208	
+209	        candidate_labels_str = "、".join(candidates)
+210	        overhead = len(candidate_labels_str) + 500
+211	        example_budget = MAX_CHARS - overhead
+212	
+213	        parts = []
+214	        total = 0
+215	        for idx, _ in scored:
+216	            ex = self.examples[idx]
+217	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+218	            part = f"Case: {question}\nCharge: {ex['target']}"
+219	            if total + len(part) > example_budget:
+220	                break
+221	            parts.append(part)
+222	            total += len(part) + 2
+223	
+224	        if parts:
+225	            examples_section = "**Examples for these charges:**\n\n" + "\n\n".join(parts)
+226	        else:
+227	            examples_section = ""
+228	
+229	        prompt = STAGE2_TEMPLATE.format(
+230	            candidate_labels=candidate_labels_str,
+231	            examples_section=examples_section,
+232	            input=input,
+233	        )
+234	        response = self.call_llm(prompt)
+235	        answer = extract_json_field(response, "final_answer")
+236	        answer = _normalize_answer(answer, self._known_labels)
+237	        return answer, {
+238	            "full_response": response,
+239	            "num_examples": len(parts),
+240	            "num_candidates": len(candidates),
+241	            "candidates": candidates,
+242	        }
+243	
+244	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+245	        for r in batch_results:
+246	            ex = {"input": r["input"], "target": r["ground_truth"]}
+247	            if "raw_question" in r:
+248	                ex["raw_question"] = r["raw_question"]
+249	            self.examples.append(ex)
+250	            for label in r["ground_truth"].split(";"):
+251	                self._known_labels.add(label.strip())
+252	        self._index_dirty = True
+253	
+254	    def get_state(self) -> str:
+255	        return json.dumps({
+256	            "examples": self.examples,
+257	            "known_labels": sorted(self._known_labels),
+258	        })
+259	
+260	    def set_state(self, state: str) -> None:
+261	        data = json.loads(state)
+262	        self.examples = data.get("examples", [])
+263	        self._known_labels = set(data.get("known_labels", []))
+264	        self._index_dirty = True
+265	

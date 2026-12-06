@@ -1,0 +1,209 @@
+Read: agents\mmr_diversity_retriever.py
+
+
+--- output ---
+1	"""MMR (Maximal Marginal Relevance) retrieval for diverse example selection."""
+2	
+3	import json
+4	import re
+5	from collections import defaultdict
+6	from typing import Any
+7	
+8	from ..llm import LLMCallable
+9	from ..memory_system import MemorySystem, extract_json_field
+10	
+11	PROMPT_TEMPLATE = """You are classifying criminal charges based on case facts.
+12	
+13	**Individual charges you may select from:**
+14	{charge_list}
+15	
+16	**Known compound labels (exact combinations seen in training):**
+17	{compound_list}
+18	
+19	{examples_section}
+20	
+21	**Case to classify:**
+22	{input}
+23	
+24	**Instructions:**
+25	- Identify ALL individual charges that apply to this case
+26	- If your combination of charges matches a known compound label above, use that exact format
+27	- Separate multiple charges with ";"
+28	- Order charges the same way as shown in the compound labels
+29	- Respond in JSON format
+30	
+31	{{"reasoning": "[analyze which individual charges apply]", "final_answer": "[charge1;charge2 or single charge]"}}"""
+32	
+33	PROMPT_COLD = """Answer the following question.
+34	
+35	{input}
+36	
+37	**Answer in this exact JSON format:**
+38	{{"reasoning": "[Your chain of thought / reasoning process]", "final_answer": "[Your concise final answer here]"}}"""
+39	
+40	MAX_CHARS = 30000
+41	MMR_LAMBDA = 0.5
+42	
+43	
+44	def _tokenize(text: str) -> set[str]:
+45	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+46	    chinese = re.findall(r"[一-鿿]", text)
+47	    tokens.update(chinese)
+48	    for i in range(len(chinese) - 1):
+49	        tokens.add(chinese[i] + chinese[i + 1])
+50	    return tokens
+51	
+52	
+53	def _jaccard(a: set[str], b: set[str]) -> float:
+54	    if not a or not b:
+55	        return 0.0
+56	    return len(a & b) / len(a | b)
+57	
+58	
+59	def _split_charges(label: str) -> list[str]:
+60	    return [c.strip() for c in re.split(r"[;；]", label) if c.strip()]
+61	
+62	
+63	class MmrDiversityRetriever(MemorySystem):
+64	    """Uses MMR to select examples that balance relevance and label diversity."""
+65	
+66	    def __init__(self, llm: LLMCallable):
+67	        super().__init__(llm)
+68	        self.examples: list[dict[str, str]] = []
+69	        self._all_labels: set[str] = set()
+70	        self._individual_charges: set[str] = set()
+71	        self._token_cache: dict[int, set[str]] = {}
+72	
+73	    def _get_tokens(self, idx: int, text: str) -> set[str]:
+74	        if idx not in self._token_cache:
+75	            self._token_cache[idx] = _tokenize(text)
+76	        return self._token_cache[idx]
+77	
+78	    def _build_charge_list(self) -> str:
+79	        if not self._individual_charges:
+80	            return ""
+81	        return "\n".join(f"- {c}" for c in sorted(self._individual_charges))
+82	
+83	    def _build_compound_list(self) -> str:
+84	        compounds = sorted(l for l in self._all_labels if ";" in l or "；" in l)
+85	        if not compounds:
+86	            return "(none seen yet)"
+87	        return "\n".join(f"- {c}" for c in compounds)
+88	
+89	    def _mmr_retrieve(self, input_text: str, char_budget: int) -> str:
+90	        if not self.examples:
+91	            return ""
+92	
+93	        query_tokens = _tokenize(input_text)
+94	        n = len(self.examples)
+95	
+96	        sim_to_query = []
+97	        for i in range(n):
+98	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+99	            sim_to_query.append(_jaccard(query_tokens, self._get_tokens(i, raw_q)))
+100	
+101	        selected: list[int] = []
+102	        remaining = set(range(n))
+103	        parts: list[str] = []
+104	        total_chars = 0
+105	
+106	        while remaining:
+107	            best_score = -2.0
+108	            best_idx = -1
+109	
+110	            for i in remaining:
+111	                rel = sim_to_query[i]
+112	                max_red = 0.0
+113	                for j in selected:
+114	                    raw_i = self.examples[i].get("raw_question", self.examples[i]["input"])
+115	                    raw_j = self.examples[j].get("raw_question", self.examples[j]["input"])
+116	                    red = _jaccard(self._get_tokens(i, raw_i), self._get_tokens(j, raw_j))
+117	                    if red > max_red:
+118	                        max_red = red
+119	
+120	                score = MMR_LAMBDA * rel - (1 - MMR_LAMBDA) * max_red
+121	                if score > best_score:
+122	                    best_score = score
+123	                    best_idx = i
+124	
+125	            if best_idx < 0:
+126	                break
+127	
+128	            ex = self.examples[best_idx]
+129	            raw_q = ex.get("raw_question", ex["input"])
+130	            charges = _split_charges(ex["target"])
+131	            charge_str = " + ".join(charges) if len(charges) > 1 else charges[0]
+132	            part = f"Q: {raw_q}\nCharges: {charge_str}\nFull label: {ex['target']}"
+133	
+134	            if total_chars + len(part) + 2 > char_budget:
+135	                remaining.discard(best_idx)
+136	                continue
+137	
+138	            parts.append(part)
+139	            total_chars += len(part) + 2
+140	            selected.append(best_idx)
+141	            remaining.discard(best_idx)
+142	
+143	        if not parts:
+144	            return ""
+145	        return "**Examples (diverse selection, most relevant first):**\n\n" + "\n\n".join(parts)
+146	
+147	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+148	        if not self.examples:
+149	            response = self.call_llm(PROMPT_COLD.format(input=input_text))
+150	            answer = extract_json_field(response, "final_answer")
+151	            return answer, {"full_response": response, "mode": "cold"}
+152	
+153	        charge_list = self._build_charge_list()
+154	        compound_list = self._build_compound_list()
+155	
+156	        overhead = len(charge_list) + len(compound_list) + 800
+157	        example_budget = max(MAX_CHARS - overhead, 5000)
+158	        examples_section = self._mmr_retrieve(input_text, example_budget)
+159	
+160	        prompt = PROMPT_TEMPLATE.format(
+161	            charge_list=charge_list,
+162	            compound_list=compound_list,
+163	            examples_section=examples_section,
+164	            input=input_text,
+165	        )
+166	
+167	        response = self.call_llm(prompt)
+168	        answer = extract_json_field(response, "final_answer")
+169	
+170	        return answer, {
+171	            "full_response": response,
+172	            "mode": "mmr",
+173	            "num_examples": len(self.examples),
+174	        }
+175	
+176	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+177	        for r in batch_results:
+178	            idx = len(self.examples)
+179	            ex = {"input": r["input"], "target": r["ground_truth"]}
+180	            if "raw_question" in r:
+181	                ex["raw_question"] = r["raw_question"]
+182	            self.examples.append(ex)
+183	
+184	            label = r["ground_truth"]
+185	            self._all_labels.add(label)
+186	            for charge in _split_charges(label):
+187	                self._individual_charges.add(charge)
+188	
+189	    def get_state(self) -> str:
+190	        return json.dumps(
+191	            {
+192	                "examples": self.examples,
+193	                "all_labels": sorted(self._all_labels),
+194	                "individual_charges": sorted(self._individual_charges),
+195	            },
+196	            indent=2,
+197	        )
+198	
+199	    def set_state(self, state: str) -> None:
+200	        data = json.loads(state)
+201	        self.examples = data.get("examples", [])
+202	        self._all_labels = set(data.get("all_labels", []))
+203	        self._individual_charges = set(data.get("individual_charges", []))
+204	        self._token_cache.clear()
+205	

@@ -1,0 +1,85 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data['examples']
+
+# PROTOTYPE: Descriptive catalog
+# For each label, pick the shortest example and extract a brief snippet
+from collections import defaultdict
+
+label_examples = defaultdict(list)
+for ex in examples:
+    target = ex['target'].replace('\uff1b', ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            q = ex.get('raw_question', ex['input'])
+            label_examples[label].append(q)
+
+# Build descriptive catalog: label(snippet)
+descriptions = {}
+for label, texts in label_examples.items():
+    # Pick shortest example text
+    shortest = min(texts, key=len)
+    # Extract first meaningful phrase (up to 20 chars)
+    snippet = shortest.strip()[:25].rstrip('，。；、 ')
+    descriptions[label] = snippet
+
+# Format catalog
+catalog_entries = []
+for label in sorted(descriptions.keys()):
+    entry = f'{label}({descriptions[label]})'
+    catalog_entries.append(entry)
+
+catalog_text = 'Known labels:\n' + ', '.join(catalog_entries)
+print(f'Descriptive catalog length: {len(catalog_text)} chars')
+
+# Compare with flat catalog
+flat_catalog = 'Known labels:\n' + ', '.join(sorted(descriptions.keys()))
+print(f'Flat catalog length: {len(flat_catalog)} chars')
+print(f'Extra cost: {len(catalog_text) - len(flat_catalog)} chars')
+print(f'Estimated examples lost: {(len(catalog_text) - len(flat_catalog)) / 500:.1f}')
+
+# Show sample entries
+print(f'\nSample entries (first 10):')
+for entry in catalog_entries[:10]:
+    print(f'  {entry}')
+
+# Also check: what's the shortest snippet per label?
+lens = [len(f'{l}({d})') for l, d in descriptions.items()]
+print(f'\nAvg entry len: {sum(lens)/len(lens):.1f}, max: {max(lens)}, min: {min(lens)}')
+"
+
+
+description: Prototype descriptive label catalog
+
+--- output ---
+Descriptive catalog length: 4908 chars
+Flat catalog length: 1301 chars
+Extra cost: 3607 chars
+Estimated examples lost: 7.2
+
+Sample entries (first 10):
+  介绍贿赂(事实:莱西市人民检察院指控：
+1、2013年8月)
+  传授犯罪方法(事实:上海市浦东新区人民检察院指控：
+2016年)
+  传播性病(事实:杭州市上城区人民检察院指控被告人查某明知自己)
+  伪造、变造、买卖国家机关公文、证件、印章(事实:经审理查明，2014年10月9日下午，被告人)
+  伪造、变造居民身份证(事实:经审理查明，（一）盗窃部分
+1、2015年)
+  伪造公司、企业、事业单位、人民团体印章(事实:余姚市人民检察院以余检刑诉（2013）111)
+  侮辱(事实:公诉机关指控，2014年10月14日凌晨3时)
+  侵占(事实:上海市浦东新区人民检察院指控：
+一、××)
+  侵犯著作权(事实:公诉机关指控，被告人聂某自2012年4月15)
+  保险诈骗(事实:北京市海淀区人民检察院起诉书指控：
+201)
+
+Avg entry len: 34.5, max: 59, min: 29

@@ -1,0 +1,67 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "
+import json, math
+from collections import defaultdict
+
+# Load training data from a log
+with open('logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+
+checkpoints = [json.loads(l) for l in lines if json.loads(l).get('type') == 'checkpoint']
+# Get the final checkpoint (has all training data)
+final_cp = checkpoints[-1]
+state = json.loads(final_cp['memory_state'])
+examples = state['examples']
+known_labels = state['known_labels']
+label_descs = state.get('label_descriptions', {})
+
+print(f'Total examples: {len(examples)}')
+print(f'Total labels: {len(known_labels)}')
+print(f'Labels with descriptions: {len(label_descs)}')
+
+# Count examples per label
+label_counts = defaultdict(int)
+for ex in examples:
+    for lbl in ex['target'].split(';'):
+        label_counts[lbl.strip()] += 1
+
+# Distribution
+counts = sorted(label_counts.values(), reverse=True)
+print(f'Label count distribution: max={counts[0]}, median={counts[len(counts)//2]}, min={counts[-1]}')
+print(f'Labels with >=3 examples: {sum(1 for c in counts if c >= 3)}')
+print(f'Labels with 1 example: {sum(1 for c in counts if c == 1)}')
+print(f'Labels with 2 examples: {sum(1 for c in counts if c == 2)}')
+
+# Guide section size
+guide_lines = []
+for label in sorted(label_descs.keys()):
+    desc = label_descs[label]
+    if desc:
+        guide_lines.append(f'{label}: {desc}')
+    else:
+        guide_lines.append(label)
+guide_text = '\n'.join(guide_lines)
+print(f'Guide section chars: {len(guide_text)}')
+print(f'Avg guide entry chars: {len(guide_text) / len(label_descs):.1f}')
+"
+
+
+description: Analyze training data distribution and guide sizes
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 44, in <module>
+    print(f'Avg guide entry chars: {len(guide_text) / len(label_descs):.1f}')
+                                    ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~
+ZeroDivisionError: division by zero
+Total examples: 200
+Total labels: 134
+Labels with descriptions: 0
+Label count distribution: max=20, median=1, min=1
+Labels with >=3 examples: 31
+Labels with 1 example: 80
+Labels with 2 examples: 23
+Guide section chars: 0

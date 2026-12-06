@@ -1,0 +1,29 @@
+Bash
+
+command: python -I "C:/tmp/proto_explanation.py"
+description: Run explanation prototype analysis
+
+--- output ---
+Total examples: 200
+Examples from confused labels: 125
+Confused labels: 47
+Total labels: 134
+
+Standard format: 335 chars
+Augmented format: 371 chars
+Overhead per example: 36 chars
+
+Avg example size: 290 chars
+Aug example size: 325 chars
+Budget: 25657 chars
+Standard examples: 88
+Augmented examples: 79
+Examples lost: 10
+
+With selective explanations (confused labels only):
+Effective avg: 312 chars
+Examples: 82
+Examples lost: 6
+
+LLM calls for explanation generation: ~125
+Feasibility: Consider sampling

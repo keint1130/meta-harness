@@ -1,0 +1,68 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_forced_reasoning.py
+
+content:
+"""Prototype: forced reasoning memory - estimate context budget impact."""
+import json
+import sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+
+mem_path = r"C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json"
+with open(mem_path, encoding="utf-8") as f:
+    data = json.load(f)
+examples = data.get("examples", [])
+
+# Simulate reasoning chains of different lengths
+# Typical reasoning: "This case involves [action] causing [harm] which constitutes [charge] under [law]"
+# In Chinese, that's about 50-100 chars
+
+REASONING_LENGTHS = [50, 80, 120]
+
+for r_len in REASONING_LENGTHS:
+    # Estimate how many similarity-phase examples can fit with reasoning vs without
+    MAX_CHARS = 30000
+    CATALOG_LEN = 2000  # approximate
+    COVERAGE_RATIO = 0.6
+
+    example_budget = MAX_CHARS - CATALOG_LEN - 100
+    sim_budget = int(example_budget * (1 - COVERAGE_RATIO))
+
+    # Average example length (just Q+A)
+    avg_qa_len = sum(
+        len(f"Q: {ex.get('raw_question', ex['input'])}\nA: {ex['target']}")
+        for ex in examples
+    ) / len(examples)
+
+    avg_qa_cot_len = avg_qa_len + len(f"\nReasoning: ") + r_len
+
+    examples_without_cot = sim_budget / avg_qa_len
+    examples_with_cot = sim_budget / avg_qa_cot_len
+    lost_examples = examples_without_cot - examples_with_cot
+
+    print(f"Reasoning length={r_len} chars:")
+    print(f"  Avg Q+A length: {avg_qa_len:.0f} chars")
+    print(f"  Avg Q+Reasoning+A length: {avg_qa_cot_len:.0f} chars")
+    print(f"  Sim-phase capacity without CoT: {examples_without_cot:.1f} examples")
+    print(f"  Sim-phase capacity with CoT: {examples_with_cot:.1f} examples")
+    print(f"  Lost examples: {lost_examples:.1f}")
+    print()
+
+# Sample reasoning generation prompt
+sample = examples[0]
+q = sample.get("raw_question", sample["input"])[:300]
+t = sample["target"]
+print("Sample reasoning generation prompt:")
+prompt = f"Case facts: {q}\nCharge: {t}\nIn one sentence, explain the key facts that support this charge classification."
+print(prompt)
+print(f"\nPrompt length: {len(prompt)} chars")
+
+# Estimate total LLM calls for different generation rates
+for rate in [3, 5, 10]:
+    n_calls = len(examples) // rate
+    print(f"\nGenerate every {rate}th example: {n_calls} extra LLM calls during training")
+    print(f"  Examples with reasoning: {n_calls}/{len(examples)}")
+    print(f"  Sim-phase examples shown: ~{int(sim_budget / (avg_qa_len + len('Reasoning: ') + 80))} with CoT of those that have it")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_forced_reasoning.py (file state is current in your context — no need to Read it back)

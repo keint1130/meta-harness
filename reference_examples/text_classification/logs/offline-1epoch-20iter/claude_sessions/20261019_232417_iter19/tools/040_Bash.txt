@@ -1,0 +1,29 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -X utf8 -I tmp_proto_label2.py
+
+description: Run label-first retrieval prototype across all datasets
+timeout: 120000
+
+--- output ---
+=== LawBench (200 examples, 143 labels) ===
+Method               | Top-1       | Top-5       | Top-10
+A_std                |  36/200 (18.0%) |  56/200 (28.0%) |  63/200 (31.5%)
+B_label_first        |  75/200 (37.5%) | 119/200 (59.5%) | 131/200 (65.5%)
+C_rrf_k10            |  37/200 (18.5%) |  89/200 (44.5%) | 138/200 (69.0%)
+D_product            |  39/200 (19.5%) |  63/200 (31.5%) |  72/200 (36.0%)
+
+=== USPTO (50 examples, 50 labels) ===
+Method               | Top-1       | Top-5       | Top-10
+A_std                |   0/50 (0.0%) |   0/50 (0.0%) |   0/50 (0.0%)
+B_label_first        |  38/50 (76.0%) |  43/50 (86.0%) |  45/50 (90.0%)
+C_rrf_k10            |   0/50 (0.0%) |   6/50 (12.0%) |  41/50 (82.0%)
+D_product            |   0/50 (0.0%) |   8/50 (16.0%) |  21/50 (42.0%)
+
+=== Symptom2Disease (200 examples, 22 labels) ===
+Method               | Top-1       | Top-5       | Top-10
+A_std                | 152/200 (76.0%) | 181/200 (90.5%) | 190/200 (95.0%)
+B_label_first        |  13/200 (6.5%) |  48/200 (24.0%) |  90/200 (45.0%)
+C_rrf_k10            |  51/200 (25.5%) | 168/200 (84.0%) | 186/200 (93.0%)
+D_product            | 151/200 (75.5%) | 182/200 (91.0%) | 191/200 (95.5%)

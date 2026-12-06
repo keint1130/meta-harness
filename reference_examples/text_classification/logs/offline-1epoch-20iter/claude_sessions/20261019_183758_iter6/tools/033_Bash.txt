@@ -1,0 +1,63 @@
+Bash
+
+command:
+python -I -c "
+import json, os, sys, math, re
+from collections import Counter
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load real training data from tfidf_retrieval memory
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+
+# Prototype 1: difficulty_aware mechanism
+# Simulate: track helpfulness during training, then select with boosted scores
+
+for ds in ['Symptom2Disease', 'LawBench']:
+    f = os.path.join(base, ds, 'tfidf_retrieval', 'gpt-oss-120b', 'memory.json')
+    data = json.load(open(f))
+    if isinstance(data, str):
+        data = json.loads(data)
+    examples = data.get('examples', [])
+    
+    # Simulate helpfulness tracking
+    # In practice, during predict() we'd record which examples were used
+    # During learn_from_batch(), we'd update helpfulness based on was_correct
+    # For prototype, we simulate with random helpfulness scores
+    import random
+    random.seed(42)
+    
+    helpfulness = [0.0] * len(examples)
+    # Simulate: first half of examples get used more, some helpful some not
+    for i in range(len(examples)):
+        # Simulate ~3 times each example was in context
+        for _ in range(3):
+            helpfulness[i] += random.choice([-1, 1, 1])  # 2/3 chance helpful
+    
+    # Compute adjusted scores 
+    max_h = max(abs(h) for h in helpfulness) if helpfulness else 1
+    adjusted = [(1.0 + 0.3 * h / max_h) for h in helpfulness]
+    
+    # Compare: top 20 by raw similarity vs top 20 by adjusted similarity
+    # (using label diversity as proxy for quality)
+    labels_raw = [examples[i]['target'] for i in range(min(20, len(examples)))]
+    labels_adj = sorted(range(len(examples)), key=lambda i: adjusted[i], reverse=True)[:20]
+    labels_adj_set = set(examples[i]['target'] for i in labels_adj)
+    
+    print(f'{ds}: raw top-20 covers {len(set(labels_raw))} labels, adjusted top-20 covers {len(labels_adj_set)} labels')
+    print(f'  helpfulness range: {min(helpfulness):.1f} to {max(helpfulness):.1f}')
+    print(f'  adjusted range: {min(adjusted):.2f} to {max(adjusted):.2f}')
+    print()
+"
+
+
+description: Prototype difficulty_aware mechanism
+
+--- output ---
+Symptom2Disease: raw top-20 covers 13 labels, adjusted top-20 covers 15 labels
+  helpfulness range: -3.0 to 3.0
+  adjusted range: 0.70 to 1.30
+
+LawBench: raw top-20 covers 19 labels, adjusted top-20 covers 20 labels
+  helpfulness range: -3.0 to 3.0
+  adjusted range: 0.70 to 1.30

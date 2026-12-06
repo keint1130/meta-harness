@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 17,
+  "candidates": [
+    {
+      "name": "self_consistency_coverage",
+      "file": "agents/self_consistency_coverage.py",
+      "hypothesis": "Making 2 LLM predictions with different example orderings (reverse vs random shuffle) and resolving disagreements via BM25 neighbor voting will improve sparse-regime accuracy by 1-3% through variance reduction, capturing cases where the model gets the right answer with one ordering but not another",
+      "axis": "exploitation",
+      "base_system": "coverage_bm25",
+      "components": ["self_consistency", "ordering_perturbation", "neighbor_voting_resolution", "coverage_first_selection", "bm25_scoring", "density_routing"]
+    },
+    {
+      "name": "compressed_deep_coverage",
+      "file": "agents/compressed_deep_coverage.py",
+      "hypothesis": "A two-tier prompt with 5 full-text BM25 anchors plus 150-char truncated coverage-first examples will outperform uniform 300-char coverage by achieving ~99% label coverage (141/143 on LawBench) vs ~80% (114/143) while preserving detailed evidence for the most relevant candidates",
+      "axis": "exploration",
+      "base_system": "coverage_bm25",
+      "components": ["two_tier_prompt", "full_text_anchors", "aggressive_truncation", "coverage_first_selection", "bm25_scoring", "density_routing"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

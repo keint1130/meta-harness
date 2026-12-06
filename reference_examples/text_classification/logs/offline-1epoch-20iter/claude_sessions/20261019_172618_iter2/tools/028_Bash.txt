@@ -1,0 +1,9 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/reports/" 2>/dev/null; echo "---"; mkdir -p "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/reports/"
+
+description: Check reports dir and ensure it exists
+
+--- output ---
+---

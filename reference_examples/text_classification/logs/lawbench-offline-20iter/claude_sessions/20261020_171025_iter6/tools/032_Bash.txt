@@ -1,0 +1,63 @@
+Bash [ERROR]
+
+command:
+python -I -c "
+import json
+from collections import defaultdict
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+
+examples = data['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+all_labels = set()
+for ex in examples:
+    all_labels.update(parse_labels(ex['target']))
+
+# Test different truncation lengths for fitting all 200 examples
+catalog = 'Known labels:\n' + ', '.join(sorted(all_labels))
+catalog_len = len(catalog)
+MAX_CHARS = 30000
+
+for trunc in [80, 100, 120, 150, 180, 200]:
+    total = catalog_len + 100  # overhead
+    for ex in examples:
+        q = ex.get('raw_question', ex['input'])
+        if len(q) > trunc:
+            q = q[:trunc] + '...'
+        t = ex['target']
+        total += len(f'{q} -> {t}') + 2  # compact format
+    fits = total <= MAX_CHARS
+    print(f'Trunc {trunc}: total={total}, fits={fits}, per_example_avg={total/len(examples):.0f}')
+
+print()
+# Show what 120 chars looks like for a few examples
+print('Sample compressed examples (120 chars):')
+for ex in examples[:5]:
+    q = ex.get('raw_question', ex['input'])[:120]
+    t = ex['target']
+    print(f'  {q}... -> {t}')
+    print()
+"
+
+description: Prototype compressed_full_coverage mechanism
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 40, in <module>
+    print(f'  {q}... -> {t}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u5b9e' in position 3: illegal multibyte sequence
+Trunc 80: total=20995, fits=True, per_example_avg=105
+Trunc 100: total=24956, fits=True, per_example_avg=125
+Trunc 120: total=28864, fits=True, per_example_avg=144
+Trunc 150: total=34629, fits=False, per_example_avg=173
+Trunc 180: total=40186, fits=False, per_example_avg=201
+Trunc 200: total=43636, fits=False, per_example_avg=218
+
+Sample compressed examples (120 chars):

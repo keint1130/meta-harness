@@ -1,0 +1,110 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys, math
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+examples = data['examples']
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff': tokens.append(ch)
+        elif ch.isalnum(): tokens.append(ch.lower())
+    return tokens
+
+n = len(examples)
+tf_docs, doc_lens = [], []
+df = defaultdict(int)
+for i, ex in enumerate(examples):
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens: tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens): df[t] += 1
+avgdl = sum(doc_lens) / n
+idf = {t: math.log((n - freq + 0.5) / (freq + 0.5) + 1) for t, freq in df.items()}
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]; dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75; score = 0.0
+    for t in query_tokens:
+        if t not in tf: continue
+        i = idf.get(t, 0); term_tf = tf[t]
+        score += i * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# === PROTOTYPE: Offline Confusion Proxy ===
+# For each example, find its BM25 nearest neighbor with a DIFFERENT label
+# Record (true_label, neighbor_label) as a proxy confusion pair
+proxy_confusion = defaultdict(lambda: defaultdict(int))
+for i in range(n):
+    query_tokens = tokenize(examples[i].get('raw_question', examples[i]['input']))
+    true_labels = set(l.strip() for l in examples[i]['target'].split(';'))
+    
+    scores = [(j, bm25_score(query_tokens, j)) for j in range(n) if j != i]
+    scores.sort(key=lambda x: -x[1])
+    
+    # Find top-3 neighbors with different labels
+    neighbor_labels = set()
+    for j, sc in scores[:10]:  # check top 10 neighbors
+        for l in examples[j]['target'].split(';'):
+            l = l.strip()
+            if l not in true_labels:
+                neighbor_labels.add(l)
+                for tl in true_labels:
+                    proxy_confusion[tl][l] += 1
+        if len(neighbor_labels) >= 3:
+            break
+
+# Show top confusion pairs
+pairs = []
+for true_l, confused in proxy_confusion.items():
+    for wrong_l, count in confused.items():
+        pairs.append((true_l, wrong_l, count))
+pairs.sort(key=lambda x: -x[2])
+
+print('=== Top 20 Proxy Confusion Pairs (true_label -> confused_with) ===')
+for true_l, wrong_l, count in pairs[:20]:
+    print(f'  {count:2d}x  {true_l} -> {wrong_l}')
+
+print(f'\\nTotal unique confusion pairs: {len(pairs)}')
+print(f'Pairs with count >= 3: {sum(1 for _,_,c in pairs if c >= 3)}')
+print(f'Pairs with count >= 2: {sum(1 for _,_,c in pairs if c >= 2)}')
+" 2>&1
+
+description: Prototype offline confusion proxy
+timeout: 120000
+
+--- output ---
+=== Top 20 Proxy Confusion Pairs (true_label -> confused_with) ===
+  14x  盗窃 -> 非法处置查封、扣押、冻结的财产
+   7x  盗窃 -> 掩饰、隐瞒犯罪所得、犯罪所得收益
+   6x  故意伤害 -> 寻衅滋事
+   6x  故意伤害 -> 诽谤
+   5x  受贿 -> 单位行贿
+   5x  受贿 -> 利用影响力受贿
+   5x  盗窃 -> 非法收购、运输、加工、出售国家重点保护植物、国家重点保护植物制品
+   5x  抢夺 -> 盗窃
+   4x  伪造、变造、买卖国家机关公文、证件、印章 -> 盗窃
+   4x  故意毁坏财物 -> 盗窃
+   4x  故意伤害 -> 绑架
+   4x  掩饰、隐瞒犯罪所得、犯罪所得收益 -> 盗窃
+   4x  盗窃 -> 非法持有毒品
+   4x  合同诈骗 -> 单位行贿
+   4x  容留他人吸毒 -> 盗窃
+   4x  容留他人吸毒 -> 非法持有毒品
+   4x  容留他人吸毒 -> 窝藏、包庇
+   4x  容留他人吸毒 -> 包庇毒品犯罪分子
+   4x  危险驾驶 -> 盗窃
+   4x  开设赌场 -> 赌博
+
+Total unique confusion pairs: 703
+Pairs with count >= 3: 38
+Pairs with count >= 2: 127

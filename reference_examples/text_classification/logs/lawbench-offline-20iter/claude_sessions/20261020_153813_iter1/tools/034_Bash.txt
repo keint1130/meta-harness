@@ -1,0 +1,35 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I "C:\tmp\proto_greedy_coverage.py" 2>&1
+
+description: Run greedy coverage prototype
+timeout: 30000
+
+--- output ---
+Label catalog length: 1178 chars
+
+Seed 42:
+  Random:             71 examples, 29911 chars,  71/134 charges
+  Greedy coverage:    88 examples, 29971 chars, 108/134 charges (+37)
+  Greedy + catalog:   85 examples, 29913 chars, 105/134 charges (catalog=1178)
+
+Seed 123:
+  Random:             59 examples, 29362 chars,  56/134 charges
+  Greedy coverage:    88 examples, 29994 chars, 108/134 charges (+52)
+  Greedy + catalog:   85 examples, 29908 chars, 105/134 charges (catalog=1178)
+
+Seed 456:
+  Random:             54 examples, 21883 chars,  57/134 charges
+  Greedy coverage:    88 examples, 29994 chars, 108/134 charges (+51)
+  Greedy + catalog:   85 examples, 29974 chars, 105/134 charges (catalog=1178)
+
+Seed 789:
+  Random:             44 examples, 29816 chars,  46/134 charges
+  Greedy coverage:    88 examples, 29994 chars, 108/134 charges (+62)
+  Greedy + catalog:   85 examples, 29915 chars, 105/134 charges (catalog=1178)
+
+Seed 1234:
+  Random:             57 examples, 27570 chars,  55/134 charges
+  Greedy coverage:    88 examples, 29994 chars, 108/134 charges (+53)
+  Greedy + catalog:   85 examples, 29913 chars, 105/134 charges (catalog=1178)

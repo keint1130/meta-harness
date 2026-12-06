@@ -1,0 +1,24 @@
+Bash
+
+command:
+python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+mp = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\corrective_cot_memory\gpt-oss-120b\memory.json'
+with open(mp, encoding='utf-8') as f:
+    state = json.load(f)
+if isinstance(state, str):
+    state = json.loads(state)
+exs = state.get('examples', [])
+cot = sum(1 for e in exs if e.get('reasoning'))
+print(f'Total examples: {len(exs)}, with reasoning: {cot}')
+print('pending_errors:', len(state.get('pending_errors', [])))
+print('total_seen:', state.get('total_seen', 0))
+" 2>&1
+
+description: Check corrective_cot memory state
+
+--- output ---
+Total examples: 200, with reasoning: 0
+pending_errors: 0
+total_seen: 200

@@ -1,0 +1,32 @@
+Bash
+
+command:
+python -I -c "
+import json
+f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/val.json'
+d = json.load(open(f))
+print(json.dumps(d, indent=2)[:3000])
+"
+
+
+description: Read LawBench coverage_bm25 val.json for details
+
+--- output ---
+{
+  "accuracy": 0.46,
+  "correct": 23,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/coverage_bm25.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T06:12:50.817211",
+  "runtime_seconds": 113.31,
+  "memory_context_chars": 30596,
+  "llm_calls": 100,
+  "llm_input_tokens": 1289230,
+  "llm_output_tokens": 28181,
+  "llm_total_tokens": 1317411
+}

@@ -1,0 +1,15 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I /tmp/proto_interleaved.py 2>&1
+
+description: Run interleaved prototype
+
+--- output ---
+Interleaved section: 15 labels, 3780 chars
+Remaining guide: 119 labels, 3399 chars
+Extra examples: 78, 22074 chars
+Total: 29753 chars
+
+Interleaved section length: 3808
+Works: prompt structure is fundamentally different from separate sections

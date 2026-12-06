@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "from text_classification.agents.reasoning_enriched_synthesis import *; print('reasoning_enriched_synthesis OK')" 2>&1
+
+description: Validate import from parent directory
+
+--- output ---
+reasoning_enriched_synthesis OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

@@ -1,0 +1,152 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re
+from collections import Counter
+
+# Load LawBench memory state
+mem = json.load(open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json','r',encoding='utf-8'))
+examples = mem['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+# Build BM25 index
+doc_freqs = Counter()
+doc_tfs = []
+doc_lengths = []
+num_docs = len(examples)
+total_doc_len = 0
+
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tf = tokenize_counter(raw_q)
+    doc_tfs.append(tf)
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    total_doc_len += doc_len
+    for t in tf:
+        doc_freqs[t] += 1
+
+avgdl = total_doc_len / num_docs
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    doc_tf = doc_tfs[doc_idx]
+    dl = doc_lengths[doc_idx]
+    s = 0.0
+    for t in query_terms:
+        if t not in doc_tf: continue
+        tf_val = doc_tf[t]
+        df = doc_freqs.get(t, 0)
+        if df == 0: continue
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        num = tf_val * (k1 + 1)
+        den = tf_val + k1 * (1 - b + b * dl / avgdl)
+        s += idf * num / den
+    return s
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# PROTOTYPE: Query expansion via pseudo-relevance feedback
+# Take a few val queries and compare rankings with/without expansion
+val_lines = open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl','r',encoding='utf-8').readlines()
+val_epoch = [json.loads(l) for l in val_lines if '\"val_epoch\"' in l]
+print(f'Val epoch: {val_epoch}')
+
+# Get some training batch entries to use as pseudo-val queries
+train_batches = [json.loads(l) for l in val_lines if '\"train_batch\"' in l]
+# Use the last few training examples as pseudo-queries
+test_queries = []
+for b in train_batches[-5:]:
+    # train_batch has step, epoch info but not the actual input/output
+    pass
+
+# Instead, use the actual memory examples as queries (leave-one-out style)
+print(f'\\nTesting query expansion on 5 random examples...')
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), 5)
+
+for qi in test_indices:
+    query_ex = examples[qi]
+    query_text = query_ex.get('raw_question', query_ex['input'])
+    true_label = query_ex['target']
+    query_terms = tokenize_set(query_text)
+    
+    # Standard BM25 scoring (skip self)
+    scores = []
+    for i in range(len(examples)):
+        if i == qi: continue
+        s = bm25_score(query_terms, i)
+        scores.append((s, i))
+    scores.sort(reverse=True)
+    
+    # Top-5 labels from standard BM25
+    top5_labels_std = [examples[scores[j][1]]['target'] for j in range(min(5, len(scores)))]
+    
+    # Query expansion: take top-5 results, extract their terms
+    expansion_terms = Counter()
+    for j in range(min(5, len(scores))):
+        _, idx = scores[j]
+        raw_q = examples[idx].get('raw_question', examples[idx]['input'])
+        for t in tokenize_set(raw_q):
+            if t not in query_terms:
+                expansion_terms[t] += 1
+    
+    # Keep expansion terms that appear in 2+ of the top-5 results
+    expanded_query = set(query_terms)
+    for t, c in expansion_terms.items():
+        if c >= 2:
+            expanded_query.add(t)
+    
+    # Re-score with expanded query
+    exp_scores = []
+    for i in range(len(examples)):
+        if i == qi: continue
+        s = bm25_score(expanded_query, i)
+        exp_scores.append((s, i))
+    exp_scores.sort(reverse=True)
+    
+    top5_labels_exp = [examples[exp_scores[j][1]]['target'] for j in range(min(5, len(exp_scores)))]
+    
+    # Check if true label is in top-K
+    std_rank = next((j for j, (_, idx) in enumerate(scores) if examples[idx]['target'] == true_label), -1)
+    exp_rank = next((j for j, (_, idx) in enumerate(exp_scores) if examples[idx]['target'] == true_label), -1)
+    
+    print(f'\\nQuery {qi}: label={true_label[:30]}')
+    print(f'  Std top5: {[l[:20] for l in top5_labels_std]}')
+    print(f'  Exp top5: {[l[:20] for l in top5_labels_exp]}')
+    print(f'  True label rank: std={std_rank}, exp={exp_rank}')
+    print(f'  Expansion added {len(expanded_query) - len(query_terms)} terms')
+" 2>&1 | head -80
+
+
+description: Prototype query expansion mechanism on LawBench examples
+timeout: 30000
+
+--- output ---
+Traceback (most recent call last):
+  File "<string>", line 130, in <module>
+    print(f'\nQuery {qi}: label={true_label[:30]}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4ea7' in position 20: illegal multibyte sequence
+Val epoch: [{'type': 'val_epoch', 't': 110.45, 'epoch': 0, 'val_acc': 0.46, 'val_correct': 23, 'val_total': 50}]
+
+Testing query expansion on 5 random examples...

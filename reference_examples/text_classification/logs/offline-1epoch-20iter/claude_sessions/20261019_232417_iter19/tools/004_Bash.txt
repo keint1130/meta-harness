@@ -1,0 +1,25 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\reports/"
+
+description: List existing reports
+
+--- output ---
+iter1_report.md
+iter10_report.md
+iter11_report.md
+iter12_report.md
+iter13_report.md
+iter14_report.md
+iter15_report.md
+iter16_report.md
+iter17_report.md
+iter2_report.md
+iter3_report.md
+iter4_report.md
+iter5_report.md
+iter6_report.md
+iter7_report.md
+iter8_report.md
+iter9_report.md

@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\coverage_bm25.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\predict_verify_coverage.py"
+
+description: Copy base system for predict_verify
+
+--- output ---
+(Bash completed with no output)

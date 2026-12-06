@@ -1,0 +1,18 @@
+Bash
+
+command:
+python -c "
+import json
+# Get all types of entries in the log
+types = set()
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        obj = json.loads(line)
+        types.add(obj.get('type', 'none'))
+print('Entry types:', types)
+" 2>&1 | head -5
+
+description: Inspect entry types in log
+
+--- output ---
+Entry types: {'meta', 'val_epoch', 'train_batch', 'checkpoint', 'done'}

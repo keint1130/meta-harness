@@ -1,0 +1,131 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+# Load real training data
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.loads(f.read())
+examples = mem['examples']
+
+# Parse labels
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+# Build per-label bigram prototypes
+from collections import defaultdict
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+label_prototypes = defaultdict(set)  # label -> union of bigrams from all examples
+label_examples = defaultdict(list)
+for i, ex in enumerate(examples):
+    text = ex.get('raw_question', ex['input'])
+    bigrams = char_bigrams(text)
+    for label in parse_labels(ex['target']):
+        label_prototypes[label] |= bigrams
+        label_examples[label].append(i)
+
+print(f'Built prototypes for {len(label_prototypes)} labels')
+
+# Test: rank labels by prototype similarity to a few examples (simulate val queries)
+# Use the last 5 training examples as pseudo-queries
+def jaccard_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+hits_at_5 = 0
+hits_at_10 = 0
+hits_at_15 = 0
+total_labels = 0
+
+for ex in examples[-20:]:
+    query_text = ex.get('raw_question', ex['input'])
+    query_bigrams = char_bigrams(query_text)
+    true_labels = parse_labels(ex['target'])
+    
+    # Rank all labels by prototype similarity
+    scores = []
+    for label, proto in label_prototypes.items():
+        sim = jaccard_sim(query_bigrams, proto)
+        scores.append((label, sim))
+    scores.sort(key=lambda x: -x[1])
+    
+    top_5 = {s[0] for s in scores[:5]}
+    top_10 = {s[0] for s in scores[:10]}
+    top_15 = {s[0] for s in scores[:15]}
+    
+    for tl in true_labels:
+        total_labels += 1
+        if tl in top_5: hits_at_5 += 1
+        if tl in top_10: hits_at_10 += 1
+        if tl in top_15: hits_at_15 += 1
+
+print(f'Prototype recall@5: {hits_at_5}/{total_labels} = {hits_at_5/total_labels:.1%}')
+print(f'Prototype recall@10: {hits_at_10}/{total_labels} = {hits_at_10/total_labels:.1%}')
+print(f'Prototype recall@15: {hits_at_15}/{total_labels} = {hits_at_15/total_labels:.1%}')
+
+# Compare with label NAME similarity (what label_prior_prompt used)
+hits_name_10 = 0
+for ex in examples[-20:]:
+    query_text = ex.get('raw_question', ex['input'])
+    query_bigrams = char_bigrams(query_text)
+    true_labels = parse_labels(ex['target'])
+    
+    scores = []
+    for label in label_prototypes:
+        label_bigrams = char_bigrams(label)
+        sim = jaccard_sim(query_bigrams, label_bigrams)
+        scores.append((label, sim))
+    scores.sort(key=lambda x: -x[1])
+    
+    top_10_name = {s[0] for s in scores[:10]}
+    for tl in true_labels:
+        if tl in top_10_name: hits_name_10 += 1
+
+print(f'Label NAME recall@10: {hits_name_10}/{total_labels} = {hits_name_10/total_labels:.1%}')
+print()
+
+# Show example ranking for one query
+ex = examples[-1]
+query_text = ex.get('raw_question', ex['input'])
+query_bigrams = char_bigrams(query_text)
+true_labels = parse_labels(ex['target'])
+scores = []
+for label, proto in label_prototypes.items():
+    sim = jaccard_sim(query_bigrams, proto)
+    scores.append((label, sim))
+scores.sort(key=lambda x: -x[1])
+print(f'True label(s): {true_labels}')
+print(f'Top 10 prototype-ranked:')
+for label, sim in scores[:10]:
+    marker = ' <-- CORRECT' if label in true_labels else ''
+    print(f'  {label}: {sim:.4f}{marker}')
+"
+
+
+description: Prototype label prototype ranking mechanism
+timeout: 30000
+
+--- output ---
+Built prototypes for 134 labels
+Prototype recall@5: 23/27 = 85.2%
+Prototype recall@10: 25/27 = 92.6%
+Prototype recall@15: 26/27 = 96.3%
+Label NAME recall@10: 14/27 = 51.9%
+
+True label(s): {'受贿'}
+Top 10 prototype-ranked:
+  受贿: 0.1795 <-- CORRECT
+  非国家工作人员受贿: 0.1563
+  挪用资金: 0.1510
+  经济犯: 0.1166
+  介绍贿赂: 0.1136
+  挪用公款: 0.1135
+  违法发放贷款: 0.1083
+  非法获取国家秘密: 0.1065
+  盗伐林木: 0.0998
+  滥用职权: 0.0983

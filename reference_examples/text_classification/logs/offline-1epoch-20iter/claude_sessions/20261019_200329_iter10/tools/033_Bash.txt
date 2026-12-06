@@ -1,0 +1,145 @@
+Bash
+
+command:
+cat > /tmp/test_soft_diversity.py << 'PYEOF'
+"""Prototype: Soft diversity — score-modulated label-aware selection."""
+import json, math, re
+from collections import Counter
+
+def tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def vec(self, tokens):
+        return {t: math.log(1.0 + self.num_docs / self.doc_freqs[t])
+                for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na*nb)
+
+def select_soft_diversity(scored_examples, examples, max_chars=30000, 
+                          new_label_boost=2.0, cap=3, decay=0.5):
+    """Greedy selection with soft diversity: boost new labels, decay over-represented ones."""
+    selected = []
+    total_chars = 0
+    label_count = Counter()
+    
+    # Work with a mutable list of (effective_score, original_score, index)
+    candidates = [(s, s, i) for s, i in scored_examples]
+    used = set()
+    
+    while candidates:
+        # Re-score based on current label coverage
+        best_idx = -1
+        best_effective = -1
+        for ci, (_, orig_score, i) in enumerate(candidates):
+            if i in used:
+                continue
+            label = examples[i]['target']
+            lc = label_count[label]
+            if lc == 0:
+                effective = orig_score * new_label_boost
+            elif lc >= cap:
+                effective = -1  # skip
+            else:
+                effective = orig_score * (decay ** lc)
+            
+            if effective > best_effective:
+                best_effective = effective
+                best_idx = ci
+        
+        if best_idx == -1 or best_effective <= 0:
+            break
+        
+        _, orig, i = candidates[best_idx]
+        ex = examples[i]
+        raw_q = ex.get('raw_question', ex['input'])
+        part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+        
+        if total_chars + part_len > max_chars:
+            # Remove this candidate and continue
+            used.add(i)
+            continue
+        
+        selected.append(i)
+        total_chars += part_len
+        label_count[ex['target']] += 1
+        used.add(i)
+    
+    return selected
+
+base = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+
+for ds in ["Symptom2Disease", "LawBench"]:
+    f = f"{base}/{ds}/focused_similarity/gpt-oss-120b/memory.json"
+    with open(f) as fh:
+        examples = json.loads(fh.read())['examples']
+    
+    split = int(len(examples) * 0.8)
+    train, queries = examples[:split], examples[split:]
+    
+    tfidf = TFIDFIndex()
+    train_tokens = [tokenize(ex.get('raw_question', ex['input'])) for ex in train]
+    for t in train_tokens:
+        tfidf.add(t)
+    tfidf_vecs = [tfidf.vec(t) for t in train_tokens]
+    
+    # Test: top-10 label recall with different selection strategies
+    for name, boost, cap, decay in [
+        ("tfidf_pure", 1.0, 999, 1.0),  # no diversity (baseline)
+        ("tfidf_cap3", 1.0, 3, 1.0),    # per-label cap only
+        ("soft_b2_d0.5", 2.0, 3, 0.5),  # soft diversity
+        ("soft_b3_d0.3", 3.0, 3, 0.3),  # stronger boost
+        ("soft_b5_d0.5", 5.0, 3, 0.5),  # much stronger boost
+    ]:
+        hits = 0
+        avg_labels = 0
+        for qex in queries:
+            qt = tokenize(qex.get('raw_question', qex['input']))
+            qv = tfidf.vec(qt)
+            scored = [(tfidf.cosine(qv, tfidf_vecs[i]), i) for i in range(len(train))]
+            scored.sort(reverse=True)
+            
+            selected = select_soft_diversity(scored, train, max_chars=30000,
+                                             new_label_boost=boost, cap=cap, decay=decay)
+            top_labels = set(train[i]['target'] for i in selected[:10])
+            avg_labels += len(top_labels)
+            if qex['target'] in top_labels:
+                hits += 1
+        n = len(queries)
+        print(f"  {ds} {name}: recall={hits}/{n} ({100*hits/n:.0f}%) avg_labels_top10={avg_labels/n:.1f}")
+    print()
+PYEOF
+python -I /tmp/test_soft_diversity.py
+
+description: Test soft diversity selection mechanism
+
+--- output ---
+  Symptom2Disease tfidf_pure: recall=38/40 (95%) avg_labels_top10=5.2
+  Symptom2Disease tfidf_cap3: recall=38/40 (95%) avg_labels_top10=6.0
+  Symptom2Disease soft_b2_d0.5: recall=38/40 (95%) avg_labels_top10=9.9
+  Symptom2Disease soft_b3_d0.3: recall=38/40 (95%) avg_labels_top10=10.0
+  Symptom2Disease soft_b5_d0.5: recall=38/40 (95%) avg_labels_top10=10.0
+
+  LawBench tfidf_pure: recall=15/40 (38%) avg_labels_top10=9.3
+  LawBench tfidf_cap3: recall=15/40 (38%) avg_labels_top10=9.3
+  LawBench soft_b2_d0.5: recall=15/40 (38%) avg_labels_top10=10.0
+  LawBench soft_b3_d0.3: recall=15/40 (38%) avg_labels_top10=10.0
+  LawBench soft_b5_d0.5: recall=15/40 (38%) avg_labels_top10=10.0

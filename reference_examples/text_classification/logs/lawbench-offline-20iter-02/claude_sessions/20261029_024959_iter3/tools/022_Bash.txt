@@ -1,0 +1,57 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Look for fewshot_all val results
+with open('logs/lawbench-offline-20iter-02/LawBench/fewshot_all/gpt-oss-120b/val.json') as f:
+    val = json.load(f)
+print('fewshot_all val:', json.dumps(val, indent=2)[:500])
+
+# Check decomposed_charge val
+with open('logs/lawbench-offline-20iter-02/LawBench/decomposed_charge/gpt-oss-120b/val.json') as f:
+    val = json.load(f)
+print()
+print('decomposed_charge val:', json.dumps(val, indent=2)[:500])
+"
+
+description: Check baseline val results
+
+--- output ---
+fewshot_all val: {
+  "accuracy": 0.28,
+  "correct": 14,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/fewshot_all.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-21T00:31:38.604675",
+  "runtime_seconds": 1.17,
+  "memory_context_chars": 29106,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+
+decomposed_charge val: {
+  "accuracy": 0.46,
+  "correct": 23,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/decomposed_charge.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-29T00:12:09.464312",
+  "runtime_seconds": 39.16,
+  "memory_context_chars": 29807,
+  "llm_calls": 100,
+  "llm_input_tokens": 1207173,
+  "llm_output_tokens": 31704,
+  "llm_total_tokens": 1238877
+}

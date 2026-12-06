@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I "C:\Users\keinf\tmp\prototype_v3.py"
+
+description: Run prototype v3 for ordering analysis
+timeout: 60000
+
+--- output ---
+Command did not complete within its 60s timeout and was moved to the background (ID: bfr7dfn2e). Output is being written to: C:\Users\keinf\AppData\Local\Temp\claude\C--Users-keinf-vscode-MoHarness-meta-harness-main-clean-reference-examples-text-classification\5fa1bbea-1d39-4567-b4c5-88948945d48b\tasks\bfr7dfn2e.output. You will be notified when it completes. If it is still running after 10m in the background, it will be stopped and you will be notified. To check interim output, use Read on that file path.
+Session cwd remains C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification; directory changes made by the backgrounded command do not apply to subsequent commands.

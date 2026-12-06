@@ -1,0 +1,14 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.query_label_filter import *; print('query_label_filter OK')" 2>&1
+
+description: Validate query_label_filter import
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    from text_classification.agents.query_label_filter import *; print('query_label_filter OK')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'text_classification'

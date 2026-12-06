@@ -1,0 +1,25 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Read the fewshot_all log and find eval entries
+with open('logs/lawbench-offline-20iter/LawBench/fewshot_all/gpt-oss-120b/log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+evals = [l for l in lines if l.get('type') == 'eval']
+print(f'Total eval entries: {len(evals)}')
+for e in evals[:5]:
+    print(json.dumps({k: v for k,v in e.items() if k != 'metadata'}, ensure_ascii=False, indent=2))
+    if 'metadata' in e:
+        meta = e['metadata']
+        if 'full_response' in meta:
+            print(f'  Response preview: {meta[\"full_response\"][:200]}')
+    print('---')
+"
+
+
+description: Analyze eval entries from fewshot_all log
+timeout: 30000
+
+--- output ---
+Total eval entries: 0

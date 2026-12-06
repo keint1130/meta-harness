@@ -1,0 +1,145 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+# Fix encoding issue
+cat > /tmp/proto_discrim2.py << 'PYEOF'
+import json, math, re, sys, io
+from collections import Counter, defaultdict
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.loads(f.read())
+examples = data['examples']
+
+label_terms = defaultdict(Counter)
+global_terms = Counter()
+label_doc_count = Counter()
+
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tokens = tokenize_set(raw_q)
+    label = ex['target']
+    label_doc_count[label] += 1
+    for t in tokens:
+        label_terms[label][t] += 1
+        global_terms[t] += 1
+
+def get_discriminative_terms(label, top_k=5):
+    if label not in label_terms:
+        return []
+    my_terms = label_terms[label]
+    n_my_docs = label_doc_count[label]
+    scored = []
+    for term, count in my_terms.items():
+        tf_in_label = count / n_my_docs
+        other_labels_with_term = sum(1 for l, tc in label_terms.items() if l != label and term in tc)
+        total_labels = len(label_terms)
+        if other_labels_with_term == 0:
+            discriminative = tf_in_label * 3.0
+        else:
+            discriminative = tf_in_label * math.log(total_labels / (1 + other_labels_with_term))
+        scored.append((discriminative, term))
+    scored.sort(reverse=True)
+    return [t for _, t in scored[:top_k]]
+
+# Check overlap rates
+overlap_rates = []
+for qi in range(min(50, len(examples))):
+    true_label = examples[qi]['target']
+    query_tokens = tokenize_set(examples[qi].get('raw_question', examples[qi]['input']))
+    disc_terms = set(get_discriminative_terms(true_label, 10))
+    if disc_terms:
+        overlap = len(query_tokens & disc_terms) / len(disc_terms)
+        overlap_rates.append(overlap)
+
+print(f"Avg overlap of query tokens with true label's discriminative terms: {sum(overlap_rates)/len(overlap_rates)*100:.1f}%")
+
+# Check how many chars the feature section typically adds
+import random
+random.seed(42)
+feature_lengths = []
+for _ in range(30):
+    qi = random.randint(0, len(examples)-1)
+    query_tokens = tokenize_set(examples[qi].get('raw_question', examples[qi]['input']))
+    scored = []
+    for i in range(len(examples)):
+        if i == qi: continue
+        other_tokens = tokenize_set(examples[i].get('raw_question', examples[i]['input']))
+        denom = len(query_tokens | other_tokens)
+        sim = len(query_tokens & other_tokens) / denom if denom > 0 else 0
+        scored.append((sim, i))
+    scored.sort(reverse=True)
+    
+    neighbor_labels = Counter()
+    for _, i in scored[:20]:
+        neighbor_labels[examples[i]['target']] += 1
+    
+    lines = ["**Key features of likely categories:**"]
+    for label, count in neighbor_labels.most_common(8):
+        terms = get_discriminative_terms(label, 5)
+        if terms:
+            lines.append(f"- {label}: {', '.join(terms)}")
+    feature_section = '\n'.join(lines)
+    feature_lengths.append(len(feature_section))
+
+print(f"Feature section avg length: {sum(feature_lengths)/len(feature_lengths):.0f} chars")
+print(f"Feature section max length: {max(feature_lengths)} chars")
+
+# Also test on S2D to see if it helps there
+with open('logs/offline-1epoch-20iter/Symptom2Disease/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    sd_data = json.loads(f.read())
+sd_examples = sd_data['examples']
+
+sd_label_terms = defaultdict(Counter)
+sd_label_doc_count = Counter()
+for ex in sd_examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tokens = tokenize_set(raw_q)
+    label = ex['target']
+    sd_label_doc_count[label] += 1
+    for t in tokens:
+        sd_label_terms[label][t] += 1
+
+def sd_get_discriminative(label, top_k=5):
+    if label not in sd_label_terms: return []
+    my_terms = sd_label_terms[label]
+    n_my = sd_label_doc_count[label]
+    scored = []
+    for term, count in my_terms.items():
+        tf = count / n_my
+        others = sum(1 for l, tc in sd_label_terms.items() if l != label and term in tc)
+        total = len(sd_label_terms)
+        disc = tf * (3.0 if others == 0 else math.log(total / (1 + others)))
+        scored.append((disc, term))
+    scored.sort(reverse=True)
+    return [t for _, t in scored[:top_k]]
+
+print("\nS2D discriminative terms (sample):")
+for label in sorted(sd_label_doc_count.keys())[:5]:
+    terms = sd_get_discriminative(label, 5)
+    print(f"  {label}: {terms}")
+PYEOF
+uv run python -I /tmp/proto_discrim2.py 2>&1
+
+description: Prototype discriminative features with encoding fix
+
+--- output ---
+Avg overlap of query tokens with true label's discriminative terms: 91.0%
+Feature section avg length: 292 chars
+Feature section max length: 322 chars
+
+S2D discriminative terms (sample):
+  allergy: ['throat', 'sometimes', 'nose', 'whole', 'at']
+  arthritis: ['joints', 'move', 'stiff', 'without', 'walking']
+  bronchial asthma: ['coughing', 'cough', 'thick', 'mucus', 'deal']
+  cervical spondylosis: ['back', 'weakness', 'cough', 'neck', 'limbs']
+  chicken pox: ['appetite', 'bumps', 'day', 'know', 'arms']

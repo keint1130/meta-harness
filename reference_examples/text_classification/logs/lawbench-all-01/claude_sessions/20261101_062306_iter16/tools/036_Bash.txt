@@ -1,0 +1,51 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && PYTHONIOENCODING=utf-8 uv run python tmp_proto_confusion.py
+
+description: Run dense confusion detection prototype
+
+--- output ---
+Training examples: 200
+Labels: 134
+Current confused pairs (from 30-sample self-test): 14
+
+Total non-zero similarity pairs: 8745
+
+Top-30 most similar label pairs:
+  1.000: 破坏生产经营 vs 过失致人死亡
+  1.000: 侮辱 vs 强奸
+  1.000: 生产、销售伪劣产品 vs 非法经营
+  0.979: 开设赌场 vs 赌博
+  0.950: 挪用特定款物 vs 职务侵占
+  0.931: 虚开增值税专用发票、用于骗取出口退税、抵扣税款发票 vs 逃税
+  0.905: 利用影响力受贿 vs 单位行贿
+  0.858: 盗窃 vs 非法处置查封、扣押、冻结的财产
+  0.843: 协助组织卖淫 vs 组织、强迫、引诱、容留、介绍卖淫
+  0.832: 包庇毒品犯罪分子 vs 窝藏、包庇
+  0.790: 危险驾驶 vs 妨害公务
+  0.785: 寻衅滋事 vs 绑架
+  0.759: 经济犯 vs 虚开增值税专用发票、用于骗取出口退税、抵扣税款发票
+  0.749: 虚开增值税专用发票、用于骗取出口退税、抵扣税款发票 vs 隐匿、故意销毁会计凭证、会计帐簿、财务会计报告
+  0.749: 寻衅滋事 vs 非法携带枪支、弹药、管制刀具、危险物品危及公共安全
+  0.691: 抢劫 vs 放火
+  0.686: 非法行医 vs 非法进行节育手术
+  0.677: 受贿 vs 滥用职权
+  0.662: 对单位行贿 vs 对非国家工作人员行贿
+  0.632: 妨害信用卡管理 vs 诈骗
+  0.623: 逃税 vs 隐匿、故意销毁会计凭证、会计帐簿、财务会计报告
+  0.614: 非法占用农用地 vs 非法采伐、毁坏国家重点保护植物
+  0.612: 聚众扰乱公共场所秩序、交通秩序 vs 诈骗
+  0.580: 劫持船只、汽车 vs 抢劫
+  0.578: 经济犯 vs 逃税
+  0.576: 妨害作证 vs 非法吸收公众存款
+  0.567: 单位受贿 vs 危险驾驶
+  0.549: 故意伤害 vs 非法买卖制毒物品
+  0.547: 经济犯 vs 隐匿、故意销毁会计凭证、会计帐簿、财务会计报告
+  0.524: 故意伤害 vs 虐待
+
+Confused pairs found in top-30 similar: 0/14
+
+Dense detection cost: 30 pairs * 2 examples = 60 LLM self-test calls
+Current self-test cost: 30 random sample calls
+Net additional cost: 30 LLM calls during learning (one-time)

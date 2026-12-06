@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_verify.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_ngram_graph.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_graph.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_window.py"
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

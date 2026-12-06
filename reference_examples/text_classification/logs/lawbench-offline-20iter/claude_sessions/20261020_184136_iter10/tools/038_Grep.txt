@@ -1,0 +1,12 @@
+Grep
+
+pattern: def check_answer|def evaluate|class.*Evaluator
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+glob: *.py
+output_mode: content
+head_limit: 20
+
+--- output ---
+inner_loop.py:423:def evaluate_memory(

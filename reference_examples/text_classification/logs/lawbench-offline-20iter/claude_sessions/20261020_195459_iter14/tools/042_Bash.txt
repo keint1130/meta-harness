@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.forced_reasoning_memory import *; print('OK')" 2>&1
+
+description: Validate forced_reasoning_memory imports
+
+--- output ---
+OK

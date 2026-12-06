@@ -1,0 +1,55 @@
+Read: logs\offline-1epoch-20iter\USPTO\fewshot_all\gpt-oss-120b\log.jsonl
+
+limit: 50
+
+--- output ---
+1	{"type": "meta", "t": 0.0, "dataset": "USPTO", "memory": "fewshot_all", "model": "openrouter/openai/gpt-oss-120b", "seed": 42, "mode": "offline", "num_epochs": 1, "start_time": "2026-10-20T02:06:20.810892"}
+2	{"type": "train_batch", "t": 0.0, "step": 0, "epoch": 0, "batch_size": 1, "train_ms": 0}
+3	{"type": "checkpoint", "t": 0.0, "step": 0, "memory_state": "{\n  \"examples\": [\n    {\n      \"input\": \"You are an expert organic chemist specializing in retrosynthesis analysis.\\n\\nRetrosynthesis Problem:\\nContext: The reaction type is Protections.\\nInput: COC(=O)[C@@H](NC(=O)OC(C)(C)C)c1ccccc1C\\nAnswer: \\n\\nStrategic Context:\\n\\n\\nInstructions:\\n- Analyze the product structure and identify key functional groups and bonds\\n- Consider the reaction type and typical disconnection strategies\\n- Think through the retrosynthetic analysis step-by-step\\n- Propose the most likely precursor reactants based on the reaction mechanism\\n- Output SMILES strings separated by periods (.) for multiple reactants\\n- Ignore atom mapping numbers in your analysis\\n\\nYou MUST respond with a valid JSON object containing exactly two fields:\\n1. \\\"reasoning\\\": Your detailed step-by-step retrosynthetic analysis, including:\\n   - Product structure analysis (key functional groups, stereochemistry, etc.)\\n   - Reaction type identification and typical mechanisms\\n   - Disconnection strategy and bond-breaking analysis\\n   - Proposed precursor structures and why they make sense\\n   - Verification that the forward reaction would yield the product\\n2. \\\"final_answer\\\": The SMILES string(s) of precursor reactants ONLY, separated by periods if multiple reactants (e.g., \\\"CC(=O)Cl.c1ccccc1O\\\")\\n\\nExample response format:\\n{\\n  \\\"reasoning\\\": \\\"Your step-by-step retrosynthetic analysis... (less than 200 words)\\\",\\n  \\\"final_answer\\\": \\\"O=C=O.c1ccc(CO)cc1.C1CNCC1O\\\"\\n}\",\n      \"target\": \"CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COC(=O)[C@@H]([NH3+])c1ccccc1C\",\n      \"raw_question\": \"Context: The reaction type is Protections.\\nInput: COC(=O)[C@@H](NC(=O)OC(C)(C)C)c1ccccc1C\\nAnswer: \"\n    }\n  ]\n}"}
+4	{"type": "train_batch", "t": 0.0, "step": 1, "epoch": 0, "batch_size": 1, "train_ms": 0}
+5	{"type": "train_batch", "t": 0.0, "step": 2, "epoch": 0, "batch_size": 1, "train_ms": 0}
+6	{"type": "train_batch", "t": 0.0, "step": 3, "epoch": 0, "batch_size": 1, "train_ms": 0}
+7	{"type": "train_batch", "t": 0.0, "step": 4, "epoch": 0, "batch_size": 1, "train_ms": 0}
+8	{"type": "train_batch", "t": 0.0, "step": 5, "epoch": 0, "batch_size": 1, "train_ms": 0}
+9	{"type": "train_batch", "t": 0.0, "step": 6, "epoch": 0, "batch_size": 1, "train_ms": 0}
+10	{"type": "train_batch", "t": 0.0, "step": 7, "epoch": 0, "batch_size": 1, "train_ms": 0}
+11	{"type": "train_batch", "t": 0.0, "step": 8, "epoch": 0, "batch_size": 1, "train_ms": 0}
+12	{"type": "train_batch", "t": 0.01, "step": 9, "epoch": 0, "batch_size": 1, "train_ms": 0}
+13	{"type": "train_batch", "t": 0.01, "step": 10, "epoch": 0, "batch_size": 1, "train_ms": 0}
+14	{"type": "train_batch", "t": 0.01, "step": 11, "epoch": 0, "batch_size": 1, "train_ms": 0}
+15	{"type": "train_batch", "t": 0.01, "step": 12, "epoch": 0, "batch_size": 1, "train_ms": 0}
+16	{"type": "train_batch", "t": 0.01, "step": 13, "epoch": 0, "batch_size": 1, "train_ms": 0}
+17	{"type": "train_batch", "t": 0.01, "step": 14, "epoch": 0, "batch_size": 1, "train_ms": 0}
+18	{"type": "train_batch", "t": 0.01, "step": 15, "epoch": 0, "batch_size": 1, "train_ms": 0}
+19	{"type": "train_batch", "t": 0.01, "step": 16, "epoch": 0, "batch_size": 1, "train_ms": 0}
+20	{"type": "train_batch", "t": 0.01, "step": 17, "epoch": 0, "batch_size": 1, "train_ms": 0}
+21	{"type": "train_batch", "t": 0.01, "step": 18, "epoch": 0, "batch_size": 1, "train_ms": 0}
+22	{"type": "train_batch", "t": 0.01, "step": 19, "epoch": 0, "batch_size": 1, "train_ms": 0}
+23	{"type": "train_batch", "t": 0.01, "step": 20, "epoch": 0, "batch_size": 1, "train_ms": 0}
+24	{"type": "train_batch", "t": 0.01, "step": 21, "epoch": 0, "batch_size": 1, "train_ms": 0}
+25	{"type": "train_batch", "t": 0.01, "step": 22, "epoch": 0, "batch_size": 1, "train_ms": 0}
+26	{"type": "train_batch", "t": 0.01, "step": 23, "epoch": 0, "batch_size": 1, "train_ms": 0}
+27	{"type": "train_batch", "t": 0.01, "step": 24, "epoch": 0, "batch_size": 1, "train_ms": 0}
+28	{"type": "train_batch", "t": 0.01, "step": 25, "epoch": 0, "batch_size": 1, "train_ms": 0}
+29	{"type": "train_batch", "t": 0.01, "step": 26, "epoch": 0, "batch_size": 1, "train_ms": 0}
+30	{"type": "train_batch", "t": 0.02, "step": 27, "epoch": 0, "batch_size": 1, "train_ms": 0}
+31	{"type": "train_batch", "t": 0.02, "step": 28, "epoch": 0, "batch_size": 1, "train_ms": 0}
+32	{"type": "train_batch", "t": 0.02, "step": 29, "epoch": 0, "batch_size": 1, "train_ms": 0}
+33	{"type": "train_batch", "t": 0.02, "step": 30, "epoch": 0, "batch_size": 1, "train_ms": 0}
+34	{"type": "train_batch", "t": 0.02, "step": 31, "epoch": 0, "batch_size": 1, "train_ms": 0}
+35	{"type": "train_batch", "t": 0.02, "step": 32, "epoch": 0, "batch_size": 1, "train_ms": 0}
+36	{"type": "train_batch", "t": 0.02, "step": 33, "epoch": 0, "batch_size": 1, "train_ms": 0}
+37	{"type": "train_batch", "t": 0.02, "step": 34, "epoch": 0, "batch_size": 1, "train_ms": 0}
+38	{"type": "train_batch", "t": 0.02, "step": 35, "epoch": 0, "batch_size": 1, "train_ms": 0}
+39	{"type": "train_batch", "t": 0.02, "step": 36, "epoch": 0, "batch_size": 1, "train_ms": 0}
+40	{"type": "train_batch", "t": 0.02, "step": 37, "epoch": 0, "batch_size": 1, "train_ms": 0}
+41	{"type": "train_batch", "t": 0.02, "step": 38, "epoch": 0, "batch_size": 1, "train_ms": 0}
+42	{"type": "train_batch", "t": 0.02, "step": 39, "epoch": 0, "batch_size": 1, "train_ms": 0}
+43	{"type": "train_batch", "t": 0.02, "step": 40, "epoch": 0, "batch_size": 1, "train_ms": 0}
+44	{"type": "train_batch", "t": 0.02, "step": 41, "epoch": 0, "batch_size": 1, "train_ms": 0}
+45	{"type": "train_batch", "t": 0.02, "step": 42, "epoch": 0, "batch_size": 1, "train_ms": 0}
+46	{"type": "train_batch", "t": 0.02, "step": 43, "epoch": 0, "batch_size": 1, "train_ms": 0}
+47	{"type": "train_batch", "t": 0.02, "step": 44, "epoch": 0, "batch_size": 1, "train_ms": 0}
+48	{"type": "train_batch", "t": 0.02, "step": 45, "epoch": 0, "batch_size": 1, "train_ms": 0}
+49	{"type": "train_batch", "t": 0.02, "step": 46, "epoch": 0, "batch_size": 1, "train_ms": 0}
+50	{"type": "train_batch", "t": 0.02, "step": 47, "epoch": 0, "batch_size": 1, "train_ms": 0}

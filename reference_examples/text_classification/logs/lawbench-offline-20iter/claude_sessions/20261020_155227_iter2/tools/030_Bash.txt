@@ -1,0 +1,19 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+from text_classification.data import ALL_TASKS
+print('ALL_TASKS:', ALL_TASKS)
+" 2>&1
+
+description: Check evaluator functions via uv run
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    from text_classification.data import ALL_TASKS
+ModuleNotFoundError: No module named 'text_classification'

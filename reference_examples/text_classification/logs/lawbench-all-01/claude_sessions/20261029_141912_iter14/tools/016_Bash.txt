@@ -1,0 +1,26 @@
+Bash
+
+command:
+python -c "
+import json
+lines = open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\universal_synth_guide\gpt-oss-120b\log.jsonl', encoding='utf-8').readlines()
+# Find checkpoint entries that have predictions
+for l in lines:
+    d = json.loads(l)
+    if d.get('type') == 'checkpoint' and 'prediction' in str(l)[:200]:
+        print(json.dumps({k: str(v)[:80] for k,v in d.items()}, ensure_ascii=False))
+        break
+# Try a checkpoint
+for l in lines[:5]:
+    d = json.loads(l)
+    print(d.get('type'), list(d.keys())[:10])
+"
+
+description: Examine checkpoint format
+
+--- output ---
+meta ['type', 't', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'start_time']
+train_batch ['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+checkpoint ['type', 't', 'step', 'memory_state']
+train_batch ['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+train_batch ['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']

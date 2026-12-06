@@ -1,0 +1,25 @@
+Bash
+
+command:
+# Prototype 1: Test the routing logic - verify label counts across datasets
+# Read memory state to check how many labels each dataset has
+for ds in USPTO Symptom2Disease LawBench; do
+  f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/focused_similarity/gpt-oss-120b/memory.json"
+  if [ -f "$f" ]; then
+    python -I -c "
+import json
+with open('$f') as fh:
+    data = json.loads(fh.read())
+examples = data.get('examples', [])
+labels = set(ex['target'] for ex in examples)
+print(f'$ds: {len(examples)} examples, {len(labels)} unique labels, {len(examples)/len(labels):.1f} examples/label')
+" 2>/dev/null
+  fi
+done
+
+description: Check label cardinality per dataset
+
+--- output ---
+USPTO: 50 examples, 50 unique labels, 1.0 examples/label
+Symptom2Disease: 200 examples, 22 unique labels, 9.1 examples/label
+LawBench: 200 examples, 143 unique labels, 1.4 examples/label

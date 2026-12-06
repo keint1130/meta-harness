@@ -1,0 +1,26 @@
+Bash [ERROR]
+
+command:
+python3 -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/coverage_bm25/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data.get('examples', [])
+print(f'Total examples: {len(examples)}')
+labels = set(ex['target'] for ex in examples)
+print(f'Unique labels: {len(labels)}')
+from collections import Counter
+label_counts = Counter(ex['target'] for ex in examples)
+print(f'Label distribution: {label_counts.most_common()}')
+avg_len = sum(len(ex.get('raw_question', ex['input'])) for ex in examples) / len(examples)
+print(f'Avg input length: {avg_len:.0f} chars')
+# Show a sample input
+print(f'\\nSample raw_question[:200]: {examples[0].get(\"raw_question\", examples[0][\"input\"])[:200]}')
+print(f'Sample target: {examples[0][\"target\"]}')
+"
+
+description: Analyze USPTO data characteristics
+
+--- output ---
+Exit code 49
+Python

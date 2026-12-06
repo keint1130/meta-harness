@@ -1,0 +1,108 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_self_verify.py
+
+content:
+"""Prototype: self-verify prediction mechanism.
+
+Test the core logic of:
+1. Making an initial prediction
+2. Finding alternative charges by label-name similarity
+3. Building a focused verification prompt
+"""
+
+# Simulate a set of charge labels (using actual Chinese charge names)
+labels = [
+    "盗窃", "抢劫", "抢夺", "诈骗", "故意伤害", "故意杀人",
+    "过失致人死亡", "交通肇事", "危险驾驶", "寻衅滋事",
+    "聚众斗殴", "妨害公务", "伪造、变造、买卖国家机关公文、证件、印章",
+    "伪造公司、企业、事业单位印章", "合同诈骗", "信用卡诈骗",
+    "非法经营", "非法持有毒品", "贩卖毒品", "容留他人吸毒",
+    "强奸", "猥亵儿童", "拐卖妇女、儿童", "受贿", "行贿",
+]
+
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+
+def bigram_sim(a, b):
+    ba, bb = char_bigrams(a), char_bigrams(b)
+    if not ba or not bb:
+        return 0.0
+    return len(ba & bb) / len(ba | bb)
+
+
+def find_similar_labels(predicted_label, all_labels, top_k=3):
+    """Find the top_k labels most similar to the predicted label by name."""
+    scored = []
+    for label in all_labels:
+        if label == predicted_label:
+            continue
+        sim = bigram_sim(predicted_label, label)
+        scored.append((label, sim))
+    scored.sort(key=lambda x: -x[1])
+    return [label for label, sim in scored[:top_k]]
+
+
+# Test 1: Find similar labels for "诈骗" (fraud)
+predicted = "诈骗"
+alternatives = find_similar_labels(predicted, labels, top_k=3)
+print(f"Predicted: {predicted}")
+print(f"Similar labels: {alternatives}")
+print()
+
+# Test 2: Find similar labels for "盗窃" (theft)
+predicted = "盗窃"
+alternatives = find_similar_labels(predicted, labels, top_k=3)
+print(f"Predicted: {predicted}")
+print(f"Similar labels: {alternatives}")
+print()
+
+# Test 3: Find similar labels for "伪造、变造、买卖国家机关公文、证件、印章"
+predicted = "伪造、变造、买卖国家机关公文、证件、印章"
+alternatives = find_similar_labels(predicted, labels, top_k=3)
+print(f"Predicted: {predicted}")
+print(f"Similar labels: {alternatives}")
+print()
+
+# Test verification prompt structure
+VERIFY_TEMPLATE = """You predicted: "{prediction}"
+
+Consider these reference cases:
+
+**Cases labeled as "{prediction}":**
+{prediction_examples}
+
+**Cases labeled as alternatives:**
+{alternative_examples}
+
+**Original case:**
+{query}
+
+Is "{prediction}" the correct charge, or should it be one of the alternatives?
+Respond in JSON: {{"reasoning": "...", "final_answer": "..."}}"""
+
+# Simulate
+print("=== VERIFICATION PROMPT TEMPLATE ===")
+print(VERIFY_TEMPLATE.format(
+    prediction="诈骗",
+    prediction_examples="Example 1: ...\nExample 2: ...",
+    alternative_examples="[合同诈骗] Example A: ...\n[信用卡诈骗] Example B: ...",
+    query="Case description here...",
+))
+print()
+
+# Test 4: Budget analysis
+# How much extra context does verification add?
+avg_case_len = 400  # avg Chinese case description
+examples_per_label = 2
+num_alternatives = 3
+verify_overhead = avg_case_len + examples_per_label * avg_case_len + num_alternatives * examples_per_label * avg_case_len
+print(f"Verification prompt overhead: ~{verify_overhead} chars")
+print(f"Main prompt size: ~30000 chars")
+print(f"Verification prompt is ~{verify_overhead/30000*100:.0f}% of main prompt size")
+print("This is efficient - the verification prompt is focused and small")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_self_verify.py (file state is current in your context — no need to Read it back)

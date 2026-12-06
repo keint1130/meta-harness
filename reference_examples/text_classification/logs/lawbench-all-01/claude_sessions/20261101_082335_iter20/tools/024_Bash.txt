@@ -1,0 +1,113 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Prototype 1: Chinese prompt template
+# Verify structure and budget
+PROMPT_CN = '''你是一位刑事案件分类专家。
+
+**罪名指南（罪名 → 关键特征）：**
+{guide_section}
+
+{examples_section}
+
+**待分类案件：**
+{input}
+
+**分类规则：**
+- 罪名必须严格使用上述指南中的原始名称
+- 如涉及多项罪名，用分号分隔
+- 参考指南理解各罪名的区别特征
+- 参考案例进行详细匹配
+- 以JSON格式回答
+
+{{\"reasoning\": \"[推理过程]\", \"final_answer\": \"[罪名]\"}}'''
+
+SELFTEST_CN = '''你是一位刑事案件分类专家。
+
+**所有可能的罪名：**
+{label_list}
+
+**待分类案件：**
+{input}
+
+列出最可能的前3个罪名，按可能性从高到低排列。
+以JSON格式回答：{{\"top1\": \"[最可能的罪名]\", \"top2\": \"[第二可能]\", \"top3\": \"[第三可能]\"}}'''
+
+SYNTHESIS_CN = '''以下是{count}个被判定为\"{label}\"的案件：
+
+{case_summaries}
+
+用一句话（不超过60个中文字符）描述该罪名的关键区别特征。重点描述该罪名与其他类似罪名的不同之处。
+
+只回复这一句话，不要其他内容。'''
+
+ENHANCED_CN = '''罪名\"{label}\"经常与{confused_with}混淆。
+
+**\"{label}\"的案件：**
+{target_cases}
+
+**\"{confused_label}\"的案件：**
+{confused_cases}
+
+用一句话（不超过80个中文字符）清楚区分\"{label}\"和\"{confused_label}\"。重点描述分类时应关注的关键差异。
+
+只回复这一句话，不要其他内容。'''
+
+SINGLE_SYNTH_CN = '''罪名为\"{label}\"。
+
+以下是一个该罪名的案件：
+{case_text}
+
+基于该罪名的法律含义及案件事实，用一句话（不超过60个中文字符）描述该罪名的关键区别特征。
+
+只回复这一句话，不要其他内容。'''
+
+# Check sizes
+print(f'Main prompt template: {len(PROMPT_CN)} chars')
+print(f'Self-test prompt: {len(SELFTEST_CN)} chars')  
+print(f'Synthesis prompt: {len(SYNTHESIS_CN)} chars')
+print(f'Enhanced synthesis: {len(ENHANCED_CN)} chars')
+print(f'Single synthesis: {len(SINGLE_SYNTH_CN)} chars')
+
+# Compare with English versions
+PROMPT_EN = '''You are classifying criminal cases.
+
+**Classification guide (charge → key features):**
+{guide_section}
+
+{examples_section}
+
+**New case to classify:**
+{input}
+
+**Rules:**
+- Your answer MUST use EXACT charge names from the guide above
+- If multiple charges apply, separate them with semicolons
+- Use the guide to understand what distinguishes each charge
+- Use the reference cases for detailed matching
+- Respond in JSON format
+
+{{\"reasoning\": \"[your reasoning]\", \"final_answer\": \"[charge(s) exactly as listed above]\"}}'''
+
+print(f'\\nEN main prompt: {len(PROMPT_EN)} chars')
+print(f'CN main prompt: {len(PROMPT_CN)} chars')
+print(f'Savings: {len(PROMPT_EN) - len(PROMPT_CN)} chars (Chinese is more compact)')
+"
+
+
+description: Prototype Chinese prompt templates
+
+--- output ---
+Main prompt template: 232 chars
+Self-test prompt: 154 chars
+Synthesis prompt: 114 chars
+Enhanced synthesis: 195 chars
+Single synthesis: 103 chars
+
+EN main prompt: 517 chars
+CN main prompt: 232 chars
+Savings: 285 chars (Chinese is more compact)

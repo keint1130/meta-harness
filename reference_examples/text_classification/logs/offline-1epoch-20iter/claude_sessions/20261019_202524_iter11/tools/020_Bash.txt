@@ -1,0 +1,49 @@
+Bash [ERROR]
+
+command:
+# Look at memory state to understand training data and labels
+for ds in USPTO LawBench; do
+  echo "=== $ds ==="
+  f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/metric_router/gpt-oss-120b/memory.json"
+  python -I -c "
+import json
+d = json.load(open(r'$f'))
+state = json.loads(d) if isinstance(d, str) else d
+examples = state.get('examples', [])
+from collections import Counter
+labels = Counter(e['target'] for e in examples)
+print(f'  num examples: {len(examples)}')
+print(f'  num labels: {len(labels)}')
+print(f'  examples per label: {len(examples)/len(labels):.1f}')
+print(f'  label counts: {labels.most_common(5)}...')
+# Show a sample
+if examples:
+    e = examples[0]
+    print(f'  sample input: {e[\"input\"][:120]}')
+    print(f'  sample target: {e[\"target\"]}')
+"
+done
+
+description: Analyze memory state for label distributions
+
+--- output ---
+Exit code 1
+=== USPTO ===
+  num examples: 50
+  num labels: 50
+  examples per label: 1.0
+  label counts: [('CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COC(=O)[C@@H]([NH3+])c1ccccc1C', 1), ('C#Cc1ccccc1.Clc1ncncc1I', 1), ('O=C(NCC(=O)N1CCN(C(=O)c2ccccc2C(F)(F)F)CC1)c1ccc(-c2ccccc2OCc2ccccc2)cc1', 1), ('COc1cc([N+](=O)[O-])ccc1Oc1ccc(Cl)c(Cl)c1', 1), ('Cc1c(-c2ccc(=O)n(Cc3cccc(F)c3F)c2)c2cc(F)ccc2n1CC(=O)O', 1)]...
+  sample input: You are an expert organic chemist specializing in retrosynthesis analysis.
+
+Retrosynthesis Problem:
+Context: The reactio
+  sample target: CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COC(=O)[C@@H]([NH3+])c1ccccc1C
+=== LawBench ===
+Traceback (most recent call last):
+  File "<string>", line 11, in <module>
+    print(f'  label counts: {labels.most_common(5)}...')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 21: illegal multibyte sequence
+  num examples: 200
+  num labels: 143
+  examples per label: 1.4

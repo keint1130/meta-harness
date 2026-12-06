@@ -1,0 +1,63 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+examples = data['examples']
+
+# Simulate: how many labels can we cover at different truncation levels?
+def truncate_sentence(text, max_chars):
+    if len(text) <= max_chars:
+        return text
+    # Find sentence boundary near max_chars
+    for sep in ['。', '；', '，', '、', '.', ',', ' ']:
+        idx = text.rfind(sep, 0, max_chars)
+        if idx > max_chars // 2:
+            return text[:idx+1]
+    return text[:max_chars]
+
+# Take 1 example per label
+from collections import Counter
+label_counts = Counter()
+unique_examples = []
+for ex in examples:
+    label = ex['target']
+    if label_counts[label] == 0:
+        raw_q = ex.get('raw_question', ex['input'])
+        unique_examples.append((raw_q, label))
+    label_counts[label] += 1
+
+print(f'Unique labels: {len(unique_examples)}')
+
+for trunc_len in [0, 200, 300, 500, 1000, 99999]:
+    total_chars = 0
+    labels_fit = 0
+    for raw_q, label in unique_examples:
+        if trunc_len > 0:
+            display_q = truncate_sentence(raw_q, trunc_len)
+        else:
+            display_q = raw_q
+        part_len = len(f'Q: {display_q}\nA: {label}') + 2
+        if total_chars + part_len > 30000:
+            break
+        total_chars += part_len
+        labels_fit += 1
+    coverage = labels_fit / len(unique_examples) * 100
+    print(f'Trunc={trunc_len:>5}: {labels_fit} labels ({coverage:.0f}%), {total_chars} chars')
+" 2>&1
+
+
+description: Prototype coverage vs truncation tradeoff
+
+--- output ---
+Unique labels: 143
+Trunc=    0: 58 labels (41%), 29462 chars
+Trunc=  200: 143 labels (100%), 26283 chars
+Trunc=  300: 117 labels (82%), 29871 chars
+Trunc=  500: 82 labels (57%), 29690 chars
+Trunc= 1000: 71 labels (50%), 29989 chars
+Trunc=99999: 58 labels (41%), 29462 chars

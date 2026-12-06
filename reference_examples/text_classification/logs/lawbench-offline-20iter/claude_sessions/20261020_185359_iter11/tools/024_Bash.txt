@@ -1,0 +1,10 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I /tmp/proto_self_verify.py
+
+description: Run self-verify prototype
+
+--- output ---
+Exit code 2
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\.venv\Scripts\python.exe: can't open file 'C:\\Users\\keinf\\AppData\\Local\\Temp\\proto_self_verify.py': [Errno 2] No such file or directory

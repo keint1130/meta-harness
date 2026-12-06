@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 13,
+  "candidates": [
+    {
+      "name": "decision_rule_guide",
+      "file": "agents/decision_rule_guide.py",
+      "hypothesis": "Replacing contrastive descriptions with structured IF/THEN decision rules for confused label pairs will improve accuracy by 2-4% because rules give the LLM an explicit, actionable decision procedure rather than a passive description, directly reducing misclassification between similar charges",
+      "axis": "exploitation",
+      "base_system": "universal_synth_guide",
+      "components": ["decision_rule_synthesis", "prescriptive_format", "if_then_rules", "separate_rules_section", "self_test_confusion", "universal_label_synthesis"]
+    },
+    {
+      "name": "multi_label_aware_guide",
+      "file": "agents/multi_label_aware_guide.py",
+      "hypothesis": "Explicit co-occurrence modeling and multi-label-aware prompt restructuring will improve accuracy by 2-4% by addressing the multi-label blind spot — 31.5% of training cases have multiple charges but current prompts only passively mention semicolon separation without emphasizing multi-label prediction",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["cooccurrence_tracking", "multi_label_prompt", "inline_cooccurrence_annotations", "cooccurrence_section", "self_test_confusion", "universal_label_synthesis"]
+    },
+    {
+      "name": "boundary_exemplar_guide",
+      "file": "agents/boundary_exemplar_guide.py",
+      "hypothesis": "Injecting boundary examples from TF-IDF nearest-neighbor labels (not from the top BM25 candidates but from their textually similar but different labels) will improve accuracy by 2-4% by showing the LLM where decision boundaries lie, complementing BM25 relevance with label-space diversity",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["tfidf_label_centroids", "label_neighbor_detection", "boundary_example_injection", "annotated_boundary_cases", "self_test_confusion", "universal_label_synthesis"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

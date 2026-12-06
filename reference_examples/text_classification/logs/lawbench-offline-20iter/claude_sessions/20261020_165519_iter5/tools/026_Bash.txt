@@ -1,0 +1,27 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I "C:\Users\keinf\tmp\prototype_similarity_priority.py"
+
+description: Run similarity priority prototype
+timeout: 30000
+
+--- output ---
+Loaded 200 examples
+Total unique labels: 134
+
+Query 0:
+  SimPriority: 79 examples, 83/134 labels, avg_sim=0.1334, top5_sim=0.3535
+  Hybrid:      83 examples, 82/134 labels, avg_sim=0.1201, top5_sim=0.3535
+
+Query 10:
+  SimPriority: 69 examples, 75/134 labels, avg_sim=0.1243, top5_sim=0.3471
+  Hybrid:      79 examples, 82/134 labels, avg_sim=0.1108, top5_sim=0.3471
+
+Query 50:
+  SimPriority: 77 examples, 85/134 labels, avg_sim=0.0707, top5_sim=0.2732
+  Hybrid:      82 examples, 87/134 labels, avg_sim=0.0670, top5_sim=0.2732
+
+Query 100:
+  SimPriority: 78 examples, 84/134 labels, avg_sim=0.1104, top5_sim=0.3231
+  Hybrid:      80 examples, 85/134 labels, avg_sim=0.0992, top5_sim=0.3231

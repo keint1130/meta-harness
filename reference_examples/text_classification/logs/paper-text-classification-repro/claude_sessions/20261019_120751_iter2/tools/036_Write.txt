@@ -1,0 +1,105 @@
+Write: proto_test_catalog.py
+
+content:
+"""Prototype: test label catalog + diversity selection logic."""
+import random
+
+
+def build_catalog(labels):
+    """Format a catalog of all known labels."""
+    if len(labels) < 2:
+        return ""
+    sorted_labels = sorted(labels)
+    lines = "\n".join(f"- {label}" for label in sorted_labels)
+    return f"**Known answer categories (use exact names):**\n{lines}\n\n"
+
+
+def diversity_select(examples_by_label, all_examples, seed, max_chars=5000):
+    """Select examples with label diversity guarantee.
+
+    Phase 1: One example per label (round-robin)
+    Phase 2: Fill remaining budget with random examples
+    """
+    rng = random.Random(seed)
+    labels = list(examples_by_label.keys())
+    rng.shuffle(labels)
+
+    selected = []
+    total_chars = 0
+    used_indices = set()
+
+    # Phase 1: one per label
+    for label in labels:
+        candidates = examples_by_label[label]
+        if not candidates:
+            continue
+        idx = rng.choice(candidates)
+        ex = all_examples[idx]
+        text = f"Q: {ex.get('raw_question', ex['input'])}\nA: {ex['target']}"
+        if total_chars + len(text) > max_chars:
+            break
+        selected.append(text)
+        total_chars += len(text) + 2
+        used_indices.add(idx)
+
+    # Phase 2: fill with remaining examples
+    remaining = [i for i in range(len(all_examples)) if i not in used_indices]
+    rng.shuffle(remaining)
+    for idx in remaining:
+        ex = all_examples[idx]
+        text = f"Q: {ex.get('raw_question', ex['input'])}\nA: {ex['target']}"
+        if total_chars + len(text) > max_chars:
+            break
+        selected.append(text)
+        total_chars += len(text) + 2
+
+    return selected
+
+
+# Test with mock data
+examples = [
+    {"raw_question": "case about forgery 1", "input": "...", "target": "forgery"},
+    {"raw_question": "case about theft 1", "input": "...", "target": "theft"},
+    {"raw_question": "case about forgery 2", "input": "...", "target": "forgery"},
+    {"raw_question": "case about assault 1", "input": "...", "target": "assault"},
+    {"raw_question": "case about theft 2", "input": "...", "target": "theft"},
+    {"raw_question": "case about fraud 1", "input": "...", "target": "fraud"},
+    {"raw_question": "case about forgery 3", "input": "...", "target": "forgery"},
+    {"raw_question": "case about assault 2", "input": "...", "target": "assault"},
+]
+
+# Build label index
+labels = set()
+examples_by_label = {}
+for i, ex in enumerate(examples):
+    label = ex["target"]
+    labels.add(label)
+    if label not in examples_by_label:
+        examples_by_label[label] = []
+    examples_by_label[label].append(i)
+
+# Test catalog
+catalog = build_catalog(labels)
+print("Catalog:")
+print(catalog)
+
+# Test diversity selection
+selected = diversity_select(examples_by_label, examples, seed=42, max_chars=500)
+print(f"Selected {len(selected)} examples:")
+for s in selected:
+    print(f"  {s}")
+
+# Verify diversity: check that all labels appear in first N selections
+labels_in_selection = set()
+for s in selected[:4]:
+    answer = s.split("A: ")[1]
+    labels_in_selection.add(answer)
+print(f"\nLabels in first 4: {labels_in_selection}")
+print(f"All labels covered: {labels_in_selection == labels}")
+
+print("\nPrototype OK")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_test_catalog.py (file state is current in your context — no need to Read it back)

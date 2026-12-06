@@ -1,0 +1,66 @@
+Read: agents\label_name_boost_guide.py
+
+offset: 299
+limit: 60
+
+--- output ---
+299	
+300	        guide_section = self._build_guide_section()
+301	
+302	        if not self.examples:
+303	            prompt = PROMPT_TEMPLATE.format(
+304	                guide_section=guide_section,
+305	                examples_section="",
+306	                input=input,
+307	            )
+308	            response = self.call_llm(prompt)
+309	            answer = extract_json_field(response, "final_answer")
+310	            answer = _normalize_answer(answer, self._known_labels)
+311	            return answer, {"full_response": response, "num_examples": 0}
+312	
+313	        query_tokens = _tokenize(input)
+314	        scores = [
+315	            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+316	        ]
+317	        scores.sort(key=lambda x: -x[1])
+318	
+319	        overhead = len(guide_section) + 500
+320	        example_budget = MAX_CHARS - overhead
+321	
+322	        parts = []
+323	        total = 0
+324	        for idx, _ in scores:
+325	            ex = self.examples[idx]
+326	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+327	            part = f"Case: {question}\nCharge: {ex['target']}"
+328	            if total + len(part) > example_budget:
+329	                break
+330	            parts.append(part)
+331	            total += len(part) + 2
+332	
+333	        if parts:
+334	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+335	        else:
+336	            examples_section = ""
+337	
+338	        prompt = PROMPT_TEMPLATE.format(
+339	            guide_section=guide_section,
+340	            examples_section=examples_section,
+341	            input=input,
+342	        )
+343	        response = self.call_llm(prompt)
+344	        answer = extract_json_field(response, "final_answer")
+345	        answer = _normalize_answer(answer, self._known_labels)
+346	        return answer, {
+347	            "full_response": response,
+348	            "num_examples": len(parts),
+349	            "guide_size": len(guide_section),
+350	            "confused_labels": len(self._confused_labels),
+351	        }
+352	
+353	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+354	        for r in batch_results:
+355	            ex = {"input": r["input"], "target": r["ground_truth"]}
+356	            if "raw_question" in r:
+357	                ex["raw_question"] = r["raw_question"]
+358	            self.examples.append(ex)

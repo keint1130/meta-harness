@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.candidate_focused_guide import *; print('candidate_focused_guide OK')"
+
+description: Validate candidate_focused_guide with correct path
+
+--- output ---
+candidate_focused_guide OK

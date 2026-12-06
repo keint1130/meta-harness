@@ -1,0 +1,25 @@
+Bash [ERROR]
+
+command:
+# Check USPTO log for errors
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/bm25_retrieval/gpt-oss-120b/log.jsonl"
+if [ -f "$f" ]; then
+  python3 -I -c "
+import json, sys
+errors = []
+with open('$f') as fh:
+    for line in fh:
+        d = json.loads(line)
+        if d.get('phase') == 'val' and not d.get('was_correct', True):
+            errors.append({'prediction': d.get('prediction'), 'ground_truth': d.get('ground_truth'), 'num_selected': d.get('metadata', {}).get('num_selected', '?'), 'strategy': d.get('metadata', {}).get('strategy', '')})
+for e in errors[:15]:
+    print(json.dumps(e))
+print(f'Total val errors: {len(errors)}')
+"
+fi
+
+description: Examine USPTO val errors for BM25
+
+--- output ---
+Exit code 49
+Python

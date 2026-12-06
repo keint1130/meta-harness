@@ -1,0 +1,56 @@
+Read: agents\error_corrective_coverage.py
+
+offset: 130
+limit: 50
+
+--- output ---
+130	            self.doc_freqs[term] += 1
+131	
+132	    def idf(self, term: str) -> float:
+133	        df = self.doc_freqs.get(term, 0)
+134	        if df == 0:
+135	            return 0.0
+136	        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+137	
+138	    def score(self, query_terms: set[str], doc_idx: int) -> float:
+139	        doc_tf = self.doc_tfs[doc_idx]
+140	        doc_len = self.doc_lengths[doc_idx]
+141	        avg = self.avgdl
+142	
+143	        score = 0.0
+144	        for term in query_terms:
+145	            if term not in doc_tf:
+146	                continue
+147	            tf = doc_tf[term]
+148	            term_idf = self.idf(term)
+149	            numerator = tf * (self.k1 + 1)
+150	            denominator = tf + self.k1 * (1 - self.b + self.b * doc_len / avg)
+151	            score += term_idf * numerator / denominator
+152	        return score
+153	
+154	
+155	class ErrorCorrectiveCoverage(MemorySystem):
+156	    """BM25 coverage with LLM-generated correction rules from training errors."""
+157	
+158	    def __init__(self, llm: LLMCallable):
+159	        super().__init__(llm)
+160	        self.examples: list[dict[str, str]] = []
+161	        self._set_cache: list[set[str]] = []
+162	        self._bm25_index = BM25Index()
+163	        self._label_set: set[str] = set()
+164	        self._errors: list[dict[str, str]] = []
+165	        self._rules: list[str] = []
+166	        self._rule_bm25 = BM25Index()
+167	        self._step: int = 0
+168	        self._rules_generated: bool = False
+169	
+170	    def _is_dense(self) -> bool:
+171	        if not self._label_set:
+172	            return False
+173	        return len(self.examples) / len(self._label_set) >= DENSITY_THRESHOLD
+174	
+175	    def _generate_rules(self) -> None:
+176	        if not self._errors or self._rules_generated:
+177	            return
+178	        self._rules_generated = True
+179	

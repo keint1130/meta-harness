@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.role_format_hybrid import *; print('role_format_hybrid OK')"
+
+description: Validate role_format_hybrid import
+
+--- output ---
+role_format_hybrid OK

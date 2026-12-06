@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.2,
+  "correct": 6,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/discriminative_prompt.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T05:51:40.522624",
+  "runtime_seconds": 92.58,
+  "memory_context_chars": 10559,
+  "llm_calls": 60,
+  "llm_input_tokens": 170951,
+  "llm_output_tokens": 62166,
+  "llm_total_tokens": 233117
+}

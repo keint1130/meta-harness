@@ -1,0 +1,46 @@
+Grep
+
+pattern: call_llm
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents
+
+output_mode: content
+
+--- output ---
+agents\two_stage_classifier.py:116:        response = self.call_llm(prompt)
+agents\two_stage_classifier.py:133:        stage1_response = self.call_llm(stage1_prompt)
+agents\two_stage_classifier.py:162:        stage2_response = self.call_llm(stage2_prompt)
+agents\similarity_retrieval.py:118:        response = self.call_llm(prompt)
+agents\knn_discriminative.py:197:            response = self.call_llm(prompt)
+agents\knn_discriminative.py:245:        response = self.call_llm(prompt)
+agents\mmr_retrieval.py:136:        response = self.call_llm(prompt)
+agents\taxonomy_similarity.py:106:        response = self.call_llm(prompt)
+agents\ilf_retrieval.py:161:            response = self.call_llm(prompt)
+agents\ilf_retrieval.py:188:        response = self.call_llm(prompt)
+agents\metric_router.py:176:        response = self.call_llm(prompt)
+agents\metric_router.py:238:        response = self.call_llm(prompt)
+agents\metric_router.py:251:            response = self.call_llm(prompt)
+agents\compact_retrieval.py:132:        response = self.call_llm(prompt)
+agents\no_memory.py:28:        response = self.call_llm(PROMPT.format(input=input))
+agents\confusion_aware.py:204:        response = self.call_llm(prompt)
+agents\difficulty_aware.py:175:        response = self.call_llm(prompt)
+agents\contrastive_retrieval.py:161:            response = self.call_llm(prompt)
+agents\contrastive_retrieval.py:258:        response = self.call_llm(prompt)
+agents\label_grouped.py:149:            response = self.call_llm(prompt)
+agents\label_grouped.py:168:        response = self.call_llm(prompt)
+agents\tfidf_retrieval.py:151:        response = self.call_llm(prompt)
+agents\label_stratified.py:99:        response = self.call_llm(prompt)
+agents\reflexion_learner.py:101:        response = self.call_llm(prompt)
+agents\reflexion_learner.py:134:        response = self.call_llm(prompt)
+agents\fewshot_memory.py:98:        response = self.call_llm(prompt)
+agents\centroid_retrieval.py:172:            response = self.call_llm(prompt)
+agents\centroid_retrieval.py:195:        response = self.call_llm(prompt)
+agents\focused_similarity.py:141:            response = self.call_llm(prompt)
+agents\focused_similarity.py:168:        response = self.call_llm(prompt)
+agents\dual_budget.py:251:        response = self.call_llm(prompt)
+agents\adaptive_coverage.py:211:        response = self.call_llm(prompt)
+agents\adaptive_coverage.py:270:        response = self.call_llm(prompt)
+agents\adaptive_coverage.py:283:            response = self.call_llm(prompt)
+agents\ensemble_predict.py:211:            response = self.call_llm(prompt)
+agents\ensemble_predict.py:225:        response_a = self.call_llm(prompt_a)
+agents\ensemble_predict.py:238:        response_b = self.call_llm(prompt_b)

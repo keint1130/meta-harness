@@ -1,0 +1,89 @@
+Bash
+
+command:
+uv run python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+if isinstance(mem, str):
+    mem = json.loads(mem)
+examples = mem['examples']
+
+from collections import defaultdict
+all_labels = set()
+for ex in examples:
+    target = ex['target'].replace(chr(0xff1b), ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            all_labels.add(label)
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+# For each query, score labels by bigram overlap with query text
+results = []
+for ex in examples[:50]:
+    q = ex.get('raw_question', ex['input'])
+    q_bigrams = char_bigrams(q)
+    
+    correct_labels = set()
+    target = ex['target'].replace(chr(0xff1b), ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            correct_labels.add(label)
+    
+    # Score each label by bigram overlap with query
+    scored = []
+    for label in all_labels:
+        l_bigrams = char_bigrams(label)
+        overlap = len(l_bigrams & q_bigrams)
+        scored.append((label, overlap))
+    
+    scored.sort(key=lambda x: -x[1])
+    
+    # Find rank of correct label(s)
+    for cl in correct_labels:
+        rank = next(i for i, (l, _) in enumerate(scored) if l == cl)
+        score = next(s for l, s in scored if l == cl)
+        results.append({'rank': rank, 'score': score, 'label': cl, 'top_score': scored[0][1]})
+
+# Stats
+ranks = [r['rank'] for r in results]
+scores = [r['score'] for r in results]
+print(f'Correct label rank stats (out of 134):')
+print(f'  Mean rank: {sum(ranks)/len(ranks):.1f}')
+print(f'  Median rank: {sorted(ranks)[len(ranks)//2]}')
+print(f'  In top 10: {sum(1 for r in ranks if r < 10)} / {len(ranks)}')
+print(f'  In top 20: {sum(1 for r in ranks if r < 20)} / {len(ranks)}')
+print(f'  In top 40: {sum(1 for r in ranks if r < 40)} / {len(ranks)}')
+print(f'  Zero overlap (rank by tiebreak): {sum(1 for s in scores if s == 0)} / {len(scores)}')
+print()
+# Show some failures
+failures = [r for r in results if r['rank'] >= 40]
+print(f'Labels ranked >= 40 ({len(failures)}):')
+for f in failures[:5]:
+    print(f'  rank={f[\"rank\"]}, score={f[\"score\"]}, label={f[\"label\"]}')
+"
+
+
+description: Prototype label-query bigram overlap scoring
+
+--- output ---
+Correct label rank stats (out of 134):
+  Mean rank: 34.0
+  Median rank: 12
+  In top 10: 31 / 67
+  In top 20: 36 / 67
+  In top 40: 45 / 67
+  Zero overlap (rank by tiebreak): 26 / 67
+
+Labels ranked >= 40 (22):
+  rank=40, score=0, label=故意毁坏财物
+  rank=109, score=0, label=组织、强迫、引诱、容留、介绍卖淫
+  rank=80, score=0, label=诈骗
+  rank=107, score=0, label=引诱、容留、介绍卖淫
+  rank=65, score=0, label=故意伤害

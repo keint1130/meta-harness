@@ -1,0 +1,114 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+data = json.load(open('logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = data['examples']
+
+# Prototype: Cluster-based retrieval
+# 1. Build pairwise similarity matrix
+# 2. Agglomerative clustering into ~20 clusters
+# 3. At prediction time: show all examples from nearest cluster + coverage from others
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def parse_labels(target):
+    return {l.strip() for l in target.replace(chr(0xff1b), ';').split(';') if l.strip()}
+
+bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+
+# Simple agglomerative clustering (average linkage)
+N = len(examples)
+# Start: each example is its own cluster
+clusters = {i: [i] for i in range(N)}
+
+# Pre-compute similarity for all pairs within reasonable cost
+# For 200 examples, 200*200=40000 pairs is fine
+import random
+random.seed(42)
+
+# For efficiency, compute a subset of key metrics
+# How many clusters to target
+TARGET_CLUSTERS = 15
+
+# Simplified: use greedy nearest-neighbor chain clustering
+# Assign each to nearest cluster centroid
+# Start with seed examples (most diverse set)
+seeds = [0]
+for _ in range(TARGET_CLUSTERS - 1):
+    best_idx = -1
+    best_min_sim = float('inf')
+    for i in range(N):
+        if i in seeds: continue
+        max_sim = max(bigram_sim(bigrams[i], bigrams[s]) for s in seeds)
+        if max_sim < best_min_sim:
+            best_min_sim = max_sim
+            best_idx = i
+    seeds.append(best_idx)
+
+# Assign each example to nearest seed
+cluster_assignments = {}
+for i in range(N):
+    best_seed = max(seeds, key=lambda s: bigram_sim(bigrams[i], bigrams[s]))
+    cluster_assignments[i] = best_seed
+
+# Group by cluster
+from collections import defaultdict
+cluster_members = defaultdict(list)
+for i, seed in cluster_assignments.items():
+    cluster_members[seed].append(i)
+
+print(f'Cluster sizes (target={TARGET_CLUSTERS}):')
+sizes = sorted([len(m) for m in cluster_members.values()], reverse=True)
+print(f'  {sizes}')
+print(f'  Min={min(sizes)}, Max={max(sizes)}, Avg={sum(sizes)/len(sizes):.1f}')
+
+# For each cluster, count unique labels and chars
+for seed, members in sorted(cluster_members.items(), key=lambda x: -len(x[1]))[:5]:
+    labels = set()
+    chars = 0
+    for i in members:
+        labels.update(parse_labels(examples[i]['target']))
+        chars += len(examples[i].get('raw_question', examples[i]['input'])) + len(examples[i]['target']) + 10
+    print(f'  Cluster seed={seed}: {len(members)} members, {len(labels)} labels, {chars} chars')
+
+# Simulate: for each example, find nearest cluster, show all members
+# Check if true label appears in the cluster's labels
+hits = 0
+for i in range(N):
+    # Find nearest cluster (excluding own cluster if leave-one-out)
+    best_seed = max(seeds, key=lambda s: bigram_sim(bigrams[i], bigrams[s]))
+    cluster_labels = set()
+    for m in cluster_members[best_seed]:
+        if m != i:
+            cluster_labels.update(parse_labels(examples[m]['target']))
+    
+    true_labels = parse_labels(examples[i]['target'])
+    if true_labels & cluster_labels:
+        hits += 1
+
+print(f'\\nCluster-based label recall: {hits}/{N} = {hits/N:.1%}')
+"
+
+
+description: Prototype cluster-based retrieval
+timeout: 120000
+
+--- output ---
+Cluster sizes (target=15):
+  [110, 34, 17, 7, 6, 5, 4, 4, 3, 2, 2, 2, 2, 1, 1]
+  Min=1, Max=110, Avg=13.3
+  Cluster seed=0: 110 members, 92 labels, 52158 chars
+  Cluster seed=136: 34 members, 37 labels, 17196 chars
+  Cluster seed=76: 17 members, 20 labels, 3997 chars
+  Cluster seed=123: 7 members, 4 labels, 2474 chars
+  Cluster seed=30: 6 members, 8 labels, 1428 chars
+
+Cluster-based label recall: 93/200 = 46.5%

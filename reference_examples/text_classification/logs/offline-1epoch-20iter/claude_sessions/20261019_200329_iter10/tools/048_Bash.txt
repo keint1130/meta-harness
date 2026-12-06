@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f /tmp/test_router.py /tmp/test_bm25.py /tmp/test_bm25_v2.py /tmp/test_hybrid.py /tmp/test_ngram.py /tmp/test_rrf.py /tmp/test_pmi.py /tmp/test_soft_diversity.py /tmp/test_fit.py /tmp/test_selection.py
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

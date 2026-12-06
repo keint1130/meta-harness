@@ -1,0 +1,16 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  for sys in coverage_bm25 calibrated_coverage self_consistency_coverage; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/openrouter__openai__gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      echo "$ds/$sys: $(cat "$f" | head -5)"
+    fi
+  done
+done
+
+description: Get per-dataset val results for frontier systems
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,36 @@
+Read: agents\dense_sparse_memory.py
+
+offset: 137
+limit: 30
+
+--- output ---
+137	            selected.append(entry)
+138	            total_chars += elen
+139	            labels_covered.update(_parse_labels(ex["target"]))
+140	
+141	        rng = random.Random(seed)
+142	        uncovered = self._all_labels - labels_covered
+143	        remaining_indices = [
+144	            i
+145	            for i in range(len(self.examples))
+146	            if i not in {scored[j][0] for j in range(len(selected))}
+147	        ]
+148	        rng.shuffle(remaining_indices)
+149	        for idx in remaining_indices:
+150	            ex_labels = _parse_labels(self.examples[idx]["target"])
+151	            if not (ex_labels & uncovered):
+152	                continue
+153	            ex = self.examples[idx]
+154	            q = ex.get("raw_question", ex["input"])
+155	            entry = f"Q: {q}\nA: {ex['target']}"
+156	            elen = len(entry) + 2
+157	            if total_chars + elen > budget:
+158	                continue
+159	            selected.append(entry)
+160	            total_chars += elen
+161	            uncovered -= ex_labels
+162	
+163	        return "\n\n".join(selected), len(selected)
+164	
+165	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+166	        seed = _seed_for_input(input)

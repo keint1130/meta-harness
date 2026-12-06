@@ -1,0 +1,37 @@
+Bash
+
+command:
+python -I -c "
+import json
+# Look at exclusion_aware_guide which also got 52%
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\exclusion_aware_guide\gpt-oss-120b\log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'done':
+            print(json.dumps({k: d[k] for k in ['val_acc', 'llm_calls', 'llm_input_tokens', 'memory_context_chars']}, indent=2))
+            break
+
+# Look at error_driven_resynthesize  
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\error_driven_resynthesize\gpt-oss-120b\log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'done':
+            print(json.dumps({k: d[k] for k in ['val_acc', 'llm_calls', 'llm_input_tokens', 'memory_context_chars']}, indent=2))
+            break
+" 2>/dev/null
+
+description: Compare stats of 52% systems
+
+--- output ---
+{
+  "val_acc": 0.52,
+  "llm_calls": 5668,
+  "llm_input_tokens": 2505598,
+  "memory_context_chars": 29841
+}
+{
+  "val_acc": 0.52,
+  "llm_calls": 2276,
+  "llm_input_tokens": 2910908,
+  "memory_context_chars": 29845
+}

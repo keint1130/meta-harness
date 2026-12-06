@@ -1,0 +1,20 @@
+Bash
+
+command: python -I "C:/tmp/proto_explanation_v2.py"
+description: Run explanation v2 analysis
+
+--- output ---
+Multi-confused labels (2+ edges): 6
+Examples from multi-confused labels: 46
+All confused labels: 47
+
+Standard: 335 chars
+With hint: 349 chars
+Hint overhead: 14 chars
+
+Final approach:
+  LLM calls for hint generation: 47
+  Per-hint overhead in prompt: ~15 chars
+  Max total overhead (if all retrieved ex are hinted): ~1320 chars
+  Typical overhead (50% of retrieved are hinted): ~660 chars
+  Context impact: loses ~2-3 examples

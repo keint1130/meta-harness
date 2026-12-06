@@ -1,0 +1,36 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+lines = open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl','r',encoding='utf-8').readlines()
+# Show the type field for first 5 and last 10
+for i, l in enumerate(lines[:3]):
+    d = json.loads(l)
+    print(f'Line {i}: type={d.get(\"type\",\"?\")}')
+for i, l in enumerate(lines[-10:]):
+    d = json.loads(l)
+    tp = d.get('type','?')
+    # Show val-relevant fields
+    if tp == 'val_step':
+        print(f'  val: correct={d.get(\"was_correct\")}, pred={str(d.get(\"prediction\",\"\"))[:40]}, truth={str(d.get(\"ground_truth\",\"\"))[:40]}')
+    else:
+        print(f'Line {len(lines)-10+i}: type={tp}, keys={list(d.keys())[:6]}')
+"
+
+description: Check log.jsonl type fields
+
+--- output ---
+Line 0: type=meta
+Line 1: type=train_batch
+Line 2: type=checkpoint
+Line 195: type=train_batch, keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+Line 196: type=train_batch, keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+Line 197: type=train_batch, keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+Line 198: type=train_batch, keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+Line 199: type=train_batch, keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+Line 200: type=train_batch, keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+Line 201: type=train_batch, keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+Line 202: type=checkpoint, keys=['type', 't', 'step', 'memory_state']
+Line 203: type=val_epoch, keys=['type', 't', 'epoch', 'val_acc', 'val_correct', 'val_total']
+Line 204: type=done, keys=['type', 't', 'train_acc', 'train_correct', 'train_total', 'val_acc']

@@ -1,0 +1,69 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys, os
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+# Look at offline run's LawBench fewshot_all errors - step-level predictions
+# Check if there's individual prediction data in the log
+steps = []
+with open('logs/paper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step':
+            steps.append(d)
+
+# Check the last 50 steps (val steps)
+wrong = [s for s in steps[-50:] if not s.get('ok')]
+correct = [s for s in steps[-50:] if s.get('ok')]
+print(f'Last 50 steps: {len(correct)} correct, {len(wrong)} wrong')
+print(f'Implied val accuracy: {len(correct)/50*100:.1f}%')
+
+# Detailed error analysis
+categories = {'suffix_罪': 0, 'partial_pred_in_tgt': 0, 'partial_tgt_in_pred': 0, 'multi_label_partial': 0, 'totally_wrong': 0}
+for e in wrong:
+    pred = e['pred'].replace('[罪名]', '').replace('<eoa>', '').strip()
+    tgt = e['tgt']
+    
+    # Split multi-labels
+    pred_labels = [p.strip().rstrip('罪') for p in pred.split(';')]
+    tgt_labels = [t.strip() for t in tgt.split(';')]
+    
+    # Check suffix
+    pred_raw = [p.strip() for p in e['pred'].replace('[罪名]', '').replace('<eoa>', '').strip().split(';')]
+    for p, t in zip(pred_raw, tgt_labels):
+        if p.strip() == t + '罪':
+            categories['suffix_罪'] += 1
+            break
+    
+    # Check partial match 
+    if any(p in tgt for p in pred_labels):
+        categories['partial_pred_in_tgt'] += 1
+    elif any(t in pred for t in tgt_labels):
+        categories['partial_tgt_in_pred'] += 1
+    elif len(tgt_labels) > 1 and any(any(p == t for p in pred_labels) for t in tgt_labels):
+        categories['multi_label_partial'] += 1
+    else:
+        categories['totally_wrong'] += 1
+
+print()
+print('Error categories (last 50 steps):')
+for k, v in categories.items():
+    print(f'  {k}: {v}')
+"
+
+
+description: Analyze LawBench error categories from paper-repro val
+timeout: 30000
+
+--- output ---
+Last 50 steps: 20 correct, 30 wrong
+Implied val accuracy: 40.0%
+
+Error categories (last 50 steps):
+  suffix_罪: 0
+  partial_pred_in_tgt: 16
+  partial_tgt_in_pred: 0
+  multi_label_partial: 0
+  totally_wrong: 14

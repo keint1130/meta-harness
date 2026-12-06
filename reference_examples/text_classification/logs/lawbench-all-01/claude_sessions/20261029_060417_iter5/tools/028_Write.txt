@@ -1,0 +1,135 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_label_level_bm25.py
+
+content:
+"""Prototype: label-level BM25 ranking.
+
+Instead of ranking documents by BM25 and picking top-K,
+rank LABELS by max BM25 score of their examples, then
+pick 1 example per label in label-relevance order.
+"""
+import json, math
+from collections import defaultdict
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if "\u4e00" <= ch <= "\u9fff":
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Load real data
+data = json.load(open(r"C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\memory.json", encoding="utf-8"))
+examples = data["examples"]
+print(f"Loaded {len(examples)} examples, {len(data['known_labels'])} labels")
+
+# Build BM25 index
+n = len(examples)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+label_to_indices = defaultdict(list)
+
+for i, ex in enumerate(examples):
+    text = ex.get("raw_question", ex["input"])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+    for label in ex["target"].split(";"):
+        label_to_indices[label.strip()].append(i)
+
+avgdl = sum(doc_lens) / n
+idf = {}
+for t, freq in df.items():
+    idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        idf_val = idf.get(t, 0)
+        term_tf = tf[t]
+        score += idf_val * (term_tf * (k1 + 1)) / (
+            term_tf + k1 * (1 - b + b * dl / avgdl)
+        )
+    return score
+
+# Test with a sample query
+query = examples[50].get("raw_question", examples[50]["input"])
+query_tokens = tokenize(query)
+print(f"\nQuery label: {examples[50]['target']}")
+print(f"Query preview: {query[:100]}")
+
+# Method 1: Document-level BM25 top-K
+doc_scores = [(i, bm25_score(query_tokens, i)) for i in range(n) if i != 50]
+doc_scores.sort(key=lambda x: -x[1])
+
+print("\n--- Document-level BM25 (top 15) ---")
+seen_labels_doc = set()
+for idx, score in doc_scores[:15]:
+    label = examples[idx]["target"]
+    seen_labels_doc.add(label)
+    print(f"  score={score:.2f} label={label}")
+print(f"  Unique labels in top 15: {len(seen_labels_doc)}")
+
+# Method 2: Label-level BM25 (max score per label)
+label_scores = {}
+label_best_idx = {}
+for label, indices in label_to_indices.items():
+    best_score = -1
+    best_i = -1
+    for i in indices:
+        if i == 50:
+            continue
+        s = bm25_score(query_tokens, i)
+        if s > best_score:
+            best_score = s
+            best_i = i
+    if best_i >= 0:
+        label_scores[label] = best_score
+        label_best_idx[label] = best_i
+
+ranked_labels = sorted(label_scores.items(), key=lambda x: -x[1])
+print("\n--- Label-level BM25 (top 15 labels) ---")
+for label, score in ranked_labels[:15]:
+    print(f"  score={score:.2f} label={label}")
+print(f"  Unique labels in top 15: 15 (by definition)")
+
+# Budget analysis: how many labels fit in 30K chars with 300 char truncation?
+budget = 25000  # after overhead
+per_example = 350  # ~300 chars truncated + "Case: \nCharge: "
+fit = budget // per_example
+print(f"\n--- Budget: can fit ~{fit} examples ---")
+print(f"  Doc-level BM25: unique labels in top {fit}: ", end="")
+seen = set()
+for idx, _ in doc_scores[:fit]:
+    seen.add(examples[idx]["target"])
+print(len(seen))
+print(f"  Label-level BM25: {min(fit, len(ranked_labels))} unique labels (by construction)")
+
+# Check: does correct label appear in top-K for label-level?
+correct_label = examples[50]["target"]
+for rank, (label, score) in enumerate(ranked_labels):
+    if label == correct_label:
+        print(f"\nCorrect label '{correct_label}' at label-rank {rank+1} (score={score:.2f})")
+        break
+
+for rank, (idx, score) in enumerate(doc_scores):
+    if examples[idx]["target"] == correct_label:
+        print(f"First correct-label doc at doc-rank {rank+1} (score={score:.2f})")
+        break
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_label_level_bm25.py (file state is current in your context — no need to Read it back)

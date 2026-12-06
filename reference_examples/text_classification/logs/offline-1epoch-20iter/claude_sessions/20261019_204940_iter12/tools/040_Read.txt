@@ -1,0 +1,10 @@
+Read: agents\adaptive_context_bm25.py
+
+limit: 5
+
+--- output ---
+1	"""BM25 Retrieval — Okapi BM25 scoring with term frequency and length normalization.
+2	
+3	Replaces TF-IDF cosine similarity with BM25 scoring, which introduces three
+4	fundamental algorithmic differences:
+5	1. Term frequency tracking (Counter, not set) — repeated terms contribute

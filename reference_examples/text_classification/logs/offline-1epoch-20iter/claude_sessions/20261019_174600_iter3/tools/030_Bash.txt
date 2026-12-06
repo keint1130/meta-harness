@@ -1,0 +1,113 @@
+Bash [ERROR]
+
+command:
+cat > /tmp/proto_knn.py << 'PYEOF'
+"""Prototype: kNN voting — programmatic label narrowing then focused retrieval."""
+import json
+import re
+from collections import Counter, defaultdict
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def knn_vote(examples, query_tokens, token_cache, k=20):
+    """Find K nearest neighbors, vote on labels weighted by similarity."""
+    scored = []
+    for i, ex in enumerate(examples):
+        sim = _jaccard(query_tokens, token_cache[i])
+        scored.append((sim, i))
+    scored.sort(reverse=True)
+    
+    top_k = scored[:k]
+    label_scores = defaultdict(float)
+    label_count = Counter()
+    for sim, i in top_k:
+        label = examples[i]["target"]
+        label_scores[label] += sim
+        label_count[label] += 1
+    
+    # Rank by weighted score
+    ranked = sorted(label_scores.items(), key=lambda x: x[1], reverse=True)
+    return ranked, top_k
+
+def select_focused(examples, token_cache, query_tokens, candidate_labels, max_chars=28000):
+    """Select examples only from candidate labels, ordered by similarity."""
+    scored = []
+    for i, ex in enumerate(examples):
+        if ex["target"] not in candidate_labels:
+            continue
+        sim = _jaccard(query_tokens, token_cache[i])
+        scored.append((sim, i))
+    scored.sort(reverse=True)
+    
+    selected = []
+    total_chars = 0
+    for sim, i in scored:
+        ex = examples[i]
+        rq = ex.get("raw_question", ex["input"])
+        part_len = len(f"Q: {rq}\nA: {ex['target']}") + 2
+        if total_chars + part_len > max_chars:
+            continue
+        selected.append((sim, i))
+        total_chars += part_len
+    
+    return selected, total_chars
+
+# Test with real data
+for ds_name in ["LawBench", "Symptom2Disease", "USPTO"]:
+    f = f"C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds_name}/similarity_retrieval/gpt-oss-120b/memory.json"
+    try:
+        d = json.load(open(f))
+    except:
+        continue
+    examples = d["examples"]
+    token_cache = [_tokenize(e.get("raw_question", e["input"])) for e in examples]
+    
+    # Test with a few queries
+    all_labels = set(e["target"] for e in examples)
+    print(f"\n=== {ds_name} ({len(all_labels)} labels, {len(examples)} examples) ===")
+    
+    for qi in [0, 10, 25]:
+        if qi >= len(examples): continue
+        query = examples[qi].get("raw_question", examples[qi]["input"])
+        true_label = examples[qi]["target"]
+        query_tokens = _tokenize(query)
+        
+        ranked, top_k = knn_vote(examples, query_tokens, token_cache, k=20)
+        
+        # How many candidate labels capture the true label?
+        candidate_labels_5 = set(l for l, s in ranked[:5])
+        candidate_labels_10 = set(l for l, s in ranked[:10])
+        
+        in_top5 = true_label in candidate_labels_5
+        in_top10 = true_label in candidate_labels_10
+        
+        sel5, chars5 = select_focused(examples, token_cache, query_tokens, candidate_labels_5)
+        sel10, chars10 = select_focused(examples, token_cache, query_tokens, candidate_labels_10)
+        
+        print(f"  Query {qi} (true={true_label[:30]}): top5={in_top5} ({len(sel5)} exs, {chars5} chars), top10={in_top10} ({len(sel10)} exs, {chars10} chars)")
+        top3_labels = [(l[:30], f"{s:.3f}") for l, s in ranked[:3]]
+        print(f"    Top3 labels: {top3_labels}")
+PYEOF
+python -I /tmp/proto_knn.py
+
+description: Prototype kNN voting approach
+
+--- output ---
+Exit code 1
+
+=== LawBench (143 labels, 200 examples) ===
+Traceback (most recent call last):
+  File "C:\Users\keinf\AppData\Local\Temp\proto_knn.py", line 93, in <module>
+    print(f"  Query {qi} (true={true_label[:30]}): top5={in_top5} ({len(sel5)} exs, {chars5} chars), top10={in_top10} ({len(sel10)} exs, {chars10} chars)")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 16: illegal multibyte sequence

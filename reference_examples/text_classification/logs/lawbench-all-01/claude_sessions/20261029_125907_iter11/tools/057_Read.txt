@@ -1,0 +1,36 @@
+Read: agents\universal_synth_guide.py
+
+offset: 244
+limit: 30
+
+--- output ---
+244	                    )
+245	                    confused_cases = "\n".join(
+246	                        f"{i+1}. {t[:150]}" for i, t in enumerate(confused_texts[:3])
+247	                    )
+248	                    prompt = ENHANCED_SYNTHESIS_PROMPT.format(
+249	                        label=label,
+250	                        confused_with=f'"{confused_with}"',
+251	                        target_cases=target_cases,
+252	                        confused_label=confused_with,
+253	                        confused_cases=confused_cases,
+254	                    )
+255	                    response = self.call_llm(prompt).strip()
+256	                    if len(response) < 120:
+257	                        self._label_descriptions[label] = response
+258	                        continue
+259	
+260	            if len(texts) >= 3:
+261	                summaries = [f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:5])]
+262	                prompt = MULTI_EXAMPLE_SYNTHESIS_PROMPT.format(
+263	                    count=min(len(texts), 5),
+264	                    label=label,
+265	                    case_summaries="\n".join(summaries),
+266	                )
+267	                response = self.call_llm(prompt).strip()
+268	                if len(response) < 100:
+269	                    self._label_descriptions[label] = response
+270	                else:
+271	                    self._label_descriptions[label] = label
+272	            elif texts:
+273	                prompt = SINGLE_EXAMPLE_SYNTHESIS_PROMPT.format(

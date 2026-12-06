@@ -1,0 +1,36 @@
+Read: agents\confusion_cluster_guide.py
+
+offset: 284
+limit: 30
+
+--- output ---
+284	        if self._distilled:
+285	            return
+286	
+287	        self._confused_labels = self._self_test()
+288	        self._clusters = self._find_clusters()
+289	
+290	        clustered_labels: set[str] = set()
+291	        self._cluster_descriptions = []
+292	        for cluster in self._clusters:
+293	            desc = self._synthesize_cluster(cluster)
+294	            if desc:
+295	                self._cluster_descriptions.append(desc)
+296	            clustered_labels.update(cluster)
+297	
+298	        for label in sorted(self._known_labels):
+299	            texts = self._label_examples.get(label, [])
+300	
+301	            if label in clustered_labels:
+302	                pass
+303	
+304	            if len(texts) >= 3:
+305	                summaries = [f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:5])]
+306	                prompt = MULTI_EXAMPLE_SYNTHESIS_PROMPT.format(
+307	                    count=min(len(texts), 5),
+308	                    label=label,
+309	                    case_summaries="\n".join(summaries),
+310	                )
+311	                response = self.call_llm(prompt).strip()
+312	                if len(response) < 100:
+313	                    self._label_descriptions[label] = response

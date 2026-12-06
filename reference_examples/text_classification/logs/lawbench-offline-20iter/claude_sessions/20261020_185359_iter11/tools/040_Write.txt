@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 11,
+  "candidates": [
+    {
+      "name": "self_verify_predict",
+      "file": "agents/self_verify_predict.py",
+      "hypothesis": "A predict-then-verify architecture where the initial hybrid_retrieval prediction is re-examined with a second focused LLM call comparing the predicted charge against examples of the 3 most name-similar alternative charges will improve accuracy by 2%+ because the verification prompt provides targeted contrastive evidence that the broad initial prompt cannot surface",
+      "axis": "exploitation",
+      "base_system": "hybrid_retrieval",
+      "components": ["two_call_architecture", "predict_then_verify", "label_name_alternatives", "targeted_comparison"]
+    },
+    {
+      "name": "cot_exemplar_memory",
+      "file": "agents/cot_exemplar_memory.py",
+      "hypothesis": "Enriching similarity-phase examples with chain-of-thought reasoning extracted from correct training predictions (Q->Reasoning->A instead of Q->A) will improve accuracy by 2%+ because reasoning chains teach the model HOW to analyze case facts for charge classification rather than just showing input-output mappings",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["cot_enriched_examples", "reasoning_extraction", "selective_cot_format", "mixed_format_phases"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

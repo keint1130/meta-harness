@@ -1,0 +1,86 @@
+Read: agents\stratified_label_retrieval.py
+
+offset: 133
+limit: 80
+
+--- output ---
+133	
+134	TOP_CANDIDATE_LABELS = 5
+135	
+136	
+137	class StratifiedLabelRetrieval(MemorySystem):
+138	
+139	    def __init__(self, llm: LLMCallable):
+140	        super().__init__(llm)
+141	        self.examples: list[dict[str, str]] = []
+142	        self._known_labels: set[str] = set()
+143	        self._label_descriptions: dict[str, str] = {}
+144	        self._label_examples: dict[str, list[str]] = defaultdict(list)
+145	        self._confused_labels: dict[str, str] = {}
+146	        self._distilled = False
+147	        self._index_dirty = True
+148	        self._tf_docs: list[dict[str, int]] = []
+149	        self._doc_lens: list[int] = []
+150	        self._idf: dict[str, float] = {}
+151	        self._avgdl: float = 1.0
+152	
+153	    def _rebuild_index(self) -> None:
+154	        if not self._index_dirty:
+155	            return
+156	        n = len(self.examples)
+157	        self._tf_docs = []
+158	        self._doc_lens = []
+159	        df: dict[str, int] = defaultdict(int)
+160	
+161	        for ex in self.examples:
+162	            text = ex.get("raw_question", ex["input"])
+163	            tokens = _tokenize(text)
+164	            self._doc_lens.append(len(tokens))
+165	            tf: dict[str, int] = {}
+166	            for t in tokens:
+167	                tf[t] = tf.get(t, 0) + 1
+168	            self._tf_docs.append(tf)
+169	            for t in set(tokens):
+170	                df[t] += 1
+171	
+172	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+173	        self._idf = {}
+174	        for t, freq in df.items():
+175	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+176	        self._index_dirty = False
+177	
+178	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+179	        tf = self._tf_docs[doc_idx]
+180	        dl = self._doc_lens[doc_idx]
+181	        k1, b = 1.2, 0.75
+182	        score = 0.0
+183	        for t in query_tokens:
+184	            if t not in tf:
+185	                continue
+186	            idf = self._idf.get(t, 0)
+187	            term_tf = tf[t]
+188	            score += idf * (term_tf * (k1 + 1)) / (
+189	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+190	            )
+191	        return score
+192	
+193	    def _self_test(self) -> dict[str, str]:
+194	        if not self.examples:
+195	            return {}
+196	
+197	        label_list = "、".join(sorted(self._known_labels))
+198	        rng = random.Random(42)
+199	        sample_indices = rng.sample(
+200	            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+201	        )
+202	
+203	        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+204	
+205	        for idx in sample_indices:
+206	            ex = self.examples[idx]
+207	            input_text = ex.get("raw_question", ex["input"])
+208	            true_labels = {l.strip() for l in ex["target"].split(";")}
+209	
+210	            prompt = SELF_TEST_PROMPT.format(
+211	                label_list=label_list,
+212	                input=input_text[:300],

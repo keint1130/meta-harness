@@ -1,0 +1,61 @@
+Write: tmp_proto_realistic_test.py
+
+content:
+"""Prototype: realistic self-test confusion detection.
+
+Key question: Would self-testing with the full guide + examples produce
+different (and more actionable) confusion patterns vs the current minimal
+prompt self-test?
+"""
+
+# Analysis of the mechanism:
+# Current approach: Self-test with minimal prompt (just label list)
+#   -> Finds confusions the bare model makes
+#   -> Enhanced synthesis targets these
+#   -> But the model WITH guide may NOT confuse the same pairs
+#   -> Some enhanced synthesis effort is wasted on pairs already handled by basic guide
+#
+# Proposed approach: Self-test with full guide + examples
+#   -> Finds confusions that PERSIST despite guide + examples
+#   -> These are the TRULY hard cases
+#   -> Enhanced synthesis directly targets persistent confusions
+#   -> All effort goes to actually impactful improvements
+#
+# Implementation approach:
+# 1. Build basic guide (universal synthesis, no contrastive) — ~134 LLM calls
+# 2. Self-test 30 examples WITH guide + BM25 examples — 30 LLM calls
+# 3. Enhanced contrastive synthesis for persistent confusions — ~N LLM calls
+# Total: ~164 + N LLM calls during learning (vs ~164 + N for current approach)
+# Same cost, but better confusion signal.
+
+# The trick: at self-test time, we already have the basic guide but need to
+# simulate actual prediction conditions. This requires building the BM25 index
+# and assembling the full prompt, which means the _distill_labels method needs
+# to be called AFTER training data is loaded (which it already is).
+
+# Architecture:
+# 1. learn_from_batch: store examples, build BM25 index (same as base)
+# 2. _distill_labels (called on first predict):
+#    a. Universal synthesis for all 134 labels (basic guide)
+#    b. Build full prediction prompt for 30 random training examples
+#    c. Run predictions with full prompt
+#    d. Compare predictions to ground truth
+#    e. Enhanced synthesis for confused pairs
+# 3. predict: use final guide + BM25 examples (same as base)
+
+print("Prototype analysis:")
+print("- Same LLM call budget as current approach")
+print("- Confusion signal matches actual prediction conditions")
+print("- Expected: fewer confused pairs but more actionable ones")
+print("- Risk: basic guide already fixes most confusions -> very few pairs to enhance")
+print("  -> In that case, falls back to basically universal_synth_guide (neutral, not harmful)")
+print("")
+print("Key implementation difference from iterative_refine_guide (48%):")
+print("  iterative_refine ran self-test WITH guide but WITHOUT examples")
+print("  This runs WITH both guide AND examples -> more realistic conditions")
+print("  iterative_refine did blanket re-synthesis; this does targeted enhancement")
+
+
+
+--- output ---
+File created successfully at: C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/tmp_proto_realistic_test.py (file state is current in your context — no need to Read it back)

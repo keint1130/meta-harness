@@ -1,0 +1,272 @@
+Read: agents\mmr_diverse.py
+
+
+--- output ---
+1	"""MMR-based diverse example retrieval.
+2	
+3	Replaces pure BM25 top-K selection with Maximal Marginal Relevance (MMR),
+4	which iteratively selects examples that balance BM25 relevance with diversity
+5	from already-selected examples. This prevents context flooding with
+6	near-duplicate examples of the same label.
+7	
+8	Key mechanism: iterative MMR selection — each step picks the example with
+9	highest λ*relevance - (1-λ)*max_similarity_to_selected, covering ~7% more
+10	unique labels than pure BM25 top-K.
+11	"""
+12	
+13	import json
+14	import math
+15	from collections import defaultdict
+16	from typing import Any
+17	
+18	from ..llm import LLMCallable
+19	from ..memory_system import MemorySystem, extract_json_field
+20	
+21	MAX_CHARS = 30000
+22	TRUNC_CHARS = 300
+23	SENTENCE_ENDS = set("。！？；.!?;\n")
+24	MMR_LAMBDA = 0.7
+25	
+26	PROMPT_TEMPLATE = """You are classifying criminal cases.
+27	
+28	**All possible charges (罪名):**
+29	{label_list}
+30	
+31	{examples_section}
+32	
+33	**New case to classify:**
+34	{input}
+35	
+36	**Rules:**
+37	- Your answer MUST use EXACT charge names from the list above
+38	- If multiple charges apply, separate them with semicolons
+39	- Respond in JSON format
+40	
+41	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+42	
+43	
+44	def _tokenize(text: str) -> list[str]:
+45	    tokens = []
+46	    for ch in text:
+47	        if "一" <= ch <= "鿿":
+48	            tokens.append(ch)
+49	        elif ch.isalnum():
+50	            tokens.append(ch.lower())
+51	    return tokens
+52	
+53	
+54	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+55	    if len(text) <= limit:
+56	        return text
+57	    for i in range(limit, max(limit - 80, 0), -1):
+58	        if text[i] in SENTENCE_ENDS:
+59	            return text[: i + 1]
+60	    return text[:limit]
+61	
+62	
+63	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+64	    parts = []
+65	    for segment in answer.split(";"):
+66	        segment = segment.strip()
+67	        if not segment:
+68	            continue
+69	        for prefix in ["[罪名]", "[答案]"]:
+70	            if segment.startswith(prefix):
+71	                segment = segment[len(prefix):]
+72	        for suffix in ["<eoa>", "</eoa>"]:
+73	            if segment.endswith(suffix):
+74	                segment = segment[: -len(suffix)]
+75	        segment = segment.strip()
+76	        if not segment:
+77	            continue
+78	        if segment in known_labels:
+79	            parts.append(segment)
+80	            continue
+81	        if segment.endswith("罪") and segment[:-1] in known_labels:
+82	            parts.append(segment[:-1])
+83	            continue
+84	        parts.append(segment)
+85	    return ";".join(parts)
+86	
+87	
+88	class MmrDiverse(MemorySystem):
+89	
+90	    def __init__(self, llm: LLMCallable):
+91	        super().__init__(llm)
+92	        self.examples: list[dict[str, str]] = []
+93	        self._known_labels: set[str] = set()
+94	        self._index_dirty = True
+95	        self._tf_docs: list[dict[str, int]] = []
+96	        self._doc_lens: list[int] = []
+97	        self._idf: dict[str, float] = {}
+98	        self._avgdl: float = 1.0
+99	
+100	    def _rebuild_index(self) -> None:
+101	        if not self._index_dirty:
+102	            return
+103	        n = len(self.examples)
+104	        self._tf_docs = []
+105	        self._doc_lens = []
+106	        df: dict[str, int] = defaultdict(int)
+107	
+108	        for ex in self.examples:
+109	            text = ex.get("raw_question", ex["input"])
+110	            tokens = _tokenize(text)
+111	            self._doc_lens.append(len(tokens))
+112	            tf: dict[str, int] = {}
+113	            for t in tokens:
+114	                tf[t] = tf.get(t, 0) + 1
+115	            self._tf_docs.append(tf)
+116	            for t in set(tokens):
+117	                df[t] += 1
+118	
+119	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+120	        self._idf = {}
+121	        for t, freq in df.items():
+122	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+123	        self._index_dirty = False
+124	
+125	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+126	        tf = self._tf_docs[doc_idx]
+127	        dl = self._doc_lens[doc_idx]
+128	        k1, b = 1.2, 0.75
+129	        score = 0.0
+130	        for t in query_tokens:
+131	            if t not in tf:
+132	                continue
+133	            idf = self._idf.get(t, 0)
+134	            term_tf = tf[t]
+135	            score += idf * (term_tf * (k1 + 1)) / (
+136	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+137	            )
+138	        return score
+139	
+140	    def _doc_tokens(self, doc_idx: int) -> list[str]:
+141	        return list(self._tf_docs[doc_idx].keys())
+142	
+143	    def _mmr_select(self, query_tokens: list[str], budget: int) -> list[int]:
+144	        """Select examples using MMR: balance relevance and diversity."""
+145	        n = len(self.examples)
+146	        if n == 0:
+147	            return []
+148	
+149	        bm25_scores = {}
+150	        for i in range(n):
+151	            bm25_scores[i] = self._bm25_score(query_tokens, i)
+152	
+153	        max_bm25 = max(bm25_scores.values()) if bm25_scores else 1.0
+154	        if max_bm25 == 0:
+155	            max_bm25 = 1.0
+156	
+157	        selected: list[int] = []
+158	        candidates = set(range(n))
+159	        total_chars = 0
+160	
+161	        while candidates:
+162	            best_val = -999.0
+163	            best_idx = -1
+164	
+165	            for idx in candidates:
+166	                rel = bm25_scores[idx] / max_bm25
+167	
+168	                if selected:
+169	                    doc_tok = self._doc_tokens(idx)
+170	                    max_sim = max(
+171	                        self._bm25_score(doc_tok, s) for s in selected
+172	                    )
+173	                    norm_sim = max_sim / max_bm25
+174	                else:
+175	                    norm_sim = 0.0
+176	
+177	                mmr_val = MMR_LAMBDA * rel - (1 - MMR_LAMBDA) * norm_sim
+178	                if mmr_val > best_val:
+179	                    best_val = mmr_val
+180	                    best_idx = idx
+181	
+182	            if best_idx < 0:
+183	                break
+184	
+185	            candidates.discard(best_idx)
+186	
+187	            ex = self.examples[best_idx]
+188	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+189	            part = f"Case: {question}\nCharge: {ex['target']}"
+190	            if total_chars + len(part) > budget:
+191	                continue
+192	            selected.append(best_idx)
+193	            total_chars += len(part) + 2
+194	
+195	            if total_chars >= budget:
+196	                break
+197	
+198	        return selected
+199	
+200	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+201	        self._rebuild_index()
+202	
+203	        label_list = "、".join(sorted(self._known_labels)) if self._known_labels else "（no labels learned yet）"
+204	
+205	        if not self.examples:
+206	            prompt = PROMPT_TEMPLATE.format(
+207	                label_list=label_list,
+208	                examples_section="",
+209	                input=input,
+210	            )
+211	            response = self.call_llm(prompt)
+212	            answer = extract_json_field(response, "final_answer")
+213	            answer = _normalize_answer(answer, self._known_labels)
+214	            return answer, {"full_response": response, "num_examples": 0}
+215	
+216	        query_tokens = _tokenize(input)
+217	
+218	        overhead = len(label_list) + 500
+219	        example_budget = MAX_CHARS - overhead
+220	
+221	        selected_indices = self._mmr_select(query_tokens, example_budget)
+222	
+223	        parts = []
+224	        for idx in selected_indices:
+225	            ex = self.examples[idx]
+226	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+227	            parts.append(f"Case: {question}\nCharge: {ex['target']}")
+228	
+229	        if parts:
+230	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+231	        else:
+232	            examples_section = ""
+233	
+234	        prompt = PROMPT_TEMPLATE.format(
+235	            label_list=label_list,
+236	            examples_section=examples_section,
+237	            input=input,
+238	        )
+239	        response = self.call_llm(prompt)
+240	        answer = extract_json_field(response, "final_answer")
+241	        answer = _normalize_answer(answer, self._known_labels)
+242	        return answer, {
+243	            "full_response": response,
+244	            "num_examples": len(parts),
+245	        }
+246	
+247	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+248	        for r in batch_results:
+249	            ex = {"input": r["input"], "target": r["ground_truth"]}
+250	            if "raw_question" in r:
+251	                ex["raw_question"] = r["raw_question"]
+252	            self.examples.append(ex)
+253	            for label in r["ground_truth"].split(";"):
+254	                self._known_labels.add(label.strip())
+255	        self._index_dirty = True
+256	
+257	    def get_state(self) -> str:
+258	        return json.dumps({
+259	            "examples": self.examples,
+260	            "known_labels": sorted(self._known_labels),
+261	        })
+262	
+263	    def set_state(self, state: str) -> None:
+264	        data = json.loads(state)
+265	        self.examples = data.get("examples", [])
+266	        self._known_labels = set(data.get("known_labels", []))
+267	        self._index_dirty = True
+268	

@@ -1,0 +1,18 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I "C:/Users/keinf/AppData/Local/Temp/proto_anchor_variants.py" 2>&1
+
+description: Test anchor recall at different K values
+timeout: 60000
+
+--- output ---
+K= 1: anchor recall = 35/200 = 17.5%
+K= 3: anchor recall = 56/200 = 28.0%
+K= 5: anchor recall = 71/200 = 35.5%
+K= 7: anchor recall = 77/200 = 38.5%
+K=10: anchor recall = 87/200 = 43.5%
+
+--- Similarity score analysis for K=3 ---
+When anchors HIT:  avg top sim = 0.1433, n=56
+When anchors MISS: avg top sim = 0.1570, n=144

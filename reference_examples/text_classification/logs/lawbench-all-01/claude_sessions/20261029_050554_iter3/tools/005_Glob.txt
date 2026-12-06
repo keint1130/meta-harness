@@ -1,0 +1,9 @@
+Glob
+
+pattern: logs/lawbench-all-01/LawBench/*/openrouter--openai--gpt-oss-120b/log.jsonl
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+No files found

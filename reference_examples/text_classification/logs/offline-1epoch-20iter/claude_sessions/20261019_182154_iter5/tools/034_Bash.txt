@@ -1,0 +1,32 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+
+# Read LawBench val predictions for tfidf_retrieval
+# Look at type=val_prediction entries
+with open('logs/offline-1epoch-20iter/LawBench/tfidf_retrieval/gpt-oss-120b/log.jsonl', 'r', encoding='utf-8') as f:
+    lines = f.readlines()
+
+val_preds = []
+for line in lines:
+    obj = json.loads(line)
+    if obj.get('type') == 'val_prediction':
+        val_preds.append(obj)
+        if len(val_preds) >= 10:
+            break
+
+for vp in val_preds[:5]:
+    correct = vp.get('was_correct', '?')
+    pred = vp.get('prediction', '')[:60]
+    gt = vp.get('ground_truth', '')[:60]
+    print(f'Correct: {correct}  Pred: {pred}  GT: {gt}')
+"
+
+
+description: Extract val prediction traces for LawBench tfidf_retrieval
+timeout: 15000
+
+--- output ---
+(Bash completed with no output)

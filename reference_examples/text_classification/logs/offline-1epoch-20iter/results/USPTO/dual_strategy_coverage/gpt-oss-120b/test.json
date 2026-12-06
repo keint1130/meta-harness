@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.15,
+  "correct": 15,
+  "total": 100,
+  "dataset": "USPTO",
+  "memory": "agents/dual_strategy_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T12:25:59.338167",
+  "runtime_seconds": 789.59,
+  "memory_context_chars": 9650,
+  "llm_calls": 200,
+  "llm_input_tokens": 1037886,
+  "llm_output_tokens": 352840,
+  "llm_total_tokens": 1390726
+}

@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 10,
+  "candidates": [
+    {
+      "name": "rrf_retrieval",
+      "file": "agents/rrf_retrieval.py",
+      "hypothesis": "Replacing Phase 2 top-k bigram similarity with Reciprocal Rank Fusion of text bigram similarity and label-name character overlap will improve accuracy by 2%+ because it combines two orthogonal retrieval signals — case text relevance and charge name relevance — surfacing examples whose labels are linguistically related to the query",
+      "axis": "exploitation",
+      "base_system": "hybrid_retrieval",
+      "components": ["reciprocal_rank_fusion", "dual_signal_retrieval", "label_name_scoring", "text_bigram_similarity"]
+    },
+    {
+      "name": "query_first_prompt",
+      "file": "agents/query_first_prompt.py",
+      "hypothesis": "Presenting the query case BEFORE examples (instead of after) will improve accuracy by 2%+ because the model reads examples with the query context in mind, attending selectively to relevant examples rather than processing all examples generically before seeing the query",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["query_first_architecture", "reverse_prompt_order", "similarity_ascending_order", "context_primed_reading"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

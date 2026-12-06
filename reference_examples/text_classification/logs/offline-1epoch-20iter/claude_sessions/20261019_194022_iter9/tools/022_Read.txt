@@ -1,0 +1,205 @@
+Read: agents\focused_similarity.py
+
+
+--- output ---
+1	"""Focused Similarity — pure similarity retrieval with reverse ordering.
+2	
+3	Drops the label diversity pass entirely, selecting examples purely by
+4	TF-IDF cosine similarity with a per-label cap. Presents examples in
+5	REVERSE similarity order (least similar first, most similar last) so
+6	the most informative examples appear closest to the query, exploiting
+7	LLM recency bias. Also adds a compact neighbor-label distribution
+8	section that tells the model which labels are most likely without
+9	consuming context on full examples.
+10	"""
+11	
+12	import json
+13	import math
+14	import re
+15	from collections import Counter
+16	from typing import Any
+17	
+18	from ..llm import LLMCallable
+19	from ..memory_system import MemorySystem, extract_json_field
+20	
+21	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+22	
+23	{label_hint}{examples_section}
+24	
+25	**Problem:**
+26	{input}
+27	
+28	**Instructions:**
+29	- Follow the patterns shown in the examples above
+30	- The label distribution hint above shows likely categories for similar inputs
+31	- Respond in JSON format
+32	
+33	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+34	
+35	MAX_CHARS = 30000
+36	MAX_PER_LABEL = 3
+37	LABEL_HINT_K = 20
+38	
+39	
+40	def _tokenize(text: str) -> set[str]:
+41	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+42	    chinese = re.findall(r"[一-鿿]", text)
+43	    tokens.update(chinese)
+44	    for i in range(len(chinese) - 1):
+45	        tokens.add(chinese[i] + chinese[i + 1])
+46	    return tokens
+47	
+48	
+49	class TFIDFIndex:
+50	    __slots__ = ("doc_freqs", "num_docs")
+51	
+52	    def __init__(self) -> None:
+53	        self.doc_freqs: Counter = Counter()
+54	        self.num_docs: int = 0
+55	
+56	    def add_document(self, tokens: set[str]) -> None:
+57	        self.num_docs += 1
+58	        for t in tokens:
+59	            self.doc_freqs[t] += 1
+60	
+61	    def idf(self, term: str) -> float:
+62	        df = self.doc_freqs.get(term, 0)
+63	        if df == 0:
+64	            return 0.0
+65	        return math.log(1.0 + self.num_docs / df)
+66	
+67	    def tfidf_vector(self, tokens: set[str]) -> dict[str, float]:
+68	        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+69	
+70	    def cosine_similarity(self, vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
+71	        common = vec_a.keys() & vec_b.keys()
+72	        if not common:
+73	            return 0.0
+74	        dot = sum(vec_a[k] * vec_b[k] for k in common)
+75	        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+76	        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+77	        if norm_a == 0.0 or norm_b == 0.0:
+78	            return 0.0
+79	        return dot / (norm_a * norm_b)
+80	
+81	
+82	class FocusedSimilarity(MemorySystem):
+83	    """Pure similarity retrieval with reverse ordering and label hint."""
+84	
+85	    def __init__(self, llm: LLMCallable):
+86	        super().__init__(llm)
+87	        self.examples: list[dict[str, str]] = []
+88	        self._token_cache: list[set[str]] = []
+89	        self._tfidf_index = TFIDFIndex()
+90	        self._vec_cache: list[dict[str, float]] = []
+91	
+92	    def _rebuild_vectors(self) -> None:
+93	        self._vec_cache = [
+94	            self._tfidf_index.tfidf_vector(tokens) for tokens in self._token_cache
+95	        ]
+96	
+97	    def _build_label_hint(self, scored: list[tuple[float, int]]) -> str:
+98	        k = min(LABEL_HINT_K, len(scored))
+99	        if k == 0:
+100	            return ""
+101	        label_votes = Counter()
+102	        for _, i in scored[:k]:
+103	            label_votes[self.examples[i]["target"]] += 1
+104	        if not label_votes:
+105	            return ""
+106	        lines = ["**Labels most frequently seen for similar inputs:**"]
+107	        for label, count in label_votes.most_common(10):
+108	            lines.append(f"- {label} ({count}x)")
+109	        return "\n".join(lines) + "\n\n"
+110	
+111	    def _select_examples(self, scored: list[tuple[float, int]]) -> list[tuple[float, dict[str, str]]]:
+112	        if not self.examples:
+113	            return []
+114	
+115	        selected: list[tuple[float, dict[str, str]]] = []
+116	        total_chars = 0
+117	        per_label_count: Counter = Counter()
+118	
+119	        for sim, i in scored:
+120	            ex = self.examples[i]
+121	            label = ex["target"]
+122	            if per_label_count[label] >= MAX_PER_LABEL:
+123	                continue
+124	            raw_q = ex.get("raw_question", ex["input"])
+125	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+126	            if total_chars + part_len > MAX_CHARS:
+127	                continue
+128	            selected.append((sim, ex))
+129	            total_chars += part_len
+130	            per_label_count[label] += 1
+131	
+132	        return selected
+133	
+134	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+135	        query_tokens = _tokenize(input_text)
+136	
+137	        if not self.examples:
+138	            prompt = PROMPT_TEMPLATE.format(
+139	                label_hint="", examples_section="", input=input_text
+140	            )
+141	            response = self.call_llm(prompt)
+142	            answer = extract_json_field(response, "final_answer")
+143	            return answer, {"full_response": response, "num_selected": 0}
+144	
+145	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+146	        scored = []
+147	        for i in range(len(self.examples)):
+148	            sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+149	            scored.append((sim, i))
+150	        scored.sort(reverse=True)
+151	
+152	        label_hint = self._build_label_hint(scored)
+153	        selected = self._select_examples(scored)
+154	
+155	        selected.reverse()
+156	
+157	        parts = []
+158	        for _, ex in selected:
+159	            raw_q = ex.get("raw_question", ex["input"])
+160	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+161	        examples_section = "\n\n".join(parts)
+162	
+163	        prompt = PROMPT_TEMPLATE.format(
+164	            label_hint=label_hint,
+165	            examples_section=examples_section,
+166	            input=input_text,
+167	        )
+168	        response = self.call_llm(prompt)
+169	        answer = extract_json_field(response, "final_answer")
+170	        return answer, {
+171	            "full_response": response,
+172	            "num_examples": len(self.examples),
+173	            "num_selected": len(selected),
+174	        }
+175	
+176	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+177	        for r in batch_results:
+178	            ex = {"input": r["input"], "target": r["ground_truth"]}
+179	            if "raw_question" in r:
+180	                ex["raw_question"] = r["raw_question"]
+181	            self.examples.append(ex)
+182	            raw_q = ex.get("raw_question", ex["input"])
+183	            tokens = _tokenize(raw_q)
+184	            self._token_cache.append(tokens)
+185	            self._tfidf_index.add_document(tokens)
+186	        self._rebuild_vectors()
+187	
+188	    def get_state(self) -> str:
+189	        return json.dumps({"examples": self.examples}, indent=2)
+190	
+191	    def set_state(self, state: str) -> None:
+192	        data = json.loads(state)
+193	        self.examples = data.get("examples", [])
+194	        self._token_cache = [
+195	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+196	        ]
+197	        self._tfidf_index = TFIDFIndex()
+198	        for tokens in self._token_cache:
+199	            self._tfidf_index.add_document(tokens)
+200	        self._rebuild_vectors()
+201	

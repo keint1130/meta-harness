@@ -1,0 +1,109 @@
+Bash [ERROR]
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "
+import json, re
+from collections import Counter, defaultdict
+
+# Load LawBench examples
+with open('logs/offline-1epoch-20iter/LawBench/fewshot_all/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+    if isinstance(data, str): data = json.loads(data)
+    examples = data['examples']
+
+print(f'Loaded {len(examples)} examples')
+
+# Tokenize for Chinese + English mixed text
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    # Add Chinese character bigrams
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i] + chinese[i+1])
+    # Add individual Chinese chars too
+    tokens.update(chinese)
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Count unique labels
+labels = Counter(ex['target'] for ex in examples)
+print(f'{len(labels)} unique labels')
+for label, count in labels.most_common(10):
+    print(f'  {label}: {count}')
+
+# Test similarity retrieval on a query
+query = examples[0]
+query_tokens = tokenize(query.get('raw_question', query['input']))
+print(f'\nQuery label: {query[\"target\"]}')
+
+scored = []
+for i, ex in enumerate(examples[1:], 1):
+    raw_q = ex.get('raw_question', ex['input'])
+    sim = jaccard(query_tokens, tokenize(raw_q))
+    scored.append((sim, ex['target'], i))
+
+scored.sort(reverse=True)
+print('Top 5 similar:')
+for sim, label, idx in scored[:5]:
+    print(f'  {sim:.3f} [{label}]')
+
+# Prototype: diversity-aware selection
+def select_diverse(examples, query_tokens, budget_chars=30000, min_per_label=1):
+    scored = []
+    for i, ex in enumerate(examples):
+        raw_q = ex.get('raw_question', ex['input'])
+        sim = jaccard(query_tokens, tokenize(raw_q))
+        scored.append((sim, i, ex))
+    scored.sort(reverse=True)
+    
+    selected = []
+    label_counts = defaultdict(int)
+    total_chars = 0
+    seen_labels = set(ex['target'] for ex in examples)
+    uncovered = set(seen_labels)
+    
+    # First pass: one per uncovered label, in similarity order
+    for sim, i, ex in scored:
+        label = ex['target']
+        if label in uncovered:
+            raw_q = ex.get('raw_question', ex['input'])
+            part = f'Q: {raw_q}\nA: {label}'
+            if total_chars + len(part) > budget_chars:
+                continue
+            selected.append((sim, i, ex))
+            total_chars += len(part)
+            uncovered.discard(label)
+            label_counts[label] += 1
+    
+    # Second pass: fill remaining budget with most similar
+    for sim, i, ex in scored:
+        if any(s[1] == i for s in selected):
+            continue
+        raw_q = ex.get('raw_question', ex['input'])
+        part = f'Q: {raw_q}\nA: {ex[\"target\"]}'
+        if total_chars + len(part) > budget_chars:
+            continue
+        selected.append((sim, i, ex))
+        total_chars += len(part)
+        label_counts[ex['target']] += 1
+    
+    return selected, label_counts, total_chars
+
+sel, lc, tc = select_diverse(examples[1:], query_tokens)
+print(f'\nSelected {len(sel)} examples, {tc} chars, {len(lc)} labels covered')
+"
+
+description: Prototype similarity + diversity on LawBench Chinese text
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 32, in <module>
+    print(f'  {label}: {count}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 4: illegal multibyte sequence
+Loaded 200 examples
+143 unique labels

@@ -1,0 +1,32 @@
+Bash [ERROR]
+
+command:
+python -c "
+import json
+# Check memory.json
+mj = json.load(open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\universal_synth_guide\gpt-oss-120b\memory.json', encoding='utf-8'))
+state = json.loads(mj) if isinstance(mj, str) else mj
+descs = state.get('label_descriptions', {})
+confused = state.get('confused_labels', {})
+print(f'Labels described: {len(descs)}')
+print(f'Confused pairs: {len(confused)}')
+# Show descriptions
+for k, v in list(descs.items())[:8]:
+    print(f'  {k}: {v}')
+print('...')
+# Show confused pairs
+for k, v in list(confused.items())[:10]:
+    print(f'  {k} <-> {v}')
+"
+
+description: Check final memory state
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 12, in <module>
+    print(f'  {k}: {v}')
+    ~~~~~^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u7ecd' in position 3: illegal multibyte sequence
+Labels described: 134
+Confused pairs: 14

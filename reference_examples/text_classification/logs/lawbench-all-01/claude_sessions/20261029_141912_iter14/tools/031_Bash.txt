@@ -1,0 +1,15 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && PYTHONIOENCODING=utf-8 python -I /tmp/proto_exclusion.py 2>&1
+
+description: Run exclusion prototype with UTF-8 encoding
+
+--- output ---
+Exit code 1
+Exclusion section:
+Traceback (most recent call last):
+  File "C:\Users\keinf\AppData\Local\Temp\proto_exclusion.py", line 44, in <module>
+    print(result)
+    ~~~~~^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 4: illegal multibyte sequence

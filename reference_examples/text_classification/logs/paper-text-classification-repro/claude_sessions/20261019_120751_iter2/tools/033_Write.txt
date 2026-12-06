@@ -1,0 +1,124 @@
+Write: proto_test_retrieval.py
+
+content:
+"""Prototype: test BM25-style token retrieval logic."""
+import math
+import re
+import unicodedata
+
+
+def tokenize(text):
+    """Tokenize handling both Latin and CJK characters."""
+    tokens = []
+    text = text.lower()
+    # Split CJK characters individually, Latin words by whitespace/punct
+    buf = []
+    for ch in text:
+        if unicodedata.category(ch).startswith("Lo"):  # CJK ideograph
+            if buf:
+                word = "".join(buf).strip()
+                if word:
+                    tokens.append(word)
+                buf = []
+            tokens.append(ch)
+        elif ch.isalnum():
+            buf.append(ch)
+        else:
+            if buf:
+                word = "".join(buf).strip()
+                if word:
+                    tokens.append(word)
+                buf = []
+    if buf:
+        word = "".join(buf).strip()
+        if word:
+            tokens.append(word)
+    return tokens
+
+
+def build_index(examples):
+    """Build token -> doc_ids mapping and doc_freq counts."""
+    token_to_docs = {}
+    doc_tokens = []
+    for i, ex in enumerate(examples):
+        text = ex.get("raw_question", ex["input"])
+        toks = set(tokenize(text))
+        doc_tokens.append(toks)
+        for t in toks:
+            if t not in token_to_docs:
+                token_to_docs[t] = set()
+            token_to_docs[t].add(i)
+    return token_to_docs, doc_tokens
+
+
+def score_bm25(query_tokens, doc_tokens_set, token_to_docs, n_docs, k=1.2):
+    """BM25-inspired score between query and a document."""
+    score = 0.0
+    for qt in query_tokens:
+        if qt in doc_tokens_set:
+            df = len(token_to_docs.get(qt, set()))
+            idf = math.log((n_docs - df + 0.5) / (df + 0.5) + 1.0)
+            score += idf
+    return score
+
+
+def retrieve(query, examples, token_to_docs, doc_tokens, top_k=5):
+    query_toks = set(tokenize(query))
+    n = len(examples)
+    scores = []
+    for i in range(n):
+        s = score_bm25(query_toks, doc_tokens[i], token_to_docs, n)
+        scores.append((i, s))
+    scores.sort(key=lambda x: -x[1])
+    return [(examples[i], s) for i, s in scores[:top_k]]
+
+
+# Test with mock LawBench-like data
+examples = [
+    {"raw_question": "被告人林某伪造了假的房产证交还给马某某", "input": "...", "target": "伪造、变造、买卖国家机关公文、证件、印章"},
+    {"raw_question": "被告人韩某利用职务之便非法收受行贿款200000元", "input": "...", "target": "非国家工作人员受贿"},
+    {"raw_question": "被告人拐卖妇女至阜南县", "input": "...", "target": "拐卖妇女、儿童"},
+    {"raw_question": "被告人故意毁坏财物", "input": "...", "target": "故意毁坏财物"},
+    {"raw_question": "被告人潘某将幼儿张某抱走藏匿", "input": "...", "target": "拐骗儿童"},
+    {"raw_question": "被告人盗窃他人财物价值五千元", "input": "...", "target": "盗窃"},
+    {"raw_question": "被告人非法持有枪支弹药", "input": "...", "target": "非法持有、私藏枪支、弹药"},
+    {"raw_question": "被告人醉酒驾驶机动车在道路上行驶", "input": "...", "target": "危险驾驶"},
+]
+
+token_to_docs, doc_tokens = build_index(examples)
+
+# Test queries
+queries = [
+    ("被告人王某伪造假公章和证件", "Should match forgery case"),
+    ("被告人利用职务便利收受贿赂", "Should match bribery case"),
+    ("被告人将三岁儿童拐走", "Should match child kidnapping case"),
+]
+
+for query, desc in queries:
+    print(f"\nQuery: {query} ({desc})")
+    results = retrieve(query, examples, token_to_docs, doc_tokens, top_k=3)
+    for ex, score in results:
+        print(f"  score={score:.2f}  target={ex['target']}")
+
+# Test with English Symptom2Disease-like data
+eng_examples = [
+    {"raw_question": "I have a fever, headache, and joint pain for 3 days", "input": "...", "target": "dengue"},
+    {"raw_question": "I have itchy skin rash and redness", "input": "...", "target": "psoriasis"},
+    {"raw_question": "I have been vomiting and have diarrhea", "input": "...", "target": "typhoid"},
+    {"raw_question": "I have difficulty breathing and wheezing", "input": "...", "target": "bronchial asthma"},
+]
+
+token_to_docs2, doc_tokens2 = build_index(eng_examples)
+print("\n--- English queries ---")
+query = "My joints hurt and I have a high fever"
+print(f"Query: {query}")
+results = retrieve(query, eng_examples, token_to_docs2, doc_tokens2, top_k=3)
+for ex, score in results:
+    print(f"  score={score:.2f}  target={ex['target']}")
+
+print("\nPrototype OK")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_test_retrieval.py (file state is current in your context — no need to Read it back)

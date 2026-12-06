@@ -1,0 +1,32 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+# Show types and last few entries  
+types = set()
+for line in lines:
+    obj = json.loads(line)
+    types.add(obj.get('type'))
+print('Types:', types)
+# Show last 3 lines (abbreviated)
+for line in lines[-5:]:
+    obj = json.loads(line)
+    short = {k: v for k, v in obj.items() if k != 'full_response' and k != 'memory_state' and k != 'raw_question' and k != 'input'}
+    if 'input' in obj:
+        short['input_len'] = len(obj['input'])
+    print(json.dumps(short, ensure_ascii=False)[:200])
+"
+
+
+description: Check log entry types and tail entries
+
+--- output ---
+Types: {'val_epoch', 'train_batch', 'done', 'checkpoint', 'meta'}
+{"type": "train_batch", "t": 0.39, "step": 198, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.4, "step": 199, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "checkpoint", "t": 0.41, "step": 199}
+{"type": "val_epoch", "t": 149.08, "epoch": 0, "val_acc": 0.46, "val_correct": 23, "val_total": 50}
+{"type": "done", "t": 168.11, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.46, "test_acc": null, "runtime_seconds": 168.11, "memory_context_chars": 29780, "llm_calls": 100, "

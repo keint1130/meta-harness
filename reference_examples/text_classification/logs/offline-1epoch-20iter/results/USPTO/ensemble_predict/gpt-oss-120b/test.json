@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.16,
+  "correct": 16,
+  "total": 100,
+  "dataset": "USPTO",
+  "memory": "agents/ensemble_predict.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T12:31:11.704786",
+  "runtime_seconds": 297.29,
+  "memory_context_chars": 9606,
+  "llm_calls": 200,
+  "llm_input_tokens": 992852,
+  "llm_output_tokens": 373654,
+  "llm_total_tokens": 1366506
+}

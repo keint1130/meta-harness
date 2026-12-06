@@ -1,0 +1,314 @@
+Read: agents\error_rule_learner.py
+
+
+--- output ---
+1	"""Error rule learner: uses LLM during training to extract disambiguation rules from errors."""
+2	
+3	import hashlib
+4	import json
+5	import math
+6	import random
+7	from collections import Counter, defaultdict
+8	from typing import Any
+9	
+10	from ..llm import LLMCallable
+11	from ..memory_system import MemorySystem, extract_json_field
+12	
+13	PROMPT_TEMPLATE = """Solve the problem below based on the examples and disambiguation rules provided.
+14	
+15	{label_catalog}
+16	
+17	{rules_section}
+18	
+19	{examples_section}
+20	
+21	**Problem:**
+22	{input}
+23	
+24	**Instructions:**
+25	- Pay special attention to the disambiguation rules above
+26	- Use the examples as reference for how to answer
+27	- Your answer must use the exact label names shown
+28	- Respond in JSON format
+29	
+30	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+31	
+32	RULE_EXTRACTION_PROMPT = """You are a legal classification expert. The model made the following prediction errors:
+33	
+34	{error_cases}
+35	
+36	For each error, write a concise disambiguation rule (one sentence) that explains the key legal distinction between the predicted label and the correct label. Focus on the factual elements that differentiate them.
+37	
+38	Respond in JSON format:
+39	{{"rules": ["rule1", "rule2", ...]}}"""
+40	
+41	MAX_CHARS = 30000
+42	CATALOG_PREFIX = "Known labels:\n"
+43	COVERAGE_BUDGET_RATIO = 0.5
+44	RULES_BUDGET = 3000
+45	RULE_EXTRACTION_INTERVAL = 25
+46	
+47	
+48	def _seed_for_input(input_text: str) -> int:
+49	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+50	
+51	
+52	def _parse_labels(target: str) -> set[str]:
+53	    target = target.replace("；", ";")
+54	    return {c.strip() for c in target.split(";") if c.strip()}
+55	
+56	
+57	def _extract_ngrams(text: str) -> list[str]:
+58	    return [text[i : i + 2] for i in range(len(text) - 1)]
+59	
+60	
+61	class ErrorRuleLearner(MemorySystem):
+62	    def __init__(self, llm: LLMCallable):
+63	        super().__init__(llm)
+64	        self.examples: list[dict[str, str]] = []
+65	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+66	        self._all_labels: set[str] = set()
+67	        self._doc_ngram_sets: list[set[str]] = []
+68	        self._idf: dict[str, float] = {}
+69	        self._rules: list[str] = []
+70	        self._pending_errors: list[dict[str, str]] = []
+71	        self._total_seen: int = 0
+72	
+73	    def _rebuild_index(self):
+74	        self._label_to_indices = defaultdict(list)
+75	        self._all_labels = set()
+76	        self._doc_ngram_sets = []
+77	        df: Counter = Counter()
+78	
+79	        for i, ex in enumerate(self.examples):
+80	            labels = _parse_labels(ex["target"])
+81	            self._all_labels.update(labels)
+82	            for label in labels:
+83	                self._label_to_indices[label].append(i)
+84	            text = ex.get("raw_question", ex["input"])
+85	            ngram_set = set(_extract_ngrams(text))
+86	            self._doc_ngram_sets.append(ngram_set)
+87	            df.update(ngram_set)
+88	
+89	        n = len(self.examples)
+90	        if n > 0:
+91	            self._idf = {
+92	                term: math.log(n / (1 + count)) for term, count in df.items()
+93	            }
+94	        else:
+95	            self._idf = {}
+96	
+97	    def _tfidf_similarity(self, query_ngrams: Counter, doc_idx: int) -> float:
+98	        doc_set = self._doc_ngram_sets[doc_idx]
+99	        score = 0.0
+100	        for term, tf in query_ngrams.items():
+101	            if term in doc_set:
+102	                score += tf * self._idf.get(term, 0)
+103	        return score
+104	
+105	    def _build_label_catalog(self) -> str:
+106	        if not self._all_labels:
+107	            return ""
+108	        labels_str = ", ".join(sorted(self._all_labels))
+109	        return CATALOG_PREFIX + labels_str
+110	
+111	    def _build_rules_section(self) -> str:
+112	        if not self._rules:
+113	            return ""
+114	        rules_text = "\n".join(f"- {r}" for r in self._rules)
+115	        total = 0
+116	        trimmed = []
+117	        for r in self._rules:
+118	            line = f"- {r}"
+119	            if total + len(line) + 1 > RULES_BUDGET:
+120	                break
+121	            trimmed.append(line)
+122	            total += len(line) + 1
+123	        return "## Disambiguation Rules\n" + "\n".join(trimmed)
+124	
+125	    @staticmethod
+126	    def _ex_text_len(ex: dict) -> int:
+127	        q = ex.get("raw_question", ex["input"])
+128	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+129	
+130	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+131	        if not self.examples:
+132	            return []
+133	
+134	        rng = random.Random(seed)
+135	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+136	
+137	        uncovered = set(self._all_labels)
+138	        selected_idx: set[int] = set()
+139	        selected_order: list[int] = []
+140	        total_chars = 0
+141	        indices = list(range(len(self.examples)))
+142	
+143	        while uncovered:
+144	            best_idx = None
+145	            best_coverage = 0
+146	            best_len = float("inf")
+147	
+148	            rng.shuffle(indices)
+149	            for idx in indices:
+150	                if idx in selected_idx:
+151	                    continue
+152	                ex = self.examples[idx]
+153	                labels = _parse_labels(ex["target"])
+154	                new_cov = len(labels & uncovered)
+155	                elen = self._ex_text_len(ex)
+156	
+157	                if total_chars + elen > coverage_budget:
+158	                    continue
+159	
+160	                if new_cov > best_coverage or (
+161	                    new_cov == best_coverage and elen < best_len
+162	                ):
+163	                    best_idx = idx
+164	                    best_coverage = new_cov
+165	                    best_len = elen
+166	
+167	            if best_idx is None or best_coverage == 0:
+168	                break
+169	
+170	            selected_idx.add(best_idx)
+171	            selected_order.append(best_idx)
+172	            total_chars += self._ex_text_len(self.examples[best_idx])
+173	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+174	
+175	        query_ngrams = Counter(_extract_ngrams(query_text))
+176	        remaining = []
+177	        for i in range(len(self.examples)):
+178	            if i in selected_idx:
+179	                continue
+180	            sim = self._tfidf_similarity(query_ngrams, i)
+181	            remaining.append((i, sim))
+182	
+183	        remaining.sort(key=lambda x: -x[1])
+184	
+185	        for idx, _sim in remaining:
+186	            elen = self._ex_text_len(self.examples[idx])
+187	            if total_chars + elen > budget:
+188	                continue
+189	            selected_idx.add(idx)
+190	            selected_order.append(idx)
+191	            total_chars += elen
+192	
+193	        return [self.examples[i] for i in selected_order]
+194	
+195	    def _extract_rules_from_errors(self):
+196	        if not self._pending_errors:
+197	            return
+198	        cases = []
+199	        for err in self._pending_errors[-8:]:
+200	            cases.append(
+201	                f"Case: {err['input'][:200]}\n"
+202	                f"Predicted: {err['prediction']}\n"
+203	                f"Correct: {err['ground_truth']}"
+204	            )
+205	        prompt = RULE_EXTRACTION_PROMPT.format(error_cases="\n\n".join(cases))
+206	        response = self.call_llm(prompt)
+207	        try:
+208	            data = json.loads(response)
+209	            if isinstance(data, dict) and "rules" in data:
+210	                new_rules = [str(r) for r in data["rules"] if r]
+211	                self._rules.extend(new_rules)
+212	        except json.JSONDecodeError:
+213	            field = extract_json_field(response, "rules")
+214	            if field and field != "[]":
+215	                self._rules.append(field)
+216	        self._pending_errors.clear()
+217	
+218	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+219	        seed = _seed_for_input(input)
+220	        label_catalog = self._build_label_catalog()
+221	        rules_section = self._build_rules_section()
+222	        rules_len = len(rules_section)
+223	
+224	        example_budget = MAX_CHARS - len(label_catalog) - rules_len - 200
+225	        selected = self._hybrid_select(input, seed, example_budget)
+226	
+227	        parts = []
+228	        for ex in selected:
+229	            q = ex.get("raw_question", ex["input"])
+230	            parts.append(f"Q: {q}\nA: {ex['target']}")
+231	        examples_section = "\n\n".join(parts)
+232	
+233	        prompt = PROMPT_TEMPLATE.format(
+234	            label_catalog=label_catalog,
+235	            rules_section=rules_section,
+236	            examples_section=examples_section,
+237	            input=input,
+238	        )
+239	
+240	        response = self.call_llm(prompt)
+241	        answer = extract_json_field(response, "final_answer")
+242	
+243	        return answer, {
+244	            "full_response": response,
+245	            "num_examples": len(self.examples),
+246	            "num_rules": len(self._rules),
+247	        }
+248	
+249	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+250	        for r in batch_results:
+251	            ex = {"input": r["input"], "target": r["ground_truth"]}
+252	            if "raw_question" in r:
+253	                ex["raw_question"] = r["raw_question"]
+254	            self.examples.append(ex)
+255	            self._total_seen += 1
+256	
+257	            if not r.get("was_correct", True) and r.get("prediction"):
+258	                pred_labels = _parse_labels(r["prediction"])
+259	                actual_labels = _parse_labels(r["ground_truth"])
+260	                if pred_labels != actual_labels:
+261	                    self._pending_errors.append({
+262	                        "input": r.get("raw_question", r["input"])[:300],
+263	                        "prediction": r["prediction"],
+264	                        "ground_truth": r["ground_truth"],
+265	                    })
+266	
+267	        self._rebuild_index()
+268	
+269	        if (
+270	            self._pending_errors
+271	            and self._total_seen >= 50
+272	            and self._total_seen % RULE_EXTRACTION_INTERVAL == 0
+273	        ):
+274	            self._extract_rules_from_errors()
+275	
+276	    def get_context_length(self) -> int:
+277	        catalog = self._build_label_catalog()
+278	        rules = self._build_rules_section()
+279	        dummy_query = (
+280	            self.examples[0].get("raw_question", self.examples[0]["input"])
+281	            if self.examples
+282	            else ""
+283	        )
+284	        budget = MAX_CHARS - len(catalog) - len(rules) - 200
+285	        selected = self._hybrid_select(dummy_query, 42, budget)
+286	        total = len(catalog) + len(rules)
+287	        for ex in selected:
+288	            q = ex.get("raw_question", ex["input"])
+289	            total += len(f"Q: {q}\nA: {ex['target']}") + 2
+290	        return total
+291	
+292	    def get_state(self) -> str:
+293	        return json.dumps(
+294	            {
+295	                "examples": self.examples,
+296	                "rules": self._rules,
+297	                "pending_errors": self._pending_errors,
+298	                "total_seen": self._total_seen,
+299	            },
+300	            indent=2,
+301	        )
+302	
+303	    def set_state(self, state: str) -> None:
+304	        data = json.loads(state)
+305	        self.examples = data.get("examples", [])
+306	        self._rules = data.get("rules", [])
+307	        self._pending_errors = data.get("pending_errors", [])
+308	        self._total_seen = data.get("total_seen", 0)
+309	        self._rebuild_index()
+310	

@@ -1,0 +1,30 @@
+Edit: agents\label_grounding_bm25.py
+
+replace_all: False
+old_string:
+        response = self.call_llm(prompt)
+        answer = extract_json_field(response, "final_answer")
+        return answer, {
+            "full_response": response,
+            "num_selected": len(selected),
+            "strategy": "sparse_bm25_cap",
+        }
+
+    def predict
+
+new_string:
+        response = self.call_llm(prompt)
+        raw_answer = extract_json_field(response, "final_answer")
+        answer = _ground_label(raw_answer, self._label_set, self._label_lower_map)
+        return answer, {
+            "full_response": response,
+            "num_selected": len(selected),
+            "strategy": "sparse_bm25_cap",
+            "grounded": answer != raw_answer,
+        }
+
+    def predict
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\label_grounding_bm25.py has been updated successfully. (file state is current in your context — no need to Read it back)

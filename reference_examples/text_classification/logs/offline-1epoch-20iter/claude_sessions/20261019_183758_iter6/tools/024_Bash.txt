@@ -1,0 +1,46 @@
+Bash
+
+command:
+python -I -c "
+import json, os
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+
+# Look at actual log structure
+for ds in ['USPTO', 'LawBench']:
+    f = os.path.join(base, ds, 'tfidf_retrieval', 'gpt-oss-120b', 'log.jsonl')
+    lines = open(f).readlines()
+    for line in lines[:10]:
+        d = json.loads(line)
+        tp = d.get('type', '')
+        if tp == 'eval_step':
+            print(f'{ds}: eval_step keys={list(d.keys())}')
+            pred = d.get('prediction', '?')
+            gt = d.get('ground_truth', '?')
+            correct = d.get('was_correct', '?')
+            print(f'  pred={pred[:60]} gt={gt[:60]} correct={correct}')
+            break
+        elif tp == 'train_batch':
+            print(f'{ds}: train_batch keys={list(d.keys())}')
+"
+
+
+description: Examine log structure for traces
+
+--- output ---
+USPTO: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+USPTO: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+USPTO: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+USPTO: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+USPTO: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+USPTO: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+USPTO: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+USPTO: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+LawBench: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+LawBench: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+LawBench: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+LawBench: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+LawBench: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+LawBench: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+LawBench: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+LawBench: train_batch keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']

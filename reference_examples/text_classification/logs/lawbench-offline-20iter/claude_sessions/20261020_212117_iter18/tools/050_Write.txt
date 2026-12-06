@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 18,
+  "candidates": [
+    {
+      "name": "knn_label_boost_memory",
+      "file": "agents/knn_label_boost_memory.py",
+      "hypothesis": "kNN label voting (top-10 nearest examples, similarity-weighted) provides a content-based label prior that narrows the 134-label search space, and boosting Phase 2 similarity scores for examples from kNN-predicted labels concentrates evidence for the most likely charges — improving accuracy by 2%+ over the 48% frontier",
+      "axis": "exploitation",
+      "base_system": "cot_exemplar_memory",
+      "components": ["knn_label_voting", "label_prior_prompt_section", "boosted_similarity_selection", "query_specific_label_ranking"]
+    },
+    {
+      "name": "contrastive_pair_memory",
+      "file": "agents/contrastive_pair_memory.py",
+      "hypothesis": "Showing similar-text/different-label contrastive pairs in the prompt will teach the model to discriminate between confusable charges — improving accuracy by 2%+ because explicit paired comparisons reveal distinguishing features that flat example lists leave implicit",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["contrastive_pair_precomputation", "three_phase_selection", "paired_example_formatting", "text_similarity_pairing"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

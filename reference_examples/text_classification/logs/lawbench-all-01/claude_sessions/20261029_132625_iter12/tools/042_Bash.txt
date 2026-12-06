@@ -1,0 +1,15 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && ls *.toml pyproject.toml 2>/dev/null && head -5 pyproject.toml 2>/dev/null
+
+description: Check project setup
+
+--- output ---
+pyproject.toml
+pyproject.toml
+[project]
+name = "text-classification"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [

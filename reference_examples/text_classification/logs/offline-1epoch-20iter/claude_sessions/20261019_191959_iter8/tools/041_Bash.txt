@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "from text_classification.agents.centroid_retrieval import *; print('centroid_retrieval OK')" && uv run python -c "from text_classification.agents.label_grouped import *; print('label_grouped OK')"
+
+description: Validate both new systems import correctly
+timeout: 60000
+
+--- output ---
+centroid_retrieval OK
+label_grouped OK

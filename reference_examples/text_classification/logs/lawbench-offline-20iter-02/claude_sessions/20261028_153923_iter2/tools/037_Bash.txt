@@ -1,0 +1,58 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, re
+from collections import defaultdict
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Prototype 3: Contrastive error memory
+# Simulate what happens during training: model makes errors, we store contrastive pairs
+# A contrastive pair = (input, wrong_prediction, correct_label)
+# These teach the model what NOT to predict
+
+# Simulate some errors (since we don't have real prediction logs with per-item results)
+with open('logs/lawbench-offline-20iter-02/LawBench/decomposed_charge/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    data = json.load(f)
+
+examples = data['examples']
+
+# Key insight: learn_from_batch receives was_correct and prediction fields
+# We can store errors as contrastive pairs
+# Format: 'This case: [input snippet] was classified as [wrong] but should be [correct]'
+
+# Simulate contrastive pair format
+sample_error = {
+    'input': examples[0].get('raw_question', examples[0]['input'])[:200],
+    'wrong': '诈骗',
+    'correct': examples[0]['target']
+}
+
+pair_text = f\"\"\"WRONG: {sample_error['input']}... was mistakenly classified as [{sample_error['wrong']}]
+CORRECT label: [{sample_error['correct']}]\"\"\"
+
+print(f'Single contrastive pair: {len(pair_text)} chars')
+print(f'Estimated pairs in 10k chars: {10000 // len(pair_text)}')
+print()
+
+# Another approach: confusion-aware retrieval
+# Track which labels get confused with each other
+# During retrieval, prioritize examples that disambiguate confusable labels
+print('Confusion-aware approach:')
+print('- Track (predicted_label, true_label) confusion pairs from errors')
+print('- When predicting, retrieve examples that disambiguate the top-k most likely labels')
+print('- Specifically retrieve examples of labels that tend to be confused with each other')
+"
+
+
+description: Prototype contrastive error pairs approach
+timeout: 30000
+
+--- output ---
+Single contrastive pair: 282 chars
+Estimated pairs in 10k chars: 35
+
+Confusion-aware approach:
+- Track (predicted_label, true_label) confusion pairs from errors
+- When predicting, retrieve examples that disambiguate the top-k most likely labels
+- Specifically retrieve examples of labels that tend to be confused with each other

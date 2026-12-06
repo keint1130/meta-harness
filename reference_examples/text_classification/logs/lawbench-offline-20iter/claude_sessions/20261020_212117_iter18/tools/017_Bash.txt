@@ -1,0 +1,40 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Check memory state to see how many reasoning entries exist
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json') as f:
+    mem = json.loads(f.read())
+examples = mem.get('examples', [])
+with_cot = sum(1 for e in examples if e.get('reasoning'))
+print(f'Total examples: {len(examples)}, with CoT: {with_cot}')
+# Check labels distribution
+from collections import Counter
+label_counts = Counter()
+for e in examples:
+    target = e['target'].replace('；', ';')
+    for l in target.split(';'):
+        l = l.strip()
+        if l:
+            label_counts[l] += 1
+print(f'Unique labels: {len(label_counts)}')
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for c in label_counts.values() if c >= 2)}')
+print(f'Top 10 labels: {label_counts.most_common(10)}')
+"
+
+
+description: Analyze memory state and label distribution
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 21, in <module>
+    print(f'Top 10 labels: {label_counts.most_common(10)}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 32: illegal multibyte sequence
+Total examples: 200, with CoT: 0
+Unique labels: 134
+Labels with 1 example: 80
+Labels with 2+ examples: 54

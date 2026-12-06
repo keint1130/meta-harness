@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 15,
+  "candidates": [
+    {
+      "name": "stratified_label_retrieval",
+      "file": "agents/stratified_label_retrieval.py",
+      "hypothesis": "Label-stratified BM25 selection (guaranteeing high+mid examples for top-5 candidate labels before filling with top-K) will improve accuracy by 2-3% by ensuring diverse label coverage in examples, reducing over-representation of the single most BM25-similar label",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["label_stratified_selection", "bm25_label_voting", "high_mid_pair_per_label", "candidate_label_coverage", "universal_label_synthesis", "self_test_confusion"]
+    },
+    {
+      "name": "bm25_difficulty_guide",
+      "file": "agents/bm25_difficulty_guide.py",
+      "hypothesis": "BM25 leave-one-out confusion detection across all 200 training examples (at zero LLM cost) will produce a denser, more representative confusion matrix than 30-sample LLM self-test, leading to better contrastive synthesis and 2-3% accuracy improvement",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["bm25_leave_one_out", "zero_cost_confusion", "full_coverage_difficulty", "enhanced_contrastive_synthesis", "universal_label_synthesis"]
+    },
+    {
+      "name": "query_contrastive_examples",
+      "file": "agents/query_contrastive_examples.py",
+      "hypothesis": "Query-adaptive contrastive disambiguation section (only activated when BM25 label voting detects a known confusion pair in top candidates) will improve accuracy by 2-4% by focusing the model's attention on the specific decision boundary relevant to each query, without adding overhead for non-confusable queries",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["query_adaptive_contrastive", "bm25_label_voting", "conditional_disambiguation", "annotated_contrastive_pair", "universal_label_synthesis", "self_test_confusion"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

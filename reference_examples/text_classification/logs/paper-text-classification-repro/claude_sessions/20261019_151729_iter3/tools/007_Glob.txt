@@ -1,0 +1,16 @@
+Glob
+
+pattern: agents/*.py
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+agents\__init__.py
+agents\fewshot_all.py
+agents\fewshot_memory.py
+agents\no_memory.py
+agents\lesson_memory.py
+agents\contrastive_error_memory.py
+agents\knn_retrieval_memory.py
+agents\label_catalog_memory.py

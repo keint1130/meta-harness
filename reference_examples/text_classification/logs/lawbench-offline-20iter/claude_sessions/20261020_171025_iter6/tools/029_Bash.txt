@@ -1,0 +1,74 @@
+Bash
+
+command:
+python -I -c "
+import json
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+
+examples = data['examples']
+
+# Check how many examples fit in 30K budget
+q_lens = []
+for ex in examples:
+    q = ex.get('raw_question', ex['input'])
+    t = ex['target']
+    total = len(f'Q: {q}\nA: {t}') + 2
+    q_lens.append((total, q[:60], t[:40]))
+
+q_lens.sort()
+cumsum = 0
+count = 0
+for total, _, _ in q_lens:
+    if cumsum + total > 28000:  # ~30K minus catalog
+        break
+    cumsum += total
+    count += 1
+print(f'Full examples fitting in budget: {count} / {len(examples)}')
+
+# With truncation to 150 chars
+cumsum2 = 0
+count2 = 0
+for total, q, t in q_lens:
+    trunc = min(total, 152 + len(t) + 10)  # ~150 char question + answer
+    if cumsum2 + trunc > 28000:
+        break
+    cumsum2 += trunc
+    count2 += 1
+print(f'Truncated (150 char) examples fitting: {count2} / {len(examples)}')
+
+# Show longest 10 examples
+print()
+print('Longest 10 examples:')
+q_lens_full = []
+for ex in examples:
+    q = ex.get('raw_question', ex['input'])
+    q_lens_full.append(len(q))
+q_lens_full.sort(reverse=True)
+for l in q_lens_full[:10]:
+    print(f'  {l} chars')
+print()
+# Show what hybrid_retrieval actually selects
+print(f'Avg example text len: {sum(l for l, _, _ in q_lens) / len(q_lens):.0f} chars')
+"
+
+description: Analyze budget capacity with different strategies
+
+--- output ---
+Full examples fitting in budget: 106 / 200
+Truncated (150 char) examples fitting: 166 / 200
+
+Longest 10 examples:
+  9784 chars
+  3951 chars
+  2824 chars
+  1786 chars
+  1427 chars
+  1419 chars
+  1416 chars
+  1388 chars
+  1323 chars
+  1304 chars
+
+Avg example text len: 527 chars

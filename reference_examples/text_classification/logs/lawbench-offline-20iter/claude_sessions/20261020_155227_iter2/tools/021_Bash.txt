@@ -1,0 +1,29 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json
+lines = open('logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/log.jsonl', encoding='utf-8').readlines()
+# find val-related entries
+for i, line in enumerate(lines):
+    d = json.loads(line)
+    if d.get('type') not in ('train_batch', 'checkpoint', 'meta'):
+        print(f'Line {i+1}: type={d[\"type\"]}', {k:v for k,v in d.items() if k not in ('prompt_text','full_response','memory_state','input','raw_question') and k != 'type'}[:80] if isinstance(d, dict) else '')
+        break
+# Show types present
+types = set()
+for line in lines:
+    d = json.loads(line)
+    types.add(d.get('type'))
+print('Types found:', types)
+print('Total lines:', len(lines))
+" 2>&1 | head -20
+
+description: Analyze log entry types and find val predictions
+
+--- output ---
+Traceback (most recent call last):
+  File "<string>", line 8, in <module>
+    print(f'Line {i+1}: type={d["type"]}', {k:v for k,v in d.items() if k not in ('prompt_text','full_response','memory_state','input','raw_question') and k != 'type'}[:80] if isinstance(d, dict) else '')
+                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+KeyError: slice(None, 80, None)

@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+tail -20 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\self_verify_predict\openrouter_openai_gpt-oss-120b\log.jsonl" 2>/dev/null
+
+description: Read last entries of self_verify_predict log
+
+--- output ---
+Exit code 1

@@ -1,0 +1,81 @@
+Bash
+
+command:
+cat > /tmp/proto_mmr_time.py << 'PYEOF'
+import json, re, sys, io, time
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def select_mmr(examples, query_tokens, token_cache, max_chars=30000, lam=0.7):
+    query_sims = [_jaccard(query_tokens, token_cache[i]) for i in range(len(examples))]
+    selected_indices = set()
+    total_chars = 0
+    
+    while True:
+        best_score = -float('inf')
+        best_idx = -1
+        
+        for i in range(len(examples)):
+            if i in selected_indices:
+                continue
+            ex = examples[i]
+            rq = ex.get("raw_question", ex["input"])
+            part_len = len(f"Q: {rq}\nA: {ex['target']}") + 2
+            if total_chars + part_len > max_chars:
+                continue
+            
+            relevance = query_sims[i]
+            if not selected_indices:
+                redundancy = 0
+            else:
+                redundancy = max(_jaccard(token_cache[i], token_cache[j]) for j in selected_indices)
+            
+            score = lam * relevance - (1 - lam) * redundancy
+            if score > best_score:
+                best_score = score
+                best_idx = i
+        
+        if best_idx < 0:
+            break
+        
+        ex = examples[best_idx]
+        rq = ex.get("raw_question", ex["input"])
+        total_chars += len(f"Q: {rq}\nA: {ex['target']}") + 2
+        selected_indices.add(best_idx)
+    
+    return list(selected_indices)
+
+f = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/memory.json"
+d = json.load(open(f))
+examples = d["examples"]
+token_cache = [_tokenize(e.get("raw_question", e["input"])) for e in examples]
+
+query = examples[5].get("raw_question", examples[5]["input"])
+query_tokens = _tokenize(query)
+
+start = time.time()
+for _ in range(3):
+    result = select_mmr(examples, query_tokens, token_cache, lam=0.7)
+elapsed = (time.time() - start) / 3
+print(f"LawBench MMR (200 examples): {elapsed:.3f}s per query, selected {len(result)} examples")
+print(f"Compared to LLM call (~2-5s), this is {'acceptable' if elapsed < 1 else 'too slow'}")
+PYEOF
+python -I /tmp/proto_mmr_time.py
+
+description: Time the MMR algorithm
+timeout: 60000
+
+--- output ---
+LawBench MMR (200 examples): 17.240s per query, selected 83 examples
+Compared to LLM call (~2-5s), this is too slow

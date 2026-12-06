@@ -1,0 +1,46 @@
+Bash [ERROR]
+
+command:
+python -c "
+import json
+data = json.load(open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\memory.json'))
+print('num_examples:', len(data.get('examples',[])))
+print('num_labels:', len(data.get('known_labels',[])))
+conf = data.get('confusion', {})
+total_conf = sum(sum(v.values()) for v in conf.values())
+print('total_confusion_entries:', total_conf)
+pairs = []
+for k, v in conf.items():
+    for k2, c in v.items():
+        pairs.append((k, k2, c))
+pairs.sort(key=lambda x: -x[2])
+print('Top confusions (truth -> pred):')
+for p in pairs[:20]:
+    print(f'  {p[0]} -> {p[1]}: {p[2]}')
+print()
+# Label frequency
+from collections import Counter
+label_counts = Counter()
+for ex in data['examples']:
+    for l in ex['target'].split(';'):
+        label_counts[l.strip()] += 1
+print(f'Total unique labels in training: {len(label_counts)}')
+print('Label distribution:')
+for label, cnt in label_counts.most_common(20):
+    print(f'  {label}: {cnt}')
+single_labels = sum(1 for c in label_counts.values() if c == 1)
+print(f'Labels with only 1 example: {single_labels}')
+" 2>/dev/null
+
+description: Analyze confusion matrix and label distribution
+
+--- output ---
+Exit code 1
+num_examples: 200
+num_labels: 134
+total_confusion_entries: 0
+Top confusions (truth -> pred):
+
+Total unique labels in training: 134
+Label distribution:
+  ����: 20

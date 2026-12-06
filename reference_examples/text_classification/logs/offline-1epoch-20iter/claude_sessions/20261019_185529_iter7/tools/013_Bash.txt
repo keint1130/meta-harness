@@ -1,0 +1,39 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+for ds in USPTO LawBench; do
+  echo "=== $ds: tfidf_retrieval ==="
+  f="$base/$ds/tfidf_retrieval/gpt-oss-120b/log.jsonl"
+  if [ -f "$f" ]; then
+    tail -20 "$f"
+  fi
+done
+
+description: Read training log traces for error analysis
+
+--- output ---
+<persisted-output>
+Output too large (1.4MB). Full output saved to: C:\Users\keinf\.claude\projects\C--Users-keinf-vscode-MoHarness-meta-harness-main-clean-reference-examples-text-classification\2cecacf0-7484-4809-9f50-fbb69df8481a\tool-results\bq1y7r1t7.txt
+
+Preview (first 2KB):
+=== USPTO: tfidf_retrieval ===
+{"type": "train_batch", "t": 0.07, "step": 33, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.07, "step": 34, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.07, "step": 35, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.07, "step": 36, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.07, "step": 37, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.08, "step": 38, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.08, "step": 39, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.08, "step": 40, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.08, "step": 41, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.08, "step": 42, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.08, "step": 43, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.09, "step": 44, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.09, "step": 45, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.09, "step": 46, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.09, "step": 47, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.1, "step": 48, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.1, "step": 49, "epoch": 0, "batch_size": 1, "train_ms": 0}
+...
+</persisted-output>

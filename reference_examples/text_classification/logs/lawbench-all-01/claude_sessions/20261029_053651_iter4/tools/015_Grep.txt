@@ -1,0 +1,149 @@
+Grep
+
+pattern: was_correct|learn_from_batch
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\inner_loop.py
+
+output_mode: content
+-C: 5
+
+--- output ---
+51-def _unpack_eval_result(raw) -> tuple[bool, dict]:
+52-    """Normalize evaluator output to (ok, metrics).
+53-
+54-    Evaluators return either:
+55-    - bool: simple correct/incorrect
+56:    - dict: {"was_correct": bool, "metrics": {...}}
+57-    """
+58-    if isinstance(raw, dict):
+59:        return raw["was_correct"], raw.get("metrics", {})
+60-    return bool(raw), {}
+61-
+62-
+63-def compute_micro_f1(predictions: list[dict]) -> float:
+64-    """Compute Micro-F1 from predictions with tp/fp/fn metrics.
+--
+84-    return 2 * precision * recall / (precision + recall)
+85-
+86-
+87-def make_result(preds: list[dict]) -> dict:
+88-    """Build result dict from predictions, including micro_f1/avg_f1 when available."""
+89:    correct = sum(1 for p in preds if p["was_correct"])
+90-    result = {
+91-        "accuracy": correct / len(preds) if preds else 0.0,
+92-        "correct": correct,
+93-        "total": len(preds),
+94-    }
+--
+119-    skip_train_eval: bool = False,
+120-) -> dict[str, Any]:
+121-    """Run offline training: train with ground truth visible, then evaluate.
+122-
+123-    In offline mode:
+124:    1. Train phase: batch examples → learn_from_batch, multiple epochs
+125-    2. If val_examples provided: eval on val after each epoch, keep best checkpoint
+126-    3. Eval phase: predict on all examples to measure final accuracy (no updates)
+127-       (skipped when skip_train_eval=True, e.g. val-only evolve runs)
+128-
+129-    Returns accuracy measured AFTER training (not during).
+--
+147-            for ex in batch:
+148-                r = {
+149-                    "input": ex["input"],
+150-                    "prediction": ex["target"],  # Ground truth visible
+151-                    "ground_truth": ex["target"],
+152:                    "was_correct": True,
+153-                }
+154-                # Forward extra fields (e.g. raw_question) for memory systems
+155-                for k, v in ex.items():
+156-                    if k not in ("input", "target") and k not in r:
+157-                        r[k] = v
+158-                batch_results.append(r)
+159-
+160-            t0 = time.time()
+161:            memory.learn_from_batch(batch_results)
+162-            train_ms = int((time.time() - t0) * 1000)
+163-
+164-            if logger:
+165-                global_idx = step_offset + step
+166-                logger.log(
+--
+256-                {
+257-                    "step": global_idx,
+258-                    "input": ex["input"],
+259-                    "prediction": pred,
+260-                    "target": ex["target"],
+261:                    "was_correct": ok,
+262-                    "metrics": metrics,
+263-                    "metadata": meta,
+264-                }
+265-            )
+266-
+--
+343-                }
+344-                for future in as_completed(futures):
+345-                    pred_results.append(future.result())
+346-            pred_results.sort(key=lambda x: x[0])
+347-
+348:        # Build batch_results for learn_from_batch
+349-        batch_results = []
+350-        for idx, ex, pred, meta, prompt_info, _predict_s in pred_results:
+351-            global_idx = step_offset + batch_start + idx
+352-            inp, tgt = ex["input"], ex["target"]
+353-            raw = check_answer(pred, tgt, **_get_eval_kwargs(ex))
+--
+356-
+357-            result = {
+358-                "input": inp,
+359-                "prediction": pred,
+360-                "ground_truth": tgt,
+361:                "was_correct": ok,
+362-                "metadata": meta,
+363-            }
+364-            if metrics:
+365-                result["metrics"] = metrics
+366-            # Forward extra fields (e.g. raw_question) for memory systems
+--
+387-                    {
+388-                        "step": global_idx,
+389-                        "input": inp,
+390-                        "prediction": pred,
+391-                        "target": tgt,
+392:                        "was_correct": ok,
+393-                        "metrics": metrics,
+394-                        "metadata": meta,
+395-                    }
+396-                )
+397-
+398-        # PHASE 2: LEARN FROM BATCH
+399-        t0 = time.time()
+400:        memory.learn_from_batch(batch_results)
+401-        learn_ms = int((time.time() - t0) * 1000)
+402-
+403-        if logger:
+404-            batch_idx = batch_start // batch_size
+405-            logger.log(
+--
+446-        raw = check_answer(pred, ex["target"], **_get_eval_kwargs(ex))
+447-        ok, metrics = _unpack_eval_result(raw)
+448-        result = {
+449-            "prediction": pred,
+450-            "target": ex["target"],
+451:            "was_correct": ok,
+452-            "prompt_len": prompt_len,
+453-            "context_len": context_len,
+454-            "prompt_text": prompt_text,
+455-        }
+456-        if metrics:
+--
+462-        futures = {exe.submit(predict_one, i, ex): i for i, ex in enumerate(examples)}
+463-        for future in as_completed(futures):
+464-            idx, result = future.result()
+465-            results[idx] = result
+466-
+467:    correct = sum(1 for r in results if r["was_correct"])
+468-    context_lens = [r["context_len"] for r in results]
+469-    avg_context_len = int(sum(context_lens) / len(context_lens)) if context_lens else 0
+470-    return {
+471-        "accuracy": correct / len(examples),
+472-        "correct": correct,

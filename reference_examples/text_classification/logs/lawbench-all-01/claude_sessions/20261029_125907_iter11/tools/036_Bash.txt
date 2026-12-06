@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm /tmp/proto_universal_synth.py /tmp/proto_self_optimized.py /tmp/proto_hierarchy.py /tmp/proto_anchor_boost.py /tmp/proto_sample.json 2>/dev/null; echo "cleaned up"
+
+description: Clean up prototype scripts
+
+--- output ---
+cleaned up

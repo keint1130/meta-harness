@@ -1,0 +1,30 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+# Check memory state to see top labels
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.loads(f.read())
+examples = mem.get('examples', [])
+from collections import Counter
+label_counts = Counter()
+for e in examples:
+    target = e['target'].replace('\uff1b', ';')
+    for l in target.split(';'):
+        l = l.strip()
+        if l:
+            label_counts[l] += 1
+print(f'Top 10 labels: {label_counts.most_common(10)}')
+# Count multi-label examples
+multi = sum(1 for e in examples if ';' in e['target'] or '\uff1b' in e['target'])
+print(f'Multi-label examples: {multi}/{len(examples)}')
+"
+
+
+description: Analyze label distribution with UTF-8 output
+
+--- output ---
+Top 10 labels: [('盗窃', 20), ('故意伤害', 11), ('诈骗', 6), ('受贿', 6), ('合同诈骗', 6), ('信用卡诈骗', 5), ('重大责任事故', 5), ('窝藏、包庇', 5), ('非法吸收公众存款', 5), ('伪造、变造、买卖国家机关公文、证件、印章', 4)]
+Multi-label examples: 63/200

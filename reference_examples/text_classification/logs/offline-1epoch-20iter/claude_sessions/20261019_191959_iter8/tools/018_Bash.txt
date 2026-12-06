@@ -1,0 +1,33 @@
+Bash [ERROR]
+
+command:
+python -I -c "
+import json
+# Check memory state to understand label distributions
+for ds in ['LawBench', 'USPTO', 'Symptom2Disease']:
+    f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f) as fh:
+        d = json.load(fh)
+    exs = d.get('examples', [])
+    labels = [e['target'] for e in exs]
+    from collections import Counter
+    lc = Counter(labels)
+    print(f'{ds}: {len(exs)} examples, {len(lc)} unique labels')
+    for label, count in lc.most_common(10):
+        print(f'  {label[:60]}: {count}')
+    if len(lc) > 10:
+        print(f'  ... and {len(lc)-10} more labels')
+    print()
+"
+
+
+description: Analyze label distributions across datasets
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 14, in <module>
+    print(f'  {label[:60]}: {count}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 4: illegal multibyte sequence
+LawBench: 200 examples, 143 unique labels

@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 9,
+  "candidates": [
+    {
+      "name": "error_boosted_retrieval",
+      "file": "agents/error_boosted_retrieval.py",
+      "hypothesis": "Tracking per-example difficulty during training and boosting hard examples' similarity scores by 1.5x in Phase 2 backfill (plus preferring hard examples as coverage tiebreakers in Phase 1) will improve accuracy by 2%+ over hybrid_retrieval, because misclassified examples represent confusing edge cases that are most informative for disambiguating similar labels",
+      "axis": "exploitation",
+      "base_system": "hybrid_retrieval",
+      "components": ["error_tracking", "difficulty_weighted_selection", "hard_example_tiebreaker", "per_example_difficulty"]
+    },
+    {
+      "name": "mmr_retrieval",
+      "file": "agents/mmr_retrieval.py",
+      "hypothesis": "Replacing Phase 2 top-k similarity ranking with Maximal Marginal Relevance (iteratively selecting examples that maximize lambda*relevance - (1-lambda)*max_redundancy with lambda=0.7) will improve accuracy by 2%+ because top-k similarity selects redundant near-duplicate examples that waste context budget, while MMR ensures textual diversity in the selected set",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["mmr_algorithm", "iterative_diversity_selection", "cached_max_redundancy", "coverage_aware_mmr"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

@@ -1,0 +1,155 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data['examples']
+
+# Get all labels
+all_labels = set()
+for ex in examples:
+    t = ex['target'].replace('\uff1b', ';')
+    for l in t.split(';'):
+        l = l.strip()
+        if l:
+            all_labels.add(l)
+
+labels = sorted(all_labels)
+print(f'Total labels: {len(labels)}')
+
+# Group labels by shared 2-char substrings
+from collections import defaultdict
+groups = defaultdict(set)
+for label in labels:
+    # Extract 2-char substrings
+    for i in range(len(label)-1):
+        bigram = label[i:i+2]
+        if bigram not in ('、', '、', '，', '。'):
+            groups[bigram].add(label)
+
+# Find meaningful groups (2+ labels sharing a bigram)
+meaningful = {}
+for bg, lbls in groups.items():
+    if len(lbls) >= 3:
+        meaningful[bg] = lbls
+
+# Sort by group size
+for bg, lbls in sorted(meaningful.items(), key=lambda x: -len(x[1]))[:15]:
+    print(f'Group \"{bg}\": {len(lbls)} labels')
+    for l in sorted(lbls)[:5]:
+        print(f'  - {l}')
+    if len(lbls) > 5:
+        print(f'  ... and {len(lbls)-5} more')
+    print()
+"
+
+
+description: Prototype label grouping by shared bigrams
+
+--- output ---
+Total labels: 134
+Group "非法": 25 labels
+  - 提供侵入、非法控制计算机信息系统程序、工具
+  - 非法买卖制毒物品
+  - 非法侵入住宅
+  - 非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物
+  - 非法占用农用地
+  ... and 20 more
+
+Group "诈骗": 8 labels
+  - 保险诈骗
+  - 信用卡诈骗
+  - 合同诈骗
+  - 票据诈骗
+  - 诈骗
+  ... and 3 more
+
+Group "国家": 7 labels
+  - 伪造、变造、买卖国家机关公文、证件、印章
+  - 对非国家工作人员行贿
+  - 走私国家禁止进出口的货物、物品
+  - 非国家工作人员受贿
+  - 非法收购、运输、加工、出售国家重点保护植物、国家重点保护植物制品
+  ... and 2 more
+
+Group "生产": 6 labels
+  - 生产、销售不符合安全标准的食品
+  - 生产、销售伪劣产品
+  - 生产、销售假药
+  - 生产、销售有毒、有害食品
+  - 破坏生产经营
+  ... and 1 more
+
+Group "危险": 5 labels
+  - 危险物品肇事
+  - 危险驾驶
+  - 过失以危险方法危害公共安全
+  - 过失投放危险物质
+  - 非法携带枪支、弹药、管制刀具、危险物品危及公共安全
+
+Group "物品": 5 labels
+  - 危险物品肇事
+  - 走私国家禁止进出口的货物、物品
+  - 走私普通货物、物品
+  - 非法买卖制毒物品
+  - 非法携带枪支、弹药、管制刀具、危险物品危及公共安全
+
+Group "产、": 5 labels
+  - 生产、销售不符合安全标准的食品
+  - 生产、销售伪劣产品
+  - 生产、销售假药
+  - 生产、销售有毒、有害食品
+  - 非法生产、买卖警用装备
+
+Group "破坏": 5 labels
+  - 破坏交通工具
+  - 破坏广播电视设施、公用电信设施
+  - 破坏易燃易爆设备
+  - 破坏生产经营
+  - 破坏计算机信息系统
+
+Group "造、": 4 labels
+  - 伪造、变造、买卖国家机关公文、证件、印章
+  - 伪造、变造居民身份证
+  - 编造、故意传播虚假恐怖信息
+  - 非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物
+
+Group "买卖": 4 labels
+  - 伪造、变造、买卖国家机关公文、证件、印章
+  - 非法买卖制毒物品
+  - 非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物
+  - 非法生产、买卖警用装备
+
+Group "单位": 4 labels
+  - 伪造公司、企业、事业单位、人民团体印章
+  - 单位受贿
+  - 单位行贿
+  - 对单位行贿
+
+Group "受贿": 4 labels
+  - 利用影响力受贿
+  - 单位受贿
+  - 受贿
+  - 非国家工作人员受贿
+
+Group "植物": 4 labels
+  - 动植物检疫徇私舞弊
+  - 非法收购、运输、加工、出售国家重点保护植物、国家重点保护植物制品
+  - 非法种植毒品原植物
+  - 非法采伐、毁坏国家重点保护植物
+
+Group "组织": 4 labels
+  - 协助组织卖淫
+  - 组织、强迫、引诱、容留、介绍卖淫
+  - 组织、领导传销活动
+  - 非法组织卖血
+
+Group "卖淫": 4 labels
+  - 协助组织卖淫
+  - 引诱、容留、介绍卖淫
+  - 强迫卖淫
+  - 组织、强迫、引诱、容留、介绍卖淫

@@ -1,0 +1,18 @@
+Bash
+
+command:
+find "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01" -name "memory.json" -type f 2>/dev/null | head -10
+
+description: Find memory.json files
+
+--- output ---
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/adaptive_multi_label/gpt-oss-120b/memory.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/bm25_coverage/gpt-oss-120b/memory.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/capped_label_bm25/gpt-oss-120b/memory.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/compressed_exemplars_guide/gpt-oss-120b/memory.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/contrast_aware_synthesis/gpt-oss-120b/memory.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/dual_score_coverage/gpt-oss-120b/memory.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/memory.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/exact_label_coverage/gpt-oss-120b/memory.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/fewshot_all/gpt-oss-120b/memory.json

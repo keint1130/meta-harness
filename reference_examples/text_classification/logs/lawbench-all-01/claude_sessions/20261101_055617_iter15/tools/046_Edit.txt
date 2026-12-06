@@ -1,0 +1,50 @@
+Edit: agents\query_contrastive_examples.py
+
+replace_all: False
+old_string:
+PROMPT_TEMPLATE = """You are classifying criminal cases.
+
+**Classification guide (charge → key features):**
+{guide_section}
+
+{examples_section}
+
+**New case to classify:**
+{input}
+
+**Rules:**
+- Your answer MUST use EXACT charge names from the guide above
+- If multiple charges apply, separate them with semicolons
+- Use the guide to understand what distinguishes each charge
+- Use the reference cases for detailed matching
+- Respond in JSON format
+
+{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+
+new_string:
+PROMPT_TEMPLATE = """You are classifying criminal cases.
+
+**Classification guide (charge → key features):**
+{guide_section}
+
+{contrastive_section}
+
+{examples_section}
+
+**New case to classify:**
+{input}
+
+**Rules:**
+- Your answer MUST use EXACT charge names from the guide above
+- If multiple charges apply, separate them with semicolons
+- Use the guide to understand what distinguishes each charge
+- Use the reference cases for detailed matching{contrastive_rule}
+- Respond in JSON format
+
+{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+
+LABEL_VOTE_TOP_N = 20
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\query_contrastive_examples.py has been updated successfully. (file state is current in your context — no need to Read it back)

@@ -1,0 +1,54 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+exec(open('C:/tmp/proto_knn_prior.py', encoding='utf-8').read())
+" 2>&1
+
+description: Run k-NN prior prototype with forced UTF-8 output
+timeout: 120000
+
+--- output ---
+--- Query 0 ---
+True label: 伪造、变造、买卖国家机关公文、证件、印章
+Top-K sim range: [0.163, 0.195]
+Prior section (226 chars): Based on similar past cases, likely charges include: 非国家工作人员受贿 (2/15), 诈骗 (2/15), 贪污 (1/15), 掩饰、隐瞒犯罪所得、犯罪所得收益 (1/15), 滥伐林木 (1/15), 违法发放贷款 (1/15), 伪造、变造、买卖国家机关公文、证件、印章 (1/15), 容留他人吸毒 (1/15), 故意伤害 (1/15
+True label in prior: 100% ({'伪造、变造、买卖国家机关公文、证件、印章'})
+
+--- Query 1 ---
+True label: 破坏计算机信息系统
+Top-K sim range: [0.107, 0.136]
+Prior section (196 chars): Based on similar past cases, likely charges include: 出售、购买、运输假币 (1/15), 赌博 (1/15), 破坏计算机信息系统 (1/15), 猥亵儿童 (1/15), 非法持有、私藏枪支、弹药 (1/15), 盗窃 (1/15), 诬告陷害 (1/15), 诈骗 (1/15), 私分国有资产 (1/15), 危险驾驶 (1/15)
+True label in prior: 100% ({'破坏计算机信息系统'})
+
+--- Query 2 ---
+True label: 故意毁坏财物
+Top-K sim range: [0.094, 0.116]
+Prior section (200 chars): Based on similar past cases, likely charges include: 非法持有毒品 (1/15), 容留他人吸毒 (1/15), 冒充军人招摇撞骗 (1/15), 生产、销售有毒、有害食品 (1/15), 拒不支付劳动报酬 (1/15), 抢夺 (1/15), 滥伐林木 (1/15), 放火 (1/15), 保险诈骗 (1/15), 倒卖车票、船票 (1/15)
+True label in prior: 0% (set())
+
+--- Query 3 ---
+True label: 拐骗儿童
+Top-K sim range: [0.108, 0.156]
+Prior section (206 chars): Based on similar past cases, likely charges include: 故意伤害 (2/15), 开设赌场 (1/15), 放火 (1/15), 虐待被监管人 (1/15), 破坏生产经营 (1/15), 过失致人死亡 (1/15), 非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物 (1/15), 容留他人吸毒 (1/15), 非法狩猎 (1/15), 盗窃 
+True label in prior: 0% (set())
+
+--- Query 4 ---
+True label: 拐卖妇女、儿童
+Top-K sim range: [0.143, 0.243]
+Prior section (212 chars): Based on similar past cases, likely charges include: 非国家工作人员受贿 (2/15), 非法进行节育手术 (1/15), 容留他人吸毒 (1/15), 妨害公务 (1/15), 破坏生产经营 (1/15), 过失致人死亡 (1/15), 滥伐林木 (1/15), 组织、强迫、引诱、容留、介绍卖淫 (1/15), 诈骗 (1/15), 引诱、容留
+True label in prior: 0% (set())
+
+
+=== Coverage analysis ===
+Average label recall in top-15 prior: 37.2%
+Full recall rate (all true labels in prior): 27.5%
+Average prior size (unique labels): 16.7
+Average prior section length: 211 chars
+K= 5: avg_recall=26.8%, full_recall=18.5%
+K=10: avg_recall=33.7%, full_recall=24.5%
+K=15: avg_recall=37.2%, full_recall=27.5%
+K=20: avg_recall=39.3%, full_recall=28.5%
+K=30: avg_recall=44.7%, full_recall=33.0%

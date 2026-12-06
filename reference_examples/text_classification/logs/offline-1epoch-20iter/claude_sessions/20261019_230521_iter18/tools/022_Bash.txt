@@ -1,0 +1,174 @@
+Bash
+
+command:
+python -c "
+import json, math, re, os
+from collections import Counter
+
+# Load real examples from LawBench memory
+mem_path = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\memory.json'
+with open(mem_path) as f:
+    d = json.load(f)
+    if isinstance(d, str):
+        d = json.loads(d)
+    examples = d.get('examples', [])
+
+print(f'Loaded {len(examples)} examples, {len(set(e[\"target\"] for e in examples))} labels')
+
+# Prototype 1: RRF scoring
+# Compare BM25, Jaccard, and n-gram rankings
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+def char_ngrams(text, n=3):
+    text = text.lower()
+    return set(text[i:i+n] for i in range(len(text) - n + 1))
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Build indices
+set_cache = [tokenize_set(e.get('raw_question', e['input'])) for e in examples]
+counter_cache = [tokenize_counter(e.get('raw_question', e['input'])) for e in examples]
+ngram_cache = [char_ngrams(e.get('raw_question', e['input'])) for e in examples]
+
+# BM25 index
+doc_freqs = Counter()
+doc_lengths = []
+for tf in counter_cache:
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    for term in tf:
+        doc_freqs[term] += 1
+avgdl = sum(doc_lengths) / len(doc_lengths)
+num_docs = len(examples)
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    tf = counter_cache[doc_idx]
+    dl = doc_lengths[doc_idx]
+    score = 0.0
+    for term in query_terms:
+        if term not in tf:
+            continue
+        tfi = tf[term]
+        df = doc_freqs.get(term, 0)
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        score += idf * tfi * (k1 + 1) / (tfi + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# Test with a few examples as queries (simulate val)
+test_indices = [0, 10, 50, 100, 150, 199]
+RRF_K = 60
+
+for test_idx in test_indices:
+    query_text = examples[test_idx].get('raw_question', examples[test_idx]['input'])
+    query_tokens = tokenize_set(query_text)
+    query_ngrams = char_ngrams(query_text)
+    true_label = examples[test_idx]['target']
+    
+    # Score all examples (skip self)
+    bm25_scores = [(bm25_score(query_tokens, i), i) for i in range(len(examples)) if i != test_idx]
+    jaccard_scores = [(jaccard(query_tokens, set_cache[i]), i) for i in range(len(examples)) if i != test_idx]
+    ngram_scores = [(jaccard(query_ngrams, ngram_cache[i]), i) for i in range(len(examples)) if i != test_idx]
+    
+    # Rank
+    bm25_rank = {i: rank for rank, (_, i) in enumerate(sorted(bm25_scores, reverse=True))}
+    jaccard_rank = {i: rank for rank, (_, i) in enumerate(sorted(jaccard_scores, reverse=True))}
+    ngram_rank = {i: rank for rank, (_, i) in enumerate(sorted(ngram_scores, reverse=True))}
+    
+    # RRF
+    rrf_scores = {}
+    for i in range(len(examples)):
+        if i == test_idx:
+            continue
+        rrf = 1.0/(RRF_K + bm25_rank[i]) + 1.0/(RRF_K + jaccard_rank[i]) + 1.0/(RRF_K + ngram_rank[i])
+        rrf_scores[i] = rrf
+    
+    # Compare: label of top-1 neighbor
+    bm25_top = sorted(bm25_scores, reverse=True)
+    rrf_top = sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True)
+    
+    # Check: does the true label appear in top-10 by each method?
+    bm25_top10_labels = set(examples[i]['target'] for _, i in bm25_top[:10])
+    rrf_top10_labels = set(examples[rrf_top[j][0]]['target'] for j in range(10))
+    
+    bm25_hit = true_label in bm25_top10_labels
+    rrf_hit = true_label in rrf_top10_labels
+    
+    print(f'idx={test_idx}: bm25_top10_hit={bm25_hit}, rrf_top10_hit={rrf_hit}', end='')
+    if bm25_hit != rrf_hit:
+        print(f' *** DIFFERENCE ***', end='')
+    print()
+
+# Larger test: label recall at top-20 for both methods
+bm25_label_recall = 0
+rrf_label_recall = 0
+n_test = min(50, len(examples))
+for test_idx in range(n_test):
+    query_text = examples[test_idx].get('raw_question', examples[test_idx]['input'])
+    query_tokens = tokenize_set(query_text)
+    query_ngrams = char_ngrams(query_text)
+    true_label = examples[test_idx]['target']
+    
+    bm25_scores = [(bm25_score(query_tokens, i), i) for i in range(len(examples)) if i != test_idx]
+    jaccard_scores = [(jaccard(query_tokens, set_cache[i]), i) for i in range(len(examples)) if i != test_idx]
+    ngram_scores = [(jaccard(query_ngrams, ngram_cache[i]), i) for i in range(len(examples)) if i != test_idx]
+    
+    bm25_rank = {i: rank for rank, (_, i) in enumerate(sorted(bm25_scores, reverse=True))}
+    jaccard_rank = {i: rank for rank, (_, i) in enumerate(sorted(jaccard_scores, reverse=True))}
+    ngram_rank = {i: rank for rank, (_, i) in enumerate(sorted(ngram_scores, reverse=True))}
+    
+    rrf_scores = {}
+    for i in range(len(examples)):
+        if i == test_idx:
+            continue
+        rrf = 1.0/(RRF_K + bm25_rank[i]) + 1.0/(RRF_K + jaccard_rank[i]) + 1.0/(RRF_K + ngram_rank[i])
+        rrf_scores[i] = rrf
+    
+    bm25_top = sorted(bm25_scores, reverse=True)
+    rrf_top = sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True)
+    
+    bm25_top20_labels = set(examples[i]['target'] for _, i in bm25_top[:20])
+    rrf_top20_labels = set(examples[rrf_top[j][0]]['target'] for j in range(20))
+    
+    if true_label in bm25_top20_labels:
+        bm25_label_recall += 1
+    if true_label in rrf_top20_labels:
+        rrf_label_recall += 1
+
+print(f'Label recall@20 over {n_test} queries:')
+print(f'  BM25: {bm25_label_recall}/{n_test} = {100*bm25_label_recall/n_test:.1f}%')
+print(f'  RRF:  {rrf_label_recall}/{n_test} = {100*rrf_label_recall/n_test:.1f}%')
+" 2>/dev/null
+
+description: Prototype RRF scoring vs BM25 on LawBench data
+timeout: 60000
+
+--- output ---
+Loaded 200 examples, 143 labels
+idx=0: bm25_top10_hit=True, rrf_top10_hit=True
+idx=10: bm25_top10_hit=True, rrf_top10_hit=True
+idx=50: bm25_top10_hit=False, rrf_top10_hit=False
+idx=100: bm25_top10_hit=False, rrf_top10_hit=False
+idx=150: bm25_top10_hit=False, rrf_top10_hit=False
+idx=199: bm25_top10_hit=True, rrf_top10_hit=False *** DIFFERENCE ***
+Label recall@20 over 50 queries:
+  BM25: 20/50 = 40.0%
+  RRF:  16/50 = 32.0%

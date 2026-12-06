@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/focused_similarity.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/label_grouped.py"
+
+description: Copy base system for label_grouped
+
+--- output ---
+(Bash completed with no output)

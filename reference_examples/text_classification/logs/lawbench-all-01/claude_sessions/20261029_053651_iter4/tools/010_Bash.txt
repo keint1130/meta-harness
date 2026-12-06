@@ -1,0 +1,19 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench/" 2>/dev/null
+
+description: List dataset directories
+
+--- output ---
+bm25_coverage
+centroid_label_ranker
+confusion_contrastive
+dual_score_coverage
+exact_label_coverage
+fewshot_all
+label_anchor_compact
+label_vocab_bm25
+no_memory
+reflexion_learner
+two_pass_narrower

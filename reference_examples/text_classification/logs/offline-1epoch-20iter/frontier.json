@@ -1,0 +1,34 @@
+{
+  "USPTO": {
+    "best_system": "ensemble_predict",
+    "accuracy": 16.0,
+    "ctx_len": 9606.0
+  },
+  "Symptom2Disease": {
+    "best_system": "ensemble_predict",
+    "accuracy": 89.62264150943396,
+    "ctx_len": 11976.0
+  },
+  "LawBench": {
+    "best_system": "predict_verify_coverage",
+    "accuracy": 42.0,
+    "ctx_len": 4569.0
+  },
+  "_pareto": [
+    {
+      "system": "predict_verify_coverage",
+      "test_accuracy": 48.9,
+      "ctx_len": 12160
+    },
+    {
+      "system": "two_stage_classifier",
+      "test_accuracy": 44.1,
+      "ctx_len": 4219
+    },
+    {
+      "system": "no_memory",
+      "test_accuracy": 27.7,
+      "ctx_len": 191
+    }
+  ]
+}

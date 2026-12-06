@@ -1,0 +1,32 @@
+Bash [ERROR]
+
+command:
+python -c "
+import json
+correct = 0; wrong = 0; errors = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        obj = json.loads(line)
+        if obj.get('phase') == 'val':
+            if obj.get('was_correct'):
+                correct += 1
+            else:
+                wrong += 1
+                errors.append({'pred': obj.get('prediction',''), 'truth': obj.get('ground_truth',''), 'input': obj.get('input','')[:80]})
+print(f'Val correct: {correct}, wrong: {wrong}, accuracy: {correct/(correct+wrong)*100:.1f}%')
+print(f'\nError patterns (first 15):')
+for e in errors[:15]:
+    print(f'  PRED: {e[\"pred\"]}')
+    print(f'  TRUE: {e[\"truth\"]}')
+    print()
+"
+
+description: Analyze val error patterns from frontier system
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 13, in <module>
+    print(f'Val correct: {correct}, wrong: {wrong}, accuracy: {correct/(correct+wrong)*100:.1f}%')
+                                                               ~~~~~~~^^~~~~~~~~~~~~~~
+ZeroDivisionError: division by zero

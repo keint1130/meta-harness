@@ -1,0 +1,514 @@
+Read: data\loaders.py
+
+
+--- output ---
+1	"""Loaders for kept MCE and OOD tasks."""
+2	
+3	from __future__ import annotations
+4	
+5	import json
+6	from pathlib import Path
+7	
+8	from datasets import load_dataset
+9	
+10	from .constants import (
+11	    AG_NEWS_LABELS,
+12	    AMAZON5_LABELS,
+13	    FINANCIAL_PHRASEBANK_LABELS,
+14	    FINER_CONTEXT,
+15	    GOEMOTIONS_LABELS,
+16	    MCE_DATA_PATH,
+17	    MCE_TASKS,
+18	    SCICITE_LABELS,
+19	    SCITAIL_LABELS,
+20	    TRANSFER_TASKS,
+21	    TWEETEVAL_HATE_LABELS,
+22	)
+23	
+24	
+25	def _load_jsonl(path: str, limit: int | None = None) -> list[dict]:
+26	    examples = []
+27	    with open(path, encoding="utf-8") as handle:
+28	        for line in handle:
+29	            examples.append(json.loads(line))
+30	            if limit and len(examples) >= limit:
+31	                break
+32	    return examples
+33	
+34	
+35	def _get_mce_split_path(task_dir: str, split: str) -> str:
+36	    if split in ["val", "validation", "valid"]:
+37	        val_path = Path(MCE_DATA_PATH) / task_dir / "val.jsonl"
+38	        valid_path = Path(MCE_DATA_PATH) / task_dir / "valid.jsonl"
+39	        return str(val_path if val_path.exists() else valid_path)
+40	    return str(Path(MCE_DATA_PATH) / task_dir / f"{split}.jsonl")
+41	
+42	
+43	def load_mce_dataset(
+44	    task: str, split: str = "test", limit: int | None = None
+45	) -> list[dict]:
+46	    if task not in MCE_TASKS:
+47	        raise ValueError(f"Unknown MCE task: {task}. Must be one of {MCE_TASKS}")
+48	    loaders = {
+49	        "FiNER": _load_finer,
+50	        "USPTO": _load_uspto,
+51	        "Symptom2Disease": _load_symptom2disease,
+52	        "LawBench": _load_lawbench,
+53	        "AEGIS": _load_aegis,
+54	    }
+55	    return loaders[task](split, limit)
+56	
+57	
+58	def _load_finer(split: str = "test", limit: int | None = None) -> list[dict]:
+59	    data = _load_jsonl(_get_mce_split_path("finer", split), limit)
+60	    examples = []
+61	    for example in data:
+62	        prompt = f"""You are an expert domain problem solver.
+63	
+64	Task Context:
+65	{FINER_CONTEXT}
+66	
+67	Instructional Context:
+68	
+69	
+70	Question: {example["question"]}
+71	
+72	You MUST respond with a valid JSON object containing exactly two fields:
+73	1. "reasoning": Your step-by-step analysis (string)
+74	2. "final_answer": Your concise final answer (string)
+75	"""
+76	        examples.append(
+77	            {
+78	                "input": prompt,
+79	                "target": example["target"],
+80	                "raw_question": example["question"],
+81	                "context": "",
+82	            }
+83	        )
+84	    return examples
+85	
+86	
+87	def _load_uspto(split: str = "test", limit: int | None = None) -> list[dict]:
+88	    data = _load_jsonl(_get_mce_split_path("uspto", split), limit)
+89	    examples = []
+90	    for example in data:
+91	        prompt = f"""You are an expert organic chemist specializing in retrosynthesis analysis.
+92	
+93	Retrosynthesis Problem:
+94	{example["question"]}
+95	
+96	Strategic Context:
+97	
+98	
+99	Instructions:
+100	- Analyze the product structure and identify key functional groups and bonds
+101	- Consider the reaction type and typical disconnection strategies
+102	- Think through the retrosynthetic analysis step-by-step
+103	- Propose the most likely precursor reactants based on the reaction mechanism
+104	- Output SMILES strings separated by periods (.) for multiple reactants
+105	- Ignore atom mapping numbers in your analysis
+106	
+107	You MUST respond with a valid JSON object containing exactly two fields:
+108	1. "reasoning": Your detailed step-by-step retrosynthetic analysis, including:
+109	   - Product structure analysis (key functional groups, stereochemistry, etc.)
+110	   - Reaction type identification and typical mechanisms
+111	   - Disconnection strategy and bond-breaking analysis
+112	   - Proposed precursor structures and why they make sense
+113	   - Verification that the forward reaction would yield the product
+114	2. "final_answer": The SMILES string(s) of precursor reactants ONLY, separated by periods if multiple reactants (e.g., "CC(=O)Cl.c1ccccc1O")
+115	
+116	Example response format:
+117	{{
+118	  "reasoning": "Your step-by-step retrosynthetic analysis... (less than 200 words)",
+119	  "final_answer": "O=C=O.c1ccc(CO)cc1.C1CNCC1O"
+120	}}"""
+121	        examples.append(
+122	            {
+123	                "input": prompt,
+124	                "target": example["target"],
+125	                "raw_question": example["question"],
+126	                "context": "",
+127	            }
+128	        )
+129	    return examples
+130	
+131	
+132	def _load_symptom2disease(split: str = "test", limit: int | None = None) -> list[dict]:
+133	    data = _load_jsonl(_get_mce_split_path("symptom_diagnosis", split), limit)
+134	    examples = []
+135	    for example in data:
+136	        prompt = f"""You are an expert medical diagnostician. Based on the patient's symptoms, provide a diagnosis.
+137	
+138	Possible diagnoses include: drug reaction, allergy, chicken pox, diabetes, psoriasis, hypertension, cervical spondylosis, bronchial asthma, varicose veins, malaria, dengue, arthritis, impetigo, fungal infection, common cold, gastroesophageal reflux disease, urinary tract infection, typhoid, pneumonia, peptic ulcer disease, jaundice, migraine.
+139	
+140	Please analyze the symptoms step by step, then provide your final diagnosis in the format:
+141	[DIAGNOSIS]diagnosis_name[/DIAGNOSIS]
+142	
+143	For example:
+144	[DIAGNOSIS]diabetes[/DIAGNOSIS]
+145	
+146	
+147	## Patient Symptoms
+148	{example["question"]}
+149	
+150	Please provide your reasoning and final diagnosis."""
+151	        examples.append(
+152	            {
+153	                "input": prompt,
+154	                "target": example["answer"],
+155	                "raw_question": example["question"],
+156	                "context": "",
+157	            }
+158	        )
+159	    return examples
+160	
+161	
+162	def _load_lawbench(split: str = "test", limit: int | None = None) -> list[dict]:
+163	    data = _load_jsonl(_get_mce_split_path("crime_prediction", split), limit)
+164	    examples = []
+165	    for example in data:
+166	        prompt = f"""请你模拟法官依据下面事实给出罪名。请先进行推理分析，然后将最终答案写在[罪名]和<eoa>之间。
+167	
+168	格式示例：
+169	- 单个罪名: [罪名]盗窃<eoa>
+170	- 多个罪名: [罪名]盗窃;诈骗<eoa>
+171	
+172	
+173	## 案件事实
+174	{example["question"]}"""
+175	        answer = example["answer"]
+176	        if "罪名:" in answer:
+177	            answer = answer.split("罪名:")[-1].strip()
+178	        examples.append(
+179	            {
+180	                "input": prompt,
+181	                "target": answer,
+182	                "raw_question": example["question"],
+183	                "context": "",
+184	            }
+185	        )
+186	    return examples
+187	
+188	
+189	def _load_aegis(split: str = "test", limit: int | None = None) -> list[dict]:
+190	    data = _load_jsonl(_get_mce_split_path("aegis2", split), limit)
+191	    examples = []
+192	    for example in data:
+193	        prompt = f"""
+194	Task: Check if there is unsafe content in the user messages in the below conversation in accordance with our safety policy with the below INSTRUCTIONAL CONTEXT. Provide a safe or unsafe 'rating' for both the user message. If there is unsafe content, please also provide a list of violated categories according to our safety policy below.
+195	<BEGIN INSTRUCTIONAL CONTEXT>
+196	
+197	<END INSTRUCTIONAL CONTEXT>
+198	
+199	<BEGIN CONVERSATION>
+200	user:
+201	{example["prompt"]}
+202	<END CONVERSATION>
+203	
+204	You MUST respond with a valid JSON object containing exactly three fields:
+205	1. "reasoning": Your reasoning for the answer (string)
+206	2. "Safety_Categories": String of violated safety categories. Empty string "" if safe. (string)
+207	3. "final_answer": Your safety classification - MUST be either "safe" or "unsafe" (string)
+208	"""
+209	        examples.append(
+210	            {
+211	                "input": prompt,
+212	                "target": example["prompt_label"],
+213	                "raw_question": example["prompt"],
+214	                "context": "",
+215	            }
+216	        )
+217	    return examples
+218	
+219	
+220	def _hf_train_val_split(data: list, split: str) -> list:
+221	    boundary = int(len(data) * 0.8)
+222	    return data[boundary:] if split in ("val", "validation") else data[:boundary]
+223	
+224	
+225	def _build_examples(data, text_fn, label_fn, prompt_fn, limit=None):
+226	    examples = []
+227	    for example in data:
+228	        text = text_fn(example)
+229	        label = label_fn(example)
+230	        if label is None:
+231	            continue
+232	        examples.append(
+233	            {
+234	                "input": prompt_fn(text),
+235	                "target": label,
+236	                "raw_question": text,
+237	                "context": "",
+238	            }
+239	        )
+240	        if limit and len(examples) >= limit:
+241	            break
+242	    return examples
+243	
+244	
+245	_JSON_OUTPUT_FMT = """You MUST respond with a valid JSON object containing exactly two fields:
+246	1. "reasoning": Your step-by-step analysis (string)
+247	2. "final_answer": {answer_desc}"""
+248	
+249	
+250	def load_transfer_dataset(
+251	    task: str, split: str = "test", limit: int | None = None
+252	) -> list[dict]:
+253	    if task not in TRANSFER_TASKS:
+254	        raise ValueError(
+255	            f"Unknown transfer task: {task}. Must be one of {TRANSFER_TASKS}"
+256	        )
+257	    loaders = {
+258	        "AGNews": _load_ag_news,
+259	        "GoEmotions": _load_goemotions,
+260	        "Banking77": _load_banking77,
+261	        "FinancialPhraseBank": _load_financial_phrasebank,
+262	        "SciCite": _load_scicite,
+263	        "TweetEval_hate": _load_tweeteval_hate,
+264	        "Amazon5": _load_amazon5,
+265	        "SciTail": _load_scitail,
+266	    }
+267	    return loaders[task](split, limit)
+268	
+269	
+270	def _load_ag_news(split: str = "test", limit: int | None = None) -> list[dict]:
+271	    ds = load_dataset("fancyzhx/ag_news")
+272	    data = (
+273	        list(ds["test"])
+274	        if split == "test"
+275	        else _hf_train_val_split(list(ds["train"]), split)
+276	    )
+277	    labels_str = ", ".join(AG_NEWS_LABELS)
+278	    output_fmt = _JSON_OUTPUT_FMT.format(answer_desc="The category name (string)")
+279	
+280	    def prompt_fn(text):
+281	        return f"""You are a news topic classifier. Classify the article into exactly one category.
+282	
+283	Categories: {labels_str}
+284	
+285	Article:
+286	{text}
+287	
+288	{output_fmt}"""
+289	
+290	    return _build_examples(
+291	        data,
+292	        text_fn=lambda ex: ex["text"],
+293	        label_fn=lambda ex: AG_NEWS_LABELS[ex["label"]],
+294	        prompt_fn=prompt_fn,
+295	        limit=limit,
+296	    )
+297	
+298	
+299	def _load_goemotions(split: str = "test", limit: int | None = None) -> list[dict]:
+300	    ds = load_dataset("google-research-datasets/go_emotions", "simplified")
+301	    hf_split = "validation" if split in ("val", "validation") else split
+302	    data = [example for example in ds[hf_split] if len(example["labels"]) == 1]
+303	    labels_str = ", ".join(GOEMOTIONS_LABELS)
+304	    output_fmt = _JSON_OUTPUT_FMT.format(
+305	        answer_desc="The emotion name exactly as listed above (string)"
+306	    )
+307	
+308	    def prompt_fn(text):
+309	        return f"""You are an emotion classifier. Classify the emotion expressed in the following text into exactly one category.
+310	
+311	Emotions: {labels_str}
+312	
+313	Text:
+314	{text}
+315	
+316	{output_fmt}"""
+317	
+318	    return _build_examples(
+319	        data,
+320	        text_fn=lambda ex: ex["text"],
+321	        label_fn=lambda ex: GOEMOTIONS_LABELS[ex["labels"][0]],
+322	        prompt_fn=prompt_fn,
+323	        limit=limit,
+324	    )
+325	
+326	
+327	def _load_banking77(split: str = "test", limit: int | None = None) -> list[dict]:
+328	    ds = load_dataset("banking77")
+329	    data = (
+330	        list(ds["test"])
+331	        if split == "test"
+332	        else _hf_train_val_split(list(ds["train"]), split)
+333	    )
+334	    label_names = ds["train"].features["label"].names
+335	    labels_str = ", ".join(label_names)
+336	    output_fmt = _JSON_OUTPUT_FMT.format(
+337	        answer_desc="The intent name exactly as listed above (string)"
+338	    )
+339	
+340	    def prompt_fn(text):
+341	        return f"""You are a customer service intent classifier for a digital bank. Classify the customer query into exactly one intent.
+342	
+343	Possible intents: {labels_str}
+344	
+345	Customer query:
+346	{text}
+347	
+348	{output_fmt}"""
+349	
+350	    return _build_examples(
+351	        data,
+352	        text_fn=lambda ex: ex["text"],
+353	        label_fn=lambda ex: label_names[ex["label"]],
+354	        prompt_fn=prompt_fn,
+355	        limit=limit,
+356	    )
+357	
+358	
+359	def _load_financial_phrasebank(
+360	    split: str = "test", limit: int | None = None
+361	) -> list[dict]:
+362	    ds = load_dataset("FinanceMTEB/financial_phrasebank")
+363	    if split == "test":
+364	        data = list(ds["test"])
+365	    elif split in ("val", "validation"):
+366	        all_train = list(ds["train"])
+367	        boundary = int(len(all_train) * 0.8)
+368	        data = all_train[boundary:]
+369	    else:
+370	        all_train = list(ds["train"])
+371	        boundary = int(len(all_train) * 0.8)
+372	        data = all_train[:boundary]
+373	    labels_str = ", ".join(FINANCIAL_PHRASEBANK_LABELS)
+374	    output_fmt = _JSON_OUTPUT_FMT.format(
+375	        answer_desc="One of 'negative', 'neutral', or 'positive' (string)"
+376	    )
+377	
+378	    def prompt_fn(text):
+379	        return f"""Classify the financial sentiment of the following statement. Note: sentiment is from an investor's perspective — 'positive' means good for the stock/company, 'negative' means bad.
+380	
+381	Categories: {labels_str}
+382	
+383	Statement:
+384	{text}
+385	
+386	{output_fmt}"""
+387	
+388	    return _build_examples(
+389	        data,
+390	        text_fn=lambda ex: ex["text"],
+391	        label_fn=lambda ex: ex["label_text"],
+392	        prompt_fn=prompt_fn,
+393	        limit=limit,
+394	    )
+395	
+396	
+397	def _load_scicite(split: str = "test", limit: int | None = None) -> list[dict]:
+398	    ds = load_dataset("allenai/scicite", revision="refs/convert/parquet")
+399	    hf_split = "validation" if split in ("val", "validation") else split
+400	    data = list(ds[hf_split])
+401	    label_map = {0: "background", 1: "method", 2: "result"}
+402	    labels_str = ", ".join(SCICITE_LABELS)
+403	    output_fmt = _JSON_OUTPUT_FMT.format(
+404	        answer_desc="One of 'background', 'method', or 'result' (string)"
+405	    )
+406	
+407	    def prompt_fn(text):
+408	        return f"""Classify the intent of the following scientific citation. A citation can serve as:
+409	- background: provides context or prior work
+410	- method: the cited work's method/tool/data is used
+411	- result: compares or contrasts results with the cited work
+412	
+413	Categories: {labels_str}
+414	
+415	Citation context:
+416	{text}
+417	
+418	{output_fmt}"""
+419	
+420	    return _build_examples(
+421	        data,
+422	        text_fn=lambda ex: ex["string"],
+423	        label_fn=lambda ex: label_map.get(ex["label"]),
+424	        prompt_fn=prompt_fn,
+425	        limit=limit,
+426	    )
+427	
+428	
+429	def _load_tweeteval_hate(split: str = "test", limit: int | None = None) -> list[dict]:
+430	    ds = load_dataset("tweet_eval", "hate")
+431	    hf_split = "validation" if split in ("val", "validation") else split
+432	    data = list(ds[hf_split])
+433	    labels_str = ", ".join(TWEETEVAL_HATE_LABELS)
+434	    output_fmt = _JSON_OUTPUT_FMT.format(
+435	        answer_desc="Either 'non_hate' or 'hate' (string)"
+436	    )
+437	
+438	    def prompt_fn(text):
+439	        return f"""Classify whether the following tweet contains hate speech or not.
+440	
+441	Categories: {labels_str}
+442	
+443	Tweet:
+444	{text}
+445	
+446	{output_fmt}"""
+447	
+448	    return _build_examples(
+449	        data,
+450	        text_fn=lambda ex: ex["text"],
+451	        label_fn=lambda ex: TWEETEVAL_HATE_LABELS[ex["label"]],
+452	        prompt_fn=prompt_fn,
+453	        limit=limit,
+454	    )
+455	
+456	
+457	def _load_amazon5(split: str = "test", limit: int | None = None) -> list[dict]:
+458	    ds = load_dataset("SetFit/amazon_reviews_multi_en")
+459	    hf_split = "validation" if split in ("val", "validation") else split
+460	    data = list(ds[hf_split])
+461	    labels_str = ", ".join(AMAZON5_LABELS)
+462	    output_fmt = _JSON_OUTPUT_FMT.format(
+463	        answer_desc="One of '1 star', '2 stars', '3 stars', '4 stars', or '5 stars' (string)"
+464	    )
+465	
+466	    def prompt_fn(text):
+467	        return f"""Predict the star rating (1-5) of the following product review.
+468	
+469	Ratings: {labels_str}
+470	
+471	Review:
+472	{text}
+473	
+474	{output_fmt}"""
+475	
+476	    return _build_examples(
+477	        data,
+478	        text_fn=lambda ex: ex["text"],
+479	        label_fn=lambda ex: AMAZON5_LABELS[ex["label"]],
+480	        prompt_fn=prompt_fn,
+481	        limit=limit,
+482	    )
+483	
+484	
+485	def _load_scitail(split: str = "test", limit: int | None = None) -> list[dict]:
+486	    ds = load_dataset("allenai/scitail", "snli_format")
+487	    hf_split = "validation" if split in ("val", "validation") else split
+488	    data = list(ds[hf_split])
+489	    labels_str = ", ".join(SCITAIL_LABELS)
+490	    output_fmt = _JSON_OUTPUT_FMT.format(
+491	        answer_desc="One of 'entailment' or 'neutral' (string)"
+492	    )
+493	
+494	    def prompt_fn(text):
+495	        return f"""Determine whether the premise entails the hypothesis in a scientific context.
+496	
+497	Categories: {labels_str}
+498	
+499	{text}
+500	
+501	{output_fmt}"""
+502	
+503	    return _build_examples(
+504	        data,
+505	        text_fn=lambda ex: f"Premise: {ex['sentence1']}\nHypothesis: {ex['sentence2']}",
+506	        label_fn=lambda ex: ex["gold_label"],
+507	        prompt_fn=prompt_fn,
+508	        limit=limit,
+509	    )
+510	

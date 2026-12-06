@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f /tmp/proto_query_expand.py /tmp/proto_rrf.py /tmp/proto_discrim.py /tmp/proto_discrim2.py /tmp/proto_progressive.py
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

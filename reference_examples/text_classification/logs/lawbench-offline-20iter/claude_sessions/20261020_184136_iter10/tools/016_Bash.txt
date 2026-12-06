@@ -1,0 +1,24 @@
+Bash
+
+command:
+python -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+val_lines = [l for l in lines if l.get('type') == 'val']
+print(f'Total val entries: {len(val_lines)}')
+if val_lines:
+    correct = sum(1 for l in val_lines if l.get('was_correct'))
+    wrong = [l for l in val_lines if not l.get('was_correct')]
+    print(f'Correct: {correct}, Wrong: {len(wrong)}')
+    for w in wrong[:8]:
+        print(f'Predicted: {w.get(chr(0x70)+chr(0x72)+chr(0x65)+chr(0x64)+chr(0x69)+chr(0x63)+chr(0x74)+chr(0x69)+chr(0x6f)+chr(0x6e))}')
+        print(f'Truth: {w.get(chr(0x67)+chr(0x72)+chr(0x6f)+chr(0x75)+chr(0x6e)+chr(0x64)+chr(0x5f)+chr(0x74)+chr(0x72)+chr(0x75)+chr(0x74)+chr(0x68))}')
+        print('---')
+"
+
+
+description: Analyze validation errors with python command
+
+--- output ---
+Total val entries: 0

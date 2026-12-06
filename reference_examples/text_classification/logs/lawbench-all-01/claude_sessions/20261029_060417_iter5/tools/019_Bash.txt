@@ -1,0 +1,25 @@
+Bash
+
+command:
+python -c "
+import json
+lines = open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\log.jsonl').readlines()
+# Check structure of first few lines
+for i, line in enumerate(lines[:3]):
+    d = json.loads(line)
+    print(f'Line {i}: keys={list(d.keys())}')
+    print(f'  Values: {json.dumps({k: str(v)[:80] for k,v in d.items()}, ensure_ascii=False)}')
+    print()
+" 2>/dev/null
+
+description: Check log structure
+
+--- output ---
+Line 0: keys=['type', 't', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'start_time']
+  Values: {"type": "meta", "t": "0.0", "dataset": "LawBench", "memory": "confusion_contrastive", "model": "openrouter/openai/gpt-oss-120b", "seed": "42", "mode": "offline", "num_epochs": "1", "start_time": "2026-10-29T13:54:42.682261"}
+
+Line 1: keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+  Values: {"type": "train_batch", "t": "0.0", "step": "0", "epoch": "0", "batch_size": "1", "train_ms": "0"}
+
+Line 2: keys=['type', 't', 'step', 'memory_state']
+  Values: {"type": "checkpoint", "t": "0.0", "step": "0", "memory_state": "{\"examples\": [{\"input\": \"\\u8bf7\\u4f60\\u6a21\\u62df\\u6cd5\\u5b98\\u4f9d\\u636e\\u4e0b\\"}

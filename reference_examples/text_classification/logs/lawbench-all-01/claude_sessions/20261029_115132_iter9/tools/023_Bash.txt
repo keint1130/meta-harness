@@ -1,0 +1,26 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+types = {}
+for l in lines:
+    d = json.loads(l)
+    t = d.get('type')
+    types[t] = types.get(t, 0) + 1
+print(types)
+# Look at eval entries
+evals = [json.loads(l) for l in lines if json.loads(l).get('type') == 'eval']
+print(f'Eval entries: {len(evals)}')
+if evals:
+    for e in evals[:3]:
+        print(json.dumps({k:v for k,v in e.items() if k != 'metadata'}, ensure_ascii=False)[:300])
+"
+
+description: Understand log structure for top system
+
+--- output ---
+{'meta': 1, 'train_batch': 200, 'checkpoint': 2, 'val_epoch': 1, 'done': 1}
+Eval entries: 0

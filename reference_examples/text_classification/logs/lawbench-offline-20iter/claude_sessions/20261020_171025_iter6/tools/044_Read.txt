@@ -1,0 +1,117 @@
+Read: agents\compressed_full_coverage.py
+
+
+--- output ---
+1	"""Compressed full coverage: include ALL training examples in compressed form, no selection needed."""
+2	
+3	import hashlib
+4	import json
+5	from typing import Any
+6	
+7	from ..llm import LLMCallable
+8	from ..memory_system import MemorySystem, extract_json_field
+9	
+10	PROMPT_TEMPLATE = """Classify the case below based on the reference cases provided.
+11	
+12	{examples_section}
+13	
+14	**Case to classify:**
+15	{input}
+16	
+17	**Instructions:**
+18	- Match the case to the most appropriate label(s) from the reference cases above
+19	- Your answer must use the exact label names shown in the references
+20	- If multiple labels apply, separate them with semicolons
+21	- Respond in JSON format
+22	
+23	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+24	
+25	MAX_CHARS = 30000
+26	TRUNCATE_LEN = 120
+27	
+28	
+29	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+30	    return set(zip(text, text[1:]))
+31	
+32	
+33	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+34	    if not a_bigrams or not b_bigrams:
+35	        return 0.0
+36	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+37	
+38	
+39	class CompressedFullCoverage(MemorySystem):
+40	    def __init__(self, llm: LLMCallable):
+41	        super().__init__(llm)
+42	        self.examples: list[dict[str, str]] = []
+43	        self._bigram_cache: list[set] = []
+44	
+45	    def _rebuild_cache(self):
+46	        self._bigram_cache = []
+47	        for ex in self.examples:
+48	            text = ex.get("raw_question", ex["input"])
+49	            self._bigram_cache.append(_char_bigrams(text))
+50	
+51	    def _truncate(self, text: str) -> str:
+52	        if len(text) <= TRUNCATE_LEN:
+53	            return text
+54	        return text[:TRUNCATE_LEN]
+55	
+56	    def _format_all_examples(self, query_text: str) -> str:
+57	        if not self.examples:
+58	            return ""
+59	
+60	        query_bigrams = _char_bigrams(query_text)
+61	        scored = []
+62	        for i, ex in enumerate(self.examples):
+63	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+64	            scored.append((i, sim))
+65	
+66	        scored.sort(key=lambda x: x[1])
+67	
+68	        lines = []
+69	        for idx, _sim in scored:
+70	            ex = self.examples[idx]
+71	            q = self._truncate(ex.get("raw_question", ex["input"]))
+72	            lines.append(f"{q} -> {ex['target']}")
+73	
+74	        return "\n".join(lines)
+75	
+76	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+77	        examples_section = self._format_all_examples(input)
+78	        prompt = PROMPT_TEMPLATE.format(
+79	            examples_section=examples_section,
+80	            input=input,
+81	        )
+82	
+83	        response = self.call_llm(prompt)
+84	        answer = extract_json_field(response, "final_answer")
+85	
+86	        return answer, {
+87	            "full_response": response,
+88	            "num_examples": len(self.examples),
+89	        }
+90	
+91	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+92	        for r in batch_results:
+93	            ex = {"input": r["input"], "target": r["ground_truth"]}
+94	            if "raw_question" in r:
+95	                ex["raw_question"] = r["raw_question"]
+96	            self.examples.append(ex)
+97	        self._rebuild_cache()
+98	
+99	    def get_context_length(self) -> int:
+100	        total = 200
+101	        for ex in self.examples:
+102	            q = self._truncate(ex.get("raw_question", ex["input"]))
+103	            total += len(f"{q} -> {ex['target']}") + 1
+104	        return total
+105	
+106	    def get_state(self) -> str:
+107	        return json.dumps({"examples": self.examples}, indent=2)
+108	
+109	    def set_state(self, state: str) -> None:
+110	        data = json.loads(state)
+111	        self.examples = data.get("examples", [])
+112	        self._rebuild_cache()
+113	

@@ -1,0 +1,223 @@
+Write: ..\..\..\..\..\tmp\prototype_similarity_priority.py
+
+content:
+"""Prototype: similarity-first retrieval with diversity-aware selection."""
+import random
+from collections import defaultdict
+
+
+def parse_labels(target):
+    target = target.replace("；", ";")
+    return {c.strip() for c in target.split(";") if c.strip()}
+
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+
+def bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def ex_text_len(ex):
+    q = ex.get("raw_question", ex["input"])
+    return len(f"Q: {q}\nA: {ex['target']}") + 2
+
+
+def similarity_priority_select(examples, query_text, seed, budget,
+                                sim_budget_ratio=0.7):
+    """Similarity-first: pick most similar examples, then fill with coverage."""
+    if not examples:
+        return []
+
+    rng = random.Random(seed)
+    sim_budget = int(budget * sim_budget_ratio)
+
+    # Precompute bigrams
+    query_bigrams = char_bigrams(query_text)
+    ex_bigrams = [char_bigrams(ex.get("raw_question", ex["input"])) for ex in examples]
+
+    # Phase 1: Similarity-ranked selection with label diversity bonus
+    scored = []
+    for i, ex in enumerate(examples):
+        sim = bigram_similarity(query_bigrams, ex_bigrams[i])
+        scored.append((i, sim))
+    scored.sort(key=lambda x: -x[1])
+
+    selected_idx = set()
+    selected_order = []
+    total_chars = 0
+    covered_labels = set()
+
+    for idx, sim in scored:
+        elen = ex_text_len(examples[idx])
+        if total_chars + elen > sim_budget:
+            continue
+        selected_idx.add(idx)
+        selected_order.append(idx)
+        total_chars += elen
+        covered_labels.update(parse_labels(examples[idx]["target"]))
+
+    # Phase 2: Coverage of remaining labels
+    all_labels = set()
+    for ex in examples:
+        all_labels.update(parse_labels(ex["target"]))
+    uncovered = all_labels - covered_labels
+
+    indices = list(range(len(examples)))
+    rng.shuffle(indices)
+
+    while uncovered:
+        best_idx = None
+        best_cov = 0
+        best_len = float("inf")
+
+        for idx in indices:
+            if idx in selected_idx:
+                continue
+            labels = parse_labels(examples[idx]["target"])
+            new_cov = len(labels & uncovered)
+            elen = ex_text_len(examples[idx])
+            if total_chars + elen > budget:
+                continue
+            if new_cov > best_cov or (new_cov == best_cov and elen < best_len):
+                best_idx = idx
+                best_cov = new_cov
+                best_len = elen
+
+        if best_idx is None or best_cov == 0:
+            break
+
+        selected_idx.add(best_idx)
+        selected_order.append(best_idx)
+        total_chars += ex_text_len(examples[best_idx])
+        uncovered -= parse_labels(examples[best_idx]["target"])
+
+    return selected_order, covered_labels, total_chars
+
+
+def hybrid_select(examples, query_text, seed, budget,
+                  coverage_ratio=0.6):
+    """Original hybrid: coverage first, then similarity backfill."""
+    if not examples:
+        return []
+
+    rng = random.Random(seed)
+    coverage_budget = int(budget * coverage_ratio)
+
+    all_labels = set()
+    for ex in examples:
+        all_labels.update(parse_labels(ex["target"]))
+
+    uncovered = set(all_labels)
+    selected_idx = set()
+    selected_order = []
+    total_chars = 0
+    indices = list(range(len(examples)))
+
+    while uncovered:
+        best_idx = None
+        best_cov = 0
+        best_len = float("inf")
+
+        rng.shuffle(indices)
+        for idx in indices:
+            if idx in selected_idx:
+                continue
+            labels = parse_labels(examples[idx]["target"])
+            new_cov = len(labels & uncovered)
+            elen = ex_text_len(examples[idx])
+            if total_chars + elen > coverage_budget:
+                continue
+            if new_cov > best_cov or (new_cov == best_cov and elen < best_len):
+                best_idx = idx
+                best_cov = new_cov
+                best_len = elen
+
+        if best_idx is None or best_cov == 0:
+            break
+
+        selected_idx.add(best_idx)
+        selected_order.append(best_idx)
+        total_chars += ex_text_len(examples[best_idx])
+        uncovered -= parse_labels(examples[best_idx]["target"])
+
+    query_bigrams = char_bigrams(query_text)
+    ex_bigrams = [char_bigrams(ex.get("raw_question", ex["input"])) for ex in examples]
+    remaining = []
+    for i in range(len(examples)):
+        if i in selected_idx:
+            continue
+        sim = bigram_similarity(query_bigrams, ex_bigrams[i])
+        remaining.append((i, sim))
+    remaining.sort(key=lambda x: -x[1])
+
+    for idx, _ in remaining:
+        elen = ex_text_len(examples[idx])
+        if total_chars + elen > budget:
+            continue
+        selected_idx.add(idx)
+        selected_order.append(idx)
+        total_chars += elen
+
+    return selected_order, set(), total_chars
+
+
+# Test with synthetic data
+if __name__ == "__main__":
+    import json
+
+    # Load real data from memory
+    mem_path = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json"
+    with open(mem_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    examples = data["examples"]
+    print(f"Loaded {len(examples)} examples")
+
+    all_labels = set()
+    for ex in examples:
+        all_labels.update(parse_labels(ex["target"]))
+    print(f"Total unique labels: {len(all_labels)}")
+
+    # Test with a few queries
+    budget = 29000
+    for qi in [0, 10, 50, 100]:
+        query = examples[qi].get("raw_question", examples[qi]["input"])
+
+        # Similarity-priority
+        sp_order, sp_covered, sp_chars = similarity_priority_select(
+            examples, query, 42, budget, sim_budget_ratio=0.7
+        )
+        sp_labels = set()
+        for idx in sp_order:
+            sp_labels.update(parse_labels(examples[idx]["target"]))
+
+        # Hybrid (original)
+        h_order, _, h_chars = hybrid_select(
+            examples, query, 42, budget, coverage_ratio=0.6
+        )
+        h_labels = set()
+        for idx in h_order:
+            h_labels.update(parse_labels(examples[idx]["target"]))
+
+        # Compare similarity of selected examples
+        query_bigrams = char_bigrams(query)
+        sp_sims = [bigram_similarity(query_bigrams,
+            char_bigrams(examples[idx].get("raw_question", examples[idx]["input"])))
+            for idx in sp_order]
+        h_sims = [bigram_similarity(query_bigrams,
+            char_bigrams(examples[idx].get("raw_question", examples[idx]["input"])))
+            for idx in h_order]
+
+        print(f"\nQuery {qi}:")
+        print(f"  SimPriority: {len(sp_order)} examples, {len(sp_labels)}/{len(all_labels)} labels, "
+              f"avg_sim={sum(sp_sims)/len(sp_sims):.4f}, top5_sim={sum(sorted(sp_sims,reverse=True)[:5])/5:.4f}")
+        print(f"  Hybrid:      {len(h_order)} examples, {len(h_labels)}/{len(all_labels)} labels, "
+              f"avg_sim={sum(h_sims)/len(h_sims):.4f}, top5_sim={sum(sorted(h_sims,reverse=True)[:5])/5:.4f}")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\prototype_similarity_priority.py (file state is current in your context — no need to Read it back)

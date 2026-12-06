@@ -1,0 +1,133 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io, hashlib, random, re
+from collections import Counter, defaultdict
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+# Load training data
+with open('logs/lawbench-offline-20iter-02/LawBench/fewshot_all/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+state = json.loads(data) if isinstance(data, str) else data
+examples = state.get('examples', [])
+
+# === Prototype 1: Label-informed retrieval ===
+# Test Jaccard similarity retrieval
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Test retrieval on a sample query
+query = examples[5].get('raw_question', examples[5]['input'])
+query_tokens = tokenize(query)
+
+scored = []
+for i, ex in enumerate(examples):
+    if i == 5: continue
+    raw_q = ex.get('raw_question', ex['input'])
+    sim = jaccard(query_tokens, tokenize(raw_q))
+    scored.append((sim, i, ex['target']))
+scored.sort(reverse=True)
+
+print('=== Prototype 1: Jaccard Retrieval ===')
+print(f'Query target: {examples[5][\"target\"]}')
+print(f'Top 5 retrieved:')
+for sim, i, target in scored[:5]:
+    print(f'  sim={sim:.3f} target={target}')
+
+# How many unique labels in top-10?
+top10_labels = set(target for _, _, target in scored[:10])
+print(f'Unique labels in top-10: {len(top10_labels)}')
+
+# === Prototype 2: Decomposed charges ===
+print()
+print('=== Prototype 2: Charge Decomposition ===')
+all_labels = set(ex['target'] for ex in examples)
+compound = [l for l in all_labels if ';' in l or '；' in l]
+single = [l for l in all_labels if ';' not in l and '；' not in l]
+print(f'Single-charge labels: {len(single)}')
+print(f'Compound labels: {len(compound)}')
+
+# Extract all individual charges
+individual_charges = set()
+for label in all_labels:
+    for charge in re.split(r'[;；]', label):
+        charge = charge.strip()
+        if charge:
+            individual_charges.add(charge)
+print(f'Total unique individual charges: {len(individual_charges)}')
+
+# Show how many compound labels share individual charges
+charge_in_labels = defaultdict(set)
+for label in all_labels:
+    for charge in re.split(r'[;；]', label):
+        charge = charge.strip()
+        if charge:
+            charge_in_labels[charge].add(label)
+multi_use = {c: labels for c, labels in charge_in_labels.items() if len(labels) > 1}
+print(f'Charges appearing in multiple labels: {len(multi_use)}')
+for c, labels in list(multi_use.items())[:5]:
+    print(f'  {c}: appears in {len(labels)} labels')
+
+# === Prototype 3: Label coverage in retrieval ===
+print()
+print('=== Prototype 3: Label coverage analysis ===')
+# If we select top-20 by similarity, how many labels are covered?
+top20_labels = set(target for _, _, target in scored[:20])
+print(f'Labels covered by top-20 similarity: {len(top20_labels)}')
+# If we ensure diversity (1 example per label), how many labels can we cover in 30K chars?
+label_examples = defaultdict(list)
+for ex in examples:
+    label_examples[ex['target']].append(ex)
+total_chars = 0
+covered_labels = 0
+for label, exs in sorted(label_examples.items(), key=lambda x: len(x[1]), reverse=True):
+    raw_q = exs[0].get('raw_question', exs[0]['input'])
+    part = f'Q: {raw_q}\nA: {label}'
+    if total_chars + len(part) > 30000:
+        break
+    total_chars += len(part) + 2
+    covered_labels += 1
+print(f'Labels coverable in 30K chars (1 per label): {covered_labels} / {len(label_examples)}')
+print(f'Total chars used: {total_chars}')
+"
+
+
+description: Prototype core mechanisms for all 3 systems
+timeout: 30000
+
+--- output ---
+=== Prototype 1: Jaccard Retrieval ===
+Query target: 非国家工作人员受贿
+Top 5 retrieved:
+  sim=0.276 target=非国家工作人员受贿
+  sim=0.250 target=贪污
+  sim=0.242 target=挪用资金
+  sim=0.220 target=非法吸收公众存款
+  sim=0.217 target=过失致人死亡;破坏生产经营
+Unique labels in top-10: 10
+
+=== Prototype 2: Charge Decomposition ===
+Single-charge labels: 84
+Compound labels: 59
+Total unique individual charges: 134
+Charges appearing in multiple labels: 33
+  诈骗: appears in 6 labels
+  故意伤害: appears in 11 labels
+  掩饰、隐瞒犯罪所得、犯罪所得收益: appears in 2 labels
+  盗窃: appears in 19 labels
+  合同诈骗: appears in 2 labels
+
+=== Prototype 3: Label coverage analysis ===
+Labels covered by top-20 similarity: 18
+Labels coverable in 30K chars (1 per label): 67 / 143
+Total chars used: 28167

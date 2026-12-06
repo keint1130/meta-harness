@@ -1,0 +1,56 @@
+Read: agents\universal_synth_guide.py
+
+offset: 195
+limit: 50
+
+--- output ---
+195	        sample_indices = rng.sample(
+196	            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+197	        )
+198	
+199	        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+200	
+201	        for idx in sample_indices:
+202	            ex = self.examples[idx]
+203	            input_text = ex.get("raw_question", ex["input"])
+204	            true_labels = {l.strip() for l in ex["target"].split(";")}
+205	
+206	            prompt = SELF_TEST_PROMPT.format(
+207	                label_list=label_list,
+208	                input=input_text[:300],
+209	            )
+210	            response = self.call_llm(prompt)
+211	            pred = extract_json_field(response, "final_answer")
+212	            pred = _normalize_answer(pred, self._known_labels)
+213	            pred_labels = {l.strip() for l in pred.split(";") if l.strip()}
+214	
+215	            if pred_labels != true_labels:
+216	                for tl in true_labels:
+217	                    for pl in pred_labels - true_labels:
+218	                        confusion[tl][pl] += 1
+219	
+220	        result: dict[str, str] = {}
+221	        for true_label, preds in confusion.items():
+222	            if preds:
+223	                most_confused = max(preds, key=preds.get)
+224	                result[true_label] = most_confused
+225	
+226	        return result
+227	
+228	    def _distill_labels(self) -> None:
+229	        if self._distilled:
+230	            return
+231	
+232	        self._confused_labels = self._self_test()
+233	
+234	        for label in sorted(self._known_labels):
+235	            texts = self._label_examples.get(label, [])
+236	
+237	            if label in self._confused_labels and texts:
+238	                confused_with = self._confused_labels[label]
+239	                confused_texts = self._label_examples.get(confused_with, [])
+240	
+241	                if confused_texts:
+242	                    target_cases = "\n".join(
+243	                        f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:4])
+244	                    )

@@ -1,0 +1,92 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_explanation.py
+
+content:
+"""Prototype: explanation-augmented example formatting.
+
+Tests whether adding a reason string changes example display size
+and whether selective explanation generation is feasible.
+"""
+import json
+import sys
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load real training data from memory state
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    raw = json.load(f)
+    if isinstance(raw, str):
+        state = json.loads(raw)
+    else:
+        state = raw
+
+examples = state['examples']
+known_labels = set(state['known_labels'])
+confused_labels = state.get('confused_labels', {})
+label_examples = {}
+for ex in examples:
+    for lbl in ex['target'].split(';'):
+        lbl = lbl.strip()
+        if lbl not in label_examples:
+            label_examples[lbl] = []
+        label_examples[lbl].append(ex)
+
+# Analysis 1: How many examples come from confused labels?
+confused_set = set(confused_labels.keys()) | set(confused_labels.values())
+confused_ex_count = sum(1 for ex in examples
+                        for lbl in ex['target'].split(';')
+                        if lbl.strip() in confused_set)
+print(f"Total examples: {len(examples)}")
+print(f"Examples from confused labels: {confused_ex_count}")
+print(f"Confused labels: {len(confused_set)}")
+print(f"Total labels: {len(known_labels)}")
+
+# Analysis 2: What format would explanation-augmented examples look like?
+TRUNC = 300
+sample_ex = examples[0]
+raw = sample_ex.get('raw_question', sample_ex['input'])[:TRUNC]
+target = sample_ex['target']
+std_fmt = f"Case: {raw}\nCharge: {target}"
+aug_fmt = f"Case: {raw}\nCharge: {target}\nReason: 被告人伪造房产证用于抵押贷款，属于伪造国家机关证件行为"
+
+print(f"\nStandard format: {len(std_fmt)} chars")
+print(f"Augmented format: {len(aug_fmt)} chars")
+print(f"Overhead per example: {len(aug_fmt) - len(std_fmt)} chars")
+
+# Analysis 3: Budget impact
+guide_chars = 3843
+max_chars = 30000
+overhead = guide_chars + 500
+
+std_budget = max_chars - overhead
+avg_ex_len = sum(len(f"Case: {ex.get('raw_question', ex['input'])[:TRUNC]}\nCharge: {ex['target']}")
+                 for ex in examples) / len(examples)
+aug_overhead = 35  # ~35 chars per explanation
+aug_avg = avg_ex_len + aug_overhead
+
+print(f"\nAvg example size: {avg_ex_len:.0f} chars")
+print(f"Aug example size: {aug_avg:.0f} chars")
+print(f"Budget: {std_budget} chars")
+print(f"Standard examples: {std_budget / avg_ex_len:.0f}")
+print(f"Augmented examples: {std_budget / aug_avg:.0f}")
+print(f"Examples lost: {std_budget/avg_ex_len - std_budget/aug_avg:.0f}")
+
+# Analysis 4: Selective explanations (only for confused labels)
+# If we only augment examples from confused labels, the overhead is smaller
+confused_frac = confused_ex_count / len(examples)
+selective_avg = avg_ex_len + aug_overhead * confused_frac
+print(f"\nWith selective explanations (confused labels only):")
+print(f"Effective avg: {selective_avg:.0f} chars")
+print(f"Examples: {std_budget / selective_avg:.0f}")
+print(f"Examples lost: {std_budget/avg_ex_len - std_budget/selective_avg:.0f}")
+
+# Analysis 5: Strategy decision
+# Generate explanations only for examples from confused labels during distillation
+# At prediction time, BM25 retrieves normally, and explanations are appended if available
+# Cost: ~confused_ex_count LLM calls during distillation (one-time)
+print(f"\nLLM calls for explanation generation: ~{confused_ex_count}")
+print(f"Feasibility: {'OK' if confused_ex_count < 100 else 'Consider sampling'}")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_explanation.py (file state is current in your context — no need to Read it back)

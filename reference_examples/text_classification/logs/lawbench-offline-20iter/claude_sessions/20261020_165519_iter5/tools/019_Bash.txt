@@ -1,0 +1,28 @@
+Bash
+
+command:
+tail -10 "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl" | python -c "
+import sys, json
+for line in sys.stdin:
+    line = line.strip()
+    if not line: continue
+    d = json.loads(line)
+    if d.get('type') == 'eval_sample':
+        print(json.dumps({'correct': d.get('was_correct'), 'pred': d.get('prediction','')[:40], 'gt': d.get('ground_truth','')[:40]}, ensure_ascii=False))
+    else:
+        print(json.dumps({k:v for k,v in d.items() if k != 'memory_state'}, ensure_ascii=False))
+" 2>/dev/null
+
+description: Read last log entries
+
+--- output ---
+{"type": "train_batch", "t": 4.11, "step": 193, "epoch": 0, "batch_size": 1, "train_ms": 31}
+{"type": "train_batch", "t": 4.13, "step": 194, "epoch": 0, "batch_size": 1, "train_ms": 21}
+{"type": "train_batch", "t": 4.17, "step": 195, "epoch": 0, "batch_size": 1, "train_ms": 27}
+{"type": "train_batch", "t": 4.21, "step": 196, "epoch": 0, "batch_size": 1, "train_ms": 35}
+{"type": "train_batch", "t": 4.24, "step": 197, "epoch": 0, "batch_size": 1, "train_ms": 26}
+{"type": "train_batch", "t": 4.27, "step": 198, "epoch": 0, "batch_size": 1, "train_ms": 24}
+{"type": "train_batch", "t": 4.3, "step": 199, "epoch": 0, "batch_size": 1, "train_ms": 28}
+{"type": "checkpoint", "t": 4.3, "step": 199}
+{"type": "val_epoch", "t": 105.25, "epoch": 0, "val_acc": 0.46, "val_correct": 23, "val_total": 50}
+{"type": "done", "t": 107.0, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.46, "test_acc": null, "runtime_seconds": 107.0, "memory_context_chars": 30162, "llm_calls": 100, "llm_input_tokens": 1261229, "llm_output_tokens": 23933}

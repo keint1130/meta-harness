@@ -1,0 +1,17 @@
+Bash
+
+command:
+uv run python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        obj = json.loads(line)
+        if obj.get('type') in ('val_epoch', 'done'):
+            print(json.dumps(obj, ensure_ascii=False)[:500])
+"
+
+description: Read val_epoch and done entries
+
+--- output ---
+{"type": "val_epoch", "t": 367.66, "epoch": 0, "val_acc": 0.48, "val_correct": 24, "val_total": 50}
+{"type": "done", "t": 465.36, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.52, "test_acc": null, "runtime_seconds": 465.36, "memory_context_chars": 29835, "llm_calls": 5348, "llm_input_tokens": 2773558, "llm_output_tokens": 448103}

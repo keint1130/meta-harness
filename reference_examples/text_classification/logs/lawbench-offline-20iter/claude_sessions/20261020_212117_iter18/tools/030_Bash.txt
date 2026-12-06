@@ -1,0 +1,114 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.loads(f.read())
+examples = mem['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+from collections import defaultdict
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+ex_bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+
+# Simulate contrastive pair selection for a query
+# For each similar example, find the closest example with a DIFFERENT label
+def find_contrastive_partner(anchor_idx, all_bigrams, all_examples):
+    anchor_labels = parse_labels(all_examples[anchor_idx]['target'])
+    anchor_bgs = all_bigrams[anchor_idx]
+    
+    best_idx = None
+    best_sim = -1
+    for i in range(len(all_examples)):
+        if i == anchor_idx:
+            continue
+        other_labels = parse_labels(all_examples[i]['target'])
+        if other_labels == anchor_labels:
+            continue  # same labels, not contrastive
+        if other_labels & anchor_labels:
+            continue  # partial overlap, skip for clarity
+        sim = jaccard_sim(anchor_bgs, all_bigrams[i])
+        if sim > best_sim:
+            best_sim = sim
+            best_idx = i
+    return best_idx, best_sim
+
+# Test on one query
+test_idx = 10
+query_bgs = ex_bigrams[test_idx]
+true_labels = parse_labels(examples[test_idx]['target'])
+
+# Find top-5 similar (excluding self)
+sims = [(i, jaccard_sim(query_bgs, ex_bigrams[i])) for i in range(len(examples)) if i != test_idx]
+sims.sort(key=lambda x: -x[1])
+
+print(f'Query true labels: {true_labels}')
+print(f'Top-5 similar examples + their contrastive partners:')
+total_pair_chars = 0
+for idx, sim in sims[:5]:
+    ex = examples[idx]
+    ex_labels = parse_labels(ex['target'])
+    text_len = len(ex.get('raw_question', ex['input']))
+    
+    partner_idx, partner_sim = find_contrastive_partner(idx, ex_bigrams, examples)
+    partner = examples[partner_idx] if partner_idx is not None else None
+    partner_labels = parse_labels(partner['target']) if partner else set()
+    partner_len = len(partner.get('raw_question', partner['input'])) if partner else 0
+    
+    pair_chars = text_len + partner_len + 100  # overhead
+    total_pair_chars += pair_chars
+    
+    print(f'  Example {idx}: {ex_labels} (sim={sim:.3f}, len={text_len})')
+    print(f'    Partner {partner_idx}: {partner_labels} (cross_sim={partner_sim:.3f}, len={partner_len})')
+    print(f'    Pair chars: {pair_chars}')
+
+print(f'\\nTotal chars for 5 pairs: {total_pair_chars}')
+print(f'Budget for similarity phase (40% of 30000): {int(30000 * 0.4)}')
+print(f'Can fit approximately {int(30000 * 0.4) / (total_pair_chars / 5):.1f} pairs')
+
+# Compare: how many individual examples fit?
+avg_len = sum(len(ex.get('raw_question', ex['input'])) + 30 for ex in examples) / len(examples)
+print(f'Average individual example chars: {avg_len:.0f}')
+print(f'Individual examples that fit: {int(30000 * 0.4) / avg_len:.0f}')
+"
+
+
+description: Prototype contrastive pair selection
+timeout: 120000
+
+--- output ---
+Query true labels: {'信用卡诈骗'}
+Top-5 similar examples + their contrastive partners:
+  Example 36: {'抢夺'} (sim=0.201, len=495)
+    Partner 10: {'信用卡诈骗'} (cross_sim=0.201, len=707)
+    Pair chars: 1302
+  Example 23: {'违法发放贷款'} (sim=0.183, len=279)
+    Partner 186: {'诈骗', '非法行医'} (cross_sim=0.201, len=227)
+    Pair chars: 606
+  Example 129: {'伪造公司、企业、事业单位、人民团体印章'} (sim=0.179, len=549)
+    Partner 10: {'信用卡诈骗'} (cross_sim=0.179, len=707)
+    Pair chars: 1356
+  Example 171: {'合同诈骗'} (sim=0.172, len=484)
+    Partner 186: {'诈骗', '非法行医'} (cross_sim=0.198, len=227)
+    Pair chars: 811
+  Example 198: {'敲诈勒索'} (sim=0.169, len=397)
+    Partner 75: {'非法狩猎', '盗窃'} (cross_sim=0.180, len=377)
+    Pair chars: 874
+
+Total chars for 5 pairs: 4949
+Budget for similarity phase (40% of 30000): 12000
+Can fit approximately 12.1 pairs
+Average individual example chars: 538
+Individual examples that fit: 22

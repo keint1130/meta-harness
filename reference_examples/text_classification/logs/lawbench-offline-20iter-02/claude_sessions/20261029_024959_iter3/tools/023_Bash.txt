@@ -1,0 +1,45 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Let's look at the memory state of the best system to understand the data
+with open('logs/lawbench-offline-20iter-02/LawBench/mmr_diversity_retriever/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+# Check what labels exist
+labels = mem.get('all_labels', [])
+print(f'Total labels: {len(labels)}')
+individual = mem.get('individual_charges', [])
+print(f'Individual charges: {len(individual)}')
+# Count compound labels
+compounds = [l for l in labels if ';' in l or '；' in l]
+print(f'Compound labels: {len(compounds)}')
+# Show some example labels
+for l in labels[:10]:
+    print(f'  {l}')
+print('...')
+# Count label frequency
+from collections import Counter
+targets = [ex['target'] for ex in mem.get('examples', [])]
+counts = Counter(targets)
+print(f'Total examples: {len(targets)}')
+print(f'Unique labels: {len(counts)}')
+singletons = sum(1 for c in counts.values() if c == 1)
+print(f'Singletons (labels seen only once): {singletons}')
+print(f'Top 10 labels by frequency:')
+for label, count in counts.most_common(10):
+    print(f'  {count}x {label}')
+"
+
+description: Analyze label distribution from memory state
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    print(f'  {l}')
+    ~~~~~^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u7ecd' in position 3: illegal multibyte sequence
+Total labels: 143
+Individual charges: 134
+Compound labels: 59

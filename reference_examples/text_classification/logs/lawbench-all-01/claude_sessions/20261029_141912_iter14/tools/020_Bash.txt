@@ -1,0 +1,19 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+# Look at error_driven_resynthesize val.json
+vj = json.load(open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\error_driven_resynthesize\gpt-oss-120b\val.json', encoding='utf-8'))
+print('error_driven_resynthesize:', vj['accuracy'], vj['correct'], '/', vj['total'])
+print(f'Context chars: {vj.get(\"memory_context_chars\",\"?\")}')
+print(f'LLM calls: {vj.get(\"llm_calls\",\"?\")}')
+"
+
+description: Compare error_driven_resynthesize stats
+
+--- output ---
+error_driven_resynthesize: 0.52 26 / 50
+Context chars: 29845
+LLM calls: 2276

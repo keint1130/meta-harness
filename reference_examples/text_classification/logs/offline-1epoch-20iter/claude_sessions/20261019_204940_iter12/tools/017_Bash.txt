@@ -1,0 +1,29 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+uv run python -I -c "
+import json
+entries = []
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/log.jsonl') as fh:
+    for line in fh:
+        d = json.loads(line)
+        entries.append(d)
+# Show summary of phases
+from collections import Counter
+phases = Counter(e.get('phase') for e in entries)
+print('Phases:', dict(phases))
+# Show last 5 entries
+for e in entries[-5:]:
+    print(json.dumps({k: v for k, v in e.items() if k != 'metadata'}, ensure_ascii=False)[:200])
+"
+
+description: Understand log structure
+
+--- output ---
+Phases: {None: 205}
+{"type": "train_batch", "t": 0.98, "step": 198, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.99, "step": 199, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "checkpoint", "t": 1.0, "step": 199, "memory_state": "{\n  \"examples\": [\n    {\n      \"input\": \"\\u8bf7\\u4f60\\u6a21\\u62df\\u6cd5\\u5b98\\u4f9d\\u636e\\u4e0b\\u9762\\u4e8b\\u5b9e\\u7e
+{"type": "val_epoch", "t": 45.81, "epoch": 0, "val_acc": 0.44, "val_correct": 22, "val_total": 50}
+{"type": "done", "t": 48.86, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.44, "test_acc": null, "runtime_seconds": 48.86, "memory_context_chars": 30539, "llm_calls": 100, "ll

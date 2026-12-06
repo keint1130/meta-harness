@@ -1,0 +1,29 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+with open('logs/lawbench-offline-20iter/LawBench/forced_reasoning_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.loads(f.read())
+examples = mem.get('examples', [])
+with_cot = sum(1 for e in examples if e.get('reasoning'))
+print(f'Total examples: {len(examples)}, with CoT: {with_cot}')
+if with_cot > 0:
+    # Show a sample reasoning
+    for e in examples:
+        if e.get('reasoning'):
+            print(f'Sample reasoning: {e[\"reasoning\"][:200]}')
+            break
+print(f'total_seen: {mem.get(\"total_seen\", \"N/A\")}')
+print(f'unreasoned_indices remaining: {len(mem.get(\"unreasoned_indices\", []))}')
+"
+
+
+description: Check forced_reasoning memory state
+
+--- output ---
+Total examples: 200, with CoT: 200
+Sample reasoning: 林某伪造并提供假房产证以欺骗债权人并获取贷款，构成伪造、变造国家机关公文、证件、印章的犯罪。
+total_seen: 200
+unreasoned_indices remaining: 0

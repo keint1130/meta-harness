@@ -1,0 +1,43 @@
+Bash
+
+command:
+python -I -c "
+import json, os
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+
+path = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\cot_exemplar_memory\gpt-oss-120b\memory.json'
+with open(path, encoding='utf-8') as f:
+    mem = json.load(f)
+examples = mem.get('examples', [])
+
+# Write examples to a temp file for prototyping
+out_path = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\_proto_examples.json'
+with open(out_path, 'w', encoding='utf-8') as f:
+    json.dump(examples, f, ensure_ascii=False, indent=0)
+
+# Get label stats
+from collections import Counter
+all_labels = Counter()
+for ex in examples:
+    target = ex['target'].replace(chr(0xff1b), ';')
+    labels = {c.strip() for c in target.split(';') if c.strip()}
+    all_labels.update(labels)
+
+print(f'Total examples: {len(examples)}')
+print(f'Unique labels: {len(all_labels)}')
+print(f'Singleton labels (count=1): {sum(1 for c in all_labels.values() if c == 1)}')
+print(f'Top 10 labels: {all_labels.most_common(10)}')
+print(f'Multi-label examples: {sum(1 for ex in examples if \";\" in ex[\"target\"] or chr(0xff1b) in ex[\"target\"])}')
+" 2>&1 | head -30
+
+description: Extract training examples and compute label stats
+
+--- output ---
+Traceback (most recent call last):
+  File "<string>", line 26, in <module>
+    print(f'Top 10 labels: {all_labels.most_common(10)}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 32: illegal multibyte sequence
+Total examples: 200
+Unique labels: 134
+Singleton labels (count=1): 80

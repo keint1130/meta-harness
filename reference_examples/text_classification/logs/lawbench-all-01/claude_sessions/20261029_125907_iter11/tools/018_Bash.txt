@@ -1,0 +1,39 @@
+Bash [ERROR]
+
+command:
+python -c "
+import json
+# Read a portion of the memory.json to see guide descriptions 
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/memory.json') as f:
+    data = json.loads(f.read())
+descs = data.get('label_descriptions', {})
+print(f'Total label descriptions: {len(descs)}')
+confused = data.get('confused_labels', {})
+print(f'Confused label pairs: {len(confused)}')
+print(f'Total examples: {len(data.get(\"examples\",[]))}')
+print(f'Known labels: {len(data.get(\"known_labels\",[]))}')
+print()
+print('Sample descriptions (first 15):')
+for i, (label, desc) in enumerate(sorted(descs.items())[:15]):
+    print(f'  {label}: {desc[:60]}')
+print()
+print('Confused pairs (first 15):')
+for label, confused_with in list(confused.items())[:15]:
+    print(f'  {label} <-> {confused_with}')
+"
+
+description: Analyze memory state of frontier system
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 15, in <module>
+    print(f'  {label}: {desc[:60]}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u7ecd' in position 3: illegal multibyte sequence
+Total label descriptions: 134
+Confused label pairs: 14
+Total examples: 200
+Known labels: 134
+
+Sample descriptions (first 15):

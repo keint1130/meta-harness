@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/proto_test.py"
+
+description: Clean up prototype script
+
+--- output ---
+(Bash completed with no output)

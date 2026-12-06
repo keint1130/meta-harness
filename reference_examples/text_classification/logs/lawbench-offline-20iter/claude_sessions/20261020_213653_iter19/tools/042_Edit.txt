@@ -1,0 +1,8 @@
+Edit: agents\stepwise_classify.py
+
+replace_all: False
+old_string:         example_budget = MAX_CHARS - len(catalog) - 100
+new_string:         example_budget = MAX_CHARS - len(catalog) - 200
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\stepwise_classify.py has been updated successfully. (file state is current in your context — no need to Read it back)

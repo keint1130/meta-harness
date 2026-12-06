@@ -1,0 +1,83 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+data = json.load(open('logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = data['examples']
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def parse_labels(target):
+    return {l.strip() for l in target.replace(chr(0xff1b), ';').split(';') if l.strip()}
+
+bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+
+# Prototype: Confusion pairs from textual similarity
+# Find pairs of examples that are textually similar but have different labels
+from collections import defaultdict
+
+confusable_pairs = defaultdict(float)  # (labelA, labelB) -> max_similarity
+
+for i in range(len(examples)):
+    labels_i = parse_labels(examples[i]['target'])
+    for j in range(i+1, len(examples)):
+        labels_j = parse_labels(examples[j]['target'])
+        if labels_i == labels_j:
+            continue  # Same labels, not confusable
+        sim = bigram_sim(bigrams[i], bigrams[j])
+        if sim > 0.1:  # Threshold for 'similar'
+            for li in labels_i:
+                for lj in labels_j:
+                    if li != lj:
+                        key = tuple(sorted([li, lj]))
+                        confusable_pairs[key] = max(confusable_pairs[key], sim)
+
+# Sort by similarity
+ranked_pairs = sorted(confusable_pairs.items(), key=lambda x: -x[1])
+print(f'Total confusable pairs (sim > 0.1): {len(ranked_pairs)}')
+print(f'Top 15 most confusable:')
+for (la, lb), sim in ranked_pairs[:15]:
+    print(f'  {sim:.3f}: {la} <-> {lb}')
+
+# For each query, how many of its true labels appear in the top confusable pairs?
+# This tells us whether disambiguation hints would help
+print()
+
+# Also test: for top-20 confusable pairs, generate disambiguation text
+# Each hint: ~40-60 chars -> 20 hints = ~1000 chars (very compact!)
+print(f'Budget for 20 disambiguation hints: ~{20 * 60} chars')
+print(f'Budget for 30 disambiguation hints: ~{30 * 60} chars')
+"
+
+
+description: Prototype confusion pair detection from text similarity
+timeout: 120000
+
+--- output ---
+Total confusable pairs (sim > 0.1): 2666
+Top 15 most confusable:
+  0.246: 妨害公务 <-> 诈骗
+  0.246: 妨害公务 <-> 引诱、容留、介绍卖淫
+  0.246: 妨害公务 <-> 组织、强迫、引诱、容留、介绍卖淫
+  0.243: 拐卖妇女、儿童 <-> 非法进行节育手术
+  0.242: 出售、购买、运输假币 <-> 非法种植毒品原植物
+  0.235: 出售、购买、运输假币 <-> 猥亵儿童
+  0.218: 伪造、变造、买卖国家机关公文、证件、印章 <-> 赌博
+  0.216: 猥亵儿童 <-> 赌博
+  0.211: 妨害公务 <-> 掩饰、隐瞒犯罪所得、犯罪所得收益
+  0.211: 挪用资金 <-> 职务侵占
+  0.209: 挪用资金 <-> 贪污
+  0.207: 强制猥亵、侮辱妇女 <-> 非法占用农用地
+  0.206: 挪用公款 <-> 挪用资金
+  0.203: 伪造、变造、买卖国家机关公文、证件、印章 <-> 猥亵儿童
+  0.202: 失火 <-> 诈骗
+
+Budget for 20 disambiguation hints: ~1200 chars
+Budget for 30 disambiguation hints: ~1800 chars

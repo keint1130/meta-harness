@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.guide_contrastive_fusion import *; print('OK')"
+
+description: Test import with sys.path
+
+--- output ---
+OK

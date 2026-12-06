@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.multi_perspective_voter import *; print('OK')" && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.exclusion_aware_guide import *; print('OK')"
+
+description: Validate remaining imports
+
+--- output ---
+OK
+OK

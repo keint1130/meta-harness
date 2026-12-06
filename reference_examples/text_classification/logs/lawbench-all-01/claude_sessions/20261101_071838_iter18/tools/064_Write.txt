@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 18,
+  "candidates": [
+    {
+      "name": "reasoning_enriched_synthesis",
+      "file": "agents/reasoning_enriched_synthesis.py",
+      "hypothesis": "Extracting the model's REASONING alongside top-3 predictions during self-test and feeding confusion reasons into synthesis prompts will produce descriptions that directly address WHY confusions happen, improving accuracy by 2-4% over generic contrastive descriptions",
+      "axis": "exploration",
+      "base_system": "top3_selftest_guide",
+      "components": ["reasoning_aware_selftest", "confusion_reason_extraction", "reason_targeted_synthesis", "top3_confusion", "universal_label_synthesis"]
+    },
+    {
+      "name": "multi_neighbor_synthesis",
+      "file": "agents/multi_neighbor_synthesis.py",
+      "hypothesis": "Synthesizing descriptions against ALL confusion neighbors simultaneously (not just the single most-confused) will produce more robust descriptions for multiply-confused labels — 诈骗 has 8 neighbors but current system only addresses 1, leaving 7 confusion paths unaddressed",
+      "axis": "exploitation",
+      "base_system": "top3_selftest_guide",
+      "components": ["confusion_graph_construction", "multi_neighbor_joint_synthesis", "pairwise_fallback", "top3_confusion", "universal_label_synthesis"]
+    },
+    {
+      "name": "disjoint_refinement_guide",
+      "file": "agents/disjoint_refinement_guide.py",
+      "hypothesis": "Two-phase learning with disjoint self-test samples (phase 1: bare top-3 test → initial synthesis, phase 2: guided top-3 test on different samples → failure-aware re-synthesis of persistent confusions) will improve accuracy by 2-4% by targeting the specific confusions the initial guide fails to resolve",
+      "axis": "exploitation",
+      "base_system": "top3_selftest_guide",
+      "components": ["disjoint_sample_splitting", "guided_selftest", "residual_confusion_detection", "failure_aware_resynthesis", "top3_confusion"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

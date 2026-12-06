@@ -1,0 +1,31 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+# Check how many unique labels each dataset has
+uv run python -I -c "
+import json
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    mem_file = f'logs/offline-1epoch-20iter/{ds}/bm25_retrieval/gpt-oss-120b/memory.json'
+    try:
+        with open(mem_file) as f:
+            data = json.loads(f.read())
+        examples = data.get('examples', [])
+        labels = set(e['target'] for e in examples)
+        print(f'{ds}: {len(examples)} examples, {len(labels)} labels, {len(examples)/len(labels):.1f} ex/label')
+        # Show a few labels
+        sorted_labels = sorted(labels)
+        print(f'  Labels (first 10): {sorted_labels[:10]}')
+    except Exception as e:
+        print(f'{ds}: error - {e}')
+"
+
+description: Check label statistics per dataset
+
+--- output ---
+USPTO: 50 examples, 50 labels, 1.0 ex/label
+  Labels (first 10): ['C#CC1(O)CCN(C(=O)Cc2ccc(-n3cnnn3)cc2)CC1.N#Cc1cccc(Br)c1', 'C#Cc1ccccc1.Clc1ncncc1I', 'C/C=C\\P(=O)(OC)OC.O=C1CCC(=O)N1Br', 'C=C(C)COc1ccc(OCc2ccccc2)cc1.O=C(OO)c1cccc(Cl)c1', 'C=CC(=O)Cl.OC(COc1ccc2ccccc2c1)COc1ccc2ccccc2c1', 'CC(=O)CCC(=O)c1cc(Br)ccc1OCc1ccc(F)cc1.COC(=O)c1cc(N)ccc1NC(C)=O', 'CC(=O)OC(C)=O.CCCOc1cc(F)cc(CC(N)C(O)[C@H]2CO[C@@H](OCC(C)(C)C)[C@H](C)N2C(=O)OC(C)(C)C)c1', 'CC(C)(C)OC(=O)N1CCc2oc3c(Cl)cc(Sc4ccccc4)cc3c2C1.O=C(OO)c1cccc(Cl)c1', 'CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COC(=O)[C@@H]([NH3+])c1ccccc1C', 'CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COc1cccc(F)c1C1CCN(c2cn[nH]c(=O)c2Br)CC1']
+Symptom2Disease: 200 examples, 22 labels, 9.1 ex/label
+  Labels (first 10): ['allergy', 'arthritis', 'bronchial asthma', 'cervical spondylosis', 'chicken pox', 'common cold', 'dengue', 'diabetes', 'drug reaction', 'fungal infection']
+LawBench: 200 examples, 143 labels, 1.4 ex/label
+LawBench: error - 'cp932' codec can't encode character '\u7ecd' in position 24: illegal multibyte sequence

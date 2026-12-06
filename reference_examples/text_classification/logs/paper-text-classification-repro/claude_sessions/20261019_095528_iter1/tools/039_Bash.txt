@@ -1,0 +1,8 @@
+Bash
+
+command:
+mkdir -p "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\reports"
+
+
+--- output ---
+(Bash completed with no output)

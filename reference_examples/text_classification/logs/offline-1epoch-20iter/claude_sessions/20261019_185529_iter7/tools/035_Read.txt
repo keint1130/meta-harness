@@ -1,0 +1,188 @@
+Read: agents\focused_similarity.py
+
+
+--- output ---
+1	"""TF-IDF Retrieval — vector-space similarity for example selection.
+2	
+3	Replaces Jaccard set-overlap with TF-IDF cosine similarity. IDF weights
+4	downweight common terms (shared legal boilerplate, common chemical groups)
+5	and amplify rare/distinctive vocabulary, producing more relevant retrievals
+6	for domain-specific classification tasks.
+7	"""
+8	
+9	import json
+10	import math
+11	import re
+12	from collections import Counter
+13	from typing import Any
+14	
+15	from ..llm import LLMCallable
+16	from ..memory_system import MemorySystem, extract_json_field
+17	
+18	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+19	
+20	{examples_section}
+21	
+22	**Problem:**
+23	{input}
+24	
+25	**Instructions:**
+26	- Follow the patterns shown in the examples above
+27	- Respond in JSON format
+28	
+29	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+30	
+31	MAX_CHARS = 30000
+32	
+33	
+34	def _tokenize(text: str) -> set[str]:
+35	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+36	    chinese = re.findall(r"[一-鿿]", text)
+37	    tokens.update(chinese)
+38	    for i in range(len(chinese) - 1):
+39	        tokens.add(chinese[i] + chinese[i + 1])
+40	    return tokens
+41	
+42	
+43	class TFIDFIndex:
+44	    __slots__ = ("doc_freqs", "num_docs")
+45	
+46	    def __init__(self) -> None:
+47	        self.doc_freqs: Counter = Counter()
+48	        self.num_docs: int = 0
+49	
+50	    def add_document(self, tokens: set[str]) -> None:
+51	        self.num_docs += 1
+52	        for t in tokens:
+53	            self.doc_freqs[t] += 1
+54	
+55	    def idf(self, term: str) -> float:
+56	        df = self.doc_freqs.get(term, 0)
+57	        if df == 0:
+58	            return 0.0
+59	        return math.log(1.0 + self.num_docs / df)
+60	
+61	    def tfidf_vector(self, tokens: set[str]) -> dict[str, float]:
+62	        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+63	
+64	    def cosine_similarity(self, vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
+65	        common = vec_a.keys() & vec_b.keys()
+66	        if not common:
+67	            return 0.0
+68	        dot = sum(vec_a[k] * vec_b[k] for k in common)
+69	        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+70	        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+71	        if norm_a == 0.0 or norm_b == 0.0:
+72	            return 0.0
+73	        return dot / (norm_a * norm_b)
+74	
+75	
+76	class TfidfRetrieval(MemorySystem):
+77	    """Few-shot memory with TF-IDF cosine similarity retrieval."""
+78	
+79	    def __init__(self, llm: LLMCallable):
+80	        super().__init__(llm)
+81	        self.examples: list[dict[str, str]] = []
+82	        self._token_cache: list[set[str]] = []
+83	        self._tfidf_index = TFIDFIndex()
+84	        self._vec_cache: list[dict[str, float]] = []
+85	
+86	    def _rebuild_vectors(self) -> None:
+87	        self._vec_cache = [
+88	            self._tfidf_index.tfidf_vector(tokens) for tokens in self._token_cache
+89	        ]
+90	
+91	    def _select_examples(self, query_tokens: set[str]) -> list[dict[str, str]]:
+92	        if not self.examples:
+93	            return []
+94	
+95	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+96	
+97	        scored = []
+98	        for i in range(len(self.examples)):
+99	            sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+100	            scored.append((sim, i))
+101	        scored.sort(reverse=True)
+102	
+103	        selected_indices: set[int] = set()
+104	        total_chars = 0
+105	        all_labels = set(ex["target"] for ex in self.examples)
+106	        uncovered = set(all_labels)
+107	
+108	        for sim, i in scored:
+109	            label = self.examples[i]["target"]
+110	            if label not in uncovered:
+111	                continue
+112	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+113	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+114	            if total_chars + part_len > MAX_CHARS:
+115	                continue
+116	            selected_indices.add(i)
+117	            total_chars += part_len
+118	            uncovered.discard(label)
+119	
+120	        for sim, i in scored:
+121	            if i in selected_indices:
+122	                continue
+123	            ex = self.examples[i]
+124	            raw_q = ex.get("raw_question", ex["input"])
+125	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+126	            if total_chars + part_len > MAX_CHARS:
+127	                continue
+128	            selected_indices.add(i)
+129	            total_chars += part_len
+130	
+131	        result = []
+132	        for sim, i in scored:
+133	            if i in selected_indices:
+134	                result.append(self.examples[i])
+135	        return result
+136	
+137	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+138	        query_tokens = _tokenize(input_text)
+139	        selected = self._select_examples(query_tokens)
+140	
+141	        parts = []
+142	        for ex in selected:
+143	            raw_q = ex.get("raw_question", ex["input"])
+144	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+145	        examples_section = "\n\n".join(parts)
+146	
+147	        prompt = PROMPT_TEMPLATE.format(
+148	            examples_section=examples_section,
+149	            input=input_text,
+150	        )
+151	        response = self.call_llm(prompt)
+152	        answer = extract_json_field(response, "final_answer")
+153	        return answer, {
+154	            "full_response": response,
+155	            "num_examples": len(self.examples),
+156	            "num_selected": len(selected),
+157	        }
+158	
+159	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+160	        for r in batch_results:
+161	            ex = {"input": r["input"], "target": r["ground_truth"]}
+162	            if "raw_question" in r:
+163	                ex["raw_question"] = r["raw_question"]
+164	            self.examples.append(ex)
+165	            raw_q = ex.get("raw_question", ex["input"])
+166	            tokens = _tokenize(raw_q)
+167	            self._token_cache.append(tokens)
+168	            self._tfidf_index.add_document(tokens)
+169	        self._rebuild_vectors()
+170	
+171	    def get_state(self) -> str:
+172	        return json.dumps({"examples": self.examples}, indent=2)
+173	
+174	    def set_state(self, state: str) -> None:
+175	        data = json.loads(state)
+176	        self.examples = data.get("examples", [])
+177	        self._token_cache = [
+178	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+179	        ]
+180	        self._tfidf_index = TFIDFIndex()
+181	        for tokens in self._token_cache:
+182	            self._tfidf_index.add_document(tokens)
+183	        self._rebuild_vectors()
+184	

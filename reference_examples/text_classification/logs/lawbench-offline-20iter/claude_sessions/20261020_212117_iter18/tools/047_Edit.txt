@@ -1,0 +1,16 @@
+Edit: agents\contrastive_pair_memory.py
+
+replace_all: False
+old_string:
+        self.examples = data.get("examples", [])
+        self._rebuild_index()
+        self._build_contrastive_pairs()
+
+new_string:
+        self.examples = data.get("examples", [])
+        self._rebuild_index()
+        self._contrastive_dirty = True
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\contrastive_pair_memory.py has been updated successfully.

@@ -1,0 +1,6 @@
+Read: logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\log.jsonl [ERROR]
+
+offset: 195
+
+--- output ---
+File content (1.4MB) exceeds maximum allowed size (256KB). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file. Even with allow_large, this is more than fits in the context you have left this turn (other large reads in the same turn share that room).

@@ -1,0 +1,88 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, math, sys
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    data = json.loads(f.read())
+if isinstance(data, str):
+    data = json.loads(data)
+
+examples = data['examples']
+
+# Tokenize function
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# ---- Prototype 1: Label anchor extraction ----
+# For each label, find the most distinctive keyword
+label_examples = defaultdict(list)
+for ex in examples:
+    for label in ex['target'].split(';'):
+        label_examples[label.strip()].append(ex.get('raw_question', ex['input']))
+
+# Get global IDF
+all_docs = [ex.get('raw_question', ex['input']) for ex in examples]
+n = len(all_docs)
+df = Counter()
+for doc in all_docs:
+    for tok in set(tokenize(doc)):
+        df[tok] += 1
+idf = {t: math.log((n + 1)/(freq + 1)) for t, freq in df.items()}
+
+# For each label, compute TF-IDF centroid and find top distinctive tokens
+print('=== Label Anchor Extraction (top 10 labels) ===')
+for label in sorted(label_examples.keys())[:10]:
+    texts = label_examples[label]
+    combined = ' '.join(texts)
+    toks = tokenize(combined)
+    tf = Counter(toks)
+    total = len(toks)
+    scores = {t: (count/total) * idf.get(t, 0) for t, count in tf.items()}
+    top_keywords = sorted(scores.items(), key=lambda x: -x[1])[:5]
+    kw_str = ''.join([t for t, s in top_keywords])
+    print(f'  {label}: keywords={kw_str}')
+
+# ---- Prototype 2: Budget analysis for label anchors ----
+# How much budget would label anchors use?
+anchor_chars = 0
+for label in label_examples:
+    texts = label_examples[label]
+    combined = ' '.join(texts)
+    toks = tokenize(combined)
+    tf = Counter(toks)
+    total = len(toks) or 1
+    scores = {t: (count/total) * idf.get(t, 0) for t, count in tf.items()}
+    top3 = [t for t, s in sorted(scores.items(), key=lambda x: -x[1])[:3]]
+    anchor_chars += len(label) + len(''.join(top3)) + 5  # 'label: kw1kw2kw3\n'
+print(f'\nTotal anchor section size: {anchor_chars} chars for {len(label_examples)} labels')
+print(f'Budget remaining: {30000 - anchor_chars} chars for BM25 examples')
+"
+
+
+description: Prototype label anchor extraction
+
+--- output ---
+=== Label Anchor Extraction (top 10 labels) ===
+  介绍贿赂: keywords=莱施秀脑骗
+  传授犯罪方法: keywords=倪锦袋米d
+  传播性病: keywords=杭姜记患梅
+  伪造、变造、买卖国家机关公文、证件、印章: keywords=章印培训伪
+  伪造、变造居民身份证: keywords=俞居宝账身
+  伪造公司、企业、事业单位、人民团体印章: keywords=劳姚甲余骗
+  侮辱: keywords=何殖器掉插
+  侵占: keywords=存杜沙单钱
+  侵犯著作权: keywords=碟聂光版贩
+  保险诈骗: keywords=京牌车淀轿
+
+Total anchor section size: 2093 chars for 134 labels
+Budget remaining: 27907 chars for BM25 examples

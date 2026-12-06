@@ -1,0 +1,310 @@
+Read: agents\predict_then_verify.py
+
+
+--- output ---
+1	"""Predict-then-verify two-stage classification.
+2	
+3	Makes an initial prediction using BM25-retrieved examples, then verifies
+4	(and potentially corrects) by making a second LLM call with targeted
+5	contrastive evidence for the predicted label and its most similar alternatives.
+6	
+7	Key mechanism: two-stage prediction where the second stage provides focused
+8	disambiguation evidence. Unlike two_pass_narrower (which narrowed labels in
+9	pass 1), both passes here produce full predictions, and pass 2 only fires
+10	to verify/correct pass 1 with targeted contrastive examples.
+11	"""
+12	
+13	import json
+14	import math
+15	from collections import defaultdict
+16	from typing import Any
+17	
+18	from ..llm import LLMCallable
+19	from ..memory_system import MemorySystem, extract_json_field
+20	
+21	MAX_CHARS = 30000
+22	TRUNC_CHARS = 300
+23	SENTENCE_ENDS = set("。！？；.!?;\n")
+24	VERIFY_BUDGET = 25000
+25	MAX_VERIFY_LABELS = 6
+26	
+27	PREDICT_TEMPLATE = """You are classifying criminal cases.
+28	
+29	**All possible charges (罪名):**
+30	{label_list}
+31	
+32	{examples_section}
+33	
+34	**New case to classify:**
+35	{input}
+36	
+37	**Rules:**
+38	- Your answer MUST use EXACT charge names from the list above
+39	- If multiple charges apply, separate them with semicolons
+40	- Respond in JSON format
+41	
+42	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+43	
+44	VERIFY_TEMPLATE = """You are verifying a criminal case classification.
+45	
+46	A previous analysis suggested the charge(s): **{initial_prediction}**
+47	
+48	Below are examples of this charge and similar charges that are often confused.
+49	Carefully compare the case facts against each charge's examples.
+50	
+51	{contrastive_examples}
+52	
+53	**Case to classify:**
+54	{input}
+55	
+56	**All possible charges (罪名):**
+57	{label_list}
+58	
+59	**Rules:**
+60	- Confirm or correct the initial prediction
+61	- Your answer MUST use EXACT charge names from the list above
+62	- If multiple charges apply, separate them with semicolons
+63	- Respond in JSON format
+64	
+65	{{"reasoning": "[why you agree or disagree with the initial prediction]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+66	
+67	
+68	def _tokenize(text: str) -> list[str]:
+69	    tokens = []
+70	    for ch in text:
+71	        if "一" <= ch <= "鿿":
+72	            tokens.append(ch)
+73	        elif ch.isalnum():
+74	            tokens.append(ch.lower())
+75	    return tokens
+76	
+77	
+78	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+79	    if len(text) <= limit:
+80	        return text
+81	    for i in range(limit, max(limit - 80, 0), -1):
+82	        if text[i] in SENTENCE_ENDS:
+83	            return text[: i + 1]
+84	    return text[:limit]
+85	
+86	
+87	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+88	    parts = []
+89	    for segment in answer.split(";"):
+90	        segment = segment.strip()
+91	        if not segment:
+92	            continue
+93	        for prefix in ["[罪名]", "[答案]"]:
+94	            if segment.startswith(prefix):
+95	                segment = segment[len(prefix):]
+96	        for suffix in ["<eoa>", "</eoa>"]:
+97	            if segment.endswith(suffix):
+98	                segment = segment[: -len(suffix)]
+99	        segment = segment.strip()
+100	        if not segment:
+101	            continue
+102	        if segment in known_labels:
+103	            parts.append(segment)
+104	            continue
+105	        if segment.endswith("罪") and segment[:-1] in known_labels:
+106	            parts.append(segment[:-1])
+107	            continue
+108	        parts.append(segment)
+109	    return ";".join(parts)
+110	
+111	
+112	class PredictThenVerify(MemorySystem):
+113	
+114	    def __init__(self, llm: LLMCallable):
+115	        super().__init__(llm)
+116	        self.examples: list[dict[str, str]] = []
+117	        self._known_labels: set[str] = set()
+118	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+119	        self._index_dirty = True
+120	        self._tf_docs: list[dict[str, int]] = []
+121	        self._doc_lens: list[int] = []
+122	        self._idf: dict[str, float] = {}
+123	        self._avgdl: float = 1.0
+124	
+125	    def _rebuild_index(self) -> None:
+126	        if not self._index_dirty:
+127	            return
+128	        n = len(self.examples)
+129	        self._tf_docs = []
+130	        self._doc_lens = []
+131	        self._label_to_indices = defaultdict(list)
+132	        df: dict[str, int] = defaultdict(int)
+133	
+134	        for i, ex in enumerate(self.examples):
+135	            text = ex.get("raw_question", ex["input"])
+136	            tokens = _tokenize(text)
+137	            self._doc_lens.append(len(tokens))
+138	            tf: dict[str, int] = {}
+139	            for t in tokens:
+140	                tf[t] = tf.get(t, 0) + 1
+141	            self._tf_docs.append(tf)
+142	            for t in set(tokens):
+143	                df[t] += 1
+144	            for label in ex["target"].split(";"):
+145	                self._label_to_indices[label.strip()].append(i)
+146	
+147	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+148	        self._idf = {}
+149	        for t, freq in df.items():
+150	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+151	        self._index_dirty = False
+152	
+153	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+154	        tf = self._tf_docs[doc_idx]
+155	        dl = self._doc_lens[doc_idx]
+156	        k1, b = 1.2, 0.75
+157	        score = 0.0
+158	        for t in query_tokens:
+159	            if t not in tf:
+160	                continue
+161	            idf = self._idf.get(t, 0)
+162	            term_tf = tf[t]
+163	            score += idf * (term_tf * (k1 + 1)) / (
+164	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+165	            )
+166	        return score
+167	
+168	    def _find_similar_labels(self, target_labels: set[str], query_tokens: list[str]) -> list[str]:
+169	        """Find labels most similar to the predicted labels based on BM25 of their examples."""
+170	        label_scores: dict[str, float] = defaultdict(float)
+171	        for label, indices in self._label_to_indices.items():
+172	            if label in target_labels:
+173	                continue
+174	            best = max(self._bm25_score(query_tokens, i) for i in indices)
+175	            label_scores[label] = best
+176	
+177	        sorted_labels = sorted(label_scores.keys(), key=lambda l: -label_scores[l])
+178	        return sorted_labels[:MAX_VERIFY_LABELS]
+179	
+180	    def _build_contrastive_section(
+181	        self, predicted_labels: set[str], similar_labels: list[str], query_tokens: list[str]
+182	    ) -> str:
+183	        """Build contrastive examples showing predicted label vs similar alternatives."""
+184	        sections = []
+185	        budget = VERIFY_BUDGET
+186	        total = 0
+187	
+188	        for label in list(predicted_labels) + similar_labels:
+189	            indices = self._label_to_indices.get(label, [])
+190	            if not indices:
+191	                continue
+192	
+193	            sorted_indices = sorted(indices, key=lambda i: -self._bm25_score(query_tokens, i))
+194	            examples_for_label = []
+195	            for idx in sorted_indices[:2]:
+196	                ex = self.examples[idx]
+197	                text = _truncate_sentence(ex.get("raw_question", ex["input"]), 200)
+198	                examples_for_label.append(f"  - {text}")
+199	
+200	            tag = "【predicted】" if label in predicted_labels else "【alternative】"
+201	            section = f"{tag} {label}:\n" + "\n".join(examples_for_label)
+202	            if total + len(section) > budget:
+203	                break
+204	            sections.append(section)
+205	            total += len(section) + 2
+206	
+207	        return "\n\n".join(sections)
+208	
+209	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+210	        self._rebuild_index()
+211	
+212	        label_list = "、".join(sorted(self._known_labels)) if self._known_labels else "（no labels learned yet）"
+213	
+214	        if not self.examples:
+215	            prompt = PREDICT_TEMPLATE.format(
+216	                label_list=label_list,
+217	                examples_section="",
+218	                input=input,
+219	            )
+220	            response = self.call_llm(prompt)
+221	            answer = extract_json_field(response, "final_answer")
+222	            answer = _normalize_answer(answer, self._known_labels)
+223	            return answer, {"full_response": response, "num_examples": 0, "verified": False}
+224	
+225	        query_tokens = _tokenize(input)
+226	        scores = [(i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))]
+227	        scores.sort(key=lambda x: -x[1])
+228	
+229	        overhead = len(label_list) + 500
+230	        example_budget = MAX_CHARS - overhead
+231	
+232	        parts = []
+233	        total = 0
+234	        for idx, _ in scores:
+235	            ex = self.examples[idx]
+236	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+237	            part = f"Case: {question}\nCharge: {ex['target']}"
+238	            if total + len(part) > example_budget:
+239	                break
+240	            parts.append(part)
+241	            total += len(part) + 2
+242	
+243	        examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts) if parts else ""
+244	
+245	        predict_prompt = PREDICT_TEMPLATE.format(
+246	            label_list=label_list,
+247	            examples_section=examples_section,
+248	            input=input,
+249	        )
+250	        response1 = self.call_llm(predict_prompt)
+251	        initial_answer = extract_json_field(response1, "final_answer")
+252	        initial_answer = _normalize_answer(initial_answer, self._known_labels)
+253	
+254	        predicted_labels = {s.strip() for s in initial_answer.split(";") if s.strip()}
+255	        if not predicted_labels:
+256	            return initial_answer, {
+257	                "full_response": response1,
+258	                "num_examples": len(parts),
+259	                "verified": False,
+260	            }
+261	
+262	        similar_labels = self._find_similar_labels(predicted_labels, query_tokens)
+263	        contrastive_section = self._build_contrastive_section(
+264	            predicted_labels, similar_labels, query_tokens
+265	        )
+266	
+267	        verify_prompt = VERIFY_TEMPLATE.format(
+268	            initial_prediction=initial_answer,
+269	            contrastive_examples=contrastive_section,
+270	            input=input,
+271	            label_list=label_list,
+272	        )
+273	        response2 = self.call_llm(verify_prompt)
+274	        final_answer = extract_json_field(response2, "final_answer")
+275	        final_answer = _normalize_answer(final_answer, self._known_labels)
+276	
+277	        return final_answer, {
+278	            "full_response": response2,
+279	            "initial_prediction": initial_answer,
+280	            "num_examples": len(parts),
+281	            "similar_labels_checked": len(similar_labels),
+282	            "verified": True,
+283	        }
+284	
+285	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+286	        for r in batch_results:
+287	            ex = {"input": r["input"], "target": r["ground_truth"]}
+288	            if "raw_question" in r:
+289	                ex["raw_question"] = r["raw_question"]
+290	            self.examples.append(ex)
+291	            for label in r["ground_truth"].split(";"):
+292	                self._known_labels.add(label.strip())
+293	        self._index_dirty = True
+294	
+295	    def get_state(self) -> str:
+296	        return json.dumps({
+297	            "examples": self.examples,
+298	            "known_labels": sorted(self._known_labels),
+299	        })
+300	
+301	    def set_state(self, state: str) -> None:
+302	        data = json.loads(state)
+303	        self.examples = data.get("examples", [])
+304	        self._known_labels = set(data.get("known_labels", []))
+305	        self._index_dirty = True
+306	

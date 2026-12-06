@@ -1,0 +1,12 @@
+Grep
+
+pattern: "type": "val_predict"
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\log.jsonl
+
+output_mode: count
+
+--- output ---
+No matches found
+
+Found 0 total occurrences across 0 files.

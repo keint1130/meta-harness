@@ -1,0 +1,30 @@
+Bash
+
+command:
+# Check what training log data looks like for coverage_bm25 on LawBench (best sparse system)
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/openrouter-openai-gpt-oss-120b/log.jsonl"
+if [ -f "$f" ]; then
+  wc -l "$f"
+  head -5 "$f"
+  echo "---"
+  # Sample some errors
+  python -I -c "
+import json
+errors = []
+with open('$f') as fp:
+    for line in fp:
+        d = json.loads(line)
+        if not d.get('was_correct', True):
+            errors.append(d)
+print(f'Total errors: {len(errors)}')
+for e in errors[:3]:
+    print(f'  Pred: {e.get(\"prediction\",\"?\")[:80]}')
+    print(f'  True: {e.get(\"ground_truth\",\"?\")[:80]}')
+    print()
+"
+fi
+
+description: Inspect LawBench training logs for error patterns
+
+--- output ---
+(Bash completed with no output)

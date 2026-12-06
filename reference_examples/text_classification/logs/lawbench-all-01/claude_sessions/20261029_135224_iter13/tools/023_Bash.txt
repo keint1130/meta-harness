@@ -1,0 +1,57 @@
+Bash
+
+command:
+python -I -c "
+import json, sys, math, random
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load memory state to get real data for prototyping
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+    mem = json.loads(data) if isinstance(data, str) else data
+
+examples = mem['examples']
+known_labels = set(mem.get('known_labels', []))
+confused_labels = mem.get('confused_labels', {})
+
+print(f'Examples: {len(examples)}')
+print(f'Labels: {len(known_labels)}')
+print(f'Confused pairs: {len(confused_labels)}')
+
+# Check label frequency distribution
+from collections import Counter
+label_counts = Counter()
+for ex in examples:
+    for l in ex['target'].split(';'):
+        label_counts[l.strip()] += 1
+
+print(f'\\nLabel frequency:')
+print(f'  Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'  Labels with 2-5 examples: {sum(1 for c in label_counts.values() if 2 <= c <= 5)}')
+print(f'  Labels with 6+ examples: {sum(1 for c in label_counts.values() if c >= 6)}')
+print(f'  Top 10: {label_counts.most_common(10)}')
+
+# Multi-label cases
+multi = [ex for ex in examples if ';' in ex['target']]
+print(f'\\nMulti-label cases: {len(multi)}')
+for m in multi[:3]:
+    print(f'  {m[\"target\"]}')
+" 2>&1 | head -30
+
+description: Analyze training data distribution
+
+--- output ---
+Examples: 200
+Labels: 134
+Confused pairs: 14
+
+Label frequency:
+  Labels with 1 example: 80
+  Labels with 2-5 examples: 49
+  Labels with 6+ examples: 5
+  Top 10: [('盗窃', 20), ('故意伤害', 11), ('诈骗', 6), ('受贿', 6), ('合同诈骗', 6), ('信用卡诈骗', 5), ('重大责任事故', 5), ('窝藏、包庇', 5), ('非法吸收公众存款', 5), ('伪造、变造、买卖国家机关公文、证件、印章', 4)]
+
+Multi-label cases: 63
+  诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫
+  故意伤害;故意毁坏财物
+  受贿;滥用职权

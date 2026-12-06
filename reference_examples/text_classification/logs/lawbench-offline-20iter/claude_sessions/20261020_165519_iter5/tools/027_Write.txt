@@ -1,0 +1,282 @@
+Write: ..\..\..\..\..\tmp\prototype_v2.py
+
+content:
+"""Prototype v2: diversity-weighted similarity and adaptive context."""
+import random
+import json
+from collections import defaultdict
+
+
+def parse_labels(target):
+    target = target.replace("；", ";")
+    return {c.strip() for c in target.split(";") if c.strip()}
+
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+
+def bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def ex_text_len(ex):
+    q = ex.get("raw_question", ex["input"])
+    return len(f"Q: {q}\nA: {ex['target']}") + 2
+
+
+def diversity_similarity_select(examples, query_text, seed, budget):
+    """
+    Similarity-first with diversity bonus: each example's score is
+    similarity + bonus for each new label it would introduce.
+    """
+    if not examples:
+        return []
+
+    rng = random.Random(seed)
+    query_bigrams = char_bigrams(query_text)
+    ex_bigrams = [char_bigrams(ex.get("raw_question", ex["input"])) for ex in examples]
+
+    # Compute all similarities upfront
+    sims = [bigram_similarity(query_bigrams, eb) for eb in ex_bigrams]
+
+    selected_idx = set()
+    selected_order = []
+    total_chars = 0
+    covered_labels = set()
+
+    all_labels = set()
+    for ex in examples:
+        all_labels.update(parse_labels(ex["target"]))
+
+    DIVERSITY_BONUS = 0.05  # bonus per new label
+
+    while total_chars < budget:
+        best_idx = None
+        best_score = -1
+        best_len = float("inf")
+
+        for idx in range(len(examples)):
+            if idx in selected_idx:
+                continue
+            elen = ex_text_len(examples[idx])
+            if total_chars + elen > budget:
+                continue
+
+            labels = parse_labels(examples[idx]["target"])
+            new_labels = len(labels - covered_labels)
+            score = sims[idx] + new_labels * DIVERSITY_BONUS
+
+            if score > best_score or (score == best_score and elen < best_len):
+                best_idx = idx
+                best_score = score
+                best_len = elen
+
+        if best_idx is None:
+            break
+
+        selected_idx.add(best_idx)
+        selected_order.append(best_idx)
+        total_chars += ex_text_len(examples[best_idx])
+        covered_labels.update(parse_labels(examples[best_idx]["target"]))
+
+    return selected_order, covered_labels, total_chars
+
+
+def adaptive_select(examples, query_text, seed, budget):
+    """
+    Adaptive: if query is very similar to some examples, use focused mode.
+    Otherwise use broad coverage mode.
+    """
+    if not examples:
+        return [], set(), 0, "cold"
+
+    query_bigrams = char_bigrams(query_text)
+    ex_bigrams = [char_bigrams(ex.get("raw_question", ex["input"])) for ex in examples]
+    sims = [bigram_similarity(query_bigrams, eb) for eb in ex_bigrams]
+
+    max_sim = max(sims) if sims else 0
+    high_sim_count = sum(1 for s in sims if s > 0.15)
+
+    # Decide mode
+    if max_sim > 0.25 and high_sim_count >= 3:
+        mode = "focused"
+        # Focused: take top-K most similar, up to budget
+        scored = sorted(enumerate(sims), key=lambda x: -x[1])
+        selected_idx = set()
+        selected_order = []
+        total_chars = 0
+        covered_labels = set()
+
+        for idx, sim in scored:
+            elen = ex_text_len(examples[idx])
+            if total_chars + elen > budget:
+                continue
+            selected_idx.add(idx)
+            selected_order.append(idx)
+            total_chars += elen
+            covered_labels.update(parse_labels(examples[idx]["target"]))
+
+        return selected_order, covered_labels, total_chars, mode
+    else:
+        mode = "broad"
+        # Broad: coverage first (60%) + similarity backfill (40%)
+        rng = random.Random(seed)
+        coverage_budget = int(budget * 0.6)
+
+        all_labels = set()
+        for ex in examples:
+            all_labels.update(parse_labels(ex["target"]))
+
+        uncovered = set(all_labels)
+        selected_idx = set()
+        selected_order = []
+        total_chars = 0
+        indices = list(range(len(examples)))
+
+        while uncovered:
+            best_idx = None
+            best_cov = 0
+            best_len = float("inf")
+            rng.shuffle(indices)
+            for idx in indices:
+                if idx in selected_idx:
+                    continue
+                labels = parse_labels(examples[idx]["target"])
+                new_cov = len(labels & uncovered)
+                elen = ex_text_len(examples[idx])
+                if total_chars + elen > coverage_budget:
+                    continue
+                if new_cov > best_cov or (new_cov == best_cov and elen < best_len):
+                    best_idx = idx
+                    best_cov = new_cov
+                    best_len = elen
+            if best_idx is None or best_cov == 0:
+                break
+            selected_idx.add(best_idx)
+            selected_order.append(best_idx)
+            total_chars += ex_text_len(examples[best_idx])
+            uncovered -= parse_labels(examples[best_idx]["target"])
+
+        # Similarity backfill
+        remaining = sorted(
+            [(i, sims[i]) for i in range(len(examples)) if i not in selected_idx],
+            key=lambda x: -x[1]
+        )
+        for idx, _ in remaining:
+            elen = ex_text_len(examples[idx])
+            if total_chars + elen > budget:
+                continue
+            selected_idx.add(idx)
+            selected_order.append(idx)
+            total_chars += elen
+
+        covered_labels = set()
+        for idx in selected_order:
+            covered_labels.update(parse_labels(examples[idx]["target"]))
+        return selected_order, covered_labels, total_chars, mode
+
+
+if __name__ == "__main__":
+    mem_path = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json"
+    with open(mem_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    examples = data["examples"]
+    all_labels = set()
+    for ex in examples:
+        all_labels.update(parse_labels(ex["target"]))
+
+    budget = 29000
+
+    # Compare across many queries
+    div_better = 0
+    adapt_focused = 0
+    for qi in range(len(examples)):
+        query = examples[qi].get("raw_question", examples[qi]["input"])
+
+        # Diversity-similarity
+        ds_order, ds_labels, ds_chars = diversity_similarity_select(
+            examples, query, 42, budget)
+        query_bigrams = char_bigrams(query)
+        ds_sims = [bigram_similarity(query_bigrams,
+            char_bigrams(examples[idx].get("raw_question", examples[idx]["input"])))
+            for idx in ds_order]
+
+        # Adaptive
+        ad_order, ad_labels, ad_chars, ad_mode = adaptive_select(
+            examples, query, 42, budget)
+        if ad_mode == "focused":
+            adapt_focused += 1
+
+    print(f"Adaptive mode distribution over {len(examples)} queries:")
+    print(f"  Focused mode: {adapt_focused}")
+    print(f"  Broad mode: {len(examples) - adapt_focused}")
+
+    # Detailed comparison for a few queries
+    for qi in [0, 10, 50, 100, 150]:
+        query = examples[qi].get("raw_question", examples[qi]["input"])
+        query_bigrams = char_bigrams(query)
+
+        ds_order, ds_labels, ds_chars = diversity_similarity_select(
+            examples, query, 42, budget)
+        ds_sims = [bigram_similarity(query_bigrams,
+            char_bigrams(examples[idx].get("raw_question", examples[idx]["input"])))
+            for idx in ds_order]
+
+        ad_order, ad_labels, ad_chars, ad_mode = adaptive_select(
+            examples, query, 42, budget)
+        ad_sims = [bigram_similarity(query_bigrams,
+            char_bigrams(examples[idx].get("raw_question", examples[idx]["input"])))
+            for idx in ad_order]
+
+        print(f"\nQuery {qi}:")
+        print(f"  Diversity-Sim: {len(ds_order)} ex, {len(ds_labels)}/{len(all_labels)} labels, "
+              f"avg_sim={sum(ds_sims)/max(len(ds_sims),1):.4f}, "
+              f"top5={sum(sorted(ds_sims,reverse=True)[:5])/5:.4f}")
+        print(f"  Adaptive ({ad_mode:7s}): {len(ad_order)} ex, {len(ad_labels)}/{len(all_labels)} labels, "
+              f"avg_sim={sum(ad_sims)/max(len(ad_sims),1):.4f}, "
+              f"top5={sum(sorted(ad_sims,reverse=True)[:5])/5:.4f}")
+
+    # Try different diversity bonuses
+    print("\n\nDiversity bonus sweep (query 0):")
+    query = examples[0].get("raw_question", examples[0]["input"])
+    query_bigrams = char_bigrams(query)
+    for bonus in [0.0, 0.02, 0.05, 0.08, 0.10, 0.15]:
+        # Inline with different bonus
+        sims = [bigram_similarity(query_bigrams,
+            char_bigrams(ex.get("raw_question", ex["input"]))) for ex in examples]
+        selected = set()
+        order = []
+        chars = 0
+        covered = set()
+        while chars < budget:
+            best = None
+            best_s = -1
+            for i in range(len(examples)):
+                if i in selected:
+                    continue
+                elen = ex_text_len(examples[i])
+                if chars + elen > budget:
+                    continue
+                labels = parse_labels(examples[i]["target"])
+                new_l = len(labels - covered)
+                score = sims[i] + new_l * bonus
+                if score > best_s:
+                    best = i
+                    best_s = score
+            if best is None:
+                break
+            selected.add(best)
+            order.append(best)
+            chars += ex_text_len(examples[best])
+            covered.update(parse_labels(examples[best]["target"]))
+        sel_sims = [sims[i] for i in order]
+        print(f"  bonus={bonus:.2f}: {len(order)} ex, {len(covered)}/{len(all_labels)} labels, "
+              f"avg_sim={sum(sel_sims)/len(sel_sims):.4f}")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\prototype_v2.py (file state is current in your context — no need to Read it back)

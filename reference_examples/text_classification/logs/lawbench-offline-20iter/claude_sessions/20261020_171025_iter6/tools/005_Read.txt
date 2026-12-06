@@ -1,0 +1,23 @@
+Read: logs\lawbench-offline-20iter\reports\iteration_4.md
+
+
+--- output ---
+1	# Iteration 4 Report
+2	
+3	## Candidates
+4	- **error_rule_learner** (exploitation): 40.0% (-6.0 from frontier)
+5	- **tfidf_retrieval** (exploration): 34.0% (-12.0 from frontier)
+6	
+7	## Analysis
+8	
+9	### error_rule_learner
+10	LLM-generated disambiguation rules consumed 3000 chars of context budget, reducing available space for examples. The rules were too generic to compensate for the lost examples. Additionally, it used TF-IDF bigrams for backfill (same as tfidf_retrieval), which underperforms Jaccard bigrams. The rule extraction also only triggers after 50 examples at 25-step intervals, giving limited learning signal in the offline single-epoch setup.
+11	
+12	### tfidf_retrieval
+13	TF-IDF scoring was dramatically worse than Jaccard bigrams (-12% from frontier). IDF weighting likely over-emphasized rare but non-discriminative terms in Chinese legal text, where common legal boilerplate terms are actually important contextual signals. Jaccard's equal weighting of all bigrams better captures text overlap for this domain.
+14	
+15	## Takeaway
+16	- TF-IDF is definitively worse than Jaccard bigrams for this task — avoid it in future iterations.
+17	- LLM-in-learning with rule extraction hurts when it displaces examples and produces generic rules.
+18	- The 46% plateau persists; next iteration should try fundamentally different retrieval ordering or prompt architecture rather than more sophisticated scoring.
+19	

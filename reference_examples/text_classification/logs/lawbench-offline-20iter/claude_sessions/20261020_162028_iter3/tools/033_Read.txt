@@ -1,0 +1,213 @@
+Read: agents\dense_sparse_memory.py
+
+
+--- output ---
+1	"""Dense+sparse two-layer memory: compact reference for ALL labels + detailed similar examples."""
+2	
+3	import hashlib
+4	import json
+5	import random
+6	from collections import defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """Solve the problem below. First consult the label reference guide, then study the detailed examples.
+13	
+14	## Label Reference (one compact example per label)
+15	{dense_layer}
+16	
+17	## Detailed Examples
+18	{sparse_layer}
+19	
+20	**Problem:**
+21	{input}
+22	
+23	**Instructions:**
+24	- The reference guide above shows ALL possible labels with a short example each
+25	- The detailed examples show full cases for the most relevant labels
+26	- Your answer must use the exact label names from the reference guide
+27	- If multiple labels apply, separate with semicolons
+28	- Respond in JSON format
+29	
+30	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+31	
+32	MAX_CHARS = 30000
+33	DENSE_EXCERPT_LEN = 50
+34	
+35	
+36	def _seed_for_input(input_text: str) -> int:
+37	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+38	
+39	
+40	def _parse_labels(target: str) -> set[str]:
+41	    target = target.replace("；", ";")
+42	    return {c.strip() for c in target.split(";") if c.strip()}
+43	
+44	
+45	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+46	    return set(zip(text, text[1:]))
+47	
+48	
+49	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+50	    if not a_bigrams or not b_bigrams:
+51	        return 0.0
+52	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+53	
+54	
+55	class DenseSparseMemory(MemorySystem):
+56	    def __init__(self, llm: LLMCallable):
+57	        super().__init__(llm)
+58	        self.examples: list[dict[str, str]] = []
+59	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+60	        self._all_labels: set[str] = set()
+61	        self._bigram_cache: list[set] = []
+62	        self._label_representative: dict[str, int] = {}
+63	
+64	    def _rebuild_index(self):
+65	        self._label_to_indices = defaultdict(list)
+66	        self._all_labels = set()
+67	        self._bigram_cache = []
+68	        for i, ex in enumerate(self.examples):
+69	            labels = _parse_labels(ex["target"])
+70	            self._all_labels.update(labels)
+71	            for label in labels:
+72	                self._label_to_indices[label].append(i)
+73	            text = ex.get("raw_question", ex["input"])
+74	            self._bigram_cache.append(_char_bigrams(text))
+75	
+76	        self._pick_representatives()
+77	
+78	    def _pick_representatives(self):
+79	        """For each label, pick the shortest example as the compact representative."""
+80	        self._label_representative = {}
+81	        for label, indices in self._label_to_indices.items():
+82	            best_idx = min(
+83	                indices,
+84	                key=lambda i: len(
+85	                    self.examples[i].get("raw_question", self.examples[i]["input"])
+86	                ),
+87	            )
+88	            self._label_representative[label] = best_idx
+89	
+90	    def _build_dense_layer(self) -> str:
+91	        """Build compact reference: one short excerpt per label."""
+92	        if not self._all_labels:
+93	            return ""
+94	
+95	        entries = []
+96	        for label in sorted(self._all_labels):
+97	            idx = self._label_representative.get(label)
+98	            if idx is None:
+99	                entries.append(f"{label}: (no example)")
+100	                continue
+101	            ex = self.examples[idx]
+102	            q = ex.get("raw_question", ex["input"])
+103	            excerpt = q[:DENSE_EXCERPT_LEN].rstrip()
+104	            entries.append(f"{label}: {excerpt}...")
+105	
+106	        return "\n".join(entries)
+107	
+108	    def _build_sparse_layer(self, query_text: str, seed: int, budget: int) -> tuple[str, int]:
+109	        """Select full examples by similarity, respecting budget."""
+110	        if not self.examples:
+111	            return "", 0
+112	
+113	        query_bigrams = _char_bigrams(query_text)
+114	        rep_indices = set(self._label_representative.values())
+115	
+116	        scored = []
+117	        for i in range(len(self.examples)):
+118	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+119	            is_rep = 1 if i in rep_indices else 0
+120	            scored.append((i, sim, is_rep))
+121	
+122	        scored.sort(key=lambda x: (-x[1], -x[2]))
+123	
+124	        selected = []
+125	        total_chars = 0
+126	        labels_covered = set()
+127	
+128	        for idx, _sim, _is_rep in scored:
+129	            ex = self.examples[idx]
+130	            q = ex.get("raw_question", ex["input"])
+131	            entry = f"Q: {q}\nA: {ex['target']}"
+132	            elen = len(entry) + 2
+133	
+134	            if total_chars + elen > budget:
+135	                continue
+136	
+137	            selected.append(entry)
+138	            total_chars += elen
+139	            labels_covered.update(_parse_labels(ex["target"]))
+140	
+141	        rng = random.Random(seed)
+142	        uncovered = self._all_labels - labels_covered
+143	        remaining_indices = [
+144	            i
+145	            for i in range(len(self.examples))
+146	            if i not in {scored[j][0] for j in range(len(selected))}
+147	        ]
+148	        rng.shuffle(remaining_indices)
+149	        for idx in remaining_indices:
+150	            ex_labels = _parse_labels(self.examples[idx]["target"])
+151	            if not (ex_labels & uncovered):
+152	                continue
+153	            ex = self.examples[idx]
+154	            q = ex.get("raw_question", ex["input"])
+155	            entry = f"Q: {q}\nA: {ex['target']}"
+156	            elen = len(entry) + 2
+157	            if total_chars + elen > budget:
+158	                continue
+159	            selected.append(entry)
+160	            total_chars += elen
+161	            uncovered -= ex_labels
+162	
+163	        return "\n\n".join(selected), len(selected)
+164	
+165	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+166	        seed = _seed_for_input(input)
+167	        dense_layer = self._build_dense_layer()
+168	
+169	        sparse_budget = MAX_CHARS - len(dense_layer) - 300
+170	        sparse_layer, n_sparse = self._build_sparse_layer(input, seed, sparse_budget)
+171	
+172	        prompt = PROMPT_TEMPLATE.format(
+173	            dense_layer=dense_layer,
+174	            input=input,
+175	            sparse_layer=sparse_layer,
+176	        )
+177	
+178	        response = self.call_llm(prompt)
+179	        answer = extract_json_field(response, "final_answer")
+180	
+181	        return answer, {
+182	            "full_response": response,
+183	            "num_examples": len(self.examples),
+184	            "dense_chars": len(dense_layer),
+185	            "n_sparse": n_sparse,
+186	        }
+187	
+188	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+189	        for r in batch_results:
+190	            ex = {"input": r["input"], "target": r["ground_truth"]}
+191	            if "raw_question" in r:
+192	                ex["raw_question"] = r["raw_question"]
+193	            self.examples.append(ex)
+194	        self._rebuild_index()
+195	
+196	    def get_context_length(self) -> int:
+197	        dense = self._build_dense_layer()
+198	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+199	        _, n = self._build_sparse_layer(dummy_query, 42, MAX_CHARS - len(dense) - 300)
+200	        return len(dense) + n
+201	
+202	    def get_state(self) -> str:
+203	        return json.dumps({"examples": self.examples}, indent=2)
+204	
+205	    def set_state(self, state: str) -> None:
+206	        data = json.loads(state)
+207	        self.examples = data.get("examples", [])
+208	        self._rebuild_index()
+209	

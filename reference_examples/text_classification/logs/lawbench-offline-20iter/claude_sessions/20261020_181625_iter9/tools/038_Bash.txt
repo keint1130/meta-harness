@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.mmr_retrieval import *; print('mmr_retrieval OK')" 2>&1
+
+description: Re-validate mmr_retrieval after optimization
+
+--- output ---
+mmr_retrieval OK

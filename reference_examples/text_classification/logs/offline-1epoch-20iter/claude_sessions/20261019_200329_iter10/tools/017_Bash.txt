@@ -1,0 +1,20 @@
+Bash
+
+command:
+# Check what types exist in the log
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/focused_similarity/gpt-oss-120b/log.jsonl"
+python -I -c "
+import json
+from collections import Counter
+types = Counter()
+with open('$f') as fh:
+    for line in fh:
+        d = json.loads(line)
+        types[d.get('type','')] += 1
+print(types)
+" 2>/dev/null
+
+description: Check log entry types
+
+--- output ---
+Counter({'train_batch': 200, 'checkpoint': 2, 'meta': 1, 'val_epoch': 1, 'done': 1})

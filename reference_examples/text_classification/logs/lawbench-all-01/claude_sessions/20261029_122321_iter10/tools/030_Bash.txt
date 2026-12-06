@@ -1,0 +1,59 @@
+Bash
+
+command:
+PYTHONIOENCODING=utf-8 python -c "
+import json
+with open(r'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/memory.json') as f:
+    raw = f.read()
+    state = json.loads(raw)
+    if isinstance(state, str):
+        state = json.loads(state)
+    descs = state.get('label_descriptions', {})
+    labels = state.get('known_labels', [])
+    synth = sum(1 for d in descs.values() if d)
+    print(f'Known labels: {len(labels)}, With descriptions: {synth}/{len(descs)}')
+    # Show a few
+    for k, v in list(descs.items())[:5]:
+        print(f'  {k}: {v}')
+    empty = [k for k, v in descs.items() if not v]
+    print(f'Empty descriptions: {len(empty)}')
+    examples = state.get('examples', [])
+    from collections import Counter
+    label_counts = Counter()
+    for ex in examples:
+        for lab in ex['target'].split(';'):
+            label_counts[lab.strip()] += 1
+    print(f'Total examples: {len(examples)}')
+    print(f'Labels with >=3 examples (LLM synthesized): {sum(1 for c in label_counts.values() if c >= 3)}')
+    print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+    print(f'Labels with 2 examples: {sum(1 for c in label_counts.values() if c == 2)}')
+    print(f'Distilled: {state.get(\"distilled\", False)}')
+    # Avg description length
+    desc_lens = [len(v) for v in descs.values() if v]
+    if desc_lens:
+        print(f'Avg description len: {sum(desc_lens)/len(desc_lens):.0f} chars')
+    # Total guide section size
+    guide_size = sum(len(k) + len(v) + 3 for k, v in descs.items())
+    print(f'Total guide section approx: {guide_size} chars')
+"
+
+description: Analyze frontier system memory with UTF-8 encoding
+
+--- output ---
+Known labels: 134, With descriptions: 134/134
+  介绍贿赂: 莱西市人民检察院指控：
+1、2013年8月份的一天，被告人房秀某以其在莱西市公安局有关系，能帮助涉…
+  传授犯罪方法: 上海市浦东新区人民检察院指控：
+2016年8月底9月初，被告人倪某在获知金米袋的第三方支付平台存在…
+  传播性病: 杭州市上城区人民检察院指控被告人查某明知自己患有梅毒，于2008年6月13日凌晨在杭州市中山大酒店8…
+  伪造、变造、买卖国家机关公文、证件、印章: 专指伪造、变造或买卖国家机关公文、证件、印章，区别于一般诈骗。
+  伪造、变造居民身份证: （一）盗窃部分
+1、2015年10月14日凌晨2时许，被告人俞某预谋实施盗窃后，窜至本区成洲工业区…
+Empty descriptions: 0
+Total examples: 200
+Labels with >=3 examples (LLM synthesized): 31
+Labels with 1 example: 80
+Labels with 2 examples: 23
+Distilled: True
+Avg description len: 45 chars
+Total guide section approx: 7454 chars

@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 7,
+  "candidates": [
+    {
+      "name": "knn_discriminative",
+      "file": "agents/knn_discriminative.py",
+      "hypothesis": "Adaptively switching to a discriminative N-way prompt (choose from top candidates) when KNN neighbors agree on label candidates will improve accuracy on tasks with clustered label distributions, without regressing on high-cardinality tasks where it falls back to open classification",
+      "axis": "exploitation",
+      "base_system": "tfidf_retrieval",
+      "components": ["adaptive_prompt_type", "knn_voting", "discriminative_classification", "candidate_grouping", "agreement_threshold"]
+    },
+    {
+      "name": "focused_similarity",
+      "file": "agents/focused_similarity.py",
+      "hypothesis": "Pure similarity selection (no diversity pass) with reverse example ordering (most similar last, near query) and a compact neighbor-label distribution hint will improve accuracy on high-cardinality tasks by focusing context on relevant examples and exploiting LLM recency bias",
+      "axis": "exploration",
+      "base_system": "tfidf_retrieval",
+      "components": ["pure_similarity_selection", "reverse_ordering", "label_distribution_hint", "per_label_cap", "recency_bias_exploitation"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

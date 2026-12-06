@@ -1,0 +1,45 @@
+Bash [ERROR]
+
+command:
+uv run python -I -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+if isinstance(mem, str):
+    state = json.loads(mem)
+elif isinstance(mem, dict):
+    print('Keys:', list(mem.keys())[:10])
+    state = mem
+print(f'Num examples: {len(state.get(\"examples\", []))}')
+print(f'Num known labels: {len(state.get(\"known_labels\", []))}')
+# Show label distribution
+from collections import Counter
+labels = Counter()
+for ex in state.get('examples', []):
+    for l in ex['target'].split(';'):
+        labels[l.strip()] += 1
+print(f'Labels with 1 example: {sum(1 for c in labels.values() if c == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for c in labels.values() if c >= 2)}')
+print(f'Top 10 labels: {labels.most_common(10)}')
+# Show a sample
+for ex in state.get('examples', [])[:2]:
+    print(f'  TARGET: {ex[\"target\"]}')
+    inp = ex.get('raw_question', ex['input'])
+    print(f'  TEXT: {inp[:150]}')
+    print()
+"
+
+description: Analyze training data from memory state
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 20, in <module>
+    print(f'Top 10 labels: {labels.most_common(10)}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 32: illegal multibyte sequence
+Keys: ['examples', 'known_labels', 'confusion']
+Num examples: 200
+Num known labels: 134
+Labels with 1 example: 80
+Labels with 2+ examples: 54

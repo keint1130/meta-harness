@@ -1,0 +1,171 @@
+Bash
+
+command:
+python -I -c "
+import json, random, hashlib
+from collections import defaultdict
+
+# Load memory state
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+
+examples = data['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+def ex_text_len(ex, truncate=None):
+    q = ex.get('raw_question', ex['input'])
+    if truncate and len(q) > truncate:
+        q = q[:truncate] + '...'
+    return len(f'Q: {q}\nA: {ex[\"target\"]}') + 2
+
+# Simulate role_format_hybrid: coverage examples compact (200 chars), similarity examples full
+MAX_CHARS = 30000
+COVERAGE_RATIO = 0.6
+
+# Build indexes
+all_labels = set()
+label_to_idx = defaultdict(list)
+bigram_cache = []
+for i, ex in enumerate(examples):
+    labels = parse_labels(ex['target'])
+    all_labels.update(labels)
+    for l in labels:
+        label_to_idx[l].append(i)
+    bigram_cache.append(char_bigrams(ex.get('raw_question', ex['input'])))
+
+catalog = 'Known labels:\n' + ', '.join(sorted(all_labels))
+budget = MAX_CHARS - len(catalog) - 100
+
+# Phase 1: Coverage with compact format (200 chars)
+coverage_budget = int(budget * COVERAGE_RATIO)
+rng = random.Random(42)
+uncovered = set(all_labels)
+selected_coverage = []
+coverage_chars = 0
+indices = list(range(len(examples)))
+
+while uncovered:
+    best_idx = None
+    best_cov = 0
+    best_len = float('inf')
+    rng.shuffle(indices)
+    for idx in indices:
+        if idx in {s[0] for s in selected_coverage}:
+            continue
+        ex = examples[idx]
+        labels = parse_labels(ex['target'])
+        new_cov = len(labels & uncovered)
+        elen = ex_text_len(ex, truncate=200)
+        if coverage_chars + elen > coverage_budget:
+            continue
+        if new_cov > best_cov or (new_cov == best_cov and elen < best_len):
+            best_idx = idx
+            best_cov = new_cov
+            best_len = elen
+    if best_idx is None or best_cov == 0:
+        break
+    selected_coverage.append((best_idx, 'compact'))
+    coverage_chars += ex_text_len(examples[best_idx], truncate=200)
+    uncovered -= parse_labels(examples[best_idx]['target'])
+
+# Phase 2: Similarity backfill with full format
+selected_idx = {s[0] for s in selected_coverage}
+total_chars = coverage_chars
+# Use a sample query
+query = examples[0].get('raw_question', examples[0]['input'])
+query_bg = char_bigrams(query)
+remaining = [(i, bigram_similarity(query_bg, bigram_cache[i])) for i in range(len(examples)) if i not in selected_idx]
+remaining.sort(key=lambda x: -x[1])
+
+similarity_count = 0
+for idx, sim in remaining:
+    elen = ex_text_len(examples[idx])  # full format
+    if total_chars + elen > budget:
+        continue
+    selected_coverage.append((idx, 'full'))
+    total_chars += elen
+    similarity_count += 1
+
+coverage_labels = set()
+for idx, fmt in selected_coverage:
+    coverage_labels.update(parse_labels(examples[idx]['target']))
+
+compact_count = sum(1 for _, fmt in selected_coverage if fmt == 'compact')
+full_count = sum(1 for _, fmt in selected_coverage if fmt == 'full')
+
+print('=== role_format_hybrid prototype ===')
+print(f'Coverage examples (compact 200ch): {compact_count}')
+print(f'Similarity examples (full): {full_count}')
+print(f'Total examples: {compact_count + full_count}')
+print(f'Labels covered: {len(coverage_labels)} / {len(all_labels)} ({len(coverage_labels)/len(all_labels)*100:.0f}%)')
+print(f'Total chars used: {total_chars}')
+print(f'Budget: {budget}')
+print()
+
+# Compare with standard hybrid_retrieval
+# Phase 1: Coverage with FULL format (standard)
+coverage_budget_std = int(budget * COVERAGE_RATIO)
+rng2 = random.Random(42)
+uncovered2 = set(all_labels)
+selected_std = []
+coverage_chars_std = 0
+indices2 = list(range(len(examples)))
+
+while uncovered2:
+    best_idx = None
+    best_cov = 0
+    best_len = float('inf')
+    rng2.shuffle(indices2)
+    for idx in indices2:
+        if idx in {s for s in selected_std}:
+            continue
+        ex = examples[idx]
+        labels = parse_labels(ex['target'])
+        new_cov = len(labels & uncovered2)
+        elen = ex_text_len(ex)  # full format
+        if coverage_chars_std + elen > coverage_budget_std:
+            continue
+        if new_cov > best_cov or (new_cov == best_cov and elen < best_len):
+            best_idx = idx
+            best_cov = new_cov
+            best_len = elen
+    if best_idx is None or best_cov == 0:
+        break
+    selected_std.append(best_idx)
+    coverage_chars_std += ex_text_len(examples[best_idx])
+    uncovered2 -= parse_labels(examples[best_idx]['target'])
+
+std_coverage_labels = set()
+for idx in selected_std:
+    std_coverage_labels.update(parse_labels(examples[idx]['target']))
+
+print('=== Standard hybrid_retrieval ===')
+print(f'Coverage examples (full): {len(selected_std)}')
+print(f'Labels covered in coverage phase: {len(std_coverage_labels)} / {len(all_labels)} ({len(std_coverage_labels)/len(all_labels)*100:.0f}%')
+"
+
+description: Prototype role_format_hybrid mechanism
+
+--- output ---
+=== role_format_hybrid prototype ===
+Coverage examples (compact 200ch): 83
+Similarity examples (full): 30
+Total examples: 113
+Labels covered: 110 / 134 (82%)
+Total chars used: 28555
+Budget: 28599
+
+=== Standard hybrid_retrieval ===
+Coverage examples (full): 52
+Labels covered in coverage phase: 73 / 134 (54%

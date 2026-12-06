@@ -1,0 +1,9 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/"
+
+description: List hybrid_retrieval model dirs
+
+--- output ---
+gpt-oss-120b

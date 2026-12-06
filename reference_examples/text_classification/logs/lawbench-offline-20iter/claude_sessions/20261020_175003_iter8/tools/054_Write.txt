@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 8,
+  "candidates": [
+    {
+      "name": "sim_tiebreak_coverage",
+      "file": "agents/sim_tiebreak_coverage.py",
+      "hypothesis": "Replacing hybrid_retrieval's coverage-phase tiebreaker from shortest-length to highest-query-similarity will improve accuracy by 2%+ because the coverage phase will select examples whose labels are textually related to the query, increasing true label coverage from ~78% to ~100% while preserving the proven two-phase structure",
+      "axis": "exploitation",
+      "base_system": "hybrid_retrieval",
+      "components": ["query_sim_tiebreaker", "coverage_with_relevance", "two_phase_select"]
+    },
+    {
+      "name": "label_graph_retrieval",
+      "file": "agents/label_graph_retrieval.py",
+      "hypothesis": "A 4-phase selection using query-anchored similarity + label co-occurrence graph expansion + coverage backfill will outperform 2-phase hybrid_retrieval by 2%+ because the graph phase ensures related labels (common in the 31% multi-label examples) are represented, capturing charge co-occurrence patterns that flat coverage misses",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["label_cooccurrence_graph", "anchor_similarity", "graph_expansion", "four_phase_select", "multi_label_instruction"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

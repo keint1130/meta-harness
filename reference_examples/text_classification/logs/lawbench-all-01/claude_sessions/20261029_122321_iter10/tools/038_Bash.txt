@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f /tmp/proto_contrast_synthesis.py /tmp/proto_label_clusters.py /tmp/proto_error_driven.py
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

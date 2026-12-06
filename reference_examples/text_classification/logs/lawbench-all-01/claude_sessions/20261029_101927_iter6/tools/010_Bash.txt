@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+wc -l "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\openrouter__openai__gpt-oss-120b\log.jsonl" 2>/dev/null
+
+description: Count log entries
+
+--- output ---
+Exit code 1

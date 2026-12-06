@@ -1,0 +1,9 @@
+Bash
+
+command:
+grep -c '"type": "eval_step"' "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\log.jsonl" 2>/dev/null
+
+description: Count eval steps in hybrid_retrieval log
+
+--- output ---
+0

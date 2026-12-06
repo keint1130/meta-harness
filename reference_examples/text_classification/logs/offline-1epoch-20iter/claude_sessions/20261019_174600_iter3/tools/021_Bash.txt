@@ -1,0 +1,55 @@
+Bash
+
+command:
+python -I -c "
+import json
+f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/similarity_retrieval/gpt-oss-120b/log.jsonl'
+lines = open(f).readlines()
+types = set()
+for l in lines:
+    d = json.loads(l)
+    types.add(d.get('type'))
+print('Types:', types)
+print('Total lines:', len(lines))
+# Show last few entries
+for l in lines[-3:]:
+    d = json.loads(l)
+    print(json.dumps({k:v for k,v in d.items() if k != 'memory_state'}, indent=2)[:300])
+    print('---')
+"
+
+description: Check log entry types
+
+--- output ---
+Types: {'val_epoch', 'checkpoint', 'train_batch', 'meta', 'done'}
+Total lines: 55
+{
+  "type": "checkpoint",
+  "t": 0.07,
+  "step": 49
+}
+---
+{
+  "type": "val_epoch",
+  "t": 152.0,
+  "epoch": 0,
+  "val_acc": 0.2333,
+  "val_correct": 7,
+  "val_total": 30
+}
+---
+{
+  "type": "done",
+  "t": 152.69,
+  "train_acc": 0.0,
+  "train_correct": 0,
+  "train_total": 50,
+  "val_acc": 0.2333,
+  "test_acc": null,
+  "runtime_seconds": 152.69,
+  "memory_context_chars": 8897,
+  "llm_calls": 60,
+  "llm_input_tokens": 142805,
+  "llm_output_tokens": 59296
+}
+---

@@ -1,0 +1,44 @@
+Bash
+
+command:
+uv run python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+last_checkpoint = None
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'checkpoint':
+            last_checkpoint = d
+
+state = json.loads(last_checkpoint.get('memory_state','{}'))
+examples = state.get('examples', [])
+print(f'Total training examples: {len(examples)}')
+from collections import Counter
+label_counts = Counter()
+for ex in examples:
+    t = ex.get('target','')
+    t = t.replace('\uff1b',';')
+    for c in t.split(';'):
+        c = c.strip()
+        if c:
+            label_counts[c] += 1
+print(f'Unique labels: {len(label_counts)}')
+print(f'Singletons: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with >=3 examples: {sum(1 for c in label_counts.values() if c >= 3)}')
+print(f'Max count: {max(label_counts.values())}')
+
+# Show example Q/A length
+lengths = [len(ex.get('raw_question', ex['input'])) for ex in examples]
+print(f'Example text lengths: min={min(lengths)}, max={max(lengths)}, avg={sum(lengths)//len(lengths)}')
+"
+
+description: Analyze label stats from training data
+
+--- output ---
+Total training examples: 200
+Unique labels: 134
+Singletons: 80
+Labels with >=3 examples: 31
+Max count: 20
+Example text lengths: min=30, max=9784, avg=508

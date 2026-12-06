@@ -1,0 +1,12 @@
+Bash
+
+command:
+find "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" -name "runner*.py" -o -name "benchmark*.py" 2>/dev/null | head -5
+
+description: Find the runner/benchmark module
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/.venv/Lib/site-packages/fontTools/cu2qu/benchmark.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/.venv/Lib/site-packages/fontTools/qu2cu/benchmark.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/.venv/Lib/site-packages/pyarrow/benchmark.py
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/benchmark.py

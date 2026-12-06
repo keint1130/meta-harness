@@ -1,0 +1,17 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I C:/tmp/proto_nearest_contrastive.py 2>&1 | head -40
+
+description: Run nearest-contrastive pairs prototype
+timeout: 60000
+
+--- output ---
+Generated 182 unique contrastive pairs
+
+Top 10 most confusable pairs (by BM25 similarity):
+Traceback (most recent call last):
+  File "C:\tmp\proto_nearest_contrastive.py", line 95, in <module>
+    print(f"  score={score:.2f}: '{label_a}' vs '{label_b}'")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u5904' in position 23: illegal multibyte sequence

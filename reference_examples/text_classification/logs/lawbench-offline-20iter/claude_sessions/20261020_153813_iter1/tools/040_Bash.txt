@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f /tmp/proto_label_coverage.py /tmp/proto_greedy_coverage.py /tmp/proto_organized.py "C:\tmp\proto_label_coverage.py" "C:\tmp\proto_greedy_coverage.py" "C:\tmp\proto_organized.py"
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,9 @@
+Bash
+
+command:
+wc -l "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\greedy_coverage\gpt-oss-120b\log.jsonl"
+
+description: Count lines in greedy_coverage log
+
+--- output ---
+205 C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\greedy_coverage\gpt-oss-120b\log.jsonl

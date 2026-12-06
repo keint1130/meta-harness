@@ -1,0 +1,23 @@
+Edit: agents\reasoning_enriched_synthesis.py
+
+replace_all: False
+old_string:
+        return answer, {
+            "full_response": response,
+            "num_examples": len(parts),
+            "guide_size": len(guide_section),
+            "confused_labels": len(self._confused_labels),
+        }
+
+new_string:
+        return answer, {
+            "full_response": response,
+            "num_examples": len(parts),
+            "guide_size": len(guide_section),
+            "confused_labels": len(self._confused_labels),
+            "reasons_collected": len(self._confusion_reasons),
+        }
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\reasoning_enriched_synthesis.py has been updated successfully. (file state is current in your context — no need to Read it back)

@@ -1,0 +1,19 @@
+Bash
+
+command:
+python -I -c "
+import json
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\forced_reasoning_memory\gpt-oss-120b\log.jsonl') as f:
+    lines = [json.loads(l) for l in f if l.strip()]
+done = [l for l in lines if l.get('type') == 'done']
+if done:
+    d = done[0]
+    print(f'Val acc: {d.get(\"val_acc\")}, LLM calls: {d.get(\"llm_calls\")}, ctx chars: {d.get(\"memory_context_chars\")}')
+    print(f'Num with reasoning: checked via memory')
+"
+
+description: Check forced_reasoning done stats
+
+--- output ---
+Val acc: 0.48, LLM calls: 120, ctx chars: 30339
+Num with reasoning: checked via memory

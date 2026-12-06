@@ -1,0 +1,17 @@
+Edit: agents\contrastive_pair_memory.py
+
+replace_all: False
+old_string:
+    def _format_examples_section(self, input_text: str, seed: int):
+        catalog = self._build_label_catalog()
+        example_budget = MAX_CHARS - len(catalog) - 200
+
+new_string:
+    def _format_examples_section(self, input_text: str, seed: int):
+        self._ensure_contrastive_pairs()
+        catalog = self._build_label_catalog()
+        example_budget = MAX_CHARS - len(catalog) - 200
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\contrastive_pair_memory.py has been updated successfully.

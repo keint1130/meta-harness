@@ -1,0 +1,167 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+# Prototype 1: Query expansion via pseudo-relevance feedback
+# Take top-K BM25 results, extract high-IDF terms, add to query, re-score
+cat > /tmp/proto_query_expand.py << 'PYEOF'
+import json, math, re
+from collections import Counter
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+class BM25Index:
+    def __init__(self, k1=1.5, b=0.75):
+        self.k1, self.b = k1, b
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_doc_len = 0
+        self.doc_lengths = []
+        self.doc_tfs = []
+
+    @property
+    def avgdl(self):
+        return self.total_doc_len / self.num_docs if self.num_docs else 1.0
+
+    def add_document(self, tf):
+        self.num_docs += 1
+        doc_len = sum(tf.values())
+        self.total_doc_len += doc_len
+        self.doc_lengths.append(doc_len)
+        self.doc_tfs.append(tf)
+        for term in tf:
+            self.doc_freqs[term] += 1
+
+    def idf(self, term):
+        df = self.doc_freqs.get(term, 0)
+        if df == 0: return 0.0
+        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+
+    def score(self, query_terms, doc_idx):
+        doc_tf = self.doc_tfs[doc_idx]
+        doc_len = self.doc_lengths[doc_idx]
+        avg = self.avgdl
+        s = 0.0
+        for term in query_terms:
+            if term not in doc_tf: continue
+            tf = doc_tf[term]
+            term_idf = self.idf(term)
+            s += term_idf * tf * (self.k1 + 1) / (tf + self.k1 * (1 - self.b + self.b * doc_len / avg))
+        return s
+
+# Load LawBench data
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.loads(f.read())
+examples = data['examples']
+
+# Build BM25 index
+idx = BM25Index()
+token_sets = []
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    idx.add_document(tokenize_counter(raw_q))
+    token_sets.append(tokenize_set(raw_q))
+
+# Simulate retrieval with and without query expansion on a subset of examples
+# We'll use each training example as a pseudo-query and measure label recall@K
+def retrieve_standard(query_tokens, K=20):
+    scored = [(idx.score(query_tokens, i), i) for i in range(len(examples))]
+    scored.sort(reverse=True)
+    return [i for _, i in scored[:K]]
+
+def retrieve_expanded(query_tokens, K=20, expand_k=5, expand_terms=15):
+    # First pass: standard BM25
+    scored = [(idx.score(query_tokens, i), i) for i in range(len(examples))]
+    scored.sort(reverse=True)
+    top_indices = [i for _, i in scored[:expand_k]]
+    
+    # Extract top IDF terms from top-K documents
+    expansion_terms = Counter()
+    for doc_i in top_indices:
+        for term, freq in idx.doc_tfs[doc_i].items():
+            expansion_terms[term] += idx.idf(term) * freq
+    
+    # Remove terms already in query
+    for t in query_tokens:
+        expansion_terms.pop(t, None)
+    
+    # Add top expansion terms to query (with reduced weight)
+    expanded_query = set(query_tokens)
+    for term, _ in expansion_terms.most_common(expand_terms):
+        expanded_query.add(term)
+    
+    # Second pass: re-score with expanded query
+    scored2 = [(idx.score(expanded_query, i), i) for i in range(len(examples))]
+    scored2.sort(reverse=True)
+    return [i for _, i in scored2[:K]]
+
+# Test: for each example, leave it out and see if retrieval finds examples with the same label
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), min(30, len(examples)))
+
+label_recall_standard = []
+label_recall_expanded = []
+
+for qi in test_indices:
+    query_tokens = token_sets[qi]
+    true_label = examples[qi]['target']
+    
+    std_retrieved = retrieve_standard(query_tokens, K=20)
+    std_retrieved = [i for i in std_retrieved if i != qi][:20]
+    std_labels = set(examples[i]['target'] for i in std_retrieved)
+    
+    exp_retrieved = retrieve_expanded(query_tokens, K=20, expand_k=5, expand_terms=15)
+    exp_retrieved = [i for i in exp_retrieved if i != qi][:20]
+    exp_labels = set(examples[i]['target'] for i in exp_retrieved)
+    
+    label_recall_standard.append(1 if true_label in std_labels else 0)
+    label_recall_expanded.append(1 if true_label in exp_labels else 0)
+
+print(f"Standard BM25 - Label recall@20: {sum(label_recall_standard)/len(label_recall_standard)*100:.1f}%")
+print(f"Expanded BM25 - Label recall@20: {sum(label_recall_expanded)/len(label_recall_expanded)*100:.1f}%")
+
+# Also test with different expansion params
+for expand_k in [3, 5, 10]:
+    for expand_terms in [10, 20, 30]:
+        hits = 0
+        for qi in test_indices:
+            query_tokens = token_sets[qi]
+            true_label = examples[qi]['target']
+            exp_retrieved = retrieve_expanded(query_tokens, K=20, expand_k=expand_k, expand_terms=expand_terms)
+            exp_retrieved = [i for i in exp_retrieved if i != qi][:20]
+            exp_labels = set(examples[i]['target'] for i in exp_retrieved)
+            hits += 1 if true_label in exp_labels else 0
+        print(f"  expand_k={expand_k}, expand_terms={expand_terms}: recall={hits/len(test_indices)*100:.1f}%")
+PYEOF
+uv run python -I /tmp/proto_query_expand.py 2>&1
+
+description: Prototype query expansion on LawBench data
+
+--- output ---
+Standard BM25 - Label recall@20: 30.0%
+Expanded BM25 - Label recall@20: 33.3%
+  expand_k=3, expand_terms=10: recall=33.3%
+  expand_k=3, expand_terms=20: recall=33.3%
+  expand_k=3, expand_terms=30: recall=30.0%
+  expand_k=5, expand_terms=10: recall=33.3%
+  expand_k=5, expand_terms=20: recall=33.3%
+  expand_k=5, expand_terms=30: recall=33.3%
+  expand_k=10, expand_terms=10: recall=33.3%
+  expand_k=10, expand_terms=20: recall=33.3%
+  expand_k=10, expand_terms=30: recall=30.0%

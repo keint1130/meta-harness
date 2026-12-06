@@ -1,0 +1,60 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    d = json.load(f)
+state = json.loads(d) if isinstance(d, str) else d
+confused = state['confused_labels']
+
+# Check bidirectionality
+bidirectional = 0
+unidirectional = 0
+for a, b in confused.items():
+    if b in confused and confused[b] == a:
+        bidirectional += 1
+    else:
+        unidirectional += 1
+print(f'Bidirectional pairs: {bidirectional} (both A->B and B->A)')
+print(f'Unidirectional: {unidirectional} (A->B but B does not point to A)')
+
+# How many labels in confusion map are TARGETS (confusers) but not in the map as keys?
+keys = set(confused.keys())
+values = set(confused.values())
+targets_not_keyed = values - keys
+print(f'\\nLabels that are confusers but NOT themselves confused: {len(targets_not_keyed)}')
+for t in list(targets_not_keyed)[:10]:
+    pointed_by = [k for k,v in confused.items() if v == t]
+    print(f'  {t} <- {pointed_by}')
+
+# Total unique labels involved in confusion
+all_labels = keys | values
+print(f'\\nTotal labels involved in confusion graph: {len(all_labels)}/134')
+print(f'Labels with enhanced synthesis (keys): {len(keys)}')
+print(f'Labels without enhanced synthesis but commonly predicted: {len(targets_not_keyed)}')
+"
+
+description: Analyze confusion map bidirectionality
+
+--- output ---
+Bidirectional pairs: 0 (both A->B and B->A)
+Unidirectional: 32 (A->B but B does not point to A)
+
+Labels that are confusers but NOT themselves confused: 15
+  挪用公款 <- ['贪污', '挪用特定款物', '职务侵占']
+  过失致人死亡 <- ['重大责任事故']
+  非法生产、买卖、运输、邮寄、储存 <- ['生产、销售假药']
+  妨害公务 <- ['编造、故意传播虚假恐怖信息', '故意伤害']
+  受贿 <- ['行贿']
+  聚众斗殴 <- ['故意毁坏财物']
+  过失以危险方法危害公共安全 <- ['失火']
+  破坏生产经营 <- ['非法占用农用地']
+  生产、销售伪劣产品 <- ['假冒注册商标']
+  危险物品危及公共安全 <- ['非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物']
+
+Total labels involved in confusion graph: 47/134
+Labels with enhanced synthesis (keys): 32
+Labels without enhanced synthesis but commonly predicted: 15

@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.ensemble_predict import *; print('ensemble_predict OK')"
+
+description: Validate ensemble_predict import
+
+--- output ---
+ensemble_predict OK

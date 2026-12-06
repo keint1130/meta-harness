@@ -1,0 +1,11 @@
+Bash
+
+command:
+which python3 2>/dev/null; which python 2>/dev/null; python3 --version 2>/dev/null; python --version 2>/dev/null
+
+description: Check Python availability
+
+--- output ---
+/c/Users/keinf/AppData/Local/Microsoft/WindowsApps/python3
+/c/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/.venv/Scripts/python
+Python 3.13.5

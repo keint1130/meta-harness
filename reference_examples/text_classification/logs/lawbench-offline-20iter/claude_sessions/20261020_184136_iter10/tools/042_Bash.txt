@@ -1,0 +1,54 @@
+Bash
+
+command:
+python -c "
+# Prototype: query-first prompt format
+# Just check the character budget is similar to standard format
+
+standard_prompt = '''Solve the problem below based on the examples provided.
+
+{label_catalog}
+
+{examples_section}
+
+**Problem:**
+{input}
+
+**Instructions:**
+- Use the examples above as reference for how to answer
+- Your answer must use the exact label names shown in the examples
+- Respond in JSON format
+
+{{\"reasoning\": \"[your reasoning]\", \"final_answer\": \"[your answer]\"}}'''
+
+query_first_prompt = '''**Case to classify:**
+{input}
+
+{label_catalog}
+
+{examples_section}
+
+**Instructions:**
+- Classify the case above into the applicable charge(s) from the label list
+- Use the examples as reference for format and label matching
+- Your answer must use exact label names from the list
+- Respond in JSON format
+
+{{\"reasoning\": \"[your reasoning]\", \"final_answer\": \"[your answer]\"}}'''
+
+# Compare overhead
+print(f'Standard template overhead: {len(standard_prompt) - len(\"{label_catalog}\") - len(\"{examples_section}\") - len(\"{input}\")} chars')
+print(f'Query-first template overhead: {len(query_first_prompt) - len(\"{label_catalog}\") - len(\"{examples_section}\") - len(\"{input}\")} chars')
+
+# The overhead difference is negligible
+overhead_diff = len(query_first_prompt.replace('{label_catalog}','').replace('{examples_section}','').replace('{input}','')) - len(standard_prompt.replace('{label_catalog}','').replace('{examples_section}','').replace('{input}',''))
+print(f'Net overhead change: {overhead_diff} chars (negligible)')
+"
+
+
+description: Compare prompt template overhead for query-first approach
+
+--- output ---
+Standard template overhead: 311 chars
+Query-first template overhead: 333 chars
+Net overhead change: 22 chars (negligible)

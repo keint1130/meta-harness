@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "from text_classification.agents.contrast_aware_synthesis import *; print('contrast_aware_synthesis OK')" 2>&1
+
+description: Import from parent directory
+
+--- output ---
+contrast_aware_synthesis OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

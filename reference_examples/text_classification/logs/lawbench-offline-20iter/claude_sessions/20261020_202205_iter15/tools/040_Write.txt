@@ -1,0 +1,67 @@
+Write: ..\..\..\..\..\AppData\Local\Temp\proto_analytical_prompt.py
+
+content:
+"""Prototype: analytical framework prompt — measure overhead vs current template."""
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+CURRENT_TEMPLATE = """Solve the problem below based on the examples provided.
+
+{label_catalog}
+
+{examples_section}
+
+**Problem:**
+{input}
+
+**Instructions:**
+- Use the examples above as reference for how to answer
+- Your answer must use the exact label names shown in the examples
+- Respond in JSON format
+
+{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+
+ANALYTICAL_TEMPLATE = """You are classifying criminal charges based on case facts. Analyze the case systematically.
+
+{label_catalog}
+
+**Reference cases:**
+{examples_section}
+
+**Case to classify:**
+{input}
+
+**Required analysis:**
+Step 1: Identify each distinct criminal act described in the case.
+Step 2: For each act, determine which charge from the catalog applies by comparing against the reference cases and catalog.
+Step 3: If the defendant committed multiple distinct crimes, list all applicable charges separated by semicolons.
+
+Your answer MUST use exact charge names from the catalog above.
+{{"reasoning": "[step-by-step analysis]", "final_answer": "[charge(s)]"}}"""
+
+# Measure overhead (template chars excluding placeholders)
+def measure_overhead(template):
+    filled = template.format(label_catalog="", examples_section="", input="")
+    return len(filled)
+
+current_overhead = measure_overhead(CURRENT_TEMPLATE)
+analytical_overhead = measure_overhead(ANALYTICAL_TEMPLATE)
+
+print(f"Current template overhead: {current_overhead} chars")
+print(f"Analytical template overhead: {analytical_overhead} chars")
+print(f"Difference: +{analytical_overhead - current_overhead} chars")
+print(f"Impact on 30K budget: {(analytical_overhead - current_overhead) / 30000 * 100:.2f}%")
+
+# Show the analytical template with sample data
+print("\n--- Sample analytical prompt (truncated) ---")
+sample = ANALYTICAL_TEMPLATE.format(
+    label_catalog="Known labels:\n盗窃, 抢劫, 故意伤害, ...(134 labels total)",
+    examples_section="Q: 被告人张某于2015年...\nA: 盗窃\n\nQ: 被告人李某...\nA: 故意伤害\n\n(~55 examples total)",
+    input="被告人王某于2016年..."
+)
+print(sample)
+
+
+
+--- output ---
+File created successfully at: C:/Users/keinf/AppData/Local/Temp/proto_analytical_prompt.py (file state is current in your context — no need to Read it back)

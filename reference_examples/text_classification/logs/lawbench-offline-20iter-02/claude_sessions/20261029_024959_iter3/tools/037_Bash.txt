@@ -1,0 +1,10 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && ls *.toml 2>/dev/null; ls ../pyproject.toml 2>/dev/null; ls ../../pyproject.toml 2>/dev/null
+
+description: Find pyproject.toml for the package
+
+--- output ---
+Exit code 2
+pyproject.toml

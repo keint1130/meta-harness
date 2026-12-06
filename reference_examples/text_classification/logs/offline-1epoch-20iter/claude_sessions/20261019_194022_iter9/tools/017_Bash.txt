@@ -1,0 +1,27 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I -c "
+import json
+# Check LawBench errors for focused_similarity (best on LawBench)
+with open('logs/offline-1epoch-20iter/LawBench/focused_similarity/gpt-oss-120b/log.jsonl') as f:
+    lines = [json.loads(l) for l in f if l.strip()]
+
+# Get val predictions
+val_preds = [l for l in lines if l.get('phase') == 'val']
+errors = [v for v in val_preds if not v.get('was_correct', False)]
+correct = [v for v in val_preds if v.get('was_correct', False)]
+print(f'Val: {len(correct)} correct, {len(errors)} errors out of {len(val_preds)} total')
+print()
+# Show a few errors
+for e in errors[:5]:
+    print(f'Predicted: {e.get(\"prediction\", \"?\")[:60]}')
+    print(f'Actual:    {e.get(\"ground_truth\", \"?\")[:60]}')
+    print(f'Input:     {e.get(\"input\", \"?\")[:120]}')
+    print()
+"
+
+description: Examine LawBench error patterns
+
+--- output ---
+Val: 0 correct, 0 errors out of 0 total

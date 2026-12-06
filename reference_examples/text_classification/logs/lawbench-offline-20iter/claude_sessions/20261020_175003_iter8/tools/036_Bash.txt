@@ -1,0 +1,31 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -I "C:/tmp/prototype_explore.py"
+
+description: Analyze per-label example characteristics
+timeout: 30000
+
+--- output ---
+Per-label shortest examples:
+  Min: 30
+  Max: 9784
+  Avg: 482
+  Median: 286
+  Total chars (all shortest): 64655
+
+  Labels coverable in 15K: 68/134
+  Labels coverable in 25K: 95/134
+
+  Examples <= 100 chars: 3
+  Examples <= 200 chars: 36
+  Examples <= 500 chars: 105
+  Examples <= 1000 chars: 126
+  Examples > 1000 chars: 8
+
+  Multi-label examples: 63
+    Example 7: 196 chars, labels=诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫
+    Example 8: 505 chars, labels=故意伤害;故意毁坏财物
+    Example 12: 544 chars, labels=受贿;滥用职权
+    Example 14: 378 chars, labels=盗窃;掩饰、隐瞒犯罪所得、犯罪所得收益
+    Example 16: 405 chars, labels=走私普通货物、物品;盗窃

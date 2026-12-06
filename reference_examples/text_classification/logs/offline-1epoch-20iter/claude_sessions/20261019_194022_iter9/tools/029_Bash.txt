@@ -1,0 +1,34 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I -c "
+import json
+
+# Load some real examples from each dataset to test retrieval
+for ds in ['USPTO', 'LawBench']:
+    f = f'logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        data = json.loads(fh.read())
+    examples = data.get('examples', [])
+    # Show first 3 examples (just input length and target)
+    print(f'=== {ds} ===')
+    for ex in examples[:3]:
+        inp = ex.get('raw_question', ex['input'])
+        print(f'  input_len={len(inp)} target={ex[\"target\"][:60]}')
+    print()
+" 2>&1 | head -20
+
+description: Check example format and lengths
+
+--- output ---
+Traceback (most recent call last):
+  File "<string>", line 14, in <module>
+    print(f'  input_len={len(inp)} target={ex["target"][:60]}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 23: illegal multibyte sequence
+=== USPTO ===
+  input_len=98 target=CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COC(=O)[C@@H]([NH3+])c1ccccc1C
+  input_len=87 target=C#Cc1ccccc1.Clc1ncncc1I
+  input_len=124 target=O=C(NCC(=O)N1CCN(C(=O)c2ccccc2C(F)(F)F)CC1)c1ccc(-c2ccccc2OC
+
+=== LawBench ===

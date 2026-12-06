@@ -1,0 +1,98 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+import json
+
+# Load real memory state
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+if isinstance(data, str):
+    data = json.loads(data)
+
+descs = data.get('label_descriptions', {})
+confused = data.get('confused_labels', {})
+examples = data.get('examples', [])
+labels = data.get('known_labels', [])
+
+# === PROTOTYPE 1: Relevance-ordered guide ===
+# Test BM25 label scoring to see if we can rank labels by relevance
+import math
+from collections import defaultdict
+
+# Build per-label text corpus
+label_texts = defaultdict(list)
+for ex in examples:
+    raw = ex.get('raw_question', ex['input'])
+    for lbl in ex['target'].split(';'):
+        lbl = lbl.strip()
+        label_texts[lbl].append(raw)
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Build per-label BM25 centroid (aggregate TF-IDF vector)
+# For a query, score each label by BM25 against its concatenated examples
+# Then reorder guide
+
+# Simple test: for a sample query, compute label rankings
+sample_q = examples[10].get('raw_question', examples[10]['input'])[:300]
+sample_true = examples[10]['target']
+q_tokens = set(tokenize(sample_q))
+
+# Score each label by character overlap with query
+label_scores = {}
+for lbl in labels:
+    texts = label_texts.get(lbl, [])
+    if not texts:
+        label_scores[lbl] = 0
+        continue
+    combined = ' '.join(t[:200] for t in texts[:3])
+    lbl_tokens = set(tokenize(combined))
+    overlap = len(q_tokens & lbl_tokens)
+    label_scores[lbl] = overlap
+
+sorted_labels = sorted(label_scores.items(), key=lambda x: -x[1])
+print(f'Query true label: {sample_true}')
+print(f'Top 10 labels by token overlap:')
+for lbl, score in sorted_labels[:10]:
+    marker = ' <<<' if lbl in sample_true else ''
+    print(f'  {score:3d} {lbl}{marker}')
+print(f'True label rank: {[l for l,_ in sorted_labels].index(sample_true.split(\";\")[0].strip()) + 1}')
+print()
+
+# Check: if we sort guide by BM25 scores, does the alphabetical order change meaningfully?
+alpha_order = sorted(labels)
+relevance_order = [l for l, _ in sorted_labels]
+print(f'Alphabetical first 5: {alpha_order[:5]}')
+print(f'Relevance first 5: {relevance_order[:5]}')
+"
+
+
+description: Prototype 1: relevance-ordered guide
+
+--- output ---
+Query true label: 信用卡诈骗
+Top 10 labels by token overlap:
+  104 信用卡诈骗 <<<
+   69 职务侵占
+   64 虚开增值税专用发票、用于骗取出口退税、抵扣税款发票
+   64 诈骗 <<<
+   64 非法吸收公众存款
+   62 伪造、变造、买卖国家机关公文、证件、印章
+   62 贪污
+   61 滥用职权
+   61 非法行医
+   60 单位行贿
+True label rank: 1
+
+Alphabetical first 5: ['介绍贿赂', '传授犯罪方法', '传播性病', '伪造、变造、买卖国家机关公文、证件、印章', '伪造、变造居民身份证']
+Relevance first 5: ['信用卡诈骗', '职务侵占', '虚开增值税专用发票、用于骗取出口退税、抵扣税款发票', '诈骗', '非法吸收公众存款']

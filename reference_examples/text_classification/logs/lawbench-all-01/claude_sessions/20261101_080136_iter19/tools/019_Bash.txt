@@ -1,0 +1,31 @@
+Bash
+
+command:
+python -c "
+import json
+# Check memory.json for top3_selftest_guide to understand its state
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    d = json.load(f)
+state = json.loads(d) if isinstance(d, str) else d
+print(type(state))
+if isinstance(state, dict):
+    print('Keys:', list(state.keys()))
+    for k, v in state.items():
+        if isinstance(v, str):
+            print(f'  {k}: {v[:100]}...')
+        elif isinstance(v, (list, dict)):
+            print(f'  {k}: {type(v).__name__} len={len(v)}')
+        else:
+            print(f'  {k}: {v}')
+"
+
+description: Read frontier system memory state
+
+--- output ---
+<class 'dict'>
+Keys: ['examples', 'known_labels', 'label_descriptions', 'confused_labels', 'distilled']
+  examples: list len=200
+  known_labels: list len=134
+  label_descriptions: dict len=134
+  confused_labels: dict len=32
+  distilled: True

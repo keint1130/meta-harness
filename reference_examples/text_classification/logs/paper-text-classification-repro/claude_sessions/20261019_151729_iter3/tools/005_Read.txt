@@ -1,0 +1,24 @@
+Read: logs\paper-text-classification-repro\reports\iteration_1.md
+
+
+--- output ---
+1	# Iteration 1 Report
+2	
+3	## Systems tested
+4	- **lesson_memory** (exploitation): LLM-synthesized error rules + raw examples
+5	- **contrastive_error_memory** (exploration): Wrong-to-correct contrastive pairs + reference examples
+6	
+7	## Per-dataset results (accuracy %)
+8	| System | USPTO | Symptom2Disease | LawBench | Avg |
+9	|--------|-------|-----------------|----------|-----|
+10	| fewshot_all (baseline) | 20.0 | 80.0 | 28.0 | 42.7 |
+11	| lesson_memory | 20.0 | 78.0 | 24.0 | 40.7 (-2.0) |
+12	| contrastive_error | 13.3 | **82.0** | 20.0 | 38.4 (-4.3) |
+13	
+14	## Analysis
+15	- **lesson_memory**: Lessons consumed prompt space but were too vague to be actionable. Tied on USPTO, lost 2% on Symptom2Disease, lost 4% on LawBench. Extra LLM calls during learning added cost without benefit.
+16	- **contrastive_error**: Won on Symptom2Disease (+2%) where inputs are short, but "wrong->correct" format takes ~50% more chars per example. On USPTO/LawBench with long examples, fewer total examples fit, causing regressions (-6.7% and -8%).
+17	
+18	## Takeaway
+19	Contrastive format helps when examples are short (Symptom2Disease), but character-per-example efficiency matters when inputs are long. LLM-synthesized lessons didn't provide enough signal. Future systems should focus on smarter example SELECTION (not format changes) and on addressing exact-match failures in LawBench where the model gets the right category but uses informal names.
+20	

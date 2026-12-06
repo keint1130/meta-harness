@@ -1,0 +1,16 @@
+Bash [ERROR]
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I "C:/Users/keinf/tmp/proto_tfidf.py" 2>&1
+
+description: Prototype TF-IDF vs Jaccard retrieval
+timeout: 30000
+
+--- output ---
+Exit code 1
+Loaded 200 LawBench examples, 143 labels
+Traceback (most recent call last):
+  File "C:\Users\keinf\tmp\proto_tfidf.py", line 90, in <module>
+    print(f"\nQuery {qi} (label: {query['target'][:30]})")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 18: illegal multibyte sequence

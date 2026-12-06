@@ -1,0 +1,118 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "
+import json, math
+from collections import defaultdict
+
+# Load training data
+with open('logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+
+checkpoints = [json.loads(l) for l in lines if json.loads(l).get('type') == 'checkpoint']
+final_cp = checkpoints[-1]
+state = json.loads(final_cp['memory_state'])
+examples = state['examples']
+
+# Simulate BM25 for prototype
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Build label-level BM25 scores
+# First build BM25 index
+n = len(examples)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n if n else 1.0
+idf = {}
+for t, freq in df.items():
+    idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        term_tf = tf[t]
+        score += idf.get(t, 0) * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# For a sample query, compute label-level BM25 scores
+sample = examples[50]
+query_tokens = tokenize(sample.get('raw_question', sample['input']))
+print(f'Sample label: {sample[\"target\"]}')
+
+# Score all docs
+scores = [(i, bm25_score(query_tokens, i)) for i in range(n)]
+scores.sort(key=lambda x: -x[1])
+
+# Compute label-level scores (sum of top BM25 per label)
+label_scores = defaultdict(float)
+label_indices = defaultdict(list)
+for i, ex in enumerate(examples):
+    for lbl in ex['target'].split(';'):
+        label_indices[lbl.strip()].append(i)
+
+for lbl, indices in label_indices.items():
+    # Max BM25 score for this label
+    best = max(bm25_score(query_tokens, i) for i in indices)
+    label_scores[lbl] = best
+
+# Sort labels by score
+sorted_labels = sorted(label_scores.items(), key=lambda x: -x[1])
+print('Top 10 labels by BM25:')
+for lbl, score in sorted_labels[:10]:
+    print(f'  {lbl}: {score:.2f}')
+print(f'True label rank: {[i for i, (l, _) in enumerate(sorted_labels) if l == sample[\"target\"]][0] + 1 if sample[\"target\"] in label_scores else \"not found\"} / {len(sorted_labels)}')
+
+# Check how many labels in top-20 are the correct label across all examples
+correct_in_top20 = 0
+for ex_idx in range(n):
+    q_tokens = tokenize(examples[ex_idx].get('raw_question', examples[ex_idx]['input']))
+    true_labels = set(examples[ex_idx]['target'].split(';'))
+    
+    ls = defaultdict(float)
+    for lbl, indices in label_indices.items():
+        best = max(bm25_score(q_tokens, i) for i in indices if i != ex_idx) if any(i != ex_idx for i in indices) else 0
+        ls[lbl] = best
+    
+    top20 = set(l for l, _ in sorted(ls.items(), key=lambda x: -x[1])[:20])
+    if true_labels & top20:
+        correct_in_top20 += 1
+
+print(f'Correct label in top-20 label BM25: {correct_in_top20}/{n} = {correct_in_top20/n:.1%}')
+"
+
+
+description: Prototype label-level BM25 scoring for tiered guide
+timeout: 120000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 62, in <module>
+    print(f'Sample label: {sample["target"]}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u76d1' in position 17: illegal multibyte sequence

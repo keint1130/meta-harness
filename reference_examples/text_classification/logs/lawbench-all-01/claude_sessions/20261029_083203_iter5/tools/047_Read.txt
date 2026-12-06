@@ -1,0 +1,292 @@
+Read: agents\adaptive_multi_label.py
+
+
+--- output ---
+1	"""Adaptive truncation with multi-label co-occurrence signals.
+2	
+3	Two novel mechanisms combined:
+4	1. Adaptive truncation: compress examples from well-represented labels (150
+5	   chars) while preserving full length for underrepresented labels (300 chars).
+6	   This fits ~5 more unique labels into the context budget.
+7	2. Multi-label co-occurrence: during training, build a matrix of which labels
+8	   frequently co-occur. Include a compact "common charge combinations" section
+9	   in the prompt to help the model recognize multi-label cases.
+10	
+11	Key mechanisms: variable-length context allocation per example (axis D) and
+12	co-occurrence memory structure (axis B), both activating in offline mode.
+13	"""
+14	
+15	import json
+16	import math
+17	from collections import Counter, defaultdict
+18	from typing import Any
+19	
+20	from ..llm import LLMCallable
+21	from ..memory_system import MemorySystem, extract_json_field
+22	
+23	MAX_CHARS = 30000
+24	TRUNC_SHORT = 150
+25	TRUNC_NORMAL = 300
+26	LABEL_COVERAGE_THRESHOLD = 2
+27	SENTENCE_ENDS = set("。！？；.!?;\n")
+28	MAX_COOCCUR_LINES = 8
+29	
+30	PROMPT_TEMPLATE = """You are classifying criminal cases.
+31	
+32	**All possible charges (罪名):**
+33	{label_list}
+34	
+35	{cooccur_section}
+36	
+37	{examples_section}
+38	
+39	**New case to classify:**
+40	{input}
+41	
+42	**Rules:**
+43	- Your answer MUST use EXACT charge names from the list above
+44	- If multiple charges apply, separate them with semicolons
+45	- Check if this case involves MULTIPLE charges — review the common combinations above
+46	- Respond in JSON format
+47	
+48	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+49	
+50	
+51	def _tokenize(text: str) -> list[str]:
+52	    tokens = []
+53	    for ch in text:
+54	        if "一" <= ch <= "鿿":
+55	            tokens.append(ch)
+56	        elif ch.isalnum():
+57	            tokens.append(ch.lower())
+58	    return tokens
+59	
+60	
+61	def _truncate_sentence(text: str, limit: int = TRUNC_NORMAL) -> str:
+62	    if len(text) <= limit:
+63	        return text
+64	    for i in range(limit, max(limit - 80, 0), -1):
+65	        if text[i] in SENTENCE_ENDS:
+66	            return text[: i + 1]
+67	    return text[:limit]
+68	
+69	
+70	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+71	    parts = []
+72	    for segment in answer.split(";"):
+73	        segment = segment.strip()
+74	        if not segment:
+75	            continue
+76	        for prefix in ["[罪名]", "[答案]"]:
+77	            if segment.startswith(prefix):
+78	                segment = segment[len(prefix):]
+79	        for suffix in ["<eoa>", "</eoa>"]:
+80	            if segment.endswith(suffix):
+81	                segment = segment[: -len(suffix)]
+82	        segment = segment.strip()
+83	        if not segment:
+84	            continue
+85	        if segment in known_labels:
+86	            parts.append(segment)
+87	            continue
+88	        if segment.endswith("罪") and segment[:-1] in known_labels:
+89	            parts.append(segment[:-1])
+90	            continue
+91	        parts.append(segment)
+92	    return ";".join(parts)
+93	
+94	
+95	class AdaptiveMultiLabel(MemorySystem):
+96	
+97	    def __init__(self, llm: LLMCallable):
+98	        super().__init__(llm)
+99	        self.examples: list[dict[str, str]] = []
+100	        self._known_labels: set[str] = set()
+101	        self._cooccurrence: Counter = Counter()
+102	        self._index_dirty = True
+103	        self._tf_docs: list[dict[str, int]] = []
+104	        self._doc_lens: list[int] = []
+105	        self._idf: dict[str, float] = {}
+106	        self._avgdl: float = 1.0
+107	
+108	    def _rebuild_index(self) -> None:
+109	        if not self._index_dirty:
+110	            return
+111	        n = len(self.examples)
+112	        self._tf_docs = []
+113	        self._doc_lens = []
+114	        df: dict[str, int] = defaultdict(int)
+115	
+116	        for ex in self.examples:
+117	            text = ex.get("raw_question", ex["input"])
+118	            tokens = _tokenize(text)
+119	            self._doc_lens.append(len(tokens))
+120	            tf: dict[str, int] = {}
+121	            for t in tokens:
+122	                tf[t] = tf.get(t, 0) + 1
+123	            self._tf_docs.append(tf)
+124	            for t in set(tokens):
+125	                df[t] += 1
+126	
+127	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+128	        self._idf = {}
+129	        for t, freq in df.items():
+130	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+131	        self._index_dirty = False
+132	
+133	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+134	        tf = self._tf_docs[doc_idx]
+135	        dl = self._doc_lens[doc_idx]
+136	        k1, b = 1.2, 0.75
+137	        score = 0.0
+138	        for t in query_tokens:
+139	            if t not in tf:
+140	                continue
+141	            idf = self._idf.get(t, 0)
+142	            term_tf = tf[t]
+143	            score += idf * (term_tf * (k1 + 1)) / (
+144	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+145	            )
+146	        return score
+147	
+148	    def _build_cooccur_section(self) -> str:
+149	        if not self._cooccurrence:
+150	            return ""
+151	        lines = []
+152	        for pair, count in self._cooccurrence.most_common(MAX_COOCCUR_LINES):
+153	            label_a, label_b = pair
+154	            lines.append(f"- {label_a} + {label_b} ({count}×)")
+155	        if not lines:
+156	            return ""
+157	        return "**Common charge combinations:**\n" + "\n".join(lines)
+158	
+159	    def _select_with_adaptive_trunc(
+160	        self, query_tokens: list[str], budget: int
+161	    ) -> list[str]:
+162	        """Select examples using BM25, with adaptive truncation."""
+163	        if not self.examples:
+164	            return []
+165	
+166	        scores = [
+167	            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+168	        ]
+169	        scores.sort(key=lambda x: -x[1])
+170	
+171	        label_count: Counter = Counter()
+172	        parts = []
+173	        total = 0
+174	
+175	        for idx, _ in scores:
+176	            ex = self.examples[idx]
+177	            target_labels = [l.strip() for l in ex["target"].split(";") if l.strip()]
+178	
+179	            all_covered = all(
+180	                label_count[l] >= LABEL_COVERAGE_THRESHOLD for l in target_labels
+181	            )
+182	            limit = TRUNC_SHORT if all_covered else TRUNC_NORMAL
+183	
+184	            question = _truncate_sentence(
+185	                ex.get("raw_question", ex["input"]), limit
+186	            )
+187	            part = f"Case: {question}\nCharge: {ex['target']}"
+188	            if total + len(part) > budget:
+189	                break
+190	            parts.append(part)
+191	            total += len(part) + 2
+192	
+193	            for l in target_labels:
+194	                label_count[l] += 1
+195	
+196	        return parts
+197	
+198	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+199	        self._rebuild_index()
+200	
+201	        label_list = (
+202	            "、".join(sorted(self._known_labels))
+203	            if self._known_labels
+204	            else "（no labels learned yet）"
+205	        )
+206	        cooccur_section = self._build_cooccur_section()
+207	
+208	        if not self.examples:
+209	            prompt = PROMPT_TEMPLATE.format(
+210	                label_list=label_list,
+211	                cooccur_section="",
+212	                examples_section="",
+213	                input=input,
+214	            )
+215	            response = self.call_llm(prompt)
+216	            answer = extract_json_field(response, "final_answer")
+217	            answer = _normalize_answer(answer, self._known_labels)
+218	            return answer, {"full_response": response, "num_examples": 0}
+219	
+220	        query_tokens = _tokenize(input)
+221	
+222	        overhead = len(label_list) + len(cooccur_section) + 500
+223	        example_budget = MAX_CHARS - overhead
+224	
+225	        parts = self._select_with_adaptive_trunc(query_tokens, example_budget)
+226	
+227	        if parts:
+228	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+229	        else:
+230	            examples_section = ""
+231	
+232	        prompt = PROMPT_TEMPLATE.format(
+233	            label_list=label_list,
+234	            cooccur_section=cooccur_section,
+235	            examples_section=examples_section,
+236	            input=input,
+237	        )
+238	        response = self.call_llm(prompt)
+239	        answer = extract_json_field(response, "final_answer")
+240	        answer = _normalize_answer(answer, self._known_labels)
+241	        return answer, {
+242	            "full_response": response,
+243	            "num_examples": len(parts),
+244	            "num_cooccur_pairs": len(self._cooccurrence),
+245	        }
+246	
+247	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+248	        for r in batch_results:
+249	            ex = {"input": r["input"], "target": r["ground_truth"]}
+250	            if "raw_question" in r:
+251	                ex["raw_question"] = r["raw_question"]
+252	            self.examples.append(ex)
+253	
+254	            target_labels = sorted(
+255	                set(l.strip() for l in r["ground_truth"].split(";") if l.strip())
+256	            )
+257	            for label in target_labels:
+258	                self._known_labels.add(label)
+259	
+260	            if len(target_labels) > 1:
+261	                for i in range(len(target_labels)):
+262	                    for j in range(i + 1, len(target_labels)):
+263	                        pair = (target_labels[i], target_labels[j])
+264	                        self._cooccurrence[pair] += 1
+265	
+266	        self._index_dirty = True
+267	
+268	    def get_state(self) -> str:
+269	        cooccur_list = [
+270	            {"pair": list(pair), "count": count}
+271	            for pair, count in self._cooccurrence.items()
+272	        ]
+273	        return json.dumps({
+274	            "examples": self.examples,
+275	            "known_labels": sorted(self._known_labels),
+276	            "cooccurrence": cooccur_list,
+277	        })
+278	
+279	    def set_state(self, state: str) -> None:
+280	        data = json.loads(state)
+281	        self.examples = data.get("examples", [])
+282	        self._known_labels = set(data.get("known_labels", []))
+283	        self._cooccurrence = Counter()
+284	        for entry in data.get("cooccurrence", []):
+285	            pair = tuple(entry["pair"])
+286	            self._cooccurrence[pair] = entry["count"]
+287	        self._index_dirty = True
+288	

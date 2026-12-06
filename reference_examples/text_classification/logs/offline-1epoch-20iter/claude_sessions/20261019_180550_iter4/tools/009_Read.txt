@@ -1,0 +1,25 @@
+Read: logs\offline-1epoch-20iter\reports\iter2_report.md
+
+
+--- output ---
+1	# Iteration 2 Report
+2	
+3	## Candidates
+4	- **similarity_retrieval** (exploitation): Jaccard-based nearest-neighbor retrieval + label diversity pass. Avg 49.1% (+0.0 vs frontier).
+5	- **two_stage_classifier** (exploration): Hierarchical label narrowing then focused classification. Avg 38.0% (-11.1).
+6	
+7	## Per-dataset breakdown
+8	| Dataset | sim_retrieval | two_stage | fewshot_all | no_memory |
+9	|---------|--------------|-----------|-------------|-----------|
+10	| USPTO | 23.3% | ? | 20.0% | 16.7% |
+11	| Symptom2Disease | 88.0% | ? | 80.0% | 62.0% |
+12	| LawBench | 36.0% | 38.0% | 28.0% | 4.0% |
+13	
+14	## Analysis
+15	- **similarity_retrieval** improved every dataset vs fewshot_all: USPTO +3.3, Symptom2Disease +8.0, LawBench +8.0. Jaccard retrieval is the dominant mechanism — showing relevant examples beats random sampling.
+16	- **two_stage_classifier** won LawBench (38% vs 36%) but lost overall. The double LLM call costs context and the stage-1 narrowing often filters out the correct label. Falls back to flat mode for low-cardinality tasks, limiting upside.
+17	- Symptom2Disease jumped from 80% to 88% with similarity retrieval — strong signal that content-aware selection matters most for medical symptoms.
+18	
+19	## Takeaway
+20	Similarity retrieval is clearly the best mechanism. Next steps: improve retrieval quality beyond Jaccard (TF-IDF, n-gram overlap), or enhance prompt structure while keeping similarity-based selection. Two-stage is too fragile except for very high-cardinality tasks.
+21	

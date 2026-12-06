@@ -1,0 +1,12 @@
+Bash
+
+command:
+wc -l "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\log.jsonl" 2>/dev/null; echo "---"; head -2 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\log.jsonl" 2>/dev/null
+
+description: Check frontier system log size and format
+
+--- output ---
+205 C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\log.jsonl
+---
+{"type": "meta", "t": 0.0, "dataset": "LawBench", "memory": "top3_selftest_guide", "model": "openrouter/openai/gpt-oss-120b", "seed": 42, "mode": "offline", "num_epochs": 1, "start_time": "2026-11-01T15:57:13.500766"}
+{"type": "train_batch", "t": 0.0, "step": 0, "epoch": 0, "batch_size": 1, "train_ms": 0}

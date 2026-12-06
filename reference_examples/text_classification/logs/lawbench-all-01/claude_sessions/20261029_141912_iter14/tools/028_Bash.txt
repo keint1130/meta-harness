@@ -1,0 +1,14 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I /tmp/proto_voter.py 2>&1
+
+description: Run voter prototype
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "C:\Users\keinf\AppData\Local\Temp\proto_voter.py", line 32, in <module>
+    print(f"All agree: {result}")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 13: illegal multibyte sequence

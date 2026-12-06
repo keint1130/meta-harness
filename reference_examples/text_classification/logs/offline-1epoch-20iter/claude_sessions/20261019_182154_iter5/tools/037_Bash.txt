@@ -1,0 +1,21 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+
+# Look at train_batch entries for prediction/error info
+with open('logs/offline-1epoch-20iter/LawBench/tfidf_retrieval/gpt-oss-120b/log.jsonl', 'r', encoding='utf-8') as f:
+    for line in f:
+        obj = json.loads(line)
+        if obj.get('type') == 'train_batch' and obj.get('step') == 0:
+            print('Keys:', list(obj.keys()))
+            break
+"
+
+
+description: Check train_batch entry structure
+timeout: 15000
+
+--- output ---
+Keys: ['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']

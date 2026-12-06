@@ -1,0 +1,31 @@
+Bash
+
+command:
+python -c "
+import json
+# Look at the training trace for error patterns
+errs = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        obj = json.loads(line)
+        if obj.get('type') == 'val_epoch':
+            print('Val epoch:', json.dumps({k:v for k,v in obj.items() if k != 'results'}, indent=2))
+            results = obj.get('results', [])
+            print(f'Results count: {len(results)}')
+            if results:
+                for r in results[:5]:
+                    print(r.get('was_correct'), r.get('prediction','')[:40], '->', r.get('ground_truth','')[:40])
+"
+
+description: Extract val_epoch entry from training log
+
+--- output ---
+Val epoch: {
+  "type": "val_epoch",
+  "t": 130.73,
+  "epoch": 0,
+  "val_acc": 0.42,
+  "val_correct": 21,
+  "val_total": 50
+}
+Results count: 0

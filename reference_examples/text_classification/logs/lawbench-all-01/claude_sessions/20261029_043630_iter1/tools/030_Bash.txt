@@ -1,0 +1,124 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+# Prototype BM25 with character-level tokenization for Chinese
+
+def tokenize(text):
+    '''Character bigrams for Chinese, word tokens for non-CJK'''
+    tokens = []
+    # Split into characters for CJK ranges
+    for char in text:
+        if '\u4e00' <= char <= '\u9fff':
+            tokens.append(char)
+        elif char.isalnum():
+            tokens.append(char.lower())
+    return tokens
+
+def build_bm25_index(docs):
+    '''Build BM25 index from list of docs'''
+    N = len(docs)
+    doc_lens = []
+    tf_docs = []  # list of {token: count}
+    df = {}  # token -> doc frequency
+    
+    for doc in docs:
+        tokens = tokenize(doc)
+        doc_lens.append(len(tokens))
+        tf = {}
+        for t in tokens:
+            tf[t] = tf.get(t, 0) + 1
+        tf_docs.append(tf)
+        for t in set(tokens):
+            df[t] = df.get(t, 0) + 1
+    
+    avgdl = sum(doc_lens) / N if N > 0 else 1
+    
+    # Compute IDF
+    idf = {}
+    for t, freq in df.items():
+        idf[t] = math.log((N - freq + 0.5) / (freq + 0.5) + 1)
+    
+    return {'tf_docs': tf_docs, 'doc_lens': doc_lens, 'idf': idf, 'avgdl': avgdl, 'N': N}
+
+def bm25_score(query, doc_idx, index, k1=1.2, b=0.75):
+    '''Score a single doc against a query'''
+    query_tokens = tokenize(query)
+    score = 0.0
+    tf = index['tf_docs'][doc_idx]
+    dl = index['doc_lens'][doc_idx]
+    avgdl = index['avgdl']
+    
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        term_idf = index['idf'].get(t, 0)
+        term_tf = tf[t]
+        score += term_idf * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    
+    return score
+
+# Test with some LawBench data
+examples = []
+with open('logs/paper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'checkpoint' and d.get('step', -1) >= 50:
+            state = json.loads(d['memory_state'])
+            examples = state.get('examples', [])
+            break
+
+if not examples:
+    # Build from step data
+    with open('logs/paper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+        for line in f:
+            d = json.loads(line)
+            if d.get('type') == 'step' and len(examples) < 100:
+                examples.append({
+                    'input': d.get('input_preview', ''),
+                    'target': d.get('tgt', ''),
+                    'raw_question': d.get('input_preview', '')[:200]
+                })
+
+print(f'Loaded {len(examples)} examples')
+
+# Build index on first 50 examples
+docs = [ex.get('raw_question', ex['input'])[:500] for ex in examples[:50]]
+index = build_bm25_index(docs)
+
+# Test retrieval: score all docs against a query
+query = examples[55].get('raw_question', examples[55]['input'])[:200] if len(examples) > 55 else docs[0]
+print(f'Query (first 100 chars): {query[:100]}')
+
+scores = [(i, bm25_score(query, i, index)) for i in range(len(docs))]
+scores.sort(key=lambda x: -x[1])
+
+print(f'Top 5 BM25 matches:')
+for i, (idx, score) in enumerate(scores[:5]):
+    print(f'  [{i}] score={score:.2f}, label={examples[idx][\"target\"][:40]}, text={docs[idx][:60]}')
+
+# Check label coverage with top-K
+labels_seen = set()
+for idx, score in scores[:20]:
+    labels_seen.add(examples[idx]['target'])
+print(f'Labels covered in top-20: {len(labels_seen)}')
+" 2>&1
+
+
+description: Prototype BM25 scoring for Chinese legal text
+timeout: 60000
+
+--- output ---
+Loaded 200 examples
+Query (first 100 chars): 事实:北京市房山区人民检察院起诉书指控：
+（一）2013年11月9日晚22时许，郭×1（另案处理）在北京市房山区中医院与医生发生争执，后郭×1打电话叫来其父亲郭×2、男朋友晋×1（均另案处理），晋×
+Top 5 BM25 matches:
+  [0] score=91.98, label=故意伤害;组织、强迫、引诱、容留、介绍卖淫;强迫卖淫, text=事实:山西省太原西峪地区人民检察院指控，2013年9月5日晚上8时许，在太原市第一监狱八监区十分监区八组，罪犯史某坐在同
+  [1] score=78.02, label=故意伤害;编造、故意传播虚假恐怖信息, text=事实:北京市丰台区人民检察院起诉书指控：2013年3月11日22时许，被告人孙×伙同杨×（已死亡）、张×（另案处理）等人
+  [2] score=72.09, label=故意伤害;故意毁坏财物, text=事实:公诉机关指控称，2013年8月7日18时许，被告人宋某因欠被害人陈某甲钱一事，与陈发生纠纷。后宋某和邓某某、陈某乙
+  [3] score=71.25, label=聚众斗殴, text=事实:安顺市西秀区人民检察院指控，2014年7月安顺市北航路广厦集团贵州分公司与陈1签订承包合同并组建125项目部进行施
+  [4] score=61.95, label=故意伤害;聚众扰乱社会秩序, text=事实:公诉机关指控，2013年7月3日10时许，XX九局集团有限公司（以下简称XX九局）在湖南省沅江市XX镇黄茅洲大桥施
+Labels covered in top-20: 20

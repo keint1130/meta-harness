@@ -1,0 +1,80 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_multi_neighbor.py
+
+content:
+"""Prototype: multi-neighbor contrastive synthesis.
+
+Analyze the confusion graph to find labels with multiple confusion edges.
+Test whether joint multi-neighbor synthesis prompts are feasible.
+"""
+import json
+import sys
+from collections import defaultdict
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    raw = json.load(f)
+    if isinstance(raw, str):
+        state = json.loads(raw)
+    else:
+        state = raw
+
+confused_labels = state.get('confused_labels', {})
+known_labels = state.get('known_labels', [])
+
+# Build undirected confusion graph
+edges = defaultdict(set)
+for a, b in confused_labels.items():
+    edges[a].add(b)
+    edges[b].add(a)
+
+# Count edges per label
+edge_counts = [(label, len(neighbors)) for label, neighbors in edges.items()]
+edge_counts.sort(key=lambda x: -x[1])
+
+print("=== Confusion graph stats ===")
+print(f"Nodes with edges: {len(edges)}")
+print(f"Total edges: {sum(len(n) for n in edges.values()) // 2}")
+print()
+
+print("=== Labels with most confusion neighbors ===")
+for label, count in edge_counts[:15]:
+    neighbors = sorted(edges[label])
+    print(f"  {label} ({count} neighbors): {', '.join(neighbors)}")
+
+print()
+
+# How many labels have multi-neighbor confusion?
+multi = [(l, n) for l, n in edge_counts if n >= 2]
+single = [(l, n) for l, n in edge_counts if n == 1]
+print(f"Labels with 2+ confusion neighbors: {len(multi)}")
+print(f"Labels with exactly 1 neighbor: {len(single)}")
+print(f"Labels with 0 neighbors: {len(known_labels) - len(edges)}")
+
+print()
+print("=== Multi-neighbor synthesis prompt example ===")
+if multi:
+    target_label = multi[0][0]
+    neighbors = sorted(edges[target_label])
+    # Format the multi-neighbor prompt
+    prompt = f'''The charge "{target_label}" is frequently confused with: {", ".join(f'"{n}"' for n in neighbors)}.
+
+Write ONE sentence (under 80 chars, in Chinese) that distinguishes "{target_label}" from ALL of these similar charges. Focus on the UNIQUE defining feature of "{target_label}".
+
+Respond with just the sentence, nothing else.'''
+    print(prompt)
+    print(f"\nPrompt length: {len(prompt)} chars")
+
+# Analysis: how current systems handle multi-neighbor labels
+print("\n=== Current approach gap ===")
+for label, count in multi[:5]:
+    current_confused_with = confused_labels.get(label, "N/A")
+    all_neighbors = sorted(edges[label])
+    missed = [n for n in all_neighbors if n != current_confused_with]
+    print(f"  {label}: synthesized against '{current_confused_with}', "
+          f"missed neighbors: {missed}")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_multi_neighbor.py (file state is current in your context — no need to Read it back)

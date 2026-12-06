@@ -1,0 +1,21 @@
+Bash
+
+command:
+cd 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification' && PYTHONIOENCODING=utf-8 uv run python proto_test_realdata.py
+
+description: Test retrieval with real LawBench data
+
+--- output ---
+Loaded 30 LawBench examples
+Unique labels: 29
+
+Query target: 金融凭证诈骗
+Top 5 retrieved:
+  1. score=17.68  target=非国家工作人员受贿
+  2. score=16.37  target=故意毁坏财物
+  3. score=12.60  target=违法发放贷款
+  4. score=12.48  target=破坏计算机信息系统
+  5. score=11.94  target=故意伤害;故意毁坏财物
+
+Label catalog size: 369 chars for 29 labels
+Prototype real data OK

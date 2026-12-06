@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/universal_synth_guide.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/label_name_boost_guide.py"
+
+description: Copy base system for label_name_boost_guide
+
+--- output ---
+(Bash completed with no output)

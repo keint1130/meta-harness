@@ -1,0 +1,18 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  for sys in bm25_retrieval candidate_rerank; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/openrouter__openai__gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      echo "=== $ds/$sys ==="
+      cat "$f"
+      echo ""
+    fi
+  done
+done
+
+description: Check per-dataset val results for iter 11 candidates
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,17 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import sys; sys.stdout.reconfigure(encoding='utf-8')
+exec(open('/tmp/proto_exclusion.py', encoding='utf-8').read())
+" 2>&1
+
+description: Run exclusion prototype with reconfigured stdout
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    exec(open('/tmp/proto_exclusion.py', encoding='utf-8').read())
+         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/proto_exclusion.py'

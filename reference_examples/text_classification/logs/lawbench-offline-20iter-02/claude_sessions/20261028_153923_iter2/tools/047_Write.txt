@@ -1,0 +1,37 @@
+Write: logs\lawbench-offline-20iter-02\pending_eval.json
+
+content:
+{
+  "iteration": 2,
+  "candidates": [
+    {
+      "name": "mmr_diversity_retriever",
+      "file": "agents/mmr_diversity_retriever.py",
+      "hypothesis": "MMR retrieval (lambda=0.5) selecting examples that balance relevance and diversity will outperform pure Jaccard top-k by exposing the model to more distinct label types within the token budget",
+      "axis": "exploitation",
+      "base_system": "decomposed_charge",
+      "components": ["mmr_retrieval", "diversity_selection", "charge_decomposition"]
+    },
+    {
+      "name": "compressed_label_reference",
+      "file": "agents/compressed_label_reference.py",
+      "hypothesis": "A two-section prompt showing compressed snippets for ALL 143 labels (100-char each) plus detailed similar examples will outperform systems that can only show ~50 labels, since the model currently cannot predict labels it has never seen in the prompt",
+      "axis": "exploration",
+      "base_system": "decomposed_charge",
+      "components": ["compressed_reference", "full_label_coverage", "two_section_prompt"]
+    },
+    {
+      "name": "contrastive_error_memory",
+      "file": "agents/contrastive_error_memory.py",
+      "hypothesis": "Storing prediction errors as contrastive pairs and retrieving relevant warnings during prediction will reduce confusion between similar charges, especially for compound labels where partial matches are common",
+      "axis": "exploration",
+      "base_system": "decomposed_charge",
+      "components": ["contrastive_pairs", "error_learning", "confusion_tracking", "charge_decomposition"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\pending_eval.json (file state is current in your context — no need to Read it back)

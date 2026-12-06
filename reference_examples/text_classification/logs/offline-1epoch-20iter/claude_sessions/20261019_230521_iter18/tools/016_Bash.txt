@@ -1,0 +1,22 @@
+Bash
+
+command:
+python -c "
+import json
+# Check val results
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\val.json') as f:
+    d = json.load(f)
+    print('Keys:', list(d.keys())[:10])
+    print('Accuracy:', d.get('accuracy'))
+    # Look for per-example results
+    for k in d:
+        if isinstance(d[k], list) and len(d[k]) > 0:
+            print(f'{k}: list of {len(d[k])} items, first:', str(d[k][0])[:200])
+            break
+"
+
+description: Check val results format
+
+--- output ---
+Keys: ['accuracy', 'correct', 'total', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'timestamp']
+Accuracy: 0.46

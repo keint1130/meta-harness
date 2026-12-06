@@ -1,0 +1,15 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter/" 2>/dev/null
+
+description: List run directory contents
+
+--- output ---
+claude_sessions
+evolution_summary.jsonl
+frontier_val.json
+LawBench
+reports
+results
+summary.json

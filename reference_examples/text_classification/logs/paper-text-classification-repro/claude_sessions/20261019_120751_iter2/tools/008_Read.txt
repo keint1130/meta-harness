@@ -1,0 +1,151 @@
+Read: agents\contrastive_error_memory.py
+
+
+--- output ---
+1	"""Contrastive Error Memory — prioritizes showing corrected mistakes.
+2	
+3	Instead of treating all examples equally, this system separates examples into
+4	"corrections" (where the model was wrong) and "references" (where it was right).
+5	At prediction time, corrections are shown first in a contrastive
+6	"wrong → correct" format, followed by standard reference examples.
+7	This teaches the model what mistakes to avoid.
+8	"""
+9	
+10	import hashlib
+11	import json
+12	import random
+13	from typing import Any
+14	
+15	from ..llm import LLMCallable
+16	from ..memory_system import MemorySystem, extract_json_field
+17	
+18	PREDICT_PROMPT = """{corrections_section}Solve the problem below based on the examples provided.
+19	
+20	{examples_section}
+21	
+22	**Problem:**
+23	{input}
+24	
+25	**Instructions:**
+26	- Study any corrections above to avoid similar mistakes
+27	- Follow the patterns shown in the examples
+28	- Respond in JSON format
+29	
+30	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+31	
+32	MAX_CHARS = 30000
+33	CORRECTION_BUDGET_RATIO = 0.4
+34	
+35	
+36	def _seed_for_input(text: str) -> int:
+37	    return int.from_bytes(hashlib.sha256(text.encode()).digest()[:8], "big")
+38	
+39	
+40	class ContrastiveErrorMemory(MemorySystem):
+41	    """Memory that prioritizes showing corrected mistakes over plain examples."""
+42	
+43	    def __init__(self, llm: LLMCallable):
+44	        super().__init__(llm)
+45	        self.corrections: list[dict[str, str]] = []
+46	        self.references: list[dict[str, str]] = []
+47	
+48	    def _format_corrections(self, seed: int | None = None) -> str:
+49	        if not self.corrections:
+50	            return ""
+51	
+52	        to_use = list(self.corrections)
+53	        if seed is not None:
+54	            rng = random.Random(seed)
+55	            rng.shuffle(to_use)
+56	
+57	        budget = int(MAX_CHARS * CORRECTION_BUDGET_RATIO)
+58	        parts = []
+59	        total_chars = 0
+60	        for c in to_use:
+61	            question = c.get("raw_question", c["input"])
+62	            part = (
+63	                f"Q: {question}\n"
+64	                f"Wrong answer: {c['wrong_prediction']}\n"
+65	                f"Correct answer: {c['target']}"
+66	            )
+67	            if total_chars + len(part) > budget:
+68	                break
+69	            parts.append(part)
+70	            total_chars += len(part) + 2
+71	
+72	        if not parts:
+73	            return ""
+74	        corrections_text = "\n\n".join(parts)
+75	        return (
+76	            f"**Past mistakes to learn from (wrong → correct):**\n"
+77	            f"{corrections_text}\n\n"
+78	        )
+79	
+80	    def _format_references(self, seed: int | None = None, remaining_budget: int = 0) -> str:
+81	        if not self.references:
+82	            return ""
+83	
+84	        to_use = list(self.references)
+85	        if seed is not None:
+86	            rng = random.Random(seed)
+87	            rng.shuffle(to_use)
+88	
+89	        budget = remaining_budget if remaining_budget > 0 else int(MAX_CHARS * (1 - CORRECTION_BUDGET_RATIO))
+90	        parts = []
+91	        total_chars = 0
+92	        for ex in to_use:
+93	            question = ex.get("raw_question", ex["input"])
+94	            part = f"Q: {question}\nA: {ex['target']}"
+95	            if total_chars + len(part) > budget:
+96	                break
+97	            parts.append(part)
+98	            total_chars += len(part) + 2
+99	
+100	        return "\n\n".join(parts)
+101	
+102	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+103	        seed = _seed_for_input(input_text)
+104	        corrections_section = self._format_corrections(seed=seed)
+105	        corrections_len = len(corrections_section)
+106	        remaining = MAX_CHARS - corrections_len
+107	        examples_section = self._format_references(seed=seed, remaining_budget=remaining)
+108	
+109	        prompt = PREDICT_PROMPT.format(
+110	            corrections_section=corrections_section,
+111	            examples_section=examples_section,
+112	            input=input_text,
+113	        )
+114	        response = self.call_llm(prompt)
+115	        answer = extract_json_field(response, "final_answer")
+116	        return answer, {
+117	            "full_response": response,
+118	            "num_corrections": len(self.corrections),
+119	            "num_references": len(self.references),
+120	        }
+121	
+122	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+123	        for r in batch_results:
+124	            base = {"input": r["input"], "target": r["ground_truth"]}
+125	            if "raw_question" in r:
+126	                base["raw_question"] = r["raw_question"]
+127	
+128	            if r["was_correct"]:
+129	                self.references.append(base)
+130	            else:
+131	                base["wrong_prediction"] = r["prediction"]
+132	                self.corrections.append(base)
+133	
+134	    def get_state(self) -> str:
+135	        return json.dumps(
+136	            {
+137	                "corrections": self.corrections,
+138	                "references": self.references,
+139	            },
+140	            indent=2,
+141	        )
+142	
+143	    def set_state(self, state: str) -> None:
+144	        data = json.loads(state)
+145	        self.corrections = data.get("corrections", [])
+146	        self.references = data.get("references", [])
+147	

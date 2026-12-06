@@ -1,0 +1,74 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && PYTHONIOENCODING=utf-8 uv run python -c "
+import json, re
+from collections import defaultdict
+
+# Load LawBench examples
+with open('logs/offline-1epoch-20iter/LawBench/label_stratified/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+    if isinstance(data, str): data = json.loads(data)
+    by_label = data['examples_by_label']
+
+print(f'{len(by_label)} labels')
+
+# Two-stage architecture:
+# Stage 1: Show ALL labels + query, ask for top 3
+# Stage 2: Show examples only for those 3 labels
+
+# Simulate context size for stage 1 (just label list)
+all_labels = sorted(by_label.keys())
+label_list = ', '.join(all_labels)
+print(f'Label list chars: {len(label_list)}')
+
+# Stage 1 prompt size (label list + query)
+stage1_template = '''Here are the possible classification labels:
+{labels}
+
+Given the following input, which 3 labels are most likely? Return ONLY a JSON array of 3 labels.
+
+Input: {input}
+
+{{\"top_labels\": [\"label1\", \"label2\", \"label3\"]}}'''
+
+sample_input = 'x' * 500  # typical input
+stage1_prompt = stage1_template.format(labels=label_list, input=sample_input)
+print(f'Stage 1 prompt chars: {len(stage1_prompt)}')
+
+# Stage 2: show examples for 3 labels
+# How many examples fit?
+examples_for_3_labels = []
+for label in list(all_labels[:3]):
+    exs = by_label.get(label, [])
+    for ex in exs:
+        raw_q = ex.get('raw_question', ex['input'])
+        examples_for_3_labels.append(f'Q: {raw_q}\nA: {label}')
+
+total_stage2_chars = sum(len(e) for e in examples_for_3_labels)
+print(f'Stage 2: {len(examples_for_3_labels)} examples for 3 labels, {total_stage2_chars} chars')
+
+# Average examples per label
+avg_per_label = len(data['all_examples']) / len(by_label)
+print(f'Avg examples per label: {avg_per_label:.1f}')
+
+# For 3 labels with ~1.4 examples each, we use ~few hundred chars
+# Much more focused than 67 examples across 67 labels
+print()
+print('Two-stage viable: yes')
+print('Key advantage: Stage 2 can show ALL examples for top 3 labels')
+print('instead of 1 example each for 67 labels')
+"
+
+description: Prototype two-stage classifier architecture
+
+--- output ---
+143 labels
+Label list chars: 1762
+Stage 1 prompt chars: 2462
+Stage 2: 6 examples for 3 labels, 2250 chars
+Avg examples per label: 1.4
+
+Two-stage viable: yes
+Key advantage: Stage 2 can show ALL examples for top 3 labels
+instead of 1 example each for 67 labels

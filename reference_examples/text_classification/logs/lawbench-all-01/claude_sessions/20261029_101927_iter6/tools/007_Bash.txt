@@ -1,0 +1,25 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench/" 2>/dev/null | head -20
+
+description: List memory systems with logs
+
+--- output ---
+adaptive_multi_label
+bm25_coverage
+capped_label_bm25
+centroid_label_ranker
+confusion_contrastive
+dual_score_coverage
+exact_label_coverage
+fewshot_all
+grouped_by_label
+label_anchor_compact
+label_vocab_bm25
+mmr_diverse
+no_memory
+offline_confusion_proxy
+query_label_filter
+reflexion_learner
+two_pass_narrower

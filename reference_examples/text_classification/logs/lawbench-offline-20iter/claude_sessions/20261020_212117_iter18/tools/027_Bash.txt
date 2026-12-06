@@ -1,0 +1,156 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.loads(f.read())
+examples = mem['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+from collections import defaultdict
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Pre-compute bigrams for each example
+ex_bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+
+# Build label-to-example-indices mapping
+label_to_indices = defaultdict(list)
+for i, ex in enumerate(examples):
+    for label in parse_labels(ex['target']):
+        label_to_indices[label].append(i)
+
+# Method: average Jaccard similarity to all examples of that label
+# Leave-one-out evaluation
+hits_avg_5 = 0
+hits_avg_10 = 0  
+hits_avg_15 = 0
+total_labels = 0
+
+for test_idx in range(0, len(examples), 4):
+    ex = examples[test_idx]
+    query_bigrams = ex_bigrams[test_idx]
+    true_labels = parse_labels(ex['target'])
+    
+    scores = []
+    for label, indices in label_to_indices.items():
+        # Exclude test_idx from this label's examples
+        other_indices = [i for i in indices if i != test_idx]
+        if not other_indices:
+            continue
+        avg_sim = sum(jaccard_sim(query_bigrams, ex_bigrams[i]) for i in other_indices) / len(other_indices)
+        scores.append((label, avg_sim))
+    
+    scores.sort(key=lambda x: -x[1])
+    
+    top_5 = {s[0] for s in scores[:5]}
+    top_10 = {s[0] for s in scores[:10]}
+    top_15 = {s[0] for s in scores[:15]}
+    
+    for tl in true_labels:
+        total_labels += 1
+        if tl in top_5: hits_avg_5 += 1
+        if tl in top_10: hits_avg_10 += 1
+        if tl in top_15: hits_avg_15 += 1
+
+print(f'Avg-similarity label ranking (leave-one-out, n={total_labels}):')
+print(f'  recall@5:  {hits_avg_5}/{total_labels} = {hits_avg_5/total_labels:.1%}')
+print(f'  recall@10: {hits_avg_10}/{total_labels} = {hits_avg_10/total_labels:.1%}')
+print(f'  recall@15: {hits_avg_15}/{total_labels} = {hits_avg_15/total_labels:.1%}')
+
+# Also test: max similarity to any example of that label (kNN-like)
+hits_max_5 = 0
+hits_max_10 = 0
+hits_max_15 = 0
+total_labels2 = 0
+
+for test_idx in range(0, len(examples), 4):
+    ex = examples[test_idx]
+    query_bigrams = ex_bigrams[test_idx]
+    true_labels = parse_labels(ex['target'])
+    
+    scores = []
+    for label, indices in label_to_indices.items():
+        other_indices = [i for i in indices if i != test_idx]
+        if not other_indices:
+            continue
+        max_sim = max(jaccard_sim(query_bigrams, ex_bigrams[i]) for i in other_indices)
+        scores.append((label, max_sim))
+    
+    scores.sort(key=lambda x: -x[1])
+    
+    top_5 = {s[0] for s in scores[:5]}
+    top_10 = {s[0] for s in scores[:10]}
+    top_15 = {s[0] for s in scores[:15]}
+    
+    for tl in true_labels:
+        total_labels2 += 1
+        if tl in top_5: hits_max_5 += 1
+        if tl in top_10: hits_max_10 += 1
+        if tl in top_15: hits_max_15 += 1
+
+print(f'Max-similarity label ranking (leave-one-out, n={total_labels2}):')
+print(f'  recall@5:  {hits_max_5}/{total_labels2} = {hits_max_5/total_labels2:.1%}')
+print(f'  recall@10: {hits_max_10}/{total_labels2} = {hits_max_10/total_labels2:.1%}')
+print(f'  recall@15: {hits_max_15}/{total_labels2} = {hits_max_15/total_labels2:.1%}')
+
+# Also: kNN voting - find top-K nearest examples, vote by their labels
+hits_knn_5 = 0
+hits_knn_10 = 0
+total_labels3 = 0
+
+for test_idx in range(0, len(examples), 4):
+    ex = examples[test_idx]
+    query_bigrams = ex_bigrams[test_idx]
+    true_labels = parse_labels(ex['target'])
+    
+    # Find top-20 most similar examples (excluding self)
+    sims = [(i, jaccard_sim(query_bigrams, ex_bigrams[i])) for i in range(len(examples)) if i != test_idx]
+    sims.sort(key=lambda x: -x[1])
+    
+    # Vote by labels of top-20 neighbors, weighted by similarity
+    label_votes = defaultdict(float)
+    for idx, sim in sims[:20]:
+        for label in parse_labels(examples[idx]['target']):
+            label_votes[label] += sim
+    
+    ranked_labels = sorted(label_votes.items(), key=lambda x: -x[1])
+    top_5_knn = {l for l, _ in ranked_labels[:5]}
+    top_10_knn = {l for l, _ in ranked_labels[:10]}
+    
+    for tl in true_labels:
+        total_labels3 += 1
+        if tl in top_5_knn: hits_knn_5 += 1
+        if tl in top_10_knn: hits_knn_10 += 1
+
+print(f'kNN voting (K=20, leave-one-out, n={total_labels3}):')
+print(f'  recall@5:  {hits_knn_5}/{total_labels3} = {hits_knn_5/total_labels3:.1%}')
+print(f'  recall@10: {hits_knn_10}/{total_labels3} = {hits_knn_10/total_labels3:.1%}')
+"
+
+
+description: Compare label ranking methods with leave-one-out
+timeout: 120000
+
+--- output ---
+Avg-similarity label ranking (leave-one-out, n=67):
+  recall@5:  8/67 = 11.9%
+  recall@10: 10/67 = 14.9%
+  recall@15: 13/67 = 19.4%
+Max-similarity label ranking (leave-one-out, n=67):
+  recall@5:  21/67 = 31.3%
+  recall@10: 23/67 = 34.3%
+  recall@15: 24/67 = 35.8%
+kNN voting (K=20, leave-one-out, n=67):
+  recall@5:  19/67 = 28.4%
+  recall@10: 23/67 = 34.3%

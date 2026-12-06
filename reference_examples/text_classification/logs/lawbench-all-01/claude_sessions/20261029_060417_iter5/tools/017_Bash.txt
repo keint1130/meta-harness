@@ -1,0 +1,30 @@
+Bash [ERROR]
+
+command:
+python -c "
+import json
+lines = open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\log.jsonl').readlines()
+correct = 0
+wrong = 0
+errors = []
+for line in lines:
+    d = json.loads(line)
+    if d.get('phase') == 'val':
+        if d.get('was_correct'):
+            correct += 1
+        else:
+            wrong += 1
+            errors.append({'pred': d.get('prediction',''), 'truth': d.get('ground_truth',''), 'input_preview': d.get('input','')[:80]})
+print(f'Val: {correct} correct, {wrong} wrong out of {correct+wrong}')
+print(f'Accuracy: {correct/(correct+wrong)*100:.1f}%')
+print()
+print('Sample errors:')
+for e in errors[:15]:
+    print(f'  pred={e[\"pred\"]}  truth={e[\"truth\"]}')
+" 2>/dev/null
+
+description: Analyze val errors from confusion_contrastive
+
+--- output ---
+Exit code 1
+Val: 0 correct, 0 wrong out of 0

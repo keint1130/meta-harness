@@ -1,0 +1,34 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/reports/" 2>/dev/null; echo "---"; ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/"
+
+description: List reports and agents directories
+
+--- output ---
+iter1_report.md
+iter2_report.md
+iter3_report.md
+iter4_report.md
+iter5_report.md
+iter6_report.md
+---
+__init__.py
+__pycache__
+compact_retrieval.py
+confusion_aware.py
+contrastive_retrieval.py
+difficulty_aware.py
+dual_budget.py
+fewshot_all.py
+fewshot_memory.py
+focused_similarity.py
+knn_discriminative.py
+label_stratified.py
+mmr_retrieval.py
+no_memory.py
+reflexion_learner.py
+similarity_retrieval.py
+taxonomy_similarity.py
+tfidf_retrieval.py
+two_stage_classifier.py

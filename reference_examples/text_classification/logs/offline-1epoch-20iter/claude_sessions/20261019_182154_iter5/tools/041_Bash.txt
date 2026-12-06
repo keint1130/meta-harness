@@ -1,0 +1,70 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re
+from collections import Counter, defaultdict
+
+# Prototype 1 (fixed): Confusion-aware retrieval
+# In real classification, predictions ARE labels, so confusion map is label -> label
+training_data = [
+    ('Label_B', 'Label_A', False),  # gt=A, pred=B
+    ('Label_C', 'Label_B', False),  # gt=B, pred=C
+    ('Label_B', 'Label_C', False),  # gt=C, pred=B
+    ('Label_A', 'Label_A', True),
+    ('Label_B', 'Label_A', False),  # gt=A, pred=B again
+    ('Label_C', 'Label_C', True),
+    ('Label_B', 'Label_B', True),
+    ('Label_A', 'Label_B', False),  # gt=B, pred=A
+    ('Label_C', 'Label_B', False),  # gt=B, pred=C again
+]
+
+# confusion_pairs: (gt, pred) counts for incorrect predictions
+confusion_pairs = Counter()
+for pred, gt, correct in training_data:
+    if not correct:
+        pair = tuple(sorted([gt, pred]))
+        confusion_pairs[pair] += 1
+
+print('Confusion pairs:')
+for pair, count in confusion_pairs.most_common():
+    print(f'  {pair[0]} <-> {pair[1]}: {count} confusions')
+
+# Given candidate labels, find relevant confusions
+candidate_labels = {'Label_A', 'Label_B', 'Label_C'}
+relevant = []
+for (a, b), count in confusion_pairs.most_common():
+    if a in candidate_labels and b in candidate_labels:
+        relevant.append((a, b, count))
+
+print('\nRelevant confusions for candidate labels:')
+for a, b, count in relevant:
+    print(f'  {a} vs {b}: {count}')
+
+# Format section
+if relevant:
+    lines = ['**Warning - commonly confused labels:**']
+    for a, b, count in relevant[:5]:
+        lines.append(f'- \"{a}\" and \"{b}\" are frequently confused - examine carefully')
+    print('\n' + '\n'.join(lines))
+print('\nPrototype 1 works!')
+"
+
+
+description: Prototype confusion-aware mechanism (fixed)
+timeout: 15000
+
+--- output ---
+Confusion pairs:
+  Label_A <-> Label_B: 3 confusions
+  Label_B <-> Label_C: 3 confusions
+
+Relevant confusions for candidate labels:
+  Label_A vs Label_B: 3
+  Label_B vs Label_C: 3
+
+**Warning - commonly confused labels:**
+- "Label_A" and "Label_B" are frequently confused - examine carefully
+- "Label_B" and "Label_C" are frequently confused - examine carefully
+
+Prototype 1 works!

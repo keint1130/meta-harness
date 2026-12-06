@@ -1,0 +1,103 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, sys, os, re, math
+from collections import Counter
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+MAX_CHARS = 30000
+
+for ds in ['Symptom2Disease', 'LawBench']:
+    f = f'{sys.argv[1]}/{ds}/tfidf_retrieval/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        examples = json.load(fh).get('examples', [])
+    
+    doc_freqs = Counter()
+    token_sets = []
+    for ex in examples:
+        raw = ex.get('raw_question', ex['input'])
+        tokens = tokenize(raw)
+        token_sets.append(tokens)
+        for t in tokens:
+            doc_freqs[t] += 1
+    num_docs = len(examples)
+    
+    def idf(term):
+        df = doc_freqs.get(term, 0)
+        return math.log(1.0 + num_docs / df) if df > 0 else 0.0
+    def tfidf_vec(tokens):
+        return {t: idf(t) for t in tokens if doc_freqs.get(t, 0) > 0}
+    def cosine(a, b):
+        common = a.keys() & b.keys()
+        if not common: return 0.0
+        dot = sum(a[k]*b[k] for k in common)
+        na = math.sqrt(sum(v*v for v in a.values()))
+        nb = math.sqrt(sum(v*v for v in b.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na * nb)
+    vecs = [tfidf_vec(ts) for ts in token_sets]
+    
+    # Compare: diversity-first vs pure-similarity selection
+    # For a sample of 5 random examples
+    import random
+    random.seed(42)
+    sample = random.sample(range(len(examples)), min(5, len(examples)))
+    
+    for idx in sample[:3]:
+        scores = [(cosine(vecs[idx], vecs[j]), j) for j in range(len(examples)) if j != idx]
+        scores.sort(reverse=True)
+        
+        # Diversity-first (current approach)
+        div_labels = set()
+        div_count = 0
+        div_chars = 0
+        all_labels = set(e['target'] for e in examples)
+        uncovered = set(all_labels)
+        for sim, j in scores:
+            label = examples[j]['target']
+            if label not in uncovered: continue
+            raw = examples[j].get('raw_question', examples[j]['input'])
+            plen = len(f'Q: {raw}\nA: {label}') + 2
+            if div_chars + plen > MAX_CHARS: continue
+            div_labels.add(label)
+            div_count += 1
+            div_chars += plen
+            uncovered.discard(label)
+        
+        # Pure similarity (no diversity pass)
+        sim_labels = set()
+        sim_count = 0
+        sim_chars = 0
+        for sim, j in scores:
+            raw = examples[j].get('raw_question', examples[j]['input'])
+            label = examples[j]['target']
+            plen = len(f'Q: {raw}\nA: {label}') + 2
+            if sim_chars + plen > MAX_CHARS: continue
+            sim_labels.add(label)
+            sim_count += 1
+            sim_chars += plen
+        
+        print(f'{ds} q{idx}: diversity={div_count}ex/{len(div_labels)}lab, pure_sim={sim_count}ex/{len(sim_labels)}lab')
+
+" "$base" 2>&1
+
+description: Compare diversity vs pure similarity selection composition
+timeout: 300000
+
+--- output ---
+Symptom2Disease q163: diversity=22ex/22lab, pure_sim=174ex/22lab
+Symptom2Disease q28: diversity=22ex/22lab, pure_sim=175ex/22lab
+Symptom2Disease q6: diversity=22ex/22lab, pure_sim=174ex/22lab
+LawBench q163: diversity=44ex/44lab, pure_sim=61ex/54lab
+LawBench q28: diversity=47ex/47lab, pure_sim=49ex/43lab
+LawBench q6: diversity=56ex/56lab, pure_sim=50ex/43lab

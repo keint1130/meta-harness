@@ -1,0 +1,46 @@
+Read: agents\decision_rule_guide.py
+
+offset: 240
+limit: 40
+
+--- output ---
+240	
+241	        for label in sorted(self._known_labels):
+242	            texts = self._label_examples.get(label, [])
+243	
+244	            if label in self._confused_labels and texts:
+245	                confused_with = self._confused_labels[label]
+246	                confused_texts = self._label_examples.get(confused_with, [])
+247	                pair_key = tuple(sorted([label, confused_with]))
+248	
+249	                if confused_texts and pair_key not in seen_rule_pairs:
+250	                    seen_rule_pairs.add(pair_key)
+251	                    cases_a = "\n".join(
+252	                        f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:4])
+253	                    )
+254	                    cases_b = "\n".join(
+255	                        f"{i+1}. {t[:150]}" for i, t in enumerate(confused_texts[:3])
+256	                    )
+257	                    prompt = DECISION_RULE_PROMPT.format(
+258	                        label_a=label,
+259	                        label_b=confused_with,
+260	                        cases_a=cases_a,
+261	                        cases_b=cases_b,
+262	                    )
+263	                    response = self.call_llm(prompt).strip()
+264	                    if len(response) < 200 and "IF" in response.upper() or "→" in response:
+265	                        self._decision_rules.append(response)
+266	
+267	            if len(texts) >= 3:
+268	                summaries = [f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:5])]
+269	                prompt = MULTI_EXAMPLE_SYNTHESIS_PROMPT.format(
+270	                    count=min(len(texts), 5),
+271	                    label=label,
+272	                    case_summaries="\n".join(summaries),
+273	                )
+274	                response = self.call_llm(prompt).strip()
+275	                if len(response) < 100:
+276	                    self._label_descriptions[label] = response
+277	                else:
+278	                    self._label_descriptions[label] = label
+279	            elif texts:

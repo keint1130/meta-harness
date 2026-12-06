@@ -1,0 +1,117 @@
+Bash
+
+command:
+PYTHONIOENCODING=utf-8 python -I -c "
+import json, math, sys, random
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+mem = json.load(open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json'))
+data = json.loads(mem) if isinstance(mem, str) else mem
+examples = data['examples']
+confused = data.get('confused_labels', {})
+
+def tokenize(text):
+    return [ch if '\u4e00' <= ch <= '\u9fff' else ch.lower() for ch in text if ('\u4e00' <= ch <= '\u9fff') or ch.isalnum()]
+
+n = len(examples)
+df = defaultdict(int)
+tf_docs = []
+doc_lens = []
+label_to_indices = defaultdict(list)
+for i, ex in enumerate(examples):
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+    for l in ex['target'].split(';'):
+        label_to_indices[l.strip()].append(i)
+
+avgdl = sum(doc_lens) / n
+idf = {t: math.log((n-f+0.5)/(f+0.5)+1) for t,f in df.items()}
+
+def bm25(qtokens, didx):
+    tf = tf_docs[didx]
+    dl = doc_lens[didx]
+    k1, b = 1.2, 0.75
+    s = 0.0
+    for t in qtokens:
+        if t not in tf: continue
+        term_tf = tf[t]
+        s += idf[t]*(term_tf*(k1+1))/(term_tf+k1*(1-b+b*dl/avgdl))
+    return s
+
+# Build confusion graph (bidirectional)
+confusion_graph = defaultdict(set)
+for a, b in confused.items():
+    confusion_graph[a].add(b)
+    confusion_graph[b].add(a)
+
+# Test confusion-injected retrieval on leave-one-out
+std_hits = inj_hits = 0
+for qi in range(n):
+    qtokens = tokenize(examples[qi].get('raw_question', examples[qi]['input']))
+    true_labels = set(l.strip() for l in examples[qi]['target'].split(';'))
+    
+    scores = [(i, bm25(qtokens, i)) for i in range(n) if i != qi]
+    scores.sort(key=lambda x: -x[1])
+    
+    # Standard top-15
+    standard = [idx for idx, _ in scores[:15]]
+    std_label_set = set()
+    for idx in standard:
+        for l in examples[idx]['target'].split(';'):
+            std_label_set.add(l.strip())
+    if true_labels & std_label_set:
+        std_hits += 1
+    
+    # Confusion-injected: take top-12, then check if top labels have confusion neighbors
+    selected = [idx for idx, _ in scores[:12]]
+    selected_labels = Counter()
+    for idx in selected:
+        for l in examples[idx]['target'].split(';'):
+            selected_labels[l.strip()] += 1
+    
+    # For top labels in selected, check confusion graph
+    injection_needed = set()
+    for label, count in selected_labels.most_common(5):
+        neighbors = confusion_graph.get(label, set())
+        for neighbor in neighbors:
+            # Check if neighbor is already represented
+            if neighbor not in selected_labels:
+                injection_needed.add(neighbor)
+    
+    # Inject best BM25 examples from needed labels
+    for needed_label in list(injection_needed)[:3]:
+        label_indices = label_to_indices.get(needed_label, [])
+        if label_indices:
+            # Pick the one most BM25-similar to query
+            best_idx = max(label_indices, key=lambda i: bm25(qtokens, i) if i != qi else -1)
+            if best_idx != qi and best_idx not in selected:
+                selected.append(best_idx)
+    
+    inj_label_set = set()
+    for idx in selected:
+        for l in examples[idx]['target'].split(';'):
+            inj_label_set.add(l.strip())
+    if true_labels & inj_label_set:
+        inj_hits += 1
+
+print(f'Standard top-15 hit rate: {std_hits}/{n} ({100*std_hits/n:.1f}%)')
+print(f'Confusion-injected hit rate: {inj_hits}/{n} ({100*inj_hits/n:.1f}%)')
+print(f'Confusion graph: {len(confusion_graph)} labels with neighbors')
+print(f'Graph size: {sum(len(v) for v in confusion_graph.values())} directed edges')
+" 2>&1
+
+description: Prototype confusion-injected example retrieval
+
+--- output ---
+Standard top-15 hit rate: 128/200 (64.0%)
+Confusion-injected hit rate: 127/200 (63.5%)
+Confusion graph: 23 labels with neighbors
+Graph size: 28 directed edges

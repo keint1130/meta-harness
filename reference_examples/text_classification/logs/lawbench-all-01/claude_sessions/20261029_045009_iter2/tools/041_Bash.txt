@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f C:/tmp/prototype_label_vocab.py C:/tmp/prototype_confusion.py C:/tmp/prototype_error_weighted.py
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

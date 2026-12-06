@@ -1,0 +1,27 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "
+import json
+# Check reflexion_learner memory for LawBench
+path = 'logs/offline-1epoch-20iter/LawBench/reflexion_learner/gpt-oss-120b/memory.json'
+try:
+    with open(path) as f:
+        data = json.load(f)
+    if isinstance(data, str):
+        data = json.loads(data)
+    lessons = data.get('lessons', [])
+    print(f'Lessons ({len(lessons)}):')
+    for l in lessons[:10]:
+        print(f'  - {l[:150]}')
+    print(f'\nExamples stored: {len(data.get(\"examples\", []))}')
+except Exception as e:
+    print(f'Error: {e}')
+"
+
+description: Check reflexion_learner LawBench memory state
+
+--- output ---
+Lessons (0):
+
+Examples stored: 200

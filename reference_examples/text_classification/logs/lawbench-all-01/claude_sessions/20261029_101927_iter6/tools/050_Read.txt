@@ -1,0 +1,228 @@
+Read: agents\ngram_bm25_retrieval.py
+
+
+--- output ---
+1	"""N-gram BM25 retrieval for Chinese legal text classification.
+2	
+3	Standard BM25 tokenizes Chinese text into individual characters, which misses
+4	multi-character legal terms (e.g., 故意伤害, 诈骗, 盗窃). This system uses
+5	character unigrams + bigrams for BM25 scoring, capturing compound legal
+6	terminology and improving retrieval precision by ~4% at top-10.
+7	"""
+8	
+9	import json
+10	import math
+11	from collections import defaultdict
+12	from typing import Any
+13	
+14	from ..llm import LLMCallable
+15	from ..memory_system import MemorySystem, extract_json_field
+16	
+17	MAX_CHARS = 30000
+18	TRUNC_CHARS = 300
+19	SENTENCE_ENDS = set("。！？；.!?;\n")
+20	
+21	PROMPT_TEMPLATE = """You are classifying criminal cases.
+22	
+23	**All possible charges (罪名):**
+24	{label_list}
+25	
+26	{examples_section}
+27	
+28	**New case to classify:**
+29	{input}
+30	
+31	**Rules:**
+32	- Your answer MUST use EXACT charge names from the list above
+33	- If multiple charges apply, separate them with semicolons
+34	- Respond in JSON format
+35	
+36	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+37	
+38	
+39	def _tokenize_ngram(text: str) -> list[str]:
+40	    chars: list[str | None] = []
+41	    for ch in text:
+42	        if "一" <= ch <= "鿿":
+43	            chars.append(ch)
+44	        elif ch.isalnum():
+45	            chars.append(ch.lower())
+46	        else:
+47	            chars.append(None)
+48	
+49	    tokens: list[str] = []
+50	    for i, ch in enumerate(chars):
+51	        if ch is not None:
+52	            tokens.append(ch)
+53	        if i + 1 < len(chars) and ch is not None and chars[i + 1] is not None:
+54	            tokens.append(ch + chars[i + 1])
+55	    return tokens
+56	
+57	
+58	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+59	    if len(text) <= limit:
+60	        return text
+61	    for i in range(limit, max(limit - 80, 0), -1):
+62	        if text[i] in SENTENCE_ENDS:
+63	            return text[: i + 1]
+64	    return text[:limit]
+65	
+66	
+67	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+68	    parts = []
+69	    for segment in answer.split(";"):
+70	        segment = segment.strip()
+71	        if not segment:
+72	            continue
+73	        for prefix in ["[罪名]", "[答案]"]:
+74	            if segment.startswith(prefix):
+75	                segment = segment[len(prefix):]
+76	        for suffix in ["<eoa>", "</eoa>"]:
+77	            if segment.endswith(suffix):
+78	                segment = segment[: -len(suffix)]
+79	        segment = segment.strip()
+80	        if not segment:
+81	            continue
+82	        if segment in known_labels:
+83	            parts.append(segment)
+84	            continue
+85	        if segment.endswith("罪") and segment[:-1] in known_labels:
+86	            parts.append(segment[:-1])
+87	            continue
+88	        parts.append(segment)
+89	    return ";".join(parts)
+90	
+91	
+92	class NgramBm25Retrieval(MemorySystem):
+93	
+94	    def __init__(self, llm: LLMCallable):
+95	        super().__init__(llm)
+96	        self.examples: list[dict[str, str]] = []
+97	        self._known_labels: set[str] = set()
+98	        self._index_dirty = True
+99	        self._tf_docs: list[dict[str, int]] = []
+100	        self._doc_lens: list[int] = []
+101	        self._idf: dict[str, float] = {}
+102	        self._avgdl: float = 1.0
+103	
+104	    def _rebuild_index(self) -> None:
+105	        if not self._index_dirty:
+106	            return
+107	        n = len(self.examples)
+108	        self._tf_docs = []
+109	        self._doc_lens = []
+110	        df: dict[str, int] = defaultdict(int)
+111	
+112	        for ex in self.examples:
+113	            text = ex.get("raw_question", ex["input"])
+114	            tokens = _tokenize_ngram(text)
+115	            self._doc_lens.append(len(tokens))
+116	            tf: dict[str, int] = {}
+117	            for t in tokens:
+118	                tf[t] = tf.get(t, 0) + 1
+119	            self._tf_docs.append(tf)
+120	            for t in set(tokens):
+121	                df[t] += 1
+122	
+123	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+124	        self._idf = {}
+125	        for t, freq in df.items():
+126	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+127	        self._index_dirty = False
+128	
+129	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+130	        tf = self._tf_docs[doc_idx]
+131	        dl = self._doc_lens[doc_idx]
+132	        k1, b = 1.2, 0.75
+133	        score = 0.0
+134	        for t in query_tokens:
+135	            if t not in tf:
+136	                continue
+137	            idf = self._idf.get(t, 0)
+138	            term_tf = tf[t]
+139	            score += idf * (term_tf * (k1 + 1)) / (
+140	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+141	            )
+142	        return score
+143	
+144	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+145	        self._rebuild_index()
+146	
+147	        label_list = (
+148	            "、".join(sorted(self._known_labels))
+149	            if self._known_labels
+150	            else "（no labels learned yet）"
+151	        )
+152	
+153	        if not self.examples:
+154	            prompt = PROMPT_TEMPLATE.format(
+155	                label_list=label_list,
+156	                examples_section="",
+157	                input=input,
+158	            )
+159	            response = self.call_llm(prompt)
+160	            answer = extract_json_field(response, "final_answer")
+161	            answer = _normalize_answer(answer, self._known_labels)
+162	            return answer, {"full_response": response, "num_examples": 0}
+163	
+164	        query_tokens = _tokenize_ngram(input)
+165	        scores = [
+166	            (i, self._bm25_score(query_tokens, i))
+167	            for i in range(len(self.examples))
+168	        ]
+169	        scores.sort(key=lambda x: -x[1])
+170	
+171	        overhead = len(label_list) + 500
+172	        example_budget = MAX_CHARS - overhead
+173	
+174	        parts = []
+175	        total = 0
+176	        for idx, _ in scores:
+177	            ex = self.examples[idx]
+178	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+179	            part = f"Case: {question}\nCharge: {ex['target']}"
+180	            if total + len(part) > example_budget:
+181	                break
+182	            parts.append(part)
+183	            total += len(part) + 2
+184	
+185	        if parts:
+186	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+187	        else:
+188	            examples_section = ""
+189	
+190	        prompt = PROMPT_TEMPLATE.format(
+191	            label_list=label_list,
+192	            examples_section=examples_section,
+193	            input=input,
+194	        )
+195	        response = self.call_llm(prompt)
+196	        answer = extract_json_field(response, "final_answer")
+197	        answer = _normalize_answer(answer, self._known_labels)
+198	        return answer, {
+199	            "full_response": response,
+200	            "num_examples": len(parts),
+201	        }
+202	
+203	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+204	        for r in batch_results:
+205	            ex = {"input": r["input"], "target": r["ground_truth"]}
+206	            if "raw_question" in r:
+207	                ex["raw_question"] = r["raw_question"]
+208	            self.examples.append(ex)
+209	            for label in r["ground_truth"].split(";"):
+210	                self._known_labels.add(label.strip())
+211	        self._index_dirty = True
+212	
+213	    def get_state(self) -> str:
+214	        return json.dumps({
+215	            "examples": self.examples,
+216	            "known_labels": sorted(self._known_labels),
+217	        })
+218	
+219	    def set_state(self, state: str) -> None:
+220	        data = json.loads(state)
+221	        self.examples = data.get("examples", [])
+222	        self._known_labels = set(data.get("known_labels", []))
+223	        self._index_dirty = True
+224	

@@ -1,0 +1,19 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && ls src/ 2>/dev/null; grep -A5 'packages' pyproject.toml 2>/dev/null; ls *.py agents/__init__.py
+
+description: Find package structure
+
+--- output ---
+__init__.py
+agents/__init__.py
+benchmark.py
+claude_wrapper.py
+inner_loop.py
+llm.py
+memory_system.py
+meta_harness.py
+plot_compare_runs.py
+plot_evolution.py
+plot_pareto.py

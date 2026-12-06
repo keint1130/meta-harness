@@ -1,0 +1,22 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json
+from collections import Counter
+for ds in ['LawBench', 'USPTO', 'Symptom2Disease']:
+    f = f'logs/offline-1epoch-20iter/{ds}/metric_router/gpt-oss-120b/memory.json'
+    state = json.load(open(f))
+    if isinstance(state, str):
+        state = json.loads(state)
+    examples = state['examples']
+    lengths = [len(e.get('raw_question', e['input'])) for e in examples]
+    print(f'{ds}: mean={sum(lengths)/len(lengths):.0f}, min={min(lengths)}, max={max(lengths)}, median={sorted(lengths)[len(lengths)//2]}')
+"
+
+description: Check example text lengths per dataset
+
+--- output ---
+LawBench: mean=508, min=30, max=9784, median=361
+USPTO: mean=113, min=77, max=173, median=110
+Symptom2Disease: mean=150, min=74, max=273, median=143

@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 10,
+  "candidates": [
+    {
+      "name": "contrast_aware_synthesis",
+      "file": "agents/contrast_aware_synthesis.py",
+      "hypothesis": "Synthesizing label descriptions with examples from 2 TF-IDF-nearest neighbor labels will produce contrastive descriptions that are 2x more discriminative than isolated synthesis, especially for the 80 single-example labels that currently get raw snippets, improving accuracy by 2-4%",
+      "axis": "exploitation",
+      "base_system": "llm_distilled_guide",
+      "components": ["contrast_aware_synthesis", "neighbor_label_detection", "tfidf_cosine_similarity", "contrastive_description_prompt", "bm25_ranking", "label_normalization"]
+    },
+    {
+      "name": "error_driven_resynthesize",
+      "file": "agents/error_driven_resynthesize.py",
+      "hypothesis": "Self-testing 30 training examples before synthesis to identify confused label pairs, then using enhanced contrastive synthesis for those labels, will produce a guide that specifically addresses the model's weaknesses, improving accuracy by 2-3%",
+      "axis": "exploration",
+      "base_system": "llm_distilled_guide",
+      "components": ["self_test_learning_trigger", "confusion_driven_synthesis", "enhanced_contrastive_prompt", "adaptive_synthesis_effort", "bm25_ranking", "label_normalization"]
+    },
+    {
+      "name": "keyword_guided_retrieval",
+      "file": "agents/keyword_guided_retrieval.py",
+      "hypothesis": "Extracting discriminative keywords per label during synthesis and using them to boost BM25 retrieval scores for examples whose label keywords appear in the query will improve example relevance by 5-10%, translating to 2-3% higher accuracy",
+      "axis": "exploration",
+      "base_system": "llm_distilled_guide",
+      "components": ["keyword_extraction_synthesis", "keyword_guided_scoring", "guide_active_retrieval", "dual_purpose_guide", "bm25_ranking", "label_normalization"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

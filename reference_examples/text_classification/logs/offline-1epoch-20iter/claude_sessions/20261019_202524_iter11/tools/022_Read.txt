@@ -1,0 +1,284 @@
+Read: agents\knn_discriminative.py
+
+
+--- output ---
+1	"""KNN Discriminative — adaptive prompt architecture based on neighbor agreement.
+2	
+3	When KNN neighbors agree on candidate labels (high agreement), switches to a
+4	discriminative prompt: "Which of these N categories?" with focused examples.
+5	When neighbors disagree (low agreement), falls back to standard open
+6	classification. This changes the LLM's task from open-ended classification
+7	to N-way verification for queries where similarity signals are strong.
+8	"""
+9	
+10	import json
+11	import math
+12	import re
+13	from collections import Counter
+14	from typing import Any
+15	
+16	from ..llm import LLMCallable
+17	from ..memory_system import MemorySystem, extract_json_field
+18	
+19	OPEN_PROMPT = """Solve the problem below based on the examples provided.
+20	
+21	{examples_section}
+22	
+23	**Problem:**
+24	{input}
+25	
+26	**Instructions:**
+27	- Follow the patterns shown in the examples above
+28	- Respond in JSON format
+29	
+30	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+31	
+32	DISCRIMINATIVE_PROMPT = """Classify the input into one of the candidate categories below.
+33	
+34	**Candidate categories (ranked by likelihood):**
+35	{candidate_list}
+36	
+37	**Examples for each candidate:**
+38	{examples_section}
+39	
+40	**Problem:**
+41	{input}
+42	
+43	**Instructions:**
+44	- The correct answer is almost certainly one of the candidate categories listed above
+45	- Compare the input against the examples for each candidate
+46	- Respond in JSON format
+47	
+48	{{"reasoning": "[compare against each candidate]", "final_answer": "[your answer]"}}"""
+49	
+50	MAX_CHARS = 30000
+51	AGREEMENT_THRESHOLD = 0.3
+52	NEIGHBOR_K = 10
+53	TOP_CANDIDATES = 5
+54	
+55	
+56	def _tokenize(text: str) -> set[str]:
+57	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+58	    chinese = re.findall(r"[一-鿿]", text)
+59	    tokens.update(chinese)
+60	    for i in range(len(chinese) - 1):
+61	        tokens.add(chinese[i] + chinese[i + 1])
+62	    return tokens
+63	
+64	
+65	class TFIDFIndex:
+66	    __slots__ = ("doc_freqs", "num_docs")
+67	
+68	    def __init__(self) -> None:
+69	        self.doc_freqs: Counter = Counter()
+70	        self.num_docs: int = 0
+71	
+72	    def add_document(self, tokens: set[str]) -> None:
+73	        self.num_docs += 1
+74	        for t in tokens:
+75	            self.doc_freqs[t] += 1
+76	
+77	    def idf(self, term: str) -> float:
+78	        df = self.doc_freqs.get(term, 0)
+79	        if df == 0:
+80	            return 0.0
+81	        return math.log(1.0 + self.num_docs / df)
+82	
+83	    def tfidf_vector(self, tokens: set[str]) -> dict[str, float]:
+84	        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+85	
+86	    def cosine_similarity(self, vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
+87	        common = vec_a.keys() & vec_b.keys()
+88	        if not common:
+89	            return 0.0
+90	        dot = sum(vec_a[k] * vec_b[k] for k in common)
+91	        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+92	        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+93	        if norm_a == 0.0 or norm_b == 0.0:
+94	            return 0.0
+95	        return dot / (norm_a * norm_b)
+96	
+97	
+98	class KnnDiscriminative(MemorySystem):
+99	    """Adaptive prompt: discriminative when neighbors agree, open otherwise."""
+100	
+101	    def __init__(self, llm: LLMCallable):
+102	        super().__init__(llm)
+103	        self.examples: list[dict[str, str]] = []
+104	        self._token_cache: list[set[str]] = []
+105	        self._tfidf_index = TFIDFIndex()
+106	        self._vec_cache: list[dict[str, float]] = []
+107	
+108	    def _rebuild_vectors(self) -> None:
+109	        self._vec_cache = [
+110	            self._tfidf_index.tfidf_vector(tokens) for tokens in self._token_cache
+111	        ]
+112	
+113	    def _score_all(self, query_tokens: set[str]) -> list[tuple[float, int]]:
+114	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+115	        scored = []
+116	        for i in range(len(self.examples)):
+117	            sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+118	            scored.append((sim, i))
+119	        scored.sort(reverse=True)
+120	        return scored
+121	
+122	    def _get_neighbor_agreement(self, scored: list[tuple[float, int]]) -> tuple[float, list[tuple[str, int]]]:
+123	        k = min(NEIGHBOR_K, len(scored))
+124	        if k == 0:
+125	            return 0.0, []
+126	        label_votes = Counter()
+127	        for _, i in scored[:k]:
+128	            label_votes[self.examples[i]["target"]] += 1
+129	        top_vote = label_votes.most_common(1)[0][1]
+130	        agreement = top_vote / k
+131	        return agreement, label_votes.most_common(TOP_CANDIDATES)
+132	
+133	    def _select_discriminative(self, scored: list[tuple[float, int]], candidate_labels: list[str]) -> list[dict[str, str]]:
+134	        candidate_set = set(candidate_labels)
+135	        selected: list[dict[str, str]] = []
+136	        total_chars = 0
+137	        per_label_count: Counter = Counter()
+138	        max_per_label = max(2, 15 // len(candidate_labels))
+139	
+140	        for _, i in scored:
+141	            ex = self.examples[i]
+142	            label = ex["target"]
+143	            if label not in candidate_set:
+144	                continue
+145	            if per_label_count[label] >= max_per_label:
+146	                continue
+147	            raw_q = ex.get("raw_question", ex["input"])
+148	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+149	            if total_chars + part_len > MAX_CHARS:
+150	                continue
+151	            selected.append(ex)
+152	            total_chars += part_len
+153	            per_label_count[label] += 1
+154	
+155	        return selected
+156	
+157	    def _select_open(self, scored: list[tuple[float, int]]) -> list[dict[str, str]]:
+158	        selected_indices: set[int] = set()
+159	        total_chars = 0
+160	        all_labels = set(ex["target"] for ex in self.examples)
+161	        uncovered = set(all_labels)
+162	
+163	        for _, i in scored:
+164	            label = self.examples[i]["target"]
+165	            if label not in uncovered:
+166	                continue
+167	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+168	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+169	            if total_chars + part_len > MAX_CHARS:
+170	                continue
+171	            selected_indices.add(i)
+172	            total_chars += part_len
+173	            uncovered.discard(label)
+174	
+175	        for _, i in scored:
+176	            if i in selected_indices:
+177	                continue
+178	            ex = self.examples[i]
+179	            raw_q = ex.get("raw_question", ex["input"])
+180	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+181	            if total_chars + part_len > MAX_CHARS:
+182	                continue
+183	            selected_indices.add(i)
+184	            total_chars += part_len
+185	
+186	        result = []
+187	        for _, i in scored:
+188	            if i in selected_indices:
+189	                result.append(self.examples[i])
+190	        return result
+191	
+192	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+193	        query_tokens = _tokenize(input_text)
+194	
+195	        if not self.examples:
+196	            prompt = OPEN_PROMPT.format(examples_section="", input=input_text)
+197	            response = self.call_llm(prompt)
+198	            answer = extract_json_field(response, "final_answer")
+199	            return answer, {"full_response": response, "mode": "empty"}
+200	
+201	        scored = self._score_all(query_tokens)
+202	        agreement, top_labels = self._get_neighbor_agreement(scored)
+203	
+204	        if agreement >= AGREEMENT_THRESHOLD and len(top_labels) >= 2:
+205	            candidate_labels = [label for label, _ in top_labels]
+206	            selected = self._select_discriminative(scored, candidate_labels)
+207	
+208	            grouped: dict[str, list[str]] = {}
+209	            for ex in selected:
+210	                label = ex["target"]
+211	                raw_q = ex.get("raw_question", ex["input"])
+212	                grouped.setdefault(label, []).append(f"Q: {raw_q}\nA: {label}")
+213	
+214	            candidate_list = "\n".join(
+215	                f"- {label} (similarity votes: {count})"
+216	                for label, count in top_labels
+217	            )
+218	            sections = []
+219	            for label, _ in top_labels:
+220	                if label in grouped:
+221	                    sections.append(f"--- {label} ---")
+222	                    sections.extend(grouped[label])
+223	            examples_section = "\n\n".join(sections)
+224	
+225	            prompt = DISCRIMINATIVE_PROMPT.format(
+226	                candidate_list=candidate_list,
+227	                examples_section=examples_section,
+228	                input=input_text,
+229	            )
+230	            mode = "discriminative"
+231	        else:
+232	            selected = self._select_open(scored)
+233	            parts = []
+234	            for ex in selected:
+235	                raw_q = ex.get("raw_question", ex["input"])
+236	                parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+237	            examples_section = "\n\n".join(parts)
+238	
+239	            prompt = OPEN_PROMPT.format(
+240	                examples_section=examples_section,
+241	                input=input_text,
+242	            )
+243	            mode = "open"
+244	
+245	        response = self.call_llm(prompt)
+246	        answer = extract_json_field(response, "final_answer")
+247	        return answer, {
+248	            "full_response": response,
+249	            "num_examples": len(self.examples),
+250	            "num_selected": len(selected),
+251	            "mode": mode,
+252	            "agreement": round(agreement, 3),
+253	        }
+254	
+255	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+256	        for r in batch_results:
+257	            ex = {"input": r["input"], "target": r["ground_truth"]}
+258	            if "raw_question" in r:
+259	                ex["raw_question"] = r["raw_question"]
+260	            self.examples.append(ex)
+261	            raw_q = ex.get("raw_question", ex["input"])
+262	            tokens = _tokenize(raw_q)
+263	            self._token_cache.append(tokens)
+264	            self._tfidf_index.add_document(tokens)
+265	        self._rebuild_vectors()
+266	
+267	    def get_state(self) -> str:
+268	        return json.dumps({"examples": self.examples}, indent=2)
+269	
+270	    def set_state(self, state: str) -> None:
+271	        data = json.loads(state)
+272	        self.examples = data.get("examples", [])
+273	        self._token_cache = [
+274	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+275	        ]
+276	        self._tfidf_index = TFIDFIndex()
+277	        for tokens in self._token_cache:
+278	            self._tfidf_index.add_document(tokens)
+279	        self._rebuild_vectors()
+280	

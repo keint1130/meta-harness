@@ -1,0 +1,148 @@
+Write: proto_window.py
+
+content:
+"""Prototype: sliding window retrieval vs full-document TF-IDF."""
+import json
+import math
+import re
+from collections import Counter
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[一-鿿]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add_document(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def tfidf_vector(self, tokens):
+        return {t: math.log(1.0 + self.num_docs / self.doc_freqs[t])
+                for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine_similarity(self, vec_a, vec_b):
+        common = vec_a.keys() & vec_b.keys()
+        if not common:
+            return 0.0
+        dot = sum(vec_a[k] * vec_b[k] for k in common)
+        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+        if norm_a == 0.0 or norm_b == 0.0:
+            return 0.0
+        return dot / (norm_a * norm_b)
+
+
+def make_windows(text, window_size=200, stride=100):
+    """Split text into overlapping character windows."""
+    if len(text) <= window_size:
+        return [text]
+    windows = []
+    for start in range(0, len(text) - window_size + 1, stride):
+        windows.append(text[start:start + window_size])
+    if windows and start + window_size < len(text):
+        windows.append(text[-window_size:])
+    return windows
+
+
+def test_window_retrieval(examples, window_size=200, stride=100):
+    # Build TF-IDF index over FULL documents
+    index = TFIDFIndex()
+    token_cache = []
+    texts = []
+    for ex in examples:
+        raw_q = ex.get("raw_question", ex["input"])
+        texts.append(raw_q)
+        tokens = _tokenize(raw_q)
+        token_cache.append(tokens)
+        index.add_document(tokens)
+
+    vec_cache = [index.tfidf_vector(t) for t in token_cache]
+
+    # Pre-compute window vectors for each example
+    window_vecs = []
+    for text in texts:
+        wins = make_windows(text, window_size, stride)
+        wvecs = [index.tfidf_vector(_tokenize(w)) for w in wins]
+        window_vecs.append(wvecs)
+
+    N = len(examples)
+    ks = [1, 3, 5, 10, 20]
+    recall_full = {k: 0 for k in ks}
+    recall_window = {k: 0 for k in ks}
+    rank_improvements = 0
+    total_with_long = 0
+
+    for qi in range(N):
+        query_vec = vec_cache[qi]
+        target = examples[qi]["target"]
+
+        # Full-document scoring
+        full_scores = []
+        for i in range(N):
+            if i == qi:
+                continue
+            sim = index.cosine_similarity(query_vec, vec_cache[i])
+            full_scores.append((sim, i))
+        full_scores.sort(reverse=True)
+
+        # Window-based scoring: max over windows
+        win_scores = []
+        for i in range(N):
+            if i == qi:
+                continue
+            if not window_vecs[i]:
+                win_scores.append((0.0, i))
+                continue
+            max_sim = max(index.cosine_similarity(query_vec, wv) for wv in window_vecs[i])
+            win_scores.append((max_sim, i))
+        win_scores.sort(reverse=True)
+
+        for k in ks:
+            top_full = set(examples[idx]["target"] for _, idx in full_scores[:k])
+            if target in top_full:
+                recall_full[k] += 1
+            top_win = set(examples[idx]["target"] for _, idx in win_scores[:k])
+            if target in top_win:
+                recall_window[k] += 1
+
+        # Check if window scoring improved rank for any long example
+        if len(texts[qi]) > 400:
+            total_with_long += 1
+            full_rank = next((r for r, (_, idx) in enumerate(full_scores) if examples[idx]["target"] == target), N)
+            win_rank = next((r for r, (_, idx) in enumerate(win_scores) if examples[idx]["target"] == target), N)
+            if win_rank < full_rank:
+                rank_improvements += 1
+
+    print(f"Window size={window_size}, stride={stride}")
+    for k in ks:
+        f = recall_full[k]
+        w = recall_window[k]
+        delta = w - f
+        marker = " <--" if delta > 0 else (" !!!" if delta < 0 else "")
+        print(f"  @{k}: full={f}/{N} ({f/N*100:.1f}%), window={w}/{N} ({w/N*100:.1f}%), delta={delta:+d}{marker}")
+    if total_with_long > 0:
+        print(f"  Long-query rank improvements: {rank_improvements}/{total_with_long}")
+    print()
+
+
+# Load LawBench data
+f = "logs/offline-1epoch-20iter/LawBench/metric_router/gpt-oss-120b/memory.json"
+state = json.load(open(f))
+if isinstance(state, str):
+    state = json.loads(state)
+examples = state["examples"]
+print(f"LawBench: {len(examples)} examples\n")
+
+for ws, st in [(200, 100), (300, 150), (500, 250)]:
+    test_window_retrieval(examples, window_size=ws, stride=st)
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_window.py (file state is current in your context — no need to Read it back)

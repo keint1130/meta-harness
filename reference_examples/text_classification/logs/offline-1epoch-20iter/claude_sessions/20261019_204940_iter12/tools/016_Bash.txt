@@ -1,0 +1,22 @@
+Bash
+
+command:
+# Use uv run python instead
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+uv run python -I -c "
+import json
+errors = []
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/log.jsonl') as fh:
+    for line in fh:
+        d = json.loads(line)
+        if d.get('phase') == 'val' and not d.get('was_correct', True):
+            errors.append({'prediction': d.get('prediction'), 'ground_truth': d.get('ground_truth'), 'strategy': d.get('metadata', {}).get('strategy', '')})
+for e in errors[:15]:
+    print(json.dumps(e, ensure_ascii=False))
+print(f'Total val errors: {len(errors)}')
+"
+
+description: Examine LawBench val errors for BM25
+
+--- output ---
+Total val errors: 0

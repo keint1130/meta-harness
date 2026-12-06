@@ -1,0 +1,73 @@
+Bash
+
+command:
+# Prototype: Multi-shot coverage - 2 examples per label at 150 chars vs 1 at 300
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, re, math
+from collections import Counter, defaultdict
+
+f = '$base/LawBench/coverage_bm25/gpt-oss-120b/memory.json'
+data = json.load(open(f))
+examples = data.get('examples', [])
+
+# Count labels with 2+ examples
+label_counts = Counter(e['target'] for e in examples)
+multi_labels = sum(1 for c in label_counts.values() if c >= 2)
+single_labels = sum(1 for c in label_counts.values() if c == 1)
+print(f'Labels with 2+ examples: {multi_labels}')
+print(f'Labels with 1 example: {single_labels}')
+
+# Estimate context usage for multi-shot vs single-shot
+def truncate(text, max_len):
+    if len(text) <= max_len:
+        return text
+    return text[:max_len]
+
+# Multi-shot: 2 examples per label at 150 chars
+multi_total = 0
+multi_labels_covered = 0
+for label, count in label_counts.items():
+    exs = [e for e in examples if e['target'] == label]
+    if count >= 2:
+        for e in exs[:2]:
+            raw = e.get('raw_question', e['input'])
+            multi_total += len(f'Q: {truncate(raw, 150)}\\nA: {label}') + 2
+        multi_labels_covered += 1
+    else:
+        e = exs[0]
+        raw = e.get('raw_question', e['input'])
+        multi_total += len(f'Q: {truncate(raw, 300)}\\nA: {label}') + 2
+        multi_labels_covered += 1
+
+# Single-shot: 1 example per label at 300 chars
+single_total = 0
+single_labels_covered = 0
+for label, count in label_counts.items():
+    exs = [e for e in examples if e['target'] == label]
+    e = exs[0]
+    raw = e.get('raw_question', e['input'])
+    single_total += len(f'Q: {truncate(raw, 300)}\\nA: {label}') + 2
+    single_labels_covered += 1
+
+print(f'Multi-shot total chars: {multi_total}')
+print(f'Single-shot total chars: {single_total}')
+print(f'Ratio: {multi_total/single_total:.2f}x')
+print(f'Both cover {single_labels_covered} labels')
+print(f'Multi-shot provides 2 examples for {multi_labels} labels')
+print(f'Budget limit: 30000 chars')
+print(f'Multi-shot fits: {multi_total <= 30000}')
+" 2>&1 | head -20
+
+description: Prototype multi-shot coverage budget analysis
+
+--- output ---
+Labels with 2+ examples: 36
+Labels with 1 example: 107
+Multi-shot total chars: 42965
+Single-shot total chars: 40651
+Ratio: 1.06x
+Both cover 143 labels
+Multi-shot provides 2 examples for 36 labels
+Budget limit: 30000 chars
+Multi-shot fits: False

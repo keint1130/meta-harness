@@ -1,0 +1,38 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents/" | head -30
+
+description: List all agent files
+
+--- output ---
+__init__.py
+__pycache__
+adaptive_context.py
+compressed_full_coverage.py
+confusion_aware_prompt.py
+confusion_contrastive.py
+corrective_cot_memory.py
+cot_exemplar_memory.py
+dense_sparse_memory.py
+diversity_similarity.py
+ensemble_predict.py
+error_boosted_retrieval.py
+error_rule_learner.py
+fewshot_all.py
+fewshot_memory.py
+forced_reasoning_memory.py
+frequency_stratified_retrieval.py
+greedy_coverage.py
+hybrid_retrieval.py
+label_graph_retrieval.py
+label_organized.py
+label_prior_prompt.py
+label_summary_memory.py
+mmr_retrieval.py
+nearest_then_cover.py
+no_memory.py
+query_first_prompt.py
+role_format_hybrid.py
+rrf_retrieval.py
+self_verify_predict.py

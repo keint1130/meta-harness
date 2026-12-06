@@ -1,0 +1,22 @@
+Read: logs\offline-1epoch-20iter\USPTO\compact_retrieval\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.23333333333333334,
+3	  "correct": 7,
+4	  "total": 30,
+5	  "dataset": "USPTO",
+6	  "memory": "agents/compact_retrieval.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "offline",
+10	  "num_epochs": 1,
+11	  "timestamp": "2026-10-20T03:08:49.377666",
+12	  "runtime_seconds": 1.75,
+13	  "memory_context_chars": 8897,
+14	  "llm_calls": 60,
+15	  "llm_input_tokens": 0,
+16	  "llm_output_tokens": 0,
+17	  "llm_total_tokens": 0
+18	}

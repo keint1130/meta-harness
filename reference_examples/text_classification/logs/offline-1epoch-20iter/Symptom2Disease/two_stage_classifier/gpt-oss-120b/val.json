@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.82,
+  "correct": 41,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/two_stage_classifier.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T12:05:15.304530",
+  "runtime_seconds": 37.77,
+  "memory_context_chars": 8090,
+  "llm_calls": 200,
+  "llm_input_tokens": 109420,
+  "llm_output_tokens": 21770,
+  "llm_total_tokens": 131190
+}

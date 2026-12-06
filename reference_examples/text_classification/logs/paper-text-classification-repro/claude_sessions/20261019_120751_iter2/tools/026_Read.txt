@@ -1,0 +1,22 @@
+Read: logs\paper-text-classification-repro\USPTO\no_memory\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.16666666666666666,
+3	  "correct": 5,
+4	  "total": 30,
+5	  "dataset": "USPTO",
+6	  "memory": "agents/no_memory.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "online",
+10	  "num_epochs": null,
+11	  "timestamp": "2026-10-19T17:27:19.934872",
+12	  "runtime_seconds": 1933.87,
+13	  "memory_context_chars": 191,
+14	  "llm_calls": 80,
+15	  "llm_input_tokens": 35660,
+16	  "llm_output_tokens": 131176,
+17	  "llm_total_tokens": 166836
+18	}

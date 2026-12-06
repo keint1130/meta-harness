@@ -1,0 +1,35 @@
+Bash
+
+command:
+# Check what types of log entries exist
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json
+from collections import Counter
+
+f = '$base/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl'
+type_counts = Counter()
+with open(f) as fp:
+    for line in fp:
+        d = json.loads(line)
+        type_counts[d.get('type','unknown')] += 1
+print('Entry types:', dict(type_counts))
+
+# Find entries with prediction data
+with open(f) as fp:
+    for line in fp:
+        d = json.loads(line)
+        if d.get('type') in ('train', 'val', 'predict', 'step', 'eval'):
+            print('Found type:', d.get('type'))
+            print('Keys:', list(d.keys()))
+            for k, v in d.items():
+                s = str(v)
+                print(f'  {k}: {s[:120]}')
+            break
+"
+
+
+description: Check log entry types and find prediction data
+
+--- output ---
+Entry types: {'meta': 1, 'train_batch': 200, 'checkpoint': 2, 'val_epoch': 1, 'done': 1}

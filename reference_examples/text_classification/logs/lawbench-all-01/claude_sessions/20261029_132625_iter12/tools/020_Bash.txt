@@ -1,0 +1,41 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Check error_driven_resynthesize traces
+lines = open('logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/log.jsonl').readlines()
+for line in lines[-3:]:
+    d = json.loads(line)
+    if d.get('type') in ['done', 'val_epoch']:
+        print(json.dumps({k:v for k,v in d.items() if k != 'memory_state'}, ensure_ascii=False, indent=2)[:300])
+        print('---')
+" 2>&1
+
+description: Check error_driven_resynthesize results
+
+--- output ---
+{
+  "type": "val_epoch",
+  "t": 130.73,
+  "epoch": 0,
+  "val_acc": 0.42,
+  "val_correct": 21,
+  "val_total": 50
+}
+---
+{
+  "type": "done",
+  "t": 231.36,
+  "train_acc": 0.0,
+  "train_correct": 0,
+  "train_total": 200,
+  "val_acc": 0.52,
+  "test_acc": null,
+  "runtime_seconds": 231.36,
+  "memory_context_chars": 29845,
+  "llm_calls": 2276,
+  "llm_input_tokens": 2910908,
+  "llm_output_tokens": 235203
+}
+---

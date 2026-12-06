@@ -1,0 +1,46 @@
+Read: agents\chunked_coverage.py
+
+offset: 140
+limit: 40
+
+--- output ---
+140	            self.doc_freqs[term] += 1
+141	
+142	    def idf(self, term: str) -> float:
+143	        df = self.doc_freqs.get(term, 0)
+144	        if df == 0:
+145	            return 0.0
+146	        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+147	
+148	    def score(self, query_terms: set[str], doc_idx: int) -> float:
+149	        doc_tf = self.doc_tfs[doc_idx]
+150	        doc_len = self.doc_lengths[doc_idx]
+151	        avg = self.avgdl
+152	
+153	        score = 0.0
+154	        for term in query_terms:
+155	            if term not in doc_tf:
+156	                continue
+157	            tf = doc_tf[term]
+158	            term_idf = self.idf(term)
+159	            numerator = tf * (self.k1 + 1)
+160	            denominator = tf + self.k1 * (1 - self.b + self.b * doc_len / avg)
+161	            score += term_idf * numerator / denominator
+162	        return score
+163	
+164	
+165	class ChunkedCoverage(MemorySystem):
+166	    """BM25 retrieval on document chunks for better content matching."""
+167	
+168	    def __init__(self, llm: LLMCallable):
+169	        super().__init__(llm)
+170	        self.examples: list[dict[str, str]] = []
+171	        self._set_cache: list[set[str]] = []
+172	        self._chunks: list[dict[str, Any]] = []
+173	        self._chunk_bm25 = BM25Index()
+174	        self._label_set: set[str] = set()
+175	
+176	    def _is_dense(self) -> bool:
+177	        if not self._label_set:
+178	            return False
+179	        return len(self.examples) / len(self._label_set) >= DENSITY_THRESHOLD

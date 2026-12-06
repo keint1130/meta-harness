@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 8,
+  "candidates": [
+    {
+      "name": "guide_contrastive_fusion",
+      "file": "agents/guide_contrastive_fusion.py",
+      "hypothesis": "Combining LLM-synthesized label guide (semantic anchors, 50%) with confusion-tracking contrastive pairs (disambiguation, 46%) will improve accuracy by 2-4% by addressing both label understanding and label confusion in a single prompt",
+      "axis": "exploitation",
+      "base_system": "llm_distilled_guide + confusion_contrastive",
+      "components": ["llm_label_synthesis", "confusion_matrix_tracking", "contrastive_pair_retrieval", "guide_plus_contrast_prompt", "bm25_ranking", "label_normalization"]
+    },
+    {
+      "name": "progressive_distillation",
+      "file": "agents/progressive_distillation.py",
+      "hypothesis": "Progressive synthesis of label descriptions during training (including single-example synthesis) will improve guide coverage from 31/134 to 134/134 labels and produce better descriptions through incremental refinement, boosting accuracy by 2-3%",
+      "axis": "exploration",
+      "base_system": "llm_distilled_guide",
+      "components": ["progressive_synthesis", "single_example_distillation", "incremental_refinement", "learning_triggered_synthesis", "bm25_ranking", "label_normalization"]
+    },
+    {
+      "name": "sentence_retrieval_guide",
+      "file": "agents/sentence_retrieval_guide.py",
+      "hypothesis": "Sentence-level BM25 retrieval (indexing individual sentences instead of full cases) combined with the distilled guide will fit 3-5x more label-tagged evidence in context, improving accuracy by 2-3% through finer-grained matching",
+      "axis": "exploration",
+      "base_system": "llm_distilled_guide",
+      "components": ["sentence_decomposition", "sentence_level_bm25", "per_label_sentence_cap", "guide_plus_evidence_prompt", "label_normalization"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

@@ -1,0 +1,82 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Prototype 2: Parametric legal knowledge prompt
+# Verify the prompt that asks for legal elements
+
+PARAMETRIC_PROMPT = '''You are an expert on Chinese criminal law (中华人民共和国刑法).
+
+For the following criminal charge, provide a concise one-sentence description of its key legal elements that distinguish it from similar charges. Focus on: (1) the specific criminal act, (2) the protected legal interest, and (3) what differentiates it from commonly confused charges.
+
+Charge name: \"{label}\"
+
+Write ONE sentence (under 60 Chinese characters) describing the distinguishing legal elements.
+Respond with just the sentence, nothing else.'''
+
+MERGED_PROMPT = '''The charge \"{label}\" has these key legal elements:
+{parametric_desc}
+
+Here are {count} actual cases with this charge:
+{case_summaries}
+
+Synthesize ONE sentence (under 60 Chinese characters) that combines the legal definition with patterns from the actual cases. Focus on what a classifier should look for to correctly identify this charge.
+
+Respond with just the sentence, nothing else.'''
+
+print(f'Parametric prompt: {len(PARAMETRIC_PROMPT)} chars')
+print(f'Merged prompt: {len(MERGED_PROMPT)} chars')
+
+# Prototype 3: Multi-view self-test intersection logic
+# Simulate with dummy confusion data
+import random
+
+# Simulate 3 self-test views with different confusion patterns
+random.seed(42)
+labels = [f'label_{i}' for i in range(20)]
+
+def sim_confusion(n_pairs):
+    pairs = {}
+    for _ in range(n_pairs):
+        a, b = random.sample(labels, 2)
+        pairs[a] = b
+    return pairs
+
+view1 = sim_confusion(12)  # bare prompt
+view2 = sim_confusion(10)  # with examples
+view3 = sim_confusion(8)   # with guide
+
+# Intersection: confusions appearing in >= 2 views
+all_pairs = {}
+for v in [view1, view2, view3]:
+    for true_l, pred_l in v.items():
+        key = (true_l, pred_l)
+        all_pairs[key] = all_pairs.get(key, 0) + 1
+
+persistent = {k: v for k, v in all_pairs.items() if v >= 2}
+print(f'\\nMulti-view self-test simulation:')
+print(f'  View 1 confusions: {len(view1)}')
+print(f'  View 2 confusions: {len(view2)}')  
+print(f'  View 3 confusions: {len(view3)}')
+print(f'  Union: {len(all_pairs)} unique pairs')
+print(f'  Persistent (>=2 views): {len(persistent)} pairs')
+print(f'  Noise filtered: {len(all_pairs) - len(persistent)} pairs')
+" 2>&1
+
+
+description: Prototype parametric knowledge and multi-view self-test
+
+--- output ---
+Parametric prompt: 505 chars
+Merged prompt: 386 chars
+
+Multi-view self-test simulation:
+  View 1 confusions: 9
+  View 2 confusions: 10
+  View 3 confusions: 6
+  Union: 25 unique pairs
+  Persistent (>=2 views): 0 pairs
+  Noise filtered: 25 pairs

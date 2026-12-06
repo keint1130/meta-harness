@@ -1,0 +1,17 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && head -c 5000 "logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl" | python -c "
+import sys, json
+for line in sys.stdin:
+    try:
+        d = json.loads(line.strip())
+        if d.get('phase') == 'val':
+            print(f'correct={d.get(\"was_correct\")}, pred={d.get(\"prediction\",\"\")[:50]}, truth={d.get(\"ground_truth\",\"\")[:50]}, strat={d.get(\"metadata\",{}).get(\"strategy\",\"\")}')
+    except: pass
+"
+
+description: Check LawBench val predictions from coverage_bm25
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,20 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Read last 80 lines of log (val predictions)
+lines = open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl','r',encoding='utf-8').readlines()
+val_lines = [json.loads(l) for l in lines if '\"val\"' in l][-20:]
+for d in val_lines:
+    c = d.get('was_correct', False)
+    p = str(d.get('prediction',''))[:60]
+    g = str(d.get('ground_truth',''))[:60]
+    n = d.get('metadata',{}).get('num_labels_covered','?')
+    print(f'[{\"OK\" if c else \"XX\"}] pred={p:60s} truth={g:60s} cov={n}')
+"
+
+description: Examine LawBench val predictions from coverage_bm25
+
+--- output ---
+(Bash completed with no output)

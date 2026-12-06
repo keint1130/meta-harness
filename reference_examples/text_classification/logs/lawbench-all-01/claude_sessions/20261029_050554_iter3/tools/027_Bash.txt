@@ -1,0 +1,37 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && head -30 logs/lawbench-offline-20iter-02/agents_snapshot_20261029/label_anchor_retriever.py
+
+description: Check label anchor retriever from past runs
+
+--- output ---
+"""Label-anchored retrieval: match input to label names, then retrieve label-specific examples."""
+
+import json
+import re
+from collections import defaultdict
+from typing import Any
+
+from ..llm import LLMCallable
+from ..memory_system import MemorySystem, extract_json_field
+
+PROMPT_TEMPLATE = """You are classifying criminal charges based on case facts.
+
+**Top candidate charges (ranked by relevance to this case):**
+{candidate_section}
+
+**Known compound labels (exact combinations seen in training):**
+{compound_list}
+
+**Case to classify:**
+{input}
+
+**Instructions:**
+- The candidate charges above are ranked by keyword relevance — the correct answer is likely among them
+- But you may also choose a charge NOT listed if the facts clearly warrant it
+- Identify ALL individual charges that apply
+- If multiple charges apply, separate with ";" in the order shown in compound labels
+- Respond in JSON format
+
+{{"reasoning": "[analyze which charges apply, considering the candidates and examples]", "final_answer": "[charge1;charge2 or single charge]"}}"""

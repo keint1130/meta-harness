@@ -1,0 +1,9 @@
+Bash
+
+command:
+wc -l "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\log.jsonl"
+
+description: Count lines in LawBench log
+
+--- output ---
+205 C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\log.jsonl

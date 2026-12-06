@@ -1,0 +1,26 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I "C:/Users/keinf/tmp/proto_universal_synth.py"
+
+description: Run universal synthesis prototype
+
+--- output ---
+Current guide section size: 7396 chars
+
+Snippet labels: 103, avg desc len: 49 chars
+Synthesized labels: 31, avg desc len: 29 chars
+
+Single-example prompt for '介绍贿赂': 550 chars
+
+Single-example prompt for '传授犯罪方法': 552 chars
+
+Single-example prompt for '传播性病': 547 chars
+
+Estimated universal guide size (all 50-char descs): 7989 chars
+Context budget for examples: 21511 chars
+Current examples budget: 22104 chars
+
+Total synthesis calls needed: 134
+With 30 self-test calls: 164 total learning calls
+Current system uses: ~75 learning calls

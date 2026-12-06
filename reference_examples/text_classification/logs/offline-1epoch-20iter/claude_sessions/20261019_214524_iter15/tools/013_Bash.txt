@@ -1,0 +1,32 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  echo "=== $ds ==="
+  for sys in coverage_bm25 bm25_retrieval relevance_window_coverage label_roster_bm25; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python -I -c "import json; print(json.load(open('$f'))['accuracy'])")
+      echo "  $sys: $acc"
+    fi
+  done
+done
+
+description: Get per-dataset val accuracy for top systems
+
+--- output ---
+=== USPTO ===
+  coverage_bm25: 0.26666666666666666
+  bm25_retrieval: 0.23333333333333334
+  relevance_window_coverage: 0.26666666666666666
+  label_roster_bm25: 0.03333333333333333
+=== Symptom2Disease ===
+  coverage_bm25: 0.88
+  bm25_retrieval: 0.88
+  relevance_window_coverage: 0.88
+  label_roster_bm25: 0.88
+=== LawBench ===
+  coverage_bm25: 0.46
+  bm25_retrieval: 0.44
+  relevance_window_coverage: 0.36
+  label_roster_bm25: 0.36

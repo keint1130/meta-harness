@@ -1,0 +1,22 @@
+Read: logs\paper-text-classification-repro\USPTO\contrastive_error_memory\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.13333333333333333,
+3	  "correct": 4,
+4	  "total": 30,
+5	  "dataset": "USPTO",
+6	  "memory": "agents/contrastive_error_memory.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "online",
+10	  "num_epochs": null,
+11	  "timestamp": "2026-10-19T20:30:47.230196",
+12	  "runtime_seconds": 1936.81,
+13	  "memory_context_chars": 12416,
+14	  "llm_calls": 80,
+15	  "llm_input_tokens": 359638,
+16	  "llm_output_tokens": 146928,
+17	  "llm_total_tokens": 506566
+18	}

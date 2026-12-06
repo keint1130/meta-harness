@@ -1,0 +1,10 @@
+Glob
+
+pattern: **/pyproject.toml
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+.venv\Lib\site-packages\pandas\pyproject.toml
+pyproject.toml

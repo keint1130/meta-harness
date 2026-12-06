@@ -1,0 +1,132 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.loads(f.read())
+examples = mem['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+from collections import defaultdict
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Build per-example bigrams and label mapping
+ex_bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+label_to_indices = defaultdict(list)
+for i, ex in enumerate(examples):
+    for label in parse_labels(ex['target']):
+        label_to_indices[label].append(i)
+
+# Build label-to-label similarity matrix (using avg pairwise example similarity)
+labels = list(label_to_indices.keys())
+n_labels = len(labels)
+print(f'Computing pairwise similarity for {n_labels} labels...')
+
+# For efficiency, compute avg bigram per label
+label_avg_sims = {}
+for i in range(n_labels):
+    for j in range(i+1, n_labels):
+        li, lj = labels[i], labels[j]
+        sims = []
+        for ii in label_to_indices[li]:
+            for jj in label_to_indices[lj]:
+                sims.append(jaccard_sim(ex_bigrams[ii], ex_bigrams[jj]))
+        avg = sum(sims) / len(sims) if sims else 0
+        label_avg_sims[(li, lj)] = avg
+        label_avg_sims[(lj, li)] = avg
+
+# Simple clustering: find connected components with threshold
+threshold = 0.05  # labels with avg similarity > 0.05 are related
+from collections import deque
+
+adj = defaultdict(set)
+for (li, lj), sim in label_avg_sims.items():
+    if sim > threshold:
+        adj[li].add(lj)
+
+# BFS to find connected components
+visited = set()
+clusters = []
+for label in labels:
+    if label in visited:
+        continue
+    cluster = set()
+    queue = deque([label])
+    while queue:
+        node = queue.popleft()
+        if node in visited:
+            continue
+        visited.add(node)
+        cluster.add(node)
+        for neighbor in adj[node]:
+            if neighbor not in visited:
+                queue.append(neighbor)
+    clusters.append(cluster)
+
+clusters.sort(key=len, reverse=True)
+print(f'Found {len(clusters)} clusters')
+for i, c in enumerate(clusters[:10]):
+    examples_in_cluster = sum(len(label_to_indices[l]) for l in c)
+    print(f'  Cluster {i}: {len(c)} labels, {examples_in_cluster} examples')
+    print(f'    Labels: {list(c)[:5]}...')
+
+# Check: for each training example, is the best-matching cluster the one containing its true label?
+cluster_hits = 0
+total_tests = 0
+for test_idx in range(0, len(examples), 4):
+    ex = examples[test_idx]
+    query_bigrams = ex_bigrams[test_idx]
+    true_labels = parse_labels(ex['target'])
+    
+    # Find which cluster contains the true label(s)
+    true_cluster_ids = set()
+    for i, c in enumerate(clusters):
+        for tl in true_labels:
+            if tl in c:
+                true_cluster_ids.add(i)
+    
+    # Score each cluster by avg similarity to query
+    cluster_scores = []
+    for i, c in enumerate(clusters):
+        # Get all example indices in this cluster
+        cluster_indices = []
+        for l in c:
+            cluster_indices.extend(idx for idx in label_to_indices[l] if idx != test_idx)
+        if not cluster_indices:
+            cluster_scores.append((i, 0))
+            continue
+        avg_sim = sum(jaccard_sim(query_bigrams, ex_bigrams[idx]) for idx in cluster_indices) / len(cluster_indices)
+        cluster_scores.append((i, avg_sim))
+    
+    cluster_scores.sort(key=lambda x: -x[1])
+    best_cluster_ids = {cs[0] for cs in cluster_scores[:3]}
+    
+    if true_cluster_ids & best_cluster_ids:
+        cluster_hits += 1
+    total_tests += 1
+
+print(f'\\nCluster recall@3 (leave-one-out): {cluster_hits}/{total_tests} = {cluster_hits/total_tests:.1%}')
+"
+
+
+description: Prototype label clustering approach
+timeout: 120000
+
+--- output ---
+Computing pairwise similarity for 134 labels...
+Found 1 clusters
+  Cluster 0: 134 labels, 268 examples
+    Labels: ['徇私舞弊不移交刑事案件', '非法猎捕、杀害珍贵、濒危野生动物', '违法发放贷款', '聚众扰乱社会秩序', '故意毁坏财物']...
+
+Cluster recall@3 (leave-one-out): 50/50 = 100.0%

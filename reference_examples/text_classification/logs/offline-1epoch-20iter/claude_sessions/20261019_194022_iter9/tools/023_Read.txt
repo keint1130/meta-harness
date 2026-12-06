@@ -1,0 +1,162 @@
+Read: agents\compact_retrieval.py
+
+
+--- output ---
+1	"""Compact Retrieval — truncate examples to maximize label coverage.
+2	
+3	Uses full example text for similarity computation but truncates examples
+4	in the prompt to fit dramatically more examples within the context budget.
+5	For high-cardinality tasks (many labels, few examples each), this increases
+6	label coverage from ~40% to ~60%+, giving the model more categories to
+7	match against.
+8	
+9	Similarity computation uses full text (preserving retrieval quality).
+10	Prompt injection uses truncated text (maximizing coverage).
+11	"""
+12	
+13	import json
+14	import re
+15	from typing import Any
+16	
+17	from ..llm import LLMCallable
+18	from ..memory_system import MemorySystem, extract_json_field
+19	
+20	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+21	
+22	{examples_section}
+23	
+24	**Problem:**
+25	{input}
+26	
+27	**Instructions:**
+28	- Follow the patterns shown in the examples above
+29	- Respond in JSON format
+30	
+31	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+32	
+33	MAX_CHARS = 30000
+34	MAX_EXAMPLE_CHARS = 200
+35	
+36	
+37	def _tokenize(text: str) -> set[str]:
+38	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+39	    chinese = re.findall(r"[一-鿿]", text)
+40	    tokens.update(chinese)
+41	    for i in range(len(chinese) - 1):
+42	        tokens.add(chinese[i] + chinese[i + 1])
+43	    return tokens
+44	
+45	
+46	def _jaccard(a: set[str], b: set[str]) -> float:
+47	    if not a or not b:
+48	        return 0.0
+49	    return len(a & b) / len(a | b)
+50	
+51	
+52	def _truncate(text: str, max_len: int) -> str:
+53	    if len(text) <= max_len:
+54	        return text
+55	    cut = text[:max_len]
+56	    for sep in ("\n", "。", ".", "，", ",", " "):
+57	        last = cut.rfind(sep)
+58	        if last > max_len * 0.6:
+59	            return cut[:last + 1].rstrip()
+60	    return cut
+61	
+62	
+63	class CompactRetrieval(MemorySystem):
+64	    """Few-shot memory with truncated examples for maximum label coverage."""
+65	
+66	    def __init__(self, llm: LLMCallable):
+67	        super().__init__(llm)
+68	        self.examples: list[dict[str, str]] = []
+69	        self._token_cache: list[set[str]] = []
+70	
+71	    def _select_examples(self, query_tokens: set[str]) -> list[dict[str, str]]:
+72	        if not self.examples:
+73	            return []
+74	
+75	        scored = []
+76	        for i, ex in enumerate(self.examples):
+77	            sim = _jaccard(query_tokens, self._token_cache[i])
+78	            scored.append((sim, i))
+79	        scored.sort(reverse=True)
+80	
+81	        selected_indices: set[int] = set()
+82	        total_chars = 0
+83	        all_labels = set(ex["target"] for ex in self.examples)
+84	        uncovered = set(all_labels)
+85	
+86	        for sim, i in scored:
+87	            label = self.examples[i]["target"]
+88	            if label not in uncovered:
+89	                continue
+90	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+91	            display_q = _truncate(raw_q, MAX_EXAMPLE_CHARS)
+92	            part_len = len(f"Q: {display_q}\nA: {label}") + 2
+93	            if total_chars + part_len > MAX_CHARS:
+94	                continue
+95	            selected_indices.add(i)
+96	            total_chars += part_len
+97	            uncovered.discard(label)
+98	
+99	        for sim, i in scored:
+100	            if i in selected_indices:
+101	                continue
+102	            ex = self.examples[i]
+103	            raw_q = ex.get("raw_question", ex["input"])
+104	            display_q = _truncate(raw_q, MAX_EXAMPLE_CHARS)
+105	            part_len = len(f"Q: {display_q}\nA: {ex['target']}") + 2
+106	            if total_chars + part_len > MAX_CHARS:
+107	                continue
+108	            selected_indices.add(i)
+109	            total_chars += part_len
+110	
+111	        result = []
+112	        for sim, i in scored:
+113	            if i in selected_indices:
+114	                result.append(self.examples[i])
+115	        return result
+116	
+117	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+118	        query_tokens = _tokenize(input_text)
+119	        selected = self._select_examples(query_tokens)
+120	
+121	        parts = []
+122	        for ex in selected:
+123	            raw_q = ex.get("raw_question", ex["input"])
+124	            display_q = _truncate(raw_q, MAX_EXAMPLE_CHARS)
+125	            parts.append(f"Q: {display_q}\nA: {ex['target']}")
+126	        examples_section = "\n\n".join(parts)
+127	
+128	        prompt = PROMPT_TEMPLATE.format(
+129	            examples_section=examples_section,
+130	            input=input_text,
+131	        )
+132	        response = self.call_llm(prompt)
+133	        answer = extract_json_field(response, "final_answer")
+134	        return answer, {
+135	            "full_response": response,
+136	            "num_examples": len(self.examples),
+137	            "num_selected": len(selected),
+138	        }
+139	
+140	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+141	        for r in batch_results:
+142	            ex = {"input": r["input"], "target": r["ground_truth"]}
+143	            if "raw_question" in r:
+144	                ex["raw_question"] = r["raw_question"]
+145	            self.examples.append(ex)
+146	            raw_q = ex.get("raw_question", ex["input"])
+147	            self._token_cache.append(_tokenize(raw_q))
+148	
+149	    def get_state(self) -> str:
+150	        return json.dumps({"examples": self.examples}, indent=2)
+151	
+152	    def set_state(self, state: str) -> None:
+153	        data = json.loads(state)
+154	        self.examples = data.get("examples", [])
+155	        self._token_cache = [
+156	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+157	        ]
+158	

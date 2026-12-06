@@ -1,0 +1,22 @@
+Edit: agents\contrastive_pair_memory.py
+
+replace_all: False
+old_string:
+        self._contrastive_partners: dict[int, int] = {}
+
+    def _rebuild_index(self):
+
+new_string:
+        self._contrastive_partners: dict[int, int] = {}
+        self._contrastive_dirty: bool = True
+
+    def _ensure_contrastive_pairs(self):
+        if self._contrastive_dirty:
+            self._build_contrastive_pairs()
+            self._contrastive_dirty = False
+
+    def _rebuild_index(self):
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\contrastive_pair_memory.py has been updated successfully.

@@ -1,0 +1,34 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "
+import json
+# Check per-dataset context sizes and example counts
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    for mem in ['fewshot_all', 'label_stratified']:
+        path = f'logs/offline-1epoch-20iter/{ds}/{mem}/gpt-oss-120b/memory.json'
+        try:
+            with open(path) as f:
+                data = json.load(f)
+            if isinstance(data, str):
+                data = json.loads(data)
+            if 'examples' in data:
+                n = len(data['examples'])
+            elif 'all_examples' in data:
+                n = len(data['all_examples'])
+            else:
+                n = '?'
+            print(f'{ds}/{mem}: {n} examples, state_len={len(json.dumps(data))} chars')
+        except Exception as e:
+            print(f'{ds}/{mem}: Error: {e}')
+"
+
+description: Check memory sizes across datasets
+
+--- output ---
+USPTO/fewshot_all: 50 examples, state_len=84096 chars
+USPTO/label_stratified: 50 examples, state_len=171057 chars
+Symptom2Disease/fewshot_all: 200 examples, state_len=213096 chars
+Symptom2Disease/label_stratified: 200 examples, state_len=426610 chars
+LawBench/fewshot_all: 200 examples, state_len=1213572 chars
+LawBench/label_stratified: 200 examples, state_len=2436563 chars

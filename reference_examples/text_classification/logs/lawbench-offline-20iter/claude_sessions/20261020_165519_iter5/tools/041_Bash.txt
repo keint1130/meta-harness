@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "from text_classification.agents.diversity_similarity import *; print('diversity_similarity OK')" && uv run python -c "from text_classification.agents.adaptive_context import *; print('adaptive_context OK')"
+
+description: Validate both new agents import correctly
+timeout: 30000
+
+--- output ---
+diversity_similarity OK
+adaptive_context OK

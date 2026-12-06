@@ -1,0 +1,58 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && PYTHONIOENCODING=utf-8 python "C:/tmp/proto_contrast_synthesis.py" 2>&1 | head -60
+
+description: Run contrast synthesis prototype
+
+--- output ---
+=== Neighbor Labels ===
+
+介绍贿赂 (1 examples):
+  -> 传播性病 (sim=0.210, 1 examples)
+  -> 提供侵入、非法控制计算机信息系统程序、工具 (sim=0.190, 1 examples)
+
+传授犯罪方法 (1 examples):
+  -> 破坏计算机信息系统 (sim=0.251, 2 examples)
+  -> 盗窃 (sim=0.198, 20 examples)
+
+传播性病 (1 examples):
+  -> 介绍贿赂 (sim=0.210, 1 examples)
+  -> 盗窃 (sim=0.178, 20 examples)
+
+伪造、变造、买卖国家机关公文、证件、印章 (4 examples):
+  -> 贷款诈骗 (sim=0.226, 1 examples)
+  -> 挪用公款 (sim=0.185, 2 examples)
+
+伪造、变造居民身份证 (1 examples):
+  -> 盗窃 (sim=0.236, 20 examples)
+  -> 提供侵入、非法控制计算机信息系统程序、工具 (sim=0.172, 1 examples)
+
+伪造公司、企业、事业单位、人民团体印章 (1 examples):
+  -> 非法吸收公众存款 (sim=0.291, 5 examples)
+  -> 合同诈骗 (sim=0.195, 6 examples)
+
+侮辱 (1 examples):
+  -> 强奸 (sim=1.000, 1 examples)
+  -> 诽谤 (sim=0.309, 1 examples)
+
+侵占 (1 examples):
+  -> 金融凭证诈骗 (sim=0.221, 1 examples)
+  -> 盗窃 (sim=0.136, 20 examples)
+
+侵犯著作权 (1 examples):
+  -> 故意毁坏财物 (sim=0.156, 3 examples)
+  -> 滥用职权 (sim=0.130, 3 examples)
+
+保险诈骗 (1 examples):
+  -> 劫持船只、汽车 (sim=0.249, 1 examples)
+  -> 破坏交通工具 (sim=0.241, 1 examples)
+
+=== Contrast-Aware Synthesis Prompt (Example) ===
+Prompt length: 1184 chars
+Target label: 伪造、变造、买卖国家机关公文、证件、印章
+Neighbors: 贷款诈骗, 挪用公款
+
+Labels with at least 1 similar neighbor (sim>0.3): 76/134
+Single-example labels: 80
+Single-example labels with similar neighbor: 40/80

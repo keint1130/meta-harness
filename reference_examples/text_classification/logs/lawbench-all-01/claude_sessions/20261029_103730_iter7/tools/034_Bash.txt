@@ -1,0 +1,42 @@
+Bash
+
+command:
+python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import defaultdict
+
+mem = json.load(open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = mem['examples']
+
+# Group examples by label
+label_examples = defaultdict(list)
+for ex in examples:
+    for l in ex['target'].split(';'):
+        l = l.strip()
+        text = ex.get('raw_question', ex['input'])[:200]
+        label_examples[l].append(text)
+
+# For labels with 3+ examples, we'd ask LLM to synthesize
+multi = {l: exs for l, exs in label_examples.items() if len(exs) >= 3}
+single = {l: exs for l, exs in label_examples.items() if len(exs) < 3}
+print(f'Labels with 3+ examples: {len(multi)} (would use LLM synthesis)')
+print(f'Labels with 1-2 examples: {len(single)} (would use snippet)')
+
+# Estimate guide size: ~40 chars per label entry
+guide_size = len(multi) * 60 + len(single) * 80
+print(f'Estimated guide size: {guide_size} chars')
+print(f'Remaining budget for examples: {30000 - guide_size - 500} chars')
+
+# How many LLM calls for synthesis?
+print(f'LLM calls needed: {len(multi)} (one per multi-example label)')
+" 2>&1
+
+description: Estimate llm_distilled_guide costs
+
+--- output ---
+Labels with 3+ examples: 31 (would use LLM synthesis)
+Labels with 1-2 examples: 103 (would use snippet)
+Estimated guide size: 10100 chars
+Remaining budget for examples: 19400 chars
+LLM calls needed: 31 (one per multi-example label)

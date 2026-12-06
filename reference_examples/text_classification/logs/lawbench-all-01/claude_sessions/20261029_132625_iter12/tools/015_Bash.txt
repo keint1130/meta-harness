@@ -1,0 +1,38 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+lines = open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl').readlines()
+correct = 0
+wrong = 0
+errors = []
+for line in lines:
+    d = json.loads(line)
+    if d.get('type') == 'val':
+        if d.get('was_correct'):
+            correct += 1
+        else:
+            wrong += 1
+            errors.append({'pred': d.get('prediction',''), 'true': d.get('ground_truth',''), 'input_snippet': d.get('input','')[:80]})
+
+print(f'Correct: {correct}, Wrong: {wrong}, Accuracy: {correct/(correct+wrong)*100:.1f}%')
+print()
+print('=== ERROR ANALYSIS ===')
+for e in errors[:15]:
+    print(f'  TRUE: {e[\"true\"]}')
+    print(f'  PRED: {e[\"pred\"]}')
+    print(f'  INPUT: {e[\"input_snippet\"]}...')
+    print()
+"
+
+
+description: Analyze val prediction errors from universal_synth_guide
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    print(f'Correct: {correct}, Wrong: {wrong}, Accuracy: {correct/(correct+wrong)*100:.1f}%')
+                                                           ~~~~~~~^^~~~~~~~~~~~~~~
+ZeroDivisionError: division by zero

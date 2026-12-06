@@ -1,0 +1,22 @@
+Read: logs\lawbench-offline-20iter\LawBench\knn_label_boost_memory\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.48,
+3	  "correct": 24,
+4	  "total": 50,
+5	  "dataset": "LawBench",
+6	  "memory": "agents/knn_label_boost_memory.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "offline",
+10	  "num_epochs": 1,
+11	  "timestamp": "2026-10-21T06:22:53.486745",
+12	  "runtime_seconds": 66.93,
+13	  "memory_context_chars": 30175,
+14	  "llm_calls": 100,
+15	  "llm_input_tokens": 1262493,
+16	  "llm_output_tokens": 23293,
+17	  "llm_total_tokens": 1285786
+18	}

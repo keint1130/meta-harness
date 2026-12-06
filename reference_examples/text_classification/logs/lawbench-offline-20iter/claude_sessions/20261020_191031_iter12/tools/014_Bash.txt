@@ -1,0 +1,9 @@
+Bash
+
+command:
+find "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory" -name "log.jsonl" 2>/dev/null
+
+description: Find log files for cot_exemplar_memory
+
+--- output ---
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/log.jsonl

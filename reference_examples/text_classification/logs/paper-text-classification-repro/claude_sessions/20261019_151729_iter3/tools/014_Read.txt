@@ -1,0 +1,22 @@
+Read: logs\paper-text-classification-repro\USPTO\knn_retrieval_memory\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.26666666666666666,
+3	  "correct": 8,
+4	  "total": 30,
+5	  "dataset": "USPTO",
+6	  "memory": "agents/knn_retrieval_memory.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "online",
+10	  "num_epochs": null,
+11	  "timestamp": "2026-10-19T21:42:53.972912",
+12	  "runtime_seconds": 2073.48,
+13	  "memory_context_chars": 8897,
+14	  "llm_calls": 80,
+15	  "llm_input_tokens": 267015,
+16	  "llm_output_tokens": 139918,
+17	  "llm_total_tokens": 406933
+18	}

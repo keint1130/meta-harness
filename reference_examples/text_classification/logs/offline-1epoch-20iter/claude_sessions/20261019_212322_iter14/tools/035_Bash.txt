@@ -1,0 +1,10 @@
+Bash
+
+command:
+ls C:/tmp/proto_relevance_window.py 2>/dev/null || echo "not found"; ls /tmp/proto_relevance_window.py 2>/dev/null || echo "not found in /tmp either"
+
+description: Check where the prototype file is
+
+--- output ---
+C:/tmp/proto_relevance_window.py
+not found in /tmp either

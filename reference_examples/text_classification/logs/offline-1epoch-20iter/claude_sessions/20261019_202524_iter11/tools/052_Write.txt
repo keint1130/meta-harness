@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 11,
+  "candidates": [
+    {
+      "name": "candidate_rerank",
+      "file": "agents/candidate_rerank.py",
+      "hypothesis": "Presenting top neighbor labels as explicit ranked candidates with comparison-framing prompt will improve sparse-regime accuracy by changing the LLM's cognitive task from open-ended generation to comparative ranking, forcing explicit consideration of each candidate",
+      "axis": "exploitation",
+      "base_system": "metric_router",
+      "components": ["ranking_prompt", "candidate_list", "candidate_prioritized_selection", "comparison_framing", "jaccard_diversity", "density_routing"]
+    },
+    {
+      "name": "bm25_retrieval",
+      "file": "agents/bm25_retrieval.py",
+      "hypothesis": "BM25 scoring with term frequency tracking, saturation, and document length normalization will outperform TF-IDF cosine in the sparse regime by properly handling variable-length documents and repeated terms, improving retrieval quality especially on LawBench where document lengths range from 30 to 9784 chars",
+      "axis": "exploration",
+      "base_system": "metric_router",
+      "components": ["bm25_scoring", "term_frequency_tracking", "length_normalization", "term_saturation", "asymmetric_scoring", "jaccard_diversity", "density_routing"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

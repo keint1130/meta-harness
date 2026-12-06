@@ -1,0 +1,30 @@
+Edit: tmp_proto_prf.py [ERROR]
+
+replace_all: False
+old_string:
+    print(f"Query {qi}: target='{target[:30]}...' | std_rank={std_rank} | prf_rank={exp_rank} | delta={std_rank - exp_rank}")
+    if std_rank != exp_rank:
+        # Show expansion terms
+        print(f"  Expansion terms: {list(expansion_terms)[:5]}")
+    
+print("\n--- Summary ---")
+print("Positive delta = PRF found the target label earlier (improvement)")
+print("Negative delta = PRF ranked the target label later (regression)")
+
+new_string:
+    print(f"Query {qi}: std_rank={std_rank} | prf_rank={exp_rank} | delta={std_rank - exp_rank}")
+
+print("--- Summary ---")
+print("Positive delta = improvement, Negative = regression")
+
+
+--- output ---
+<tool_use_error>String to replace not found in file.
+String:     print(f"Query {qi}: target='{target[:30]}...' | std_rank={std_rank} | prf_rank={exp_rank} | delta={std_rank - exp_rank}")
+    if std_rank != exp_rank:
+        # Show expansion terms
+        print(f"  Expansion terms: {list(expansion_terms)[:5]}")
+    
+print("\n--- Summary ---")
+print("Positive delta = PRF found the target label earlier (improvement)")
+print("Negative delta = PRF ranked the target label later (regression)")</tool_use_error>

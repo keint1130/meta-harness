@@ -1,0 +1,32 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+# Get just the val entries (skip training, look for eval_result entries)
+val_entries = []
+for line in lines:
+    obj = json.loads(line)
+    if obj.get('type') == 'eval_result':
+        val_entries.append(obj)
+
+print(f'Total val entries: {len(val_entries)}')
+correct = sum(1 for e in val_entries if e.get('was_correct'))
+wrong = [e for e in val_entries if not e.get('was_correct')]
+print(f'Correct: {correct}, Wrong: {len(wrong)}')
+print()
+# Show 10 wrong predictions (just prediction vs ground_truth)
+for e in wrong[:15]:
+    pred = e.get('prediction','?')
+    gt = e.get('ground_truth','?')
+    print(f'  pred={pred}  gt={gt}')
+"
+
+
+description: Analyze val prediction errors from confusion_contrastive
+
+--- output ---
+Total val entries: 0
+Correct: 0, Wrong: 0

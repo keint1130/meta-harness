@@ -1,0 +1,65 @@
+Bash
+
+command:
+cat > /tmp/test_router.py << 'PYEOF'
+"""Prototype: verify routing logic matches expected dataset characteristics."""
+
+# Dataset label counts
+datasets = {
+    "USPTO": {"labels": 50, "examples": 50, "best_system": "most (23.3%)", 
+              "jaccard_acc": 23.3, "tfidf_acc": 23.3},
+    "Symptom2Disease": {"labels": 22, "examples": 200, "best_system": "similarity_retrieval (88%)",
+                         "jaccard_acc": 88.0, "tfidf_acc": 84.0},
+    "LawBench": {"labels": 143, "examples": 200, "best_system": "focused_similarity (40%)",
+                  "jaccard_acc": 36.0, "tfidf_acc": 40.0},
+}
+
+# Test routing with different thresholds
+for threshold in [25, 30, 35, 50]:
+    print(f"\n=== Threshold: {threshold} labels ===")
+    total = 0
+    for ds, info in datasets.items():
+        if info["labels"] <= threshold:
+            strategy = "jaccard+diversity"
+            acc = info["jaccard_acc"]
+        else:
+            strategy = "tfidf+cap"
+            acc = info["tfidf_acc"]
+        total += acc
+        print(f"  {ds}: {info['labels']} labels -> {strategy} -> {acc}%")
+    print(f"  Average: {total/3:.1f}%")
+
+# Best possible: S2D=88 (jaccard+div), LawBench=40 (tfidf+cap), USPTO=23.3
+# Any threshold between 23 and 49 would route S2D to jaccard and LawBench to tfidf
+print(f"\nOptimal routing gives: (23.3+88.0+40.0)/3 = {(23.3+88.0+40.0)/3:.1f}%")
+PYEOF
+python -I /tmp/test_router.py
+
+description: Prototype routing logic with different thresholds
+
+--- output ---
+=== Threshold: 25 labels ===
+  USPTO: 50 labels -> tfidf+cap -> 23.3%
+  Symptom2Disease: 22 labels -> jaccard+diversity -> 88.0%
+  LawBench: 143 labels -> tfidf+cap -> 40.0%
+  Average: 50.4%
+
+=== Threshold: 30 labels ===
+  USPTO: 50 labels -> tfidf+cap -> 23.3%
+  Symptom2Disease: 22 labels -> jaccard+diversity -> 88.0%
+  LawBench: 143 labels -> tfidf+cap -> 40.0%
+  Average: 50.4%
+
+=== Threshold: 35 labels ===
+  USPTO: 50 labels -> tfidf+cap -> 23.3%
+  Symptom2Disease: 22 labels -> jaccard+diversity -> 88.0%
+  LawBench: 143 labels -> tfidf+cap -> 40.0%
+  Average: 50.4%
+
+=== Threshold: 50 labels ===
+  USPTO: 50 labels -> jaccard+diversity -> 23.3%
+  Symptom2Disease: 22 labels -> jaccard+diversity -> 88.0%
+  LawBench: 143 labels -> tfidf+cap -> 40.0%
+  Average: 50.4%
+
+Optimal routing gives: (23.3+88.0+40.0)/3 = 50.4%

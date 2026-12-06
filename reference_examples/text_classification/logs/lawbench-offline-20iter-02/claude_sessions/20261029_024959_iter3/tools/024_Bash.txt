@@ -1,0 +1,50 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('logs/lawbench-offline-20iter-02/LawBench/mmr_diversity_retriever/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+labels = mem.get('all_labels', [])
+print(f'Total labels: {len(labels)}')
+individual = mem.get('individual_charges', [])
+print(f'Individual charges: {len(individual)}')
+compounds = [l for l in labels if ';' in l]
+print(f'Compound labels: {len(compounds)}')
+from collections import Counter
+targets = [ex['target'] for ex in mem.get('examples', [])]
+counts = Counter(targets)
+print(f'Total examples: {len(targets)}')
+print(f'Unique labels: {len(counts)}')
+singletons = sum(1 for c in counts.values() if c == 1)
+print(f'Singletons: {singletons}')
+print(f'Top 10:')
+for label, count in counts.most_common(10):
+    print(f'  {count}x {label}')
+print(f'Labels with >=3 examples: {sum(1 for c in counts.values() if c >= 3)}')
+print(f'Labels with 2 examples: {sum(1 for c in counts.values() if c == 2)}')
+" 2>&1
+
+description: Analyze label distribution with UTF-8 encoding
+
+--- output ---
+Total labels: 143
+Individual charges: 134
+Compound labels: 59
+Total examples: 200
+Unique labels: 143
+Singletons: 107
+Top 10:
+  5x 合同诈骗
+  4x 伪造、变造、买卖国家机关公文、证件、印章
+  4x 行贿
+  4x 信用卡诈骗
+  4x 重大责任事故
+  4x 容留他人吸毒
+  4x 非法吸收公众存款
+  3x 受贿;滥用职权
+  3x 生产、销售假药
+  3x 抢夺
+Labels with >=3 examples: 13
+Labels with 2 examples: 23

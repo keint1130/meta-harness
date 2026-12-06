@@ -1,0 +1,26 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I -c "
+import json
+with open('logs/offline-1epoch-20iter/LawBench/focused_similarity/gpt-oss-120b/log.jsonl') as f:
+    lines = [json.loads(l) for l in f if l.strip()]
+print(f'Total lines: {len(lines)}')
+if lines:
+    print('Keys:', list(lines[0].keys()))
+    print('First entry phase:', lines[0].get('phase'))
+    # Count phases
+    phases = {}
+    for l in lines:
+        p = l.get('phase', 'unknown')
+        phases[p] = phases.get(p, 0) + 1
+    print('Phases:', phases)
+"
+
+description: Check log format
+
+--- output ---
+Total lines: 205
+Keys: ['type', 't', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'start_time']
+First entry phase: None
+Phases: {'unknown': 205}

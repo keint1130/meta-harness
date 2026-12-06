@@ -1,0 +1,12 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && ls ../ && ls pyproject.toml 2>/dev/null || echo "no pyproject.toml" && ls setup.py 2>/dev/null || echo "no setup.py"
+
+description: Check project structure
+
+--- output ---
+terminal_bench_2
+text_classification
+pyproject.toml
+no setup.py

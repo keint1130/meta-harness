@@ -1,0 +1,8 @@
+Edit: agents\bm25_difficulty_guide.py
+
+replace_all: False
+old_string:         self._confused_labels = self._self_test()
+new_string:         self._confused_labels = self._bm25_difficulty_test()
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\bm25_difficulty_guide.py has been updated successfully. (file state is current in your context — no need to Read it back)

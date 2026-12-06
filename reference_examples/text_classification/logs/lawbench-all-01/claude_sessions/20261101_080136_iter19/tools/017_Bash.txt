@@ -1,0 +1,30 @@
+Bash
+
+command:
+python -c "
+import json
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+# Show val_epoch and some train_batch entries with predictions
+val_epoch = [l for l in lines if l.get('type') == 'val_epoch']
+print('Val epoch:', json.dumps(val_epoch[0], indent=2, ensure_ascii=False)[:500])
+# Look at train_batch entries for error info
+train = [l for l in lines if l.get('type') == 'train_batch']
+for t in train[:3]:
+    print('Train:', json.dumps(t, ensure_ascii=False)[:300])
+"
+
+description: Examine log entry structure
+
+--- output ---
+Val epoch: {
+  "type": "val_epoch",
+  "t": 202.29,
+  "epoch": 0,
+  "val_acc": 0.52,
+  "val_correct": 26,
+  "val_total": 50
+}
+Train: {"type": "train_batch", "t": 0.0, "step": 0, "epoch": 0, "batch_size": 1, "train_ms": 0}
+Train: {"type": "train_batch", "t": 0.01, "step": 1, "epoch": 0, "batch_size": 1, "train_ms": 0}
+Train: {"type": "train_batch", "t": 0.01, "step": 2, "epoch": 0, "batch_size": 1, "train_ms": 0}

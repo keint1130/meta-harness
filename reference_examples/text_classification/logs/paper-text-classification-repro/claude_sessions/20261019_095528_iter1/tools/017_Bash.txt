@@ -1,0 +1,9 @@
+Bash
+
+command:
+# Look at later steps from LawBench fewshot_all to see error patterns
+wc -l "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\LawBench\fewshot_all\gpt-oss-120b\log.jsonl"
+
+
+--- output ---
+404 C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\LawBench\fewshot_all\gpt-oss-120b\log.jsonl

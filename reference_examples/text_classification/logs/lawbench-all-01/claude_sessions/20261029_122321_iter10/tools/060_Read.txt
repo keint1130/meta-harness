@@ -1,0 +1,86 @@
+Read: agents\contrast_aware_synthesis.py
+
+offset: 140
+limit: 80
+
+--- output ---
+140	
+141	
+142	class ContrastAwareSynthesis(MemorySystem):
+143	
+144	    def __init__(self, llm: LLMCallable):
+145	        super().__init__(llm)
+146	        self.examples: list[dict[str, str]] = []
+147	        self._known_labels: set[str] = set()
+148	        self._label_descriptions: dict[str, str] = {}
+149	        self._label_examples: dict[str, list[str]] = defaultdict(list)
+150	        self._distilled = False
+151	        self._index_dirty = True
+152	        self._tf_docs: list[dict[str, int]] = []
+153	        self._doc_lens: list[int] = []
+154	        self._idf: dict[str, float] = {}
+155	        self._avgdl: float = 1.0
+156	
+157	    def _rebuild_index(self) -> None:
+158	        if not self._index_dirty:
+159	            return
+160	        n = len(self.examples)
+161	        self._tf_docs = []
+162	        self._doc_lens = []
+163	        df: dict[str, int] = defaultdict(int)
+164	
+165	        for ex in self.examples:
+166	            text = ex.get("raw_question", ex["input"])
+167	            tokens = _tokenize(text)
+168	            self._doc_lens.append(len(tokens))
+169	            tf: dict[str, int] = {}
+170	            for t in tokens:
+171	                tf[t] = tf.get(t, 0) + 1
+172	            self._tf_docs.append(tf)
+173	            for t in set(tokens):
+174	                df[t] += 1
+175	
+176	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+177	        self._idf = {}
+178	        for t, freq in df.items():
+179	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+180	        self._index_dirty = False
+181	
+182	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+183	        tf = self._tf_docs[doc_idx]
+184	        dl = self._doc_lens[doc_idx]
+185	        k1, b = 1.2, 0.75
+186	        score = 0.0
+187	        for t in query_tokens:
+188	            if t not in tf:
+189	                continue
+190	            idf = self._idf.get(t, 0)
+191	            term_tf = tf[t]
+192	            score += idf * (term_tf * (k1 + 1)) / (
+193	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+194	            )
+195	        return score
+196	
+197	    def _compute_label_tfidf(self) -> dict[str, dict[str, float]]:
+198	        label_tf: dict[str, dict[str, int]] = {}
+199	        df: dict[str, int] = defaultdict(int)
+200	
+201	        for label, texts in self._label_examples.items():
+202	            combined = " ".join(texts)
+203	            tokens = _tokenize(combined)
+204	            tf: dict[str, int] = defaultdict(int)
+205	            for t in tokens:
+206	                tf[t] += 1
+207	            label_tf[label] = dict(tf)
+208	            for t in set(tf):
+209	                df[t] += 1
+210	
+211	        n = len(label_tf)
+212	        idf = {t: math.log((n + 1) / (freq + 1)) for t, freq in df.items()}
+213	
+214	        result = {}
+215	        for label, tf in label_tf.items():
+216	            total = sum(tf.values()) or 1
+217	            result[label] = {t: (c / total) * idf.get(t, 0) for t, c in tf.items()}
+218	        return result
+219	

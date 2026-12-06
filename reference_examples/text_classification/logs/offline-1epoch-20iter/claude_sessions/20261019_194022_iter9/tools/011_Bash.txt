@@ -1,0 +1,73 @@
+Bash
+
+command:
+# Get per-dataset scores for all systems
+for d in USPTO Symptom2Disease LawBench; do
+  echo "=== $d ==="
+  for s in $(ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$d/"); do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$d/$s/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python3 -I -c "import json; print(json.load(open(r'$f'))['accuracy'])" 2>/dev/null || echo "N/A")
+      echo "  $s: $acc"
+    fi
+  done
+done
+
+description: Get all per-dataset val scores
+
+--- output ---
+=== USPTO ===
+  centroid_retrieval: N/A
+  compact_retrieval: N/A
+  confusion_aware: N/A
+  contrastive_retrieval: N/A
+  difficulty_aware: N/A
+  dual_budget: N/A
+  fewshot_all: N/A
+  focused_similarity: N/A
+  knn_discriminative: N/A
+  label_grouped: N/A
+  label_stratified: N/A
+  mmr_retrieval: N/A
+  no_memory: N/A
+  reflexion_learner: N/A
+  similarity_retrieval: N/A
+  taxonomy_similarity: N/A
+  tfidf_retrieval: N/A
+=== Symptom2Disease ===
+  centroid_retrieval: N/A
+  compact_retrieval: N/A
+  confusion_aware: N/A
+  contrastive_retrieval: N/A
+  difficulty_aware: N/A
+  dual_budget: N/A
+  fewshot_all: N/A
+  focused_similarity: N/A
+  knn_discriminative: N/A
+  label_grouped: N/A
+  label_stratified: N/A
+  mmr_retrieval: N/A
+  no_memory: N/A
+  reflexion_learner: N/A
+  similarity_retrieval: N/A
+  taxonomy_similarity: N/A
+  tfidf_retrieval: N/A
+=== LawBench ===
+  centroid_retrieval: N/A
+  compact_retrieval: N/A
+  confusion_aware: N/A
+  contrastive_retrieval: N/A
+  difficulty_aware: N/A
+  dual_budget: N/A
+  fewshot_all: N/A
+  focused_similarity: N/A
+  knn_discriminative: N/A
+  label_grouped: N/A
+  label_stratified: N/A
+  mmr_retrieval: N/A
+  no_memory: N/A
+  reflexion_learner: N/A
+  similarity_retrieval: N/A
+  taxonomy_similarity: N/A
+  tfidf_retrieval: N/A
+  two_stage_classifier: N/A

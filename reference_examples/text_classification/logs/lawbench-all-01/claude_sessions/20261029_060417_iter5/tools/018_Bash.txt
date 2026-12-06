@@ -1,0 +1,25 @@
+Bash [ERROR]
+
+command:
+python -c "
+import json
+lines = open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\log.jsonl').readlines()
+# Analyze training phase errors  
+train_correct = 0
+train_wrong = 0
+for line in lines:
+    d = json.loads(line)
+    if d.get('phase') == 'train':
+        if d.get('was_correct'):
+            train_correct += 1
+        else:
+            train_wrong += 1
+print(f'Train: {train_correct} correct, {train_wrong} wrong out of {train_correct+train_wrong}')
+print(f'Train accuracy: {train_correct/(train_correct+train_wrong)*100:.1f}%')
+" 2>/dev/null
+
+description: Analyze train performance
+
+--- output ---
+Exit code 1
+Train: 0 correct, 0 wrong out of 0

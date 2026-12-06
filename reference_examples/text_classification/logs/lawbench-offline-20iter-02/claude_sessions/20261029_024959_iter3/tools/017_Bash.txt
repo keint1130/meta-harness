@@ -1,0 +1,9 @@
+Bash
+
+command:
+wc -l "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\LawBench\mmr_diversity_retriever\gpt-oss-120b\log.jsonl"
+
+description: Count lines in MMR log file
+
+--- output ---
+205 C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\LawBench\mmr_diversity_retriever\gpt-oss-120b\log.jsonl

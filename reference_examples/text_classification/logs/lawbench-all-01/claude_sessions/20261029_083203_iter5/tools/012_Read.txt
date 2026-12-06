@@ -1,0 +1,29 @@
+Read: logs\lawbench-all-01\reports\iteration_3.md
+
+
+--- output ---
+1	# Iteration 3 Report
+2	
+3	## Results
+4	| System | Val Acc | Delta | Axis |
+5	|--------|---------|-------|------|
+6	| label_anchor_compact | 46.0% | +0.0 | exploitation |
+7	| two_pass_narrower | 4.0% | -42.0 | exploration |
+8	| centroid_label_ranker | 0% | failed | exploration |
+9	| (frontier: confusion_contrastive) | 46.0% | baseline | — |
+10	
+11	## What changed
+12	- **label_anchor_compact** built a per-label snippet dictionary (~50 chars per label, ~7K chars total) plus BM25 examples. Tied with frontier.
+13	- **two_pass_narrower** used two LLM calls: stage 1 narrows 134→8 labels, stage 2 classifies with focused examples. Catastrophic 4%.
+14	- **centroid_label_ranker** used TF-IDF centroids per label for cosine-based label ranking. Failed entirely (0%).
+15	
+16	## Analysis
+17	- **Snippets add no marginal value:** label_anchor_compact's dictionary consumed ~7K of the 30K budget, reducing example count, but the semantic anchors didn't compensate. The model's pretrained knowledge + label names are sufficient.
+18	- **Two-pass is fatal:** Stage 1 filtering consistently drops the correct label from the 8-candidate shortlist, especially for rare charges. At 4%, it's worse than no_memory (4%), meaning stage 2 is constrained to wrong candidates.
+19	- **Centroid ranking failed at runtime:** Likely an error in TF-IDF computation or label scoring.
+20	
+21	## Takeaways
+22	- Spending context budget on label descriptions/snippets reduces the example budget without proportional benefit. Raw examples > synthetic summaries.
+23	- Multi-pass LLM architectures are dangerous: any filtering stage that excludes the correct label is unrecoverable.
+24	- Single-pass BM25 + full label list remains the robust baseline. Next iteration should focus on selection diversity, learning mechanisms compatible with offline mode, or prompt structure changes.
+25	

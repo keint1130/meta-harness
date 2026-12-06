@@ -1,0 +1,151 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re, sys, io
+from collections import Counter
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+mem = json.load(open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json','r',encoding='utf-8'))
+examples = mem['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+doc_freqs = Counter()
+doc_tfs = []
+doc_lengths = []
+num_docs = len(examples)
+total_doc_len = 0
+
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tf = tokenize_counter(raw_q)
+    doc_tfs.append(tf)
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    total_doc_len += doc_len
+    for t in tf:
+        doc_freqs[t] += 1
+
+avgdl = total_doc_len / num_docs
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    doc_tf = doc_tfs[doc_idx]
+    dl = doc_lengths[doc_idx]
+    s = 0.0
+    for t in query_terms:
+        if t not in doc_tf: continue
+        tf_val = doc_tf[t]
+        df = doc_freqs.get(t, 0)
+        if df == 0: continue
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        num = tf_val * (k1 + 1)
+        den = tf_val + k1 * (1 - b + b * dl / avgdl)
+        s += idf * num / den
+    return s
+
+def idf(term):
+    df = doc_freqs.get(term, 0)
+    if df == 0: return 0.0
+    return math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), 20)
+
+# Test 3 variants:
+# V1: top-10 expansion terms by IDF (selective)
+# V2: expansion terms from 3+ of top-5 docs AND high IDF
+# V3: hybrid BM25+Jaccard scoring (no expansion)
+
+results = {v: {'better':0,'worse':0,'same':0} for v in ['v1_idf_top10','v2_strict','v3_hybrid']}
+
+for qi in test_indices:
+    query_ex = examples[qi]
+    query_text = query_ex.get('raw_question', query_ex['input'])
+    true_label = query_ex['target']
+    query_terms = tokenize_set(query_text)
+    
+    # Standard BM25
+    std_scores = [(bm25_score(query_terms, i), i) for i in range(len(examples)) if i != qi]
+    std_scores.sort(reverse=True)
+    std_rank = next((j for j, (_, idx) in enumerate(std_scores) if examples[idx]['target'] == true_label), 999)
+    
+    # V1: top-10 IDF expansion terms
+    expansion_terms = {}
+    for j in range(min(5, len(std_scores))):
+        _, idx = std_scores[j]
+        raw_q = examples[idx].get('raw_question', examples[idx]['input'])
+        for t in tokenize_set(raw_q):
+            if t not in query_terms:
+                expansion_terms[t] = max(expansion_terms.get(t, 0), idf(t))
+    top_exp = sorted(expansion_terms.items(), key=lambda x: -x[1])[:10]
+    v1_query = set(query_terms) | set(t for t, _ in top_exp)
+    v1_scores = [(bm25_score(v1_query, i), i) for i in range(len(examples)) if i != qi]
+    v1_scores.sort(reverse=True)
+    v1_rank = next((j for j, (_, idx) in enumerate(v1_scores) if examples[idx]['target'] == true_label), 999)
+    
+    # V2: strict - appear in 3+ docs AND top IDF
+    exp_counts = Counter()
+    for j in range(min(5, len(std_scores))):
+        _, idx = std_scores[j]
+        raw_q = examples[idx].get('raw_question', examples[idx]['input'])
+        for t in tokenize_set(raw_q):
+            if t not in query_terms:
+                exp_counts[t] += 1
+    strict_terms = {t for t, c in exp_counts.items() if c >= 3 and idf(t) > 1.0}
+    v2_query = set(query_terms) | strict_terms
+    v2_scores = [(bm25_score(v2_query, i), i) for i in range(len(examples)) if i != qi]
+    v2_scores.sort(reverse=True)
+    v2_rank = next((j for j, (_, idx) in enumerate(v2_scores) if examples[idx]['target'] == true_label), 999)
+    
+    # V3: hybrid BM25 + Jaccard
+    query_set = tokenize_set(query_text)
+    set_caches = [tokenize_set(ex.get('raw_question', ex['input'])) for ex in examples]
+    max_bm25 = max(s for s, _ in std_scores) if std_scores else 1.0
+    v3_scores = []
+    for i in range(len(examples)):
+        if i == qi: continue
+        bm = bm25_score(query_terms, i) / max(max_bm25, 0.001)
+        jac = len(query_set & set_caches[i]) / max(len(query_set | set_caches[i]), 1)
+        v3_scores.append((0.7*bm + 0.3*jac, i))
+    v3_scores.sort(reverse=True)
+    v3_rank = next((j for j, (_, idx) in enumerate(v3_scores) if examples[idx]['target'] == true_label), 999)
+    
+    for name, rank in [('v1_idf_top10', v1_rank), ('v2_strict', v2_rank), ('v3_hybrid', v3_rank)]:
+        if rank < std_rank: results[name]['better'] += 1
+        elif rank > std_rank: results[name]['worse'] += 1
+        else: results[name]['same'] += 1
+
+print('Leave-one-out ranking comparison (20 examples):')
+for v, r in results.items():
+    print(f'  {v}: better={r[\"better\"]}, worse={r[\"worse\"]}, same={r[\"same\"]}')
+" 2>&1
+
+
+description:
+Compare 3 retrieval variants: IDF-selective expansion, strict expansion, hybrid BM25+Jaccard
+
+timeout: 60000
+
+--- output ---
+Leave-one-out ranking comparison (20 examples):
+  v1_idf_top10: better=0, worse=0, same=20
+  v2_strict: better=1, worse=5, same=14
+  v3_hybrid: better=1, worse=4, same=15

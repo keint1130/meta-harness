@@ -1,0 +1,31 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, sys, os
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+f = f'{sys.argv[1]}/LawBench/tfidf_retrieval/gpt-oss-120b/memory.json'
+with open(f, encoding='utf-8') as fh:
+    state = json.load(fh)
+examples = state.get('examples', [])
+labels = [e['target'] for e in examples]
+from collections import Counter
+c = Counter(labels)
+print(f'Total: {len(examples)}, Unique labels: {len(c)}')
+print(f'Max freq: {c.most_common(1)[0][1]}, labels w/ 1 example: {sum(1 for v in c.values() if v == 1)}')
+# Show sample
+ex = examples[0]
+print(f'Input (200ch): {ex[\"input\"][:200]}')
+" "$base" 2>&1 | head -20
+
+description: Analyze LawBench labels
+
+--- output ---
+Traceback (most recent call last):
+  File "<string>", line 15, in <module>
+    print(f'Input (200ch): {ex["input"][:200]}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bf7' in position 15: illegal multibyte sequence
+Total: 200, Unique labels: 143
+Max freq: 5, labels w/ 1 example: 107

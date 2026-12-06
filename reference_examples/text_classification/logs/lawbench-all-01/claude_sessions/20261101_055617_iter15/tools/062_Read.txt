@@ -1,0 +1,126 @@
+Read: agents\query_contrastive_examples.py
+
+offset: 300
+limit: 120
+
+--- output ---
+300	            desc = self._label_descriptions[label]
+301	            if desc and desc != label:
+302	                lines.append(f"{label}: {desc}")
+303	            else:
+304	                lines.append(label)
+305	        return "\n".join(lines)
+306	
+307	    def _find_active_confusion(
+308	        self, scores: list[tuple[int, float]]
+309	    ) -> tuple[str, str] | None:
+310	        """Check if top BM25 candidate labels form a known confusion pair."""
+311	        label_counts: Counter = Counter()
+312	        for idx, _ in scores[:LABEL_VOTE_TOP_N]:
+313	            label = self.examples[idx]["target"]
+314	            for lbl in label.split(";"):
+315	                label_counts[lbl.strip()] += 1
+316	
+317	        top_labels = [l for l, _ in label_counts.most_common(5)]
+318	
+319	        all_confused = set()
+320	        for label in self._confused_labels:
+321	            other = self._confused_labels[label]
+322	            all_confused.add((label, other))
+323	            all_confused.add((other, label))
+324	
+325	        for i, la in enumerate(top_labels):
+326	            for lb in top_labels[i + 1:]:
+327	                if (la, lb) in all_confused:
+328	                    return (la, lb)
+329	        return None
+330	
+331	    def _build_contrastive_section(
+332	        self, label_a: str, label_b: str
+333	    ) -> str:
+334	        """Build annotated contrastive example pair."""
+335	        texts_a = self._label_examples.get(label_a, [])
+336	        texts_b = self._label_examples.get(label_b, [])
+337	        if not texts_a or not texts_b:
+338	            return ""
+339	
+340	        snippet_a = _truncate_sentence(texts_a[0], 200)
+341	        snippet_b = _truncate_sentence(texts_b[0], 200)
+342	
+343	        desc_a = self._label_descriptions.get(label_a, "")
+344	        desc_b = self._label_descriptions.get(label_b, "")
+345	
+346	        lines = [
+347	            f"**⚠ This case may involve {label_a} or {label_b} — compare carefully:**",
+348	        ]
+349	        if desc_a:
+350	            lines.append(f"- {label_a}: {desc_a}")
+351	        if desc_b:
+352	            lines.append(f"- {label_b}: {desc_b}")
+353	        lines.append(f"- Example of {label_a}: {snippet_a}")
+354	        lines.append(f"- Example of {label_b}: {snippet_b}")
+355	
+356	        return "\n".join(lines)
+357	
+358	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+359	        self._distill_labels()
+360	        self._rebuild_index()
+361	
+362	        guide_section = self._build_guide_section()
+363	
+364	        if not self.examples:
+365	            prompt = PROMPT_TEMPLATE.format(
+366	                guide_section=guide_section,
+367	                contrastive_section="",
+368	                examples_section="",
+369	                contrastive_rule="",
+370	                input=input,
+371	            )
+372	            response = self.call_llm(prompt)
+373	            answer = extract_json_field(response, "final_answer")
+374	            answer = _normalize_answer(answer, self._known_labels)
+375	            return answer, {"full_response": response, "num_examples": 0}
+376	
+377	        query_tokens = _tokenize(input)
+378	        scores = [
+379	            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+380	        ]
+381	        scores.sort(key=lambda x: -x[1])
+382	
+383	        confusion_pair = self._find_active_confusion(scores)
+384	        contrastive_section = ""
+385	        contrastive_rule = ""
+386	        if confusion_pair:
+387	            contrastive_section = self._build_contrastive_section(*confusion_pair)
+388	            contrastive_rule = (
+389	                "\n- Pay special attention to the disambiguation warning above"
+390	            )
+391	
+392	        overhead = len(guide_section) + len(contrastive_section) + 600
+393	        example_budget = MAX_CHARS - overhead
+394	
+395	        parts = []
+396	        total = 0
+397	        for idx, _ in scores:
+398	            ex = self.examples[idx]
+399	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+400	            part = f"Case: {question}\nCharge: {ex['target']}"
+401	            if total + len(part) > example_budget:
+402	                break
+403	            parts.append(part)
+404	            total += len(part) + 2
+405	
+406	        if parts:
+407	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+408	        else:
+409	            examples_section = ""
+410	
+411	        prompt = PROMPT_TEMPLATE.format(
+412	            guide_section=guide_section,
+413	            contrastive_section=contrastive_section,
+414	            examples_section=examples_section,
+415	            contrastive_rule=contrastive_rule,
+416	            input=input,
+417	        )
+418	        response = self.call_llm(prompt)
+419	        answer = extract_json_field(response, "final_answer")

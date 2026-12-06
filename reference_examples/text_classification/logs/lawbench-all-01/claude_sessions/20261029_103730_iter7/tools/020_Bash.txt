@@ -1,0 +1,28 @@
+Bash
+
+command:
+python -I -c "
+import json
+lines = open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/log.jsonl').readlines()
+types = set()
+for line in lines:
+    d = json.loads(line.strip())
+    types.add(d.get('type'))
+print('Entry types:', types)
+
+# Look for val predictions
+val_count = 0
+for line in lines:
+    d = json.loads(line.strip())
+    if 'prediction' in d and 'ground_truth' in d:
+        val_count += 1
+        if val_count <= 5:
+            print(f'  pred={d[\"prediction\"][:50]} truth={d[\"ground_truth\"][:50]} correct={d.get(\"was_correct\")}')
+print(f'Total entries with predictions: {val_count}')
+"
+
+description: Find entry types and predictions in log
+
+--- output ---
+Entry types: {'checkpoint', 'val_epoch', 'train_batch', 'done', 'meta'}
+Total entries with predictions: 0

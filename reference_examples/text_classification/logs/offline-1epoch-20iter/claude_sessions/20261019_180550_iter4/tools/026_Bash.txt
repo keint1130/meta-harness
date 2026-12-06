@@ -1,0 +1,23 @@
+Bash
+
+command:
+python -c "
+import json
+lines = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/similarity_retrieval/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'val_prediction':
+            lines.append(d)
+wrong = [l for l in lines if not l.get('was_correct')]
+print(f'Wrong: {len(wrong)} / {len(lines)}')
+for w in wrong[:5]:
+    print(f'  Predicted: {repr(w[\"prediction\"][:60])}')
+    print(f'  Ground truth: {repr(w[\"ground_truth\"][:60])}')
+    print()
+"
+
+description: Analyze Symptom2Disease val prediction errors
+
+--- output ---
+Wrong: 0 / 0

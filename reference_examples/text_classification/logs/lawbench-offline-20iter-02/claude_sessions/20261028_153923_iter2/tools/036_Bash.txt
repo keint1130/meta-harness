@@ -1,0 +1,91 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, re
+from collections import defaultdict
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-offline-20iter-02/LawBench/decomposed_charge/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    data = json.load(f)
+
+examples = data['examples']
+
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Hybrid prototype: compressed label reference + detailed top-k examples
+by_label = defaultdict(list)
+for i, ex in enumerate(examples):
+    by_label[ex['target']].append(i)
+
+# Section 1: Brief reference for all labels (snippet + label)
+ref_parts = []
+ref_chars = 0
+for label in sorted(by_label.keys()):
+    idx = by_label[label][0]
+    raw_q = examples[idx].get('raw_question', examples[idx]['input'])[:120]
+    part = f'- {raw_q}... -> {label}'
+    ref_parts.append(part)
+    ref_chars += len(part) + 1
+
+print(f'Reference section: {len(ref_parts)} labels, {ref_chars} chars')
+
+# Section 2: Detailed top-5 Jaccard examples
+query_idx = 100
+query = examples[query_idx].get('raw_question', examples[query_idx]['input'])
+query_tokens = tokenize(query)
+
+scored = []
+for i, ex in enumerate(examples):
+    if i == query_idx:
+        continue
+    raw_q = ex.get('raw_question', ex['input'])
+    scored.append((jaccard(query_tokens, tokenize(raw_q)), i))
+scored.sort(reverse=True)
+
+detail_chars = 0
+detail_parts = []
+for sim, i in scored[:5]:
+    raw_q = examples[i].get('raw_question', examples[i]['input'])
+    part = f'Q: {raw_q}\nA: {examples[i][\"target\"]}'
+    detail_parts.append(part)
+    detail_chars += len(part) + 2
+
+print(f'Detail section: {len(detail_parts)} examples, {detail_chars} chars')
+print(f'Total: {ref_chars + detail_chars} chars (budget: 30000)')
+remaining = 30000 - ref_chars - detail_chars - 500  # 500 for prompt overhead
+print(f'Remaining budget: {remaining} chars')
+
+# Can we fit more detailed examples?
+more = 0
+for sim, i in scored[5:]:
+    raw_q = examples[i].get('raw_question', examples[i]['input'])
+    part = f'Q: {raw_q}\nA: {examples[i][\"target\"]}'
+    if detail_chars + len(part) + 2 > remaining + detail_chars:
+        break
+    detail_chars += len(part) + 2
+    more += 1
+
+print(f'Total detailed examples possible: {5 + more}')
+"
+
+
+description: Prototype hybrid approach: compressed reference + detailed examples
+timeout: 30000
+
+--- output ---
+Reference section: 143 labels, 19909 chars
+Detail section: 5 examples, 2561 chars
+Total: 22470 chars (budget: 30000)
+Remaining budget: 7030 chars
+Total detailed examples possible: 197

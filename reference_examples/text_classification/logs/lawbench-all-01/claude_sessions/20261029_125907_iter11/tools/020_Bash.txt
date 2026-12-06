@@ -1,0 +1,78 @@
+Bash
+
+command:
+python -I -c "
+import sys, json
+sys.stdout.reconfigure(encoding='utf-8')
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.loads(f.read())
+descs = data.get('label_descriptions', {})
+confused = data.get('confused_labels', {})
+
+# Sample descriptions
+print('Sample descriptions (first 15):')
+for i, (label, desc) in enumerate(sorted(descs.items())[:15]):
+    print(f'  {label}: {desc[:80]}')
+
+print()
+print('Confused pairs:')
+for label, confused_with in sorted(confused.items()):
+    print(f'  {label} <-> {confused_with}')
+    
+# Count labels with vs without LLM synthesis
+from collections import defaultdict
+label_examples = defaultdict(list)
+for ex in data.get('examples', []):
+    for lab in ex['target'].split(';'):
+        label_examples[lab.strip()].append(1)
+        
+has_3plus = sum(1 for l in data['known_labels'] if len(label_examples.get(l,[])) >= 3)
+has_1_or_2 = sum(1 for l in data['known_labels'] if 0 < len(label_examples.get(l,[])) < 3)
+print(f'\nLabels with 3+ examples (LLM synthesis): {has_3plus}')
+print(f'Labels with 1-2 examples (snippet only): {has_1_or_2}')
+" 2>&1
+
+description: Analyze label synthesis coverage and confused pairs
+
+--- output ---
+Sample descriptions (first 15):
+  介绍贿赂: 莱西市人民检察院指控：
+1、2013年8月份的一天，被告人房秀某以其在莱西市公安局有关系，能帮助涉…
+  传授犯罪方法: 上海市浦东新区人民检察院指控：
+2016年8月底9月初，被告人倪某在获知金米袋的第三方支付平台存在…
+  传播性病: 杭州市上城区人民检察院指控被告人查某明知自己患有梅毒，于2008年6月13日凌晨在杭州市中山大酒店8…
+  伪造、变造、买卖国家机关公文、证件、印章: 专指伪造、变造或买卖国家机关公文、证件、印章，区别于一般诈骗。
+  伪造、变造居民身份证: （一）盗窃部分
+1、2015年10月14日凌晨2时许，被告人俞某预谋实施盗窃后，窜至本区成洲工业区…
+  伪造公司、企业、事业单位、人民团体印章: 伪造印章指制造假章，属于伪造行为；诈骗是以欺骗手段骗取财物。
+  侮辱: 公诉机关指控，2014年10月14日凌晨3时许，被告人张某某前往察右后旗某某村村民何某某（出生于19…
+  侵占: 上海市浦东新区人民检察院指控：
+一、××
+2011年12月，被告人沙某某受被害人杜某某所托，将杜…
+  侵犯著作权: 公诉机关指控，被告人聂某自2012年4月15日开始在宝安区福永街道塘尾社区24区5巷12号自己经营的…
+  保险诈骗: 北京市海淀区人民检察院起诉书指控：
+2013年6月27日，被告人任×（系东风日产颐达牌轿车，车牌号…
+  信用卡诈骗: 以虚假材料申请信用卡并恶意透支，属于申请诈骗而非盗刷。
+  倒卖车票、船票: 通辽铁路运输检察院指控，2014年2月，被告人都某某以营利为目的，在京通铁路线赤峰火车站售票窗口，利…
+  假冒注册商标: 郑州市人民检察院指控：2014年9月至12月，被告人盛2某在郑州管市城区南曹乡刘德成村其租用的民房内…
+  冒充军人招摇撞骗: 葫芦岛市连山区人民检察院指控，被告人林X于2015年7月至9月间，冒充XX部队海军军官，通过微信与被…
+  出售、购买、运输假币: 2015年五六月间，被告人高某经王某（已判刑）介绍、联系，在江苏省沛县朱寨镇，以12000余元的价格…
+
+Confused pairs:
+  伪造公司、企业、事业单位、人民团体印章 <-> 诈骗
+  合同诈骗 <-> 诈骗
+  失火 <-> 过失以危险方法危害公共安全
+  寻衅滋事 <-> 故意伤害
+  提供侵入、非法控制计算机信息系统程序、工具 <-> 买卖国家机关公文、证件、印章
+  故意伤害 <-> 故意伤害、编造、故意传播虚假恐怖信息
+  生产、销售假药 <-> 非法生产、买卖、运输、邮寄、储存枪支、弹药、爆炸物
+  破坏交通工具 <-> 故意毁坏财物
+  编造、故意传播虚假恐怖信息 <-> 故意伤害、编造、故意传播虚假恐怖信息
+  职务侵占 <-> 盗窃
+  虐待被监管人 <-> 故意伤害
+  违法发放贷款 <-> 贷款诈骗
+  非法携带枪支、弹药、管制刀具、危险物品危及公共安全 <-> 故意伤害
+  非法猎捕、杀害珍贵、濒危野生动物 <-> 非法捕捞水产品
+
+Labels with 3+ examples (LLM synthesis): 31
+Labels with 1-2 examples (snippet only): 103

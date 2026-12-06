@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 3,
+  "candidates": [
+    {
+      "name": "label_anchor_compact",
+      "file": "agents/label_anchor_compact.py",
+      "hypothesis": "A compact label→snippet dictionary covering all 134 labels (~7K chars) combined with BM25 examples for remaining budget will improve accuracy by 3-5% over confusion_contrastive by giving the model a semantic anchor for every label category, especially the 80 rare labels with only 1 training example",
+      "axis": "exploitation",
+      "base_system": "confusion_contrastive",
+      "components": ["label_snippet_dictionary", "boilerplate_stripping", "two_tier_context", "bm25_ranking", "label_normalization"]
+    },
+    {
+      "name": "two_pass_narrower",
+      "file": "agents/two_pass_narrower.py",
+      "hypothesis": "Two-stage prediction (first LLM call narrows 134 labels to 8 candidates, second call classifies with focused examples for those 8) will improve accuracy by 5-8% by concentrating the full context budget on the most relevant candidates instead of spreading it across all labels",
+      "axis": "exploration",
+      "base_system": "confusion_contrastive",
+      "components": ["two_stage_prediction", "llm_candidate_narrowing", "label_focused_retrieval", "bm25_ranking", "label_normalization"]
+    },
+    {
+      "name": "centroid_label_ranker",
+      "file": "agents/centroid_label_ranker.py",
+      "hypothesis": "TF-IDF centroid-based label ranking (cosine similarity between input and per-label centroids) will surface the correct label category more reliably than document-level BM25 retrieval, improving accuracy by 3-5% by ensuring examples from the most relevant label categories appear in the context",
+      "axis": "exploration",
+      "base_system": "confusion_contrastive",
+      "components": ["tfidf_centroids", "cosine_label_ranking", "label_level_retrieval", "candidate_focused_examples", "bm25_within_candidates", "label_normalization"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

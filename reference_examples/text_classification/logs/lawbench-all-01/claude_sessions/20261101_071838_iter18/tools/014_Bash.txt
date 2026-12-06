@@ -1,0 +1,9 @@
+Bash
+
+command:
+grep '"type": "val"' "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\log.jsonl" | head -20
+
+description: Read validation predictions from top3_selftest_guide
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,109 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.loads(f.read())
+examples = mem['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+from collections import defaultdict
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+ex_bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+label_to_indices = defaultdict(list)
+for i, ex in enumerate(examples):
+    for label in parse_labels(ex['target']):
+        label_to_indices[label].append(i)
+
+# Check the similarity distribution between label pairs
+labels = list(label_to_indices.keys())
+sims = []
+for i in range(min(50, len(labels))):
+    for j in range(i+1, min(50, len(labels))):
+        li, lj = labels[i], labels[j]
+        pair_sims = []
+        for ii in label_to_indices[li][:3]:  # limit for speed
+            for jj in label_to_indices[lj][:3]:
+                pair_sims.append(jaccard_sim(ex_bigrams[ii], ex_bigrams[jj]))
+        if pair_sims:
+            sims.append(sum(pair_sims) / len(pair_sims))
+
+sims.sort()
+print(f'Pairwise label similarity statistics (n={len(sims)}):')
+print(f'  Min: {sims[0]:.4f}')
+print(f'  25th: {sims[len(sims)//4]:.4f}')
+print(f'  Median: {sims[len(sims)//2]:.4f}')
+print(f'  75th: {sims[3*len(sims)//4]:.4f}')
+print(f'  Max: {sims[-1]:.4f}')
+
+# The similarity is very high across the board due to legal boilerplate.
+# Clustering by text similarity won't work well for Chinese legal texts.
+# Let me abandon clustering and try something else.
+
+# Test: Does showing kNN-based label suggestions help?
+# Simulate: for each example, find kNN labels and check overlap with true labels
+total_labels = 0
+knn_hits_5 = 0
+knn_hits_10 = 0
+
+for test_idx in range(0, len(examples), 4):
+    ex = examples[test_idx]
+    query_bigrams = ex_bigrams[test_idx]
+    true_labels = parse_labels(ex['target'])
+    
+    # Find top-10 most similar examples (excluding self)
+    neighbor_sims = [(i, jaccard_sim(query_bigrams, ex_bigrams[i])) for i in range(len(examples)) if i != test_idx]
+    neighbor_sims.sort(key=lambda x: -x[1])
+    
+    # Weighted label voting from top-10 neighbors
+    label_votes = defaultdict(float)
+    for idx, sim in neighbor_sims[:10]:
+        for label in parse_labels(examples[idx]['target']):
+            label_votes[label] += sim
+    
+    ranked = sorted(label_votes.items(), key=lambda x: -x[1])
+    top_5 = {l for l, _ in ranked[:5]}
+    top_10 = {l for l, _ in ranked[:10]}
+    
+    for tl in true_labels:
+        total_labels += 1
+        if tl in top_5: knn_hits_5 += 1
+        if tl in top_10: knn_hits_10 += 1
+
+print(f'\\nkNN label voting (K=10 neighbors, leave-one-out):')
+print(f'  recall@5:  {knn_hits_5}/{total_labels} = {knn_hits_5/total_labels:.1%}')
+print(f'  recall@10: {knn_hits_10}/{total_labels} = {knn_hits_10/total_labels:.1%}')
+
+# What about using kNN as a SUPPLEMENT to the hybrid approach?
+# The key question: what fraction of errors come from label confusion vs other issues?
+# If the model often predicts a label that's 'close' to the true label, kNN can help
+# If the model often predicts a completely wrong label, kNN won't help
+"
+
+
+description: Check label similarity distribution and kNN recall
+timeout: 120000
+
+--- output ---
+Pairwise label similarity statistics (n=1225):
+  Min: 0.0236
+  25th: 0.0541
+  Median: 0.0681
+  75th: 0.0829
+  Max: 0.4212
+
+kNN label voting (K=10 neighbors, leave-one-out):
+  recall@5:  20/67 = 29.9%
+  recall@10: 23/67 = 34.3%

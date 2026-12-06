@@ -1,0 +1,117 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_nearest_contrastive.py
+
+content:
+"""Prototype: nearest-contrastive pairs for offline mode.
+
+For each training example, find its BM25-nearest neighbor with a
+DIFFERENT label. Store these as contrastive pairs. At prediction time,
+retrieve relevant pairs to help the LLM distinguish confusable labels.
+
+Unlike confusion_contrastive (which needs prediction errors), this
+works purely from training data similarity.
+"""
+import json, math
+from collections import defaultdict
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if "\u4e00" <= ch <= "\u9fff":
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+data = json.load(open(r"C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\memory.json", encoding="utf-8"))
+examples = data["examples"]
+
+# Build BM25 index
+n = len(examples)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+
+for ex in examples:
+    text = ex.get("raw_question", ex["input"])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n
+idf = {}
+for t, freq in df.items():
+    idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        idf_val = idf.get(t, 0)
+        term_tf = tf[t]
+        score += idf_val * (term_tf * (k1 + 1)) / (
+            term_tf + k1 * (1 - b + b * dl / avgdl)
+        )
+    return score
+
+# Build contrastive pairs: for each example, find nearest neighbor with different label
+contrastive_pairs = []  # (idx_a, idx_b, score)
+pair_set = set()
+
+for i in range(n):
+    query_tokens = tokenize(examples[i].get("raw_question", examples[i]["input"]))
+    label_i = examples[i]["target"]
+
+    best_j = -1
+    best_score = -1
+    for j in range(n):
+        if i == j:
+            continue
+        if examples[j]["target"] == label_i:
+            continue
+        s = bm25_score(query_tokens, j)
+        if s > best_score:
+            best_score = s
+            best_j = j
+
+    if best_j >= 0:
+        key = tuple(sorted([i, best_j]))
+        if key not in pair_set:
+            pair_set.add(key)
+            contrastive_pairs.append((i, best_j, best_score))
+
+contrastive_pairs.sort(key=lambda x: -x[2])
+
+print(f"Generated {len(contrastive_pairs)} unique contrastive pairs")
+print("\nTop 10 most confusable pairs (by BM25 similarity):")
+for idx_a, idx_b, score in contrastive_pairs[:10]:
+    label_a = examples[idx_a]["target"]
+    label_b = examples[idx_b]["target"]
+    print(f"  score={score:.2f}: '{label_a}' vs '{label_b}'")
+
+# How many unique label pairs?
+label_pairs = set()
+for idx_a, idx_b, _ in contrastive_pairs:
+    key = tuple(sorted([examples[idx_a]["target"], examples[idx_b]["target"]]))
+    label_pairs.add(key)
+print(f"\nUnique confusable label pairs: {len(label_pairs)}")
+
+# Budget: how many contrastive pairs fit alongside examples?
+# Each pair ~ 2*200 chars + 100 chars description = 500 chars
+# With 5 pairs = 2500 chars overhead
+# Remaining 27500 for BM25 examples
+print(f"\nWith 5 contrastive pairs: ~2500 chars")
+print(f"Remaining for examples: ~27500 chars (~78 examples at 350 chars)")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_nearest_contrastive.py (file state is current in your context — no need to Read it back)

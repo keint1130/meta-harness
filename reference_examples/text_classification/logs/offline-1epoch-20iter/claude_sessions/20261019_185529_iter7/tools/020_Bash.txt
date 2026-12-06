@@ -1,0 +1,46 @@
+Bash [ERROR]
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, sys
+for ds in ['Symptom2Disease', 'LawBench']:
+    f = f'{sys.argv[1]}/{ds}/tfidf_retrieval/gpt-oss-120b/memory.json'
+    with open(f) as fh:
+        state = json.load(fh)
+    examples = state.get('examples', [])
+    labels = [e['target'] for e in examples]
+    from collections import Counter
+    c = Counter(labels)
+    print(f'\\n=== {ds} ===')
+    print(f'Total examples: {len(examples)}')
+    print(f'Unique labels: {len(c)}')
+    print(f'Top labels: {c.most_common(10)}')
+    # Show first example
+    ex = examples[0]
+    print(f'Sample input (200 chars): {ex[\"input\"][:200]}')
+    print(f'Target: {ex[\"target\"]}')
+" "$base"
+
+description: Analyze label distributions for other datasets
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 14, in <module>
+    print(f'Top labels: {c.most_common(10)}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 17: illegal multibyte sequence
+
+=== Symptom2Disease ===
+Total examples: 200
+Unique labels: 22
+Top labels: [('dengue', 10), ('impetigo', 10), ('chicken pox', 10), ('diabetes', 10), ('arthritis', 10), ('allergy', 10), ('typhoid', 9), ('psoriasis', 9), ('fungal infection', 9), ('common cold', 9)]
+Sample input (200 chars): You are an expert medical diagnostician. Based on the patient's symptoms, provide a diagnosis.
+
+Possible diagnoses include: drug reaction, allergy, chicken pox, diabetes, psoriasis, hypertension, cerv
+Target: typhoid
+
+=== LawBench ===
+Total examples: 200
+Unique labels: 143

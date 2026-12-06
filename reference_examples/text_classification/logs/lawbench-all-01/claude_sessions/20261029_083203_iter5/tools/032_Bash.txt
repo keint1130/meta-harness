@@ -1,0 +1,117 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, sys
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.load(f)
+examples = state['examples']
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff': tokens.append(ch)
+        elif ch.isalnum(): tokens.append(ch.lower())
+    return tokens
+
+def truncate(text, limit=300):
+    if len(text) <= limit: return text
+    ends = set('。！？；.!?;\n')
+    for i in range(limit, max(limit-80,0), -1):
+        if text[i] in ends: return text[:i+1]
+    return text[:limit]
+
+n = len(examples)
+tf_docs, doc_lens = [], []
+df = defaultdict(int)
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens: tf[t] = tf.get(t,0)+1
+    tf_docs.append(tf)
+    for t in set(tokens): df[t] += 1
+avgdl = sum(doc_lens)/n
+idf = {t: math.log((n-f+0.5)/(f+0.5)+1) for t,f in df.items()}
+
+def bm25(q_tokens, di):
+    tf = tf_docs[di]; dl = doc_lens[di]
+    k1, b = 1.2, 0.75; s = 0.0
+    for t in q_tokens:
+        if t not in tf: continue
+        ttf = tf[t]; s += idf.get(t,0)*(ttf*(k1+1))/(ttf+k1*(1-b+b*dl/avgdl))
+    return s
+
+qi = 50
+query = examples[qi].get('raw_question', examples[qi]['input'])
+q_tokens = tokenize(query)
+scores = [(i, bm25(q_tokens, i)) for i in range(n) if i != qi]
+scores.sort(key=lambda x: -x[1])
+budget = 25000
+
+# Adaptive: compress COMMON labels, normal for rare
+label_count = Counter()
+selected = []
+total = 0
+for idx, sc in scores:
+    ex = examples[idx]
+    all_covered = all(label_count[l.strip()] >= 2 for l in ex['target'].split(';') if l.strip())
+    # Compress well-represented labels; full length for underrepresented
+    limit = 150 if all_covered else 300
+    text = truncate(ex.get('raw_question', ex['input']), limit)
+    part = f'Case: {text}\nCharge: {ex[\"target\"]}'
+    if total + len(part) > budget: break
+    selected.append((idx, part))
+    total += len(part) + 2
+    for l in ex['target'].split(';'): label_count[l.strip()] += 1
+
+labels = set()
+for idx, _ in selected:
+    for l in examples[idx]['target'].split(';'): labels.add(l.strip())
+
+print(f'Adaptive (150 for common, 300 for rare):')
+print(f'  {len(selected)} examples, {len(labels)} labels')
+print(f'  vs baseline: 82 examples, 75 labels')
+print(f'  Delta: +{len(selected)-82} examples, +{len(labels)-75} labels')
+
+# Even more aggressive: 100 for common, 300 for rare
+label_count2 = Counter()
+selected2 = []
+total2 = 0
+for idx, sc in scores:
+    ex = examples[idx]
+    all_covered = all(label_count2[l.strip()] >= 2 for l in ex['target'].split(';') if l.strip())
+    limit = 100 if all_covered else 300
+    text = truncate(ex.get('raw_question', ex['input']), limit)
+    part = f'Case: {text}\nCharge: {ex[\"target\"]}'
+    if total2 + len(part) > budget: break
+    selected2.append((idx, part))
+    total2 += len(part) + 2
+    for l in ex['target'].split(';'): label_count2[l.strip()] += 1
+
+labels2 = set()
+for idx, _ in selected2:
+    for l in examples[idx]['target'].split(';'): labels2.add(l.strip())
+
+print(f'\\nAggressive (100 for common, 300 for rare):')
+print(f'  {len(selected2)} examples, {len(labels2)} labels')
+print(f'  Delta from baseline: +{len(selected2)-82} examples, +{len(labels2)-75} labels')
+"
+
+
+description: Prototype adaptive truncation (compress common, preserve rare)
+timeout: 30000
+
+--- output ---
+Adaptive (150 for common, 300 for rare):
+  85 examples, 78 labels
+  vs baseline: 82 examples, 75 labels
+  Delta: +3 examples, +3 labels
+
+Aggressive (100 for common, 300 for rare):
+  86 examples, 80 labels
+  Delta from baseline: +4 examples, +5 labels

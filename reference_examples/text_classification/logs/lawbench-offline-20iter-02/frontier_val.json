@@ -1,0 +1,24 @@
+{
+  "LawBench": {
+    "best_system": "mmr_diversity_retriever",
+    "accuracy": 48.0,
+    "ctx_len": 29799.0
+  },
+  "_pareto": [
+    {
+      "system": "mmr_diversity_retriever",
+      "val_accuracy": 48.0,
+      "ctx_len": 29799
+    },
+    {
+      "system": "contrastive_error_memory",
+      "val_accuracy": 40.0,
+      "ctx_len": 23016
+    },
+    {
+      "system": "no_memory",
+      "val_accuracy": 4.0,
+      "ctx_len": 191
+    }
+  ]
+}

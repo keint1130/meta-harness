@@ -1,0 +1,127 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && PYTHONIOENCODING=utf-8 uv run python -I -c "
+import json, math, sys
+from collections import Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.load(f)
+examples = mem['examples']
+
+# Prototype: TF-IDF over character n-grams (2,3)
+def extract_ngrams(text, ns=(2, 3)):
+    ngrams = []
+    for n in ns:
+        for i in range(len(text) - n + 1):
+            ngrams.append(text[i:i+n])
+    return ngrams
+
+# Build document frequency
+df = Counter()
+doc_ngram_sets = []
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    ngrams = set(extract_ngrams(text))
+    doc_ngram_sets.append(ngrams)
+    df.update(ngrams)
+
+N = len(examples)
+idf = {term: math.log(N / (1 + count)) for term, count in df.items()}
+
+def tfidf_sim(query_text, doc_idx):
+    query_ngrams = Counter(extract_ngrams(query_text))
+    doc_set = doc_ngram_sets[doc_idx]
+    score = 0.0
+    for term, tf in query_ngrams.items():
+        if term in doc_set:
+            score += tf * idf.get(term, 0)
+    return score
+
+# Bigram Jaccard baseline
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    a_bg = char_bigrams(a)
+    b_bg = char_bigrams(b)
+    if not a_bg or not b_bg:
+        return 0.0
+    return len(a_bg & b_bg) / len(a_bg | b_bg)
+
+# Test on 5 different queries
+import random
+rng = random.Random(42)
+test_indices = rng.sample(range(len(examples)), 5)
+
+for qi in test_indices:
+    query = examples[qi].get('raw_question', examples[qi]['input'])
+    query_label = examples[qi]['target']
+    
+    # TF-IDF ranking
+    tfidf_scores = [(i, tfidf_sim(query, i)) for i in range(len(examples)) if i != qi]
+    tfidf_scores.sort(key=lambda x: -x[1])
+    
+    # Bigram ranking
+    bigram_scores_list = [(i, bigram_sim(query, examples[i].get('raw_question', examples[i]['input']))) 
+                     for i in range(len(examples)) if i != qi]
+    bigram_scores_list.sort(key=lambda x: -x[1])
+    
+    # Check: how many top-5 matches share the same label?
+    query_labels = set(query_label.replace('\uff1b', ';').split(';'))
+    tfidf_label_hits = 0
+    bigram_label_hits = 0
+    for idx, _ in tfidf_scores[:5]:
+        ex_labels = set(examples[idx]['target'].replace('\uff1b', ';').split(';'))
+        if query_labels & ex_labels:
+            tfidf_label_hits += 1
+    for idx, _ in bigram_scores_list[:5]:
+        ex_labels = set(examples[idx]['target'].replace('\uff1b', ';').split(';'))
+        if query_labels & ex_labels:
+            bigram_label_hits += 1
+    
+    print(f'Query {qi} [{query_label[:15]}]: TF-IDF label hits={tfidf_label_hits}/5, Bigram label hits={bigram_label_hits}/5')
+
+# Broader test: top-10 same-label precision across all examples  
+tfidf_total_hits = 0
+bigram_total_hits = 0
+for qi in range(len(examples)):
+    query = examples[qi].get('raw_question', examples[qi]['input'])
+    query_labels = set(examples[qi]['target'].replace('\uff1b', ';').split(';'))
+    
+    tfidf_scores = [(i, tfidf_sim(query, i)) for i in range(len(examples)) if i != qi]
+    tfidf_scores.sort(key=lambda x: -x[1])
+    
+    bigram_scores_list = [(i, bigram_sim(query, examples[i].get('raw_question', examples[i]['input'])))
+                     for i in range(len(examples)) if i != qi]
+    bigram_scores_list.sort(key=lambda x: -x[1])
+    
+    for idx, _ in tfidf_scores[:10]:
+        ex_labels = set(examples[idx]['target'].replace('\uff1b', ';').split(';'))
+        if query_labels & ex_labels:
+            tfidf_total_hits += 1
+    for idx, _ in bigram_scores_list[:10]:
+        ex_labels = set(examples[idx]['target'].replace('\uff1b', ';').split(';'))
+        if query_labels & ex_labels:
+            bigram_total_hits += 1
+
+print(f'\nOverall top-10 same-label precision:')
+print(f'  TF-IDF: {tfidf_total_hits}/{200*10} = {tfidf_total_hits/(200*10)*100:.1f}%')
+print(f'  Bigram: {bigram_total_hits}/{200*10} = {bigram_total_hits/(200*10)*100:.1f}%')
+" 2>&1
+
+
+description: Prototype TF-IDF vs bigram similarity retrieval
+timeout: 120000
+
+--- output ---
+Query 163 [生产、销售假药]: TF-IDF label hits=0/5, Bigram label hits=0/5
+Query 28 [提供侵入、非法控制计算机信息系]: TF-IDF label hits=0/5, Bigram label hits=0/5
+Query 6 [行贿]: TF-IDF label hits=0/5, Bigram label hits=0/5
+Query 189 [妨害信用卡管理;诈骗]: TF-IDF label hits=1/5, Bigram label hits=1/5
+Query 70 [假冒注册商标]: TF-IDF label hits=0/5, Bigram label hits=0/5
+
+Overall top-10 same-label precision:
+  TF-IDF: 243/2000 = 12.2%
+  Bigram: 146/2000 = 7.3%

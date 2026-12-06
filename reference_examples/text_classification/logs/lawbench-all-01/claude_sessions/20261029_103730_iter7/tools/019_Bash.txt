@@ -1,0 +1,25 @@
+Bash
+
+command:
+python -I -c "
+import json
+lines = open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/log.jsonl').readlines()
+errors = []
+for line in lines:
+    d = json.loads(line.strip())
+    if d.get('type') == 'val_result' and not d.get('was_correct'):
+        errors.append({'pred': d['prediction'], 'truth': d['ground_truth']})
+print(f'Total val errors: {len(errors)}')
+# Count error types
+from collections import Counter
+error_types = Counter()
+for e in errors:
+    error_types[f'{e[\"truth\"]} -> {e[\"pred\"]}'] += 1
+for k, v in error_types.most_common(15):
+    print(f'  {v}x: {k}')
+"
+
+description: Analyze confusion_contrastive val errors
+
+--- output ---
+Total val errors: 0

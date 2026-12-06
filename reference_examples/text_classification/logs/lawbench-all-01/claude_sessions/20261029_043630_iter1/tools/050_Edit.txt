@@ -1,0 +1,42 @@
+Edit: agents\bm25_coverage.py
+
+replace_all: False
+old_string:
+        selected_indices: list[int] = []
+        used_labels: set[str] = set()
+        label_best: dict[str, tuple[int, float]] = {}
+
+        for i, ex in enumerate(self.examples):
+            for label in ex["target"].split(";"):
+                label = label.strip()
+                if label not in label_best or scores[i] > label_best[label][1]:
+                    label_best[label] = (i, scores[i])
+
+        for label in sorted(label_best, key=lambda l: -label_best[l][1]):
+            idx = label_best[label][0]
+            if idx not in set(selected_indices):
+                selected_indices.append(idx)
+
+        # Fill remaining budget with top BM25 hits not yet selected
+        selected_set = set(selected_indices)
+
+new_string:
+        selected_indices: list[int] = []
+        selected_set: set[int] = set()
+        label_best: dict[str, tuple[int, float]] = {}
+
+        for i, ex in enumerate(self.examples):
+            for label in ex["target"].split(";"):
+                label = label.strip()
+                if label not in label_best or scores[i] > label_best[label][1]:
+                    label_best[label] = (i, scores[i])
+
+        for label in sorted(label_best, key=lambda l: -label_best[l][1]):
+            idx = label_best[label][0]
+            if idx not in selected_set:
+                selected_indices.append(idx)
+                selected_set.add(idx)
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\bm25_coverage.py has been updated successfully. (file state is current in your context — no need to Read it back)

@@ -1,0 +1,56 @@
+Read: agents\candidate_comparison_memory.py
+
+offset: 1
+limit: 50
+
+--- output ---
+1	"""Candidate comparison memory: organize similarity-phase examples by candidate label for explicit comparison.
+2	
+3	Key mechanism change from hybrid_retrieval:
+4	Instead of a flat list of similarity-selected examples, this system identifies the top candidate
+5	labels (from the most query-similar examples) and organizes similarity examples by label. The prompt
+6	becomes a structured comparison: "Evidence for Charge A: ..., Evidence for Charge B: ..., which fits?"
+7	
+8	This is a single-call approach (unlike two_pass_classify which used 2 LLM calls) with a fundamentally
+9	different prompt architecture — candidate-focused organization instead of retrieval-order listing.
+10	Also uses stripped unigram Jaccard for better retrieval (recall@10: 60% vs 52% bigram).
+11	"""
+12	
+13	import hashlib
+14	import json
+15	import random
+16	import re
+17	from collections import defaultdict
+18	from typing import Any
+19	
+20	from ..llm import LLMCallable
+21	from ..memory_system import MemorySystem, extract_json_field
+22	
+23	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+24	
+25	{label_catalog}
+26	
+27	{coverage_section}
+28	
+29	{comparison_section}
+30	
+31	**Problem:**
+32	{input}
+33	
+34	**Instructions:**
+35	- Review the reference examples above for context on all charges
+36	- Pay special attention to the "Candidate Charges" section — compare your case against each candidate
+37	- Your answer must use the exact label names shown in the examples
+38	- Respond in JSON format
+39	
+40	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+41	
+42	MAX_CHARS = 30000
+43	CATALOG_PREFIX = "Known labels:\n"
+44	COVERAGE_BUDGET_RATIO = 0.5
+45	NUM_CANDIDATE_LABELS = 7
+46	EXAMPLES_PER_CANDIDATE = 2
+47	
+48	_BOILERPLATE_RE = re.compile(
+49	    r"(公诉机关|人民检察院|起诉书|被告人|认为|依法|规定|追究|刑事责任"
+50	    r"|提请|惩处|审理|查明|证据|证实|事实清楚|充分|应当|触犯"

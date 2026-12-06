@@ -1,0 +1,30 @@
+Bash
+
+command:
+python -c "
+import json, os, glob
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    for system in ['coverage_bm25', 'self_consistency_coverage', 'bm25_retrieval']:
+        val_path = os.path.join(base, ds, system, 'gpt-oss-120b', 'val.json')
+        if os.path.exists(val_path):
+            with open(val_path) as f:
+                d = json.load(f)
+            print(f'{ds:20s} {system:30s} acc={d[\"accuracy\"]*100:.1f}%')
+        else:
+            print(f'{ds:20s} {system:30s} NO VAL')
+" 2>/dev/null
+
+description: Compare per-dataset accuracy across top systems
+
+--- output ---
+USPTO                coverage_bm25                  acc=26.7%
+USPTO                self_consistency_coverage      acc=26.7%
+USPTO                bm25_retrieval                 acc=23.3%
+Symptom2Disease      coverage_bm25                  acc=88.0%
+Symptom2Disease      self_consistency_coverage      acc=88.0%
+Symptom2Disease      bm25_retrieval                 acc=88.0%
+LawBench             coverage_bm25                  acc=46.0%
+LawBench             self_consistency_coverage      acc=46.0%
+LawBench             bm25_retrieval                 acc=44.0%

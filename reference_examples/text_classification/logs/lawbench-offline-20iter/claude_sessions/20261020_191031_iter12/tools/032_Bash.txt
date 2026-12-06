@@ -1,0 +1,97 @@
+Bash
+
+command:
+uv run python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+if isinstance(mem, str):
+    mem = json.loads(mem)
+examples = mem['examples']
+
+from collections import defaultdict
+label_counts = defaultdict(int)
+all_labels = set()
+for ex in examples:
+    target = ex['target'].replace(chr(0xff1b), ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            label_counts[label] += 1
+            all_labels.add(label)
+
+# Cluster labels by character bigram similarity
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+labels = sorted(all_labels)
+label_bigrams = {l: char_bigrams(l) for l in labels}
+
+# Simple agglomerative clustering with threshold
+clusters = [[l] for l in labels]
+cluster_bigrams = [label_bigrams[l] for l in labels]
+
+threshold = 0.15
+merged = True
+while merged:
+    merged = False
+    best_sim = 0
+    best_i, best_j = -1, -1
+    for i in range(len(clusters)):
+        for j in range(i+1, len(clusters)):
+            # Average linkage
+            total_sim = 0
+            count = 0
+            for li in clusters[i]:
+                for lj in clusters[j]:
+                    total_sim += jaccard(label_bigrams[li], label_bigrams[lj])
+                    count += 1
+            avg_sim = total_sim / count if count else 0
+            if avg_sim > best_sim:
+                best_sim = avg_sim
+                best_i, best_j = i, j
+    if best_sim >= threshold:
+        clusters[best_i].extend(clusters[best_j])
+        del clusters[best_j]
+        merged = True
+
+print(f'Number of clusters: {len(clusters)}')
+print(f'Cluster sizes: {sorted([len(c) for c in clusters], reverse=True)[:20]}')
+print()
+# Show clusters with 2+ members
+multi = [c for c in clusters if len(c) >= 2]
+print(f'Multi-member clusters ({len(multi)}):')
+for c in sorted(multi, key=len, reverse=True)[:15]:
+    print(f'  [{len(c)}] {\" | \".join(c[:5])}{\"...\" if len(c)>5 else \"\"}')
+"
+
+
+description: Prototype label clustering
+
+--- output ---
+Number of clusters: 99
+Cluster sizes: [7, 4, 4, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+
+Multi-member clusters (25):
+  [7] 保险诈骗 | 诈骗 | 合同诈骗 | 票据诈骗 | 贷款诈骗...
+  [4] 生产、销售不符合安全标准的食品 | 生产、销售伪劣产品 | 生产、销售假药 | 生产、销售有毒、有害食品
+  [4] 非法拘禁 | 非法狩猎 | 非法经营 | 非法行医
+  [3] 单位行贿 | 对单位行贿 | 行贿
+  [2] 伪造、变造、买卖国家机关公文、证件、印章 | 伪造、变造居民身份证
+  [2] 侵占 | 职务侵占
+  [2] 信用卡诈骗 | 妨害信用卡管理
+  [2] 动植物检疫徇私舞弊 | 徇私舞弊不移交刑事案件
+  [2] 协助组织卖淫 | 非法组织卖血
+  [2] 单位受贿 | 受贿
+  [2] 危险物品肇事 | 过失投放危险物质
+  [2] 妨害作证 | 妨害公务
+  [2] 容留他人吸毒 | 引诱、教唆、欺骗他人吸毒
+  [2] 对非国家工作人员行贿 | 非国家工作人员受贿
+  [2] 引诱、容留、介绍卖淫 | 组织、强迫、引诱、容留、介绍卖淫

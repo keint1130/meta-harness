@@ -1,0 +1,86 @@
+Read: agents\coverage_trunc_bm25.py
+
+limit: 80
+offset: 105
+
+--- output ---
+105	        for term in query_terms:
+106	            if term not in doc_tf:
+107	                continue
+108	            tf = doc_tf[term]
+109	            df = self.doc_freqs.get(term, 0)
+110	            if df == 0:
+111	                continue
+112	            idf = math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+113	            numerator = tf * (self.k1 + 1)
+114	            denominator = tf + self.k1 * (1 - self.b + self.b * doc_len / avg)
+115	            s += idf * numerator / denominator
+116	        return s
+117	
+118	
+119	class CoverageTruncBm25(MemorySystem):
+120	    def __init__(self, llm: LLMCallable):
+121	        super().__init__(llm)
+122	        self.examples: list[dict[str, str]] = []
+123	        self._bm25 = _BM25Index()
+124	        self._label_set: set[str] = set()
+125	
+126	    def _rebuild_index(self):
+127	        self._bm25 = _BM25Index()
+128	        self._label_set = set()
+129	        for ex in self.examples:
+130	            self._label_set.add(ex["target"])
+131	            raw_q = ex.get("raw_question", ex["input"])
+132	            self._bm25.add_document(_tokenize(raw_q))
+133	
+134	    def _build_label_hint(self, scored: list[tuple[float, int]]) -> str:
+135	        k = min(LABEL_HINT_K, len(scored))
+136	        if k == 0:
+137	            return ""
+138	        label_votes: Counter = Counter()
+139	        for _, i in scored[:k]:
+140	            label_votes[self.examples[i]["target"]] += 1
+141	        if not label_votes:
+142	            return ""
+143	        lines = ["**Labels most frequently seen for similar inputs:**"]
+144	        for label, count in label_votes.most_common(10):
+145	            lines.append(f"- {label} ({count}x)")
+146	        return "\n".join(lines) + "\n\n"
+147	
+148	    def _select_examples(self, query_text: str) -> tuple[str, str]:
+149	        if not self.examples:
+150	            return "", ""
+151	
+152	        query_terms = _tokenize_set(query_text)
+153	
+154	        scored = []
+155	        for i in range(len(self.examples)):
+156	            sim = self._bm25.score(query_terms, i)
+157	            scored.append((sim, i))
+158	        scored.sort(reverse=True)
+159	
+160	        label_hint = self._build_label_hint(scored)
+161	
+162	        # Phase 1: Coverage — pick best BM25-ranked example per label, truncated
+163	        seen_labels: set[str] = set()
+164	        coverage_selected: list[tuple[float, int]] = []
+165	        total_chars = 0
+166	        budget = MAX_CHARS - len(label_hint) - 200
+167	
+168	        for sim, i in scored:
+169	            ex = self.examples[i]
+170	            label = ex["target"]
+171	            if label in seen_labels:
+172	                continue
+173	            raw_q = ex.get("raw_question", ex["input"])
+174	            display_q = _truncate(raw_q, TRUNC_CHARS)
+175	            part_len = len(f"Q: {display_q}\nA: {label}") + 2
+176	            if total_chars + part_len > budget:
+177	                continue
+178	            coverage_selected.append((sim, i))
+179	            total_chars += part_len
+180	            seen_labels.add(label)
+181	
+182	        # Phase 2: Fill remaining budget with full-text similarity examples
+183	        used_indices = {i for _, i in coverage_selected}
+184	        similarity_selected: list[tuple[float, int]] = []

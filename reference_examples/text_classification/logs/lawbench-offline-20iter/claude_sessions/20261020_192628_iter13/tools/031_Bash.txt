@@ -1,0 +1,49 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python proto_test_2.py 2>&1
+
+description: Run per-label summary prototype test
+
+--- output ---
+Total labels: 134
+Labels with 5+ examples: 9
+Labels with 3-4 examples: 22
+Labels with 2 examples: 23
+Labels with 1 example: 80
+
+Variant A (flat catalog): 1301 chars
+Variant B (enriched 3+): 2087 chars
+  Delta from flat: +786 chars
+Variant C (enriched 2+): 2570 chars
+  Delta from flat: +1269 chars
+
+flat: example budget = 28599 chars
+
+enriched 3+: example budget = 27813 chars
+
+enriched 2+: example budget = 27330 chars
+
+Labels to summarize: 31
+Summary prompt length (5 labels): 1909 chars
+Estimated full prompt (31 labels): 11836 chars
+Batched into 3 LLM calls of ~15 labels each
+
+Timing: Generate summaries after all training examples accumulated
+Total extra LLM calls: 3
+
+=== COMPARISON ===
+Flat catalog: 1301 chars, 0 extra LLM calls
+Enriched 3+:  2087 chars, 3 extra LLM calls
+  -> Context cost: 786 chars (~2.6% of budget)
+
+Compact enriched catalog: ~2931 chars
+  vs flat: 1301 chars
+  Delta: +1630 chars
+
+=== DECISION ===
+Use enriched catalog for labels with 3+ examples.
+Compact format: 'label(count): description' on single lines
+Generate summaries after step 150 (enough examples seen)
+Extra context cost: ~1630 chars
+Extra LLM calls: 3

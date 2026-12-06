@@ -1,0 +1,261 @@
+Read: agents\knn_label_boost_memory.py
+
+
+--- output ---
+1	"""kNN label-boosted retrieval: use nearest-neighbor label voting to bias Phase 2 selection toward likely labels."""
+2	
+3	import hashlib
+4	import json
+5	import random
+6	from collections import defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+13	
+14	{label_catalog}
+15	
+16	{label_prior}
+17	
+18	{examples_section}
+19	
+20	**Problem:**
+21	{input}
+22	
+23	**Instructions:**
+24	- Use the examples above as reference for how to answer
+25	- Consider the suggested charges but verify against case facts
+26	- Your answer must use the exact label names shown in the examples
+27	- Respond in JSON format
+28	
+29	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+30	
+31	MAX_CHARS = 30000
+32	CATALOG_PREFIX = "Known labels:\n"
+33	COVERAGE_BUDGET_RATIO = 0.6
+34	KNN_K = 10
+35	KNN_TOP_LABELS = 5
+36	BOOST_TOP = 2.0
+37	BOOST_MID = 1.5
+38	
+39	
+40	def _seed_for_input(input_text: str) -> int:
+41	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+42	
+43	
+44	def _parse_labels(target: str) -> set[str]:
+45	    target = target.replace("；", ";")
+46	    return {c.strip() for c in target.split(";") if c.strip()}
+47	
+48	
+49	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+50	    return set(zip(text, text[1:]))
+51	
+52	
+53	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+54	    if not a_bigrams or not b_bigrams:
+55	        return 0.0
+56	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+57	
+58	
+59	class KnnLabelBoostMemory(MemorySystem):
+60	    def __init__(self, llm: LLMCallable):
+61	        super().__init__(llm)
+62	        self.examples: list[dict[str, str]] = []
+63	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+64	        self._all_labels: set[str] = set()
+65	        self._bigram_cache: list[set] = []
+66	
+67	    def _rebuild_index(self):
+68	        self._label_to_indices = defaultdict(list)
+69	        self._all_labels = set()
+70	        self._bigram_cache = []
+71	        for i, ex in enumerate(self.examples):
+72	            labels = _parse_labels(ex["target"])
+73	            self._all_labels.update(labels)
+74	            for label in labels:
+75	                self._label_to_indices[label].append(i)
+76	            text = ex.get("raw_question", ex["input"])
+77	            self._bigram_cache.append(_char_bigrams(text))
+78	
+79	    def _build_label_catalog(self) -> str:
+80	        if not self._all_labels:
+81	            return ""
+82	        labels_str = ", ".join(sorted(self._all_labels))
+83	        return CATALOG_PREFIX + labels_str
+84	
+85	    @staticmethod
+86	    def _ex_text_len(ex: dict) -> int:
+87	        q = ex.get("raw_question", ex["input"])
+88	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+89	
+90	    def _knn_label_votes(self, query_bigrams: set) -> list[tuple[str, float]]:
+91	        """Compute kNN label voting: find K nearest examples, vote by their labels weighted by similarity."""
+92	        sims = []
+93	        for i in range(len(self.examples)):
+94	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+95	            sims.append((i, sim))
+96	        sims.sort(key=lambda x: -x[1])
+97	
+98	        label_votes: dict[str, float] = defaultdict(float)
+99	        for idx, sim in sims[:KNN_K]:
+100	            for label in _parse_labels(self.examples[idx]["target"]):
+101	                label_votes[label] += sim
+102	
+103	        ranked = sorted(label_votes.items(), key=lambda x: -x[1])
+104	        return ranked
+105	
+106	    def _build_label_prior(self, ranked_labels: list[tuple[str, float]]) -> str:
+107	        """Build a label prior section from kNN voting results."""
+108	        if not ranked_labels:
+109	            return ""
+110	        top = ranked_labels[:KNN_TOP_LABELS]
+111	        parts = [f"{label} ({vote:.3f})" for label, vote in top]
+112	        return "Suggested charges (by similarity to known cases): " + ", ".join(parts)
+113	
+114	    def _boosted_select(self, query_text: str, seed: int, budget: int,
+115	                        boosted_labels: set[str], mid_labels: set[str]) -> list[int]:
+116	        """Two-phase selection with kNN label boosting in Phase 2."""
+117	        if not self.examples:
+118	            return []
+119	
+120	        rng = random.Random(seed)
+121	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+122	
+123	        uncovered = set(self._all_labels)
+124	        selected_idx = set()
+125	        selected_order = []
+126	        total_chars = 0
+127	        indices = list(range(len(self.examples)))
+128	
+129	        while uncovered:
+130	            best_idx = None
+131	            best_coverage = 0
+132	            best_len = float("inf")
+133	
+134	            rng.shuffle(indices)
+135	            for idx in indices:
+136	                if idx in selected_idx:
+137	                    continue
+138	                ex = self.examples[idx]
+139	                labels = _parse_labels(ex["target"])
+140	                new_cov = len(labels & uncovered)
+141	                elen = self._ex_text_len(ex)
+142	
+143	                if total_chars + elen > coverage_budget:
+144	                    continue
+145	
+146	                if new_cov > best_coverage or (
+147	                    new_cov == best_coverage and elen < best_len
+148	                ):
+149	                    best_idx = idx
+150	                    best_coverage = new_cov
+151	                    best_len = elen
+152	
+153	            if best_idx is None or best_coverage == 0:
+154	                break
+155	
+156	            selected_idx.add(best_idx)
+157	            selected_order.append(best_idx)
+158	            total_chars += self._ex_text_len(self.examples[best_idx])
+159	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+160	
+161	        query_bigrams = _char_bigrams(query_text)
+162	        remaining = []
+163	        for i in range(len(self.examples)):
+164	            if i in selected_idx:
+165	                continue
+166	            raw_sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+167	            ex_labels = _parse_labels(self.examples[i]["target"])
+168	            boost = 1.0
+169	            if ex_labels & boosted_labels:
+170	                boost = BOOST_TOP
+171	            elif ex_labels & mid_labels:
+172	                boost = BOOST_MID
+173	            remaining.append((i, raw_sim * boost))
+174	
+175	        remaining.sort(key=lambda x: -x[1])
+176	
+177	        for idx, _score in remaining:
+178	            elen = self._ex_text_len(self.examples[idx])
+179	            if total_chars + elen > budget:
+180	                continue
+181	            selected_idx.add(idx)
+182	            selected_order.append(idx)
+183	            total_chars += elen
+184	
+185	        return selected_order
+186	
+187	    def _format_examples_section(self, input_text: str, seed: int):
+188	        catalog = self._build_label_catalog()
+189	        query_bigrams = _char_bigrams(input_text)
+190	        ranked_labels = self._knn_label_votes(query_bigrams)
+191	        label_prior = self._build_label_prior(ranked_labels)
+192	
+193	        boosted_labels = {l for l, _ in ranked_labels[:3]}
+194	        mid_labels = {l for l, _ in ranked_labels[3:KNN_TOP_LABELS]}
+195	
+196	        example_budget = MAX_CHARS - len(catalog) - len(label_prior) - 150
+197	        selected_indices = self._boosted_select(input_text, seed, example_budget,
+198	                                                 boosted_labels, mid_labels)
+199	
+200	        parts = []
+201	        for idx in selected_indices:
+202	            ex = self.examples[idx]
+203	            q = ex.get("raw_question", ex["input"])
+204	            parts.append(f"Q: {q}\nA: {ex['target']}")
+205	
+206	        return catalog, label_prior, "\n\n".join(parts)
+207	
+208	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+209	        seed = _seed_for_input(input)
+210	        label_catalog, label_prior, examples_section = self._format_examples_section(input, seed)
+211	        prompt = PROMPT_TEMPLATE.format(
+212	            label_catalog=label_catalog,
+213	            label_prior=label_prior,
+214	            examples_section=examples_section,
+215	            input=input,
+216	        )
+217	
+218	        response = self.call_llm(prompt)
+219	        answer = extract_json_field(response, "final_answer")
+220	
+221	        return answer, {
+222	            "full_response": response,
+223	            "num_examples": len(self.examples),
+224	        }
+225	
+226	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+227	        for r in batch_results:
+228	            ex = {"input": r["input"], "target": r["ground_truth"]}
+229	            if "raw_question" in r:
+230	                ex["raw_question"] = r["raw_question"]
+231	            self.examples.append(ex)
+232	        self._rebuild_index()
+233	
+234	    def get_context_length(self) -> int:
+235	        catalog = self._build_label_catalog()
+236	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+237	        query_bigrams = _char_bigrams(dummy_query)
+238	        ranked_labels = self._knn_label_votes(query_bigrams)
+239	        label_prior = self._build_label_prior(ranked_labels)
+240	        boosted = {l for l, _ in ranked_labels[:3]}
+241	        mid = {l for l, _ in ranked_labels[3:KNN_TOP_LABELS]}
+242	        selected = self._boosted_select(dummy_query, 42,
+243	                                         MAX_CHARS - len(catalog) - len(label_prior) - 150,
+244	                                         boosted, mid)
+245	        total = len(catalog) + len(label_prior)
+246	        for idx in selected:
+247	            total += self._ex_text_len(self.examples[idx])
+248	        return total
+249	
+250	    def get_state(self) -> str:
+251	        return json.dumps({"examples": self.examples}, indent=2)
+252	
+253	    def set_state(self, state: str) -> None:
+254	        data = json.loads(state)
+255	        self.examples = data.get("examples", [])
+256	        self._rebuild_index()
+257	

@@ -1,0 +1,10 @@
+Bash [ERROR]
+
+command:
+head -50 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\openrouter_openai_gpt-oss-120b\log.jsonl'
+
+description: Read first log entries for hybrid_retrieval
+
+--- output ---
+Exit code 1
+head: cannot open 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\openrouter_openai_gpt-oss-120b\log.jsonl' for reading: No such file or directory

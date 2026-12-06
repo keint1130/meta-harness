@@ -1,0 +1,46 @@
+Bash
+
+command:
+# Analyze USPTO errors for coverage_bm25
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json
+from collections import Counter
+
+f = '$base/USPTO/coverage_bm25/gpt-oss-120b/log.jsonl'
+errors = []
+total = 0
+with open(f) as fp:
+    for line in fp:
+        d = json.loads(line)
+        total += 1
+        if not d.get('was_correct', True):
+            errors.append(d)
+
+print(f'Total: {total}, Errors: {len(errors)}, Accuracy: {(total-len(errors))/total*100:.1f}%')
+
+# Check metadata for strategy used
+strat_counter = Counter()
+for e in errors:
+    meta = e.get('metadata', {})
+    strat_counter[meta.get('strategy','?')] += 1
+print(f'Error strategies: {dict(strat_counter)}')
+
+# Show predictions vs ground truths
+pair_counter = Counter()
+for e in errors:
+    pair_counter[(e.get('prediction','?')[:40], e.get('ground_truth','?')[:40])] += 1
+print()
+print('Most common (pred, true) pairs:')
+for (p,g), c in pair_counter.most_common(5):
+    print(f'  ({p}) -> ({g}): {c}')
+"
+
+
+description: Analyze USPTO training error patterns
+
+--- output ---
+Total: 55, Errors: 0, Accuracy: 100.0%
+Error strategies: {}
+
+Most common (pred, true) pairs:

@@ -1,0 +1,110 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data['examples']
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a_bg, b_bg):
+    if not a_bg or not b_bg: return 0.0
+    return len(a_bg & b_bg) / len(a_bg | b_bg)
+
+def label_char_overlap(query_chars, label):
+    label_chars = set(label)
+    if not label_chars: return 0.0
+    return len(label_chars & query_chars) / len(label_chars)
+
+# Reciprocal Rank Fusion of two rankings
+RRF_K = 60  # standard RRF constant
+
+def rrf_score(ranks, k=RRF_K):
+    return sum(1.0 / (k + r) for r in ranks)
+
+# Test on some examples
+test_indices = [0, 3, 6, 7, 15, 25]
+for ti in test_indices:
+    query_ex = examples[ti]
+    q = query_ex.get('raw_question', query_ex['input'])
+    q_bg = char_bigrams(q)
+    q_chars = set(q)
+    true_label = query_ex['target']
+    
+    # Ranking 1: text similarity
+    text_scores = [(i, bigram_sim(q_bg, char_bigrams(e.get('raw_question', e['input'])))) for i, e in enumerate(examples) if i != ti]
+    text_scores.sort(key=lambda x: -x[1])
+    text_rank = {idx: rank for rank, (idx, _) in enumerate(text_scores)}
+    
+    # Ranking 2: label name overlap
+    label_scores = [(i, label_char_overlap(q_chars, e['target'])) for i, e in enumerate(examples) if i != ti]
+    label_scores.sort(key=lambda x: -x[1])
+    label_rank = {idx: rank for rank, (idx, _) in enumerate(label_scores)}
+    
+    # Fused ranking
+    fused = [(idx, rrf_score([text_rank[idx], label_rank[idx]])) for idx in text_rank]
+    fused.sort(key=lambda x: -x[1])
+    
+    # Compare top-5 text-only vs fused
+    text_top5 = [(examples[idx]['target'], f'{s:.3f}') for idx, s in text_scores[:5]]
+    fused_top5 = [(examples[idx]['target'], f'{s:.5f}') for idx, s in fused[:5]]
+    
+    print(f'True: {true_label}')
+    print(f'Text top5: {[t[0] for t in text_top5]}')
+    print(f'Fused top5: {[t[0] for t in fused_top5]}')
+    # Check: does true label appear earlier in fused vs text ranking?
+    true_in_text = -1
+    true_in_fused = -1
+    true_labels = set(true_label.replace('\uff1b', ';').split(';'))
+    for rank, (idx, _) in enumerate(text_scores):
+        ex_labels = set(examples[idx]['target'].replace('\uff1b', ';').split(';'))
+        if ex_labels & true_labels:
+            true_in_text = rank
+            break
+    for rank, (idx, _) in enumerate(fused):
+        ex_labels = set(examples[idx]['target'].replace('\uff1b', ';').split(';'))
+        if ex_labels & true_labels:
+            true_in_fused = rank
+            break
+    print(f'True label first appears: text={true_in_text}, fused={true_in_fused}')
+    print()
+"
+
+
+description: Prototype reciprocal rank fusion retrieval
+
+--- output ---
+True: 伪造、变造、买卖国家机关公文、证件、印章
+Text top5: ['贪污', '掩饰、隐瞒犯罪所得、犯罪所得收益', '滥伐林木', '违法发放贷款', '伪造、变造、买卖国家机关公文、证件、印章']
+Fused top5: ['违法发放贷款', '伪造、变造、买卖国家机关公文、证件、印章', '挪用公款', '挪用资金', '伪造、变造、买卖国家机关公文、证件、印章']
+True label first appears: text=4, fused=1
+
+True: 拐骗儿童
+Text top5: ['开设赌场', '放火', '虐待被监管人', '过失致人死亡;破坏生产经营', '非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物']
+Fused top5: ['虐待被监管人', '行贿', '窝藏、包庇;包庇毒品犯罪分子', '开设赌场', '重大责任事故']
+True label first appears: text=-1, fused=-1
+
+True: 行贿
+Text top5: ['伪造、变造、买卖国家机关公文、证件、印章', '诈骗;聚众扰乱公共场所秩序、交通秩序', '贷款诈骗', '非法行医', '危险驾驶;私分国有资产']
+Fused top5: ['对非国家工作人员行贿', '非法获取公民个人信息', '单位行贿', '挪用资金', '受贿']
+True label first appears: text=52, fused=5
+
+True: 诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫
+Text top5: ['妨害公务', '失火', '掩饰、隐瞒犯罪所得、犯罪所得收益', '非国家工作人员受贿', '拒不支付劳动报酬']
+Fused top5: ['妨害公务', '违法发放贷款', '挪用公款', '伪造、变造、买卖国家机关公文、证件、印章', '诈骗;非法行医']
+True label first appears: text=8, fused=4
+
+True: 非法持有毒品
+Text top5: ['容留他人吸毒', '容留他人吸毒', '挪用资金', '拐卖妇女、儿童', '过失致人死亡;破坏生产经营']
+Fused top5: ['伪造、变造、买卖国家机关公文、证件、印章', '盗窃;非法持有毒品', '伪造、变造、买卖国家机关公文、证件、印章', '非法持有毒品', '非法拘禁']
+True label first appears: text=20, fused=1
+
+True: 放火
+Text top5: ['虐待被监管人', '开设赌场', '盗窃;非法狩猎', '过失致人死亡;破坏生产经营', '非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物']
+Fused top5: ['失火', '伪造、变造、买卖国家机关公文、证件、印章', '行贿', '虐待被监管人', '过失致人死亡;破坏生产经营']
+True label first appears: text=44, fused=9

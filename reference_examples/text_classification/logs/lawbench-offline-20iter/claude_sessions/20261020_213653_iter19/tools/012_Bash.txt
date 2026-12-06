@@ -1,0 +1,11 @@
+Bash
+
+command:
+find 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/' -type f 2>/dev/null | head -10
+
+description: Find files in knn_label_boost_memory logs
+
+--- output ---
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/log.jsonl
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/memory.json
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/val.json

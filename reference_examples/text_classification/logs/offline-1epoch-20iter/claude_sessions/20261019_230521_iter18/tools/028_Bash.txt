@@ -1,0 +1,173 @@
+Bash [ERROR]
+
+command:
+python -c "
+import json, math, re, os
+from collections import Counter
+
+mem_path = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\memory.json'
+with open(mem_path) as f:
+    d = json.load(f)
+    if isinstance(d, str):
+        d = json.loads(d)
+    examples = d.get('examples', [])
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+set_cache = [tokenize_set(e.get('raw_question', e['input'])) for e in examples]
+counter_cache = [tokenize_counter(e.get('raw_question', e['input'])) for e in examples]
+
+doc_freqs = Counter()
+doc_lengths = []
+for tf in counter_cache:
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    for term in tf:
+        doc_freqs[term] += 1
+avgdl = sum(doc_lengths) / len(doc_lengths)
+num_docs = len(examples)
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    tf = counter_cache[doc_idx]
+    dl = doc_lengths[doc_idx]
+    score = 0.0
+    for term in query_terms:
+        if term not in tf:
+            continue
+        tfi = tf[term]
+        df = doc_freqs.get(term, 0)
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        score += idf * tfi * (k1 + 1) / (tfi + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Compare label recall: BM25 vs Jaccard for coverage-first selection
+n_test = 50
+
+bm25_coverage_labels = 0
+jaccard_coverage_labels = 0
+MAX_CHARS = 30000
+TRUNC_CHARS = 300
+
+def truncate(text, max_len=TRUNC_CHARS):
+    if len(text) <= max_len:
+        return text
+    return text[:max_len]
+
+for test_idx in range(n_test):
+    query_text = examples[test_idx].get('raw_question', examples[test_idx]['input'])
+    query_tokens = tokenize_set(query_text)
+    true_label = examples[test_idx]['target']
+    
+    other_indices = [i for i in range(len(examples)) if i != test_idx]
+    
+    # BM25-ranked coverage selection
+    bm25_scored = [(bm25_score(query_tokens, i), i) for i in other_indices]
+    bm25_scored.sort(reverse=True)
+    
+    bm25_seen = set()
+    bm25_covered_labels = set()
+    bm25_chars = 0
+    for _, i in bm25_scored:
+        label = examples[i]['target']
+        if label in bm25_seen:
+            continue
+        raw_q = examples[i].get('raw_question', examples[i]['input'])
+        display = truncate(raw_q)
+        part_len = len(f'Q: {display}\nA: {label}') + 2
+        if bm25_chars + part_len > MAX_CHARS:
+            continue
+        bm25_seen.add(label)
+        bm25_covered_labels.add(label)
+        bm25_chars += part_len
+    
+    if true_label in bm25_covered_labels:
+        bm25_coverage_labels += 1
+    
+    # Jaccard-ranked coverage selection
+    jac_scored = [(jaccard(query_tokens, set_cache[i]), i) for i in other_indices]
+    jac_scored.sort(reverse=True)
+    
+    jac_seen = set()
+    jac_covered_labels = set()
+    jac_chars = 0
+    for _, i in jac_scored:
+        label = examples[i]['target']
+        if label in jac_seen:
+            continue
+        raw_q = examples[i].get('raw_question', examples[i]['input'])
+        display = truncate(raw_q)
+        part_len = len(f'Q: {display}\nA: {label}') + 2
+        if jac_chars + part_len > MAX_CHARS:
+            continue
+        jac_seen.add(label)
+        jac_covered_labels.add(label)
+        jac_chars += part_len
+    
+    if true_label in jac_covered_labels:
+        jaccard_coverage_labels += 1
+
+print(f'Coverage with correct label included ({n_test} queries):')
+print(f'  BM25 scoring:    {bm25_coverage_labels}/{n_test} = {100*bm25_coverage_labels/n_test:.1f}%')
+print(f'  Jaccard scoring:  {jaccard_coverage_labels}/{n_test} = {100*jaccard_coverage_labels/n_test:.1f}%')
+
+# Since both have similar coverage, the difference must come from ORDERING
+# (which example per label is selected, and the overall order affects LLM attention)
+# Let's check: for queries where both cover the correct label, 
+# where does the correct label's example rank?
+bm25_rank_of_correct = []
+jac_rank_of_correct = []
+for test_idx in range(n_test):
+    query_text = examples[test_idx].get('raw_question', examples[test_idx]['input'])
+    query_tokens = tokenize_set(query_text)
+    true_label = examples[test_idx]['target']
+    
+    other_indices = [i for i in range(len(examples)) if i != test_idx]
+    
+    bm25_scored = [(bm25_score(query_tokens, i), i) for i in other_indices]
+    bm25_scored.sort(reverse=True)
+    for rank, (_, i) in enumerate(bm25_scored):
+        if examples[i]['target'] == true_label:
+            bm25_rank_of_correct.append(rank)
+            break
+    
+    jac_scored = [(jaccard(query_tokens, set_cache[i]), i) for i in other_indices]
+    jac_scored.sort(reverse=True)
+    for rank, (_, i) in enumerate(jac_scored):
+        if examples[i]['target'] == true_label:
+            jac_rank_of_correct.append(rank)
+            break
+
+print(f'Rank of correct label example:')
+print(f'  BM25 median rank: {sorted(bm25_rank_of_correct)[25]}, mean: {sum(bm25_rank_of_correct)/len(bm25_rank_of_correct):.1f}')
+print(f'  Jaccard median rank: {sorted(jac_rank_of_correct)[25]}, mean: {sum(jac_rank_of_correct)/len(jac_rank_of_correct):.1f}')
+" 2>/dev/null
+
+description: Compare BM25 vs Jaccard for coverage-first selection
+timeout: 120000
+
+--- output ---
+Exit code 1
+Coverage with correct label included (50 queries):
+  BM25 scoring:    20/50 = 40.0%
+  Jaccard scoring:  20/50 = 40.0%
+Rank of correct label example:

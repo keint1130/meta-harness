@@ -1,0 +1,249 @@
+Read: agents\contrastive_error_memory.py
+
+
+--- output ---
+1	"""Contrastive error memory: learns from mistakes to build disambiguation pairs."""
+2	
+3	import json
+4	import re
+5	from collections import defaultdict
+6	from typing import Any
+7	
+8	from ..llm import LLMCallable
+9	from ..memory_system import MemorySystem, extract_json_field
+10	
+11	PROMPT_TEMPLATE = """You are classifying criminal charges based on case facts.
+12	
+13	**Individual charges you may select from:**
+14	{charge_list}
+15	
+16	**Known compound labels (exact combinations seen in training):**
+17	{compound_list}
+18	
+19	{examples_section}
+20	
+21	{contrastive_section}
+22	
+23	**Case to classify:**
+24	{input}
+25	
+26	**Instructions:**
+27	- Identify ALL individual charges that apply to this case
+28	- Pay close attention to the correction warnings above — they show common mistakes
+29	- If your combination of charges matches a known compound label, use that exact format
+30	- Separate multiple charges with ";"
+31	- Respond in JSON format
+32	
+33	{{"reasoning": "[analyze charges, noting any similar cases that were misclassified]", "final_answer": "[charge1;charge2 or single charge]"}}"""
+34	
+35	PROMPT_COLD = """Answer the following question.
+36	
+37	{input}
+38	
+39	**Answer in this exact JSON format:**
+40	{{"reasoning": "[Your chain of thought / reasoning process]", "final_answer": "[Your concise final answer here]"}}"""
+41	
+42	MAX_CHARS = 30000
+43	CONTRASTIVE_BUDGET_RATIO = 0.25
+44	MAX_CONTRASTIVE_PAIRS = 15
+45	
+46	
+47	def _tokenize(text: str) -> set[str]:
+48	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+49	    chinese = re.findall(r"[一-鿿]", text)
+50	    tokens.update(chinese)
+51	    for i in range(len(chinese) - 1):
+52	        tokens.add(chinese[i] + chinese[i + 1])
+53	    return tokens
+54	
+55	
+56	def _jaccard(a: set[str], b: set[str]) -> float:
+57	    if not a or not b:
+58	        return 0.0
+59	    return len(a & b) / len(a | b)
+60	
+61	
+62	def _split_charges(label: str) -> list[str]:
+63	    return [c.strip() for c in re.split(r"[;；]", label) if c.strip()]
+64	
+65	
+66	class ContrastiveErrorMemory(MemorySystem):
+67	    """Stores correct examples + contrastive error pairs for disambiguation."""
+68	
+69	    def __init__(self, llm: LLMCallable):
+70	        super().__init__(llm)
+71	        self.examples: list[dict[str, str]] = []
+72	        self.error_pairs: list[dict[str, str]] = []
+73	        self._all_labels: set[str] = set()
+74	        self._individual_charges: set[str] = set()
+75	        self._confusion_counts: dict[str, int] = defaultdict(int)
+76	        self._token_cache: dict[int, set[str]] = {}
+77	
+78	    def _get_tokens(self, idx: int, text: str) -> set[str]:
+79	        if idx not in self._token_cache:
+80	            self._token_cache[idx] = _tokenize(text)
+81	        return self._token_cache[idx]
+82	
+83	    def _build_charge_list(self) -> str:
+84	        if not self._individual_charges:
+85	            return ""
+86	        return "\n".join(f"- {c}" for c in sorted(self._individual_charges))
+87	
+88	    def _build_compound_list(self) -> str:
+89	        compounds = sorted(l for l in self._all_labels if ";" in l or "；" in l)
+90	        if not compounds:
+91	            return "(none seen yet)"
+92	        return "\n".join(f"- {c}" for c in compounds)
+93	
+94	    def _retrieve_examples(self, input_text: str, char_budget: int) -> str:
+95	        if not self.examples:
+96	            return ""
+97	
+98	        query_tokens = _tokenize(input_text)
+99	        scored = []
+100	        for i, ex in enumerate(self.examples):
+101	            raw_q = ex.get("raw_question", ex["input"])
+102	            sim = _jaccard(query_tokens, self._get_tokens(i, raw_q))
+103	            scored.append((sim, i))
+104	        scored.sort(reverse=True)
+105	
+106	        parts = []
+107	        total_chars = 0
+108	        for _, i in scored:
+109	            ex = self.examples[i]
+110	            raw_q = ex.get("raw_question", ex["input"])
+111	            charges = _split_charges(ex["target"])
+112	            charge_str = " + ".join(charges) if len(charges) > 1 else charges[0]
+113	            part = f"Q: {raw_q}\nCharges: {charge_str}\nFull label: {ex['target']}"
+114	            if total_chars + len(part) + 2 > char_budget:
+115	                continue
+116	            parts.append(part)
+117	            total_chars += len(part) + 2
+118	
+119	        if not parts:
+120	            return ""
+121	        return "**Examples (most relevant first):**\n\n" + "\n\n".join(parts)
+122	
+123	    def _retrieve_contrastive(self, input_text: str, char_budget: int) -> str:
+124	        if not self.error_pairs:
+125	            return ""
+126	
+127	        query_tokens = _tokenize(input_text)
+128	
+129	        scored = []
+130	        for i, pair in enumerate(self.error_pairs):
+131	            raw_q = pair.get("raw_question", pair["input"])
+132	            pair_tokens = _tokenize(raw_q)
+133	            sim = _jaccard(query_tokens, pair_tokens)
+134	            confusion_key = f"{pair['predicted']}->{pair['ground_truth']}"
+135	            freq_boost = min(self._confusion_counts.get(confusion_key, 1), 5) / 5.0
+136	            score = sim + 0.1 * freq_boost
+137	            scored.append((score, i))
+138	        scored.sort(reverse=True)
+139	
+140	        parts = []
+141	        total_chars = 0
+142	        seen_confusions = set()
+143	        for _, i in scored[:MAX_CONTRASTIVE_PAIRS]:
+144	            pair = self.error_pairs[i]
+145	            raw_q = pair.get("raw_question", pair["input"])
+146	            snippet = raw_q[:200] + ("..." if len(raw_q) > 200 else "")
+147	            confusion_key = f"{pair['predicted']}->{pair['ground_truth']}"
+148	            if confusion_key in seen_confusions:
+149	                continue
+150	            part = (
+151	                f"WARNING: A case like [{snippet}] "
+152	                f"was WRONGLY classified as [{pair['predicted']}]. "
+153	                f"The CORRECT label is [{pair['ground_truth']}]."
+154	            )
+155	            if total_chars + len(part) + 2 > char_budget:
+156	                continue
+157	            parts.append(part)
+158	            total_chars += len(part) + 2
+159	            seen_confusions.add(confusion_key)
+160	
+161	        if not parts:
+162	            return ""
+163	        return "**Common mistakes to avoid:**\n\n" + "\n\n".join(parts)
+164	
+165	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+166	        if not self.examples:
+167	            response = self.call_llm(PROMPT_COLD.format(input=input_text))
+168	            answer = extract_json_field(response, "final_answer")
+169	            return answer, {"full_response": response, "mode": "cold"}
+170	
+171	        charge_list = self._build_charge_list()
+172	        compound_list = self._build_compound_list()
+173	
+174	        overhead = len(charge_list) + len(compound_list) + 1000
+175	        available = max(MAX_CHARS - overhead, 5000)
+176	        contrastive_budget = int(available * CONTRASTIVE_BUDGET_RATIO)
+177	        example_budget = available - contrastive_budget
+178	
+179	        examples_section = self._retrieve_examples(input_text, example_budget)
+180	        contrastive_section = self._retrieve_contrastive(input_text, contrastive_budget)
+181	
+182	        prompt = PROMPT_TEMPLATE.format(
+183	            charge_list=charge_list,
+184	            compound_list=compound_list,
+185	            examples_section=examples_section,
+186	            contrastive_section=contrastive_section,
+187	            input=input_text,
+188	        )
+189	
+190	        response = self.call_llm(prompt)
+191	        answer = extract_json_field(response, "final_answer")
+192	
+193	        return answer, {
+194	            "full_response": response,
+195	            "mode": "contrastive",
+196	            "num_examples": len(self.examples),
+197	            "num_error_pairs": len(self.error_pairs),
+198	        }
+199	
+200	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+201	        for r in batch_results:
+202	            ex = {"input": r["input"], "target": r["ground_truth"]}
+203	            if "raw_question" in r:
+204	                ex["raw_question"] = r["raw_question"]
+205	            self.examples.append(ex)
+206	
+207	            label = r["ground_truth"]
+208	            self._all_labels.add(label)
+209	            for charge in _split_charges(label):
+210	                self._individual_charges.add(charge)
+211	
+212	            if not r.get("was_correct", True) and r.get("prediction"):
+213	                error_pair = {
+214	                    "input": r["input"],
+215	                    "predicted": r["prediction"],
+216	                    "ground_truth": r["ground_truth"],
+217	                }
+218	                if "raw_question" in r:
+219	                    error_pair["raw_question"] = r["raw_question"]
+220	                self.error_pairs.append(error_pair)
+221	
+222	                confusion_key = f"{r['prediction']}->{r['ground_truth']}"
+223	                self._confusion_counts[confusion_key] += 1
+224	
+225	    def get_state(self) -> str:
+226	        return json.dumps(
+227	            {
+228	                "examples": self.examples,
+229	                "error_pairs": self.error_pairs,
+230	                "all_labels": sorted(self._all_labels),
+231	                "individual_charges": sorted(self._individual_charges),
+232	                "confusion_counts": dict(self._confusion_counts),
+233	            },
+234	            indent=2,
+235	        )
+236	
+237	    def set_state(self, state: str) -> None:
+238	        data = json.loads(state)
+239	        self.examples = data.get("examples", [])
+240	        self.error_pairs = data.get("error_pairs", [])
+241	        self._all_labels = set(data.get("all_labels", []))
+242	        self._individual_charges = set(data.get("individual_charges", []))
+243	        self._confusion_counts = defaultdict(int, data.get("confusion_counts", {}))
+244	        self._token_cache.clear()
+245	

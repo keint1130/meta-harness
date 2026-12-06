@@ -1,0 +1,143 @@
+Bash
+
+command:
+cat > /tmp/test_bm25_v2.py << 'PYEOF'
+"""Test BM25 with proper term frequency (bag-of-words, not set)."""
+import json, math, re
+from collections import Counter
+
+def tokenize_bag(text):
+    """Return Counter of tokens (preserving frequency)."""
+    tokens = re.findall(r"[a-zA-Z0-9]+", text.lower())
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.extend(chinese)
+    for i in range(len(chinese)-1):
+        tokens.append(chinese[i]+chinese[i+1])
+    return Counter(tokens)
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+class BM25:
+    def __init__(self, k1=1.5, b=0.75):
+        self.k1, self.b = k1, b
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_dl = 0
+        self.docs = []
+    
+    def add(self, tf_counter, doc_len):
+        self.num_docs += 1
+        self.total_dl += doc_len
+        self.docs.append((tf_counter, doc_len))
+        for t in tf_counter:
+            self.doc_freqs[t] += 1
+    
+    def score(self, query_terms, doc_idx):
+        avgdl = self.total_dl / self.num_docs if self.num_docs else 1
+        tf_doc, dl = self.docs[doc_idx]
+        s = 0.0
+        for qt in query_terms:
+            df = self.doc_freqs.get(qt, 0)
+            if df == 0: continue
+            idf = math.log((self.num_docs - df + 0.5) / (df + 0.5) + 1.0)
+            tf = tf_doc.get(qt, 0)
+            s += idf * (tf * (self.k1+1)) / (tf + self.k1 * (1-self.b + self.b*dl/avgdl))
+        return s
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def vec(self, tokens):
+        return {t: math.log(1.0 + self.num_docs / self.doc_freqs[t])
+                for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na*nb)
+
+base = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+
+for ds in ["Symptom2Disease", "LawBench"]:
+    f = f"{base}/{ds}/focused_similarity/gpt-oss-120b/memory.json"
+    with open(f) as fh:
+        examples = json.loads(fh.read())['examples']
+    
+    split = int(len(examples) * 0.8)
+    train, queries = examples[:split], examples[split:]
+    
+    bm25 = BM25()
+    tfidf = TFIDFIndex()
+    train_tokens = []
+    for ex in train:
+        raw = ex.get('raw_question', ex['input'])
+        bag = tokenize_bag(raw)
+        ts = tokenize_set(raw)
+        train_tokens.append(ts)
+        bm25.add(bag, sum(bag.values()))
+        tfidf.add(ts)
+    tfidf_vecs = [tfidf.vec(t) for t in train_tokens]
+    
+    bm25_hits = tfidf_hits = 0
+    for qex in queries:
+        raw = qex.get('raw_question', qex['input'])
+        qt_bag = tokenize_bag(raw)
+        qt_set = tokenize_set(raw)
+        qv = tfidf.vec(qt_set)
+        
+        bm25_scores = [(bm25.score(qt_set, i), i) for i in range(len(train))]
+        tfidf_scores = [(tfidf.cosine(qv, tfidf_vecs[i]), i) for i in range(len(train))]
+        
+        bm25_scores.sort(reverse=True)
+        tfidf_scores.sort(reverse=True)
+        
+        target = qex['target']
+        if target in set(train[i]['target'] for _, i in bm25_scores[:10]): bm25_hits += 1
+        if target in set(train[i]['target'] for _, i in tfidf_scores[:10]): tfidf_hits += 1
+    
+    n = len(queries)
+    print(f"{ds}: BM25(bag)={bm25_hits}/{n} ({100*bm25_hits/n:.0f}%) | TF-IDF={tfidf_hits}/{n} ({100*tfidf_hits/n:.0f}%)")
+
+    # Also try BM25 with different k1 values
+    for k1 in [0.5, 1.0, 2.0]:
+        bm25_alt = BM25(k1=k1)
+        for ex in train:
+            raw = ex.get('raw_question', ex['input'])
+            bag = tokenize_bag(raw)
+            bm25_alt.add(bag, sum(bag.values()))
+        hits = 0
+        for qex in queries:
+            qt = tokenize_set(qex.get('raw_question', qex['input']))
+            scores = [(bm25_alt.score(qt, i), i) for i in range(len(train))]
+            scores.sort(reverse=True)
+            if qex['target'] in set(train[i]['target'] for _, i in scores[:10]):
+                hits += 1
+        print(f"  BM25(k1={k1}): {hits}/{n} ({100*hits/n:.0f}%)")
+PYEOF
+python -I /tmp/test_bm25_v2.py
+
+description: Test BM25 with proper bag-of-words and parameter variants
+
+--- output ---
+Symptom2Disease: BM25(bag)=38/40 (95%) | TF-IDF=38/40 (95%)
+  BM25(k1=0.5): 38/40 (95%)
+  BM25(k1=1.0): 38/40 (95%)
+  BM25(k1=2.0): 38/40 (95%)
+LawBench: BM25(bag)=12/40 (30%) | TF-IDF=15/40 (38%)
+  BM25(k1=0.5): 12/40 (30%)
+  BM25(k1=1.0): 12/40 (30%)
+  BM25(k1=2.0): 12/40 (30%)

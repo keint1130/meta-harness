@@ -1,0 +1,29 @@
+Bash
+
+command:
+python -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    data = json.load(f)
+confusion = data.get('confusion', {})
+print(f'Total confusion pairs: {len(confusion)}')
+for key, count in sorted(confusion.items(), key=lambda x: -x[1])[:20]:
+    parts = key.split('|||')
+    print(f'  {parts[0][:20]} -> {parts[1][:20]}: {count}')
+print()
+print(f'Total examples in memory: {len(data.get(\"examples\", []))}')
+labels = set()
+for ex in data.get('examples', []):
+    for l in ex['target'].replace('；', ';').split(';'):
+        l = l.strip()
+        if l: labels.add(l)
+print(f'Total unique labels: {len(labels)}')
+" 2>/dev/null
+
+description: Analyze confusion matrix from confusion_contrastive memory
+
+--- output ---
+Total confusion pairs: 0
+
+Total examples in memory: 200
+Total unique labels: 134

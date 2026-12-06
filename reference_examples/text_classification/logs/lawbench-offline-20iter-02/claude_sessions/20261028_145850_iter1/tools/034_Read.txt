@@ -1,0 +1,26 @@
+Read: meta_harness.py
+
+offset: 195
+limit: 20
+
+--- output ---
+195	        name = c["name"]
+196	        result = run_cmd(
+197	            [
+198	                "uv",
+199	                "run",
+200	                "python",
+201	                "-c",
+202	                f"from text_classification.agents.{name} import *; print('OK')",
+203	            ],
+204	            cwd=str(EVOLVE_DIR.parent),
+205	            timeout=30,
+206	        )
+207	        if result.returncode == 0 and "OK" in result.stdout:
+208	            print(f"    {_green('OK')} {name}")
+209	            valid.append(c)
+210	        else:
+211	            print(f"    {_red('FAIL')} {name}")
+212	            if result.stderr:
+213	                print(f"      {_dim(result.stderr[:200])}")
+214	    return valid

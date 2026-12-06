@@ -1,0 +1,32 @@
+Grep
+
+pattern: import.*agents
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+output_mode: content
+head_limit: 20
+
+--- output ---
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\tools\042_Bash.txt:4:cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.grouped_by_label import *; print('grouped_by_label OK')" && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.adaptive_multi_label import *; print('adaptive_multi_label OK')"
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\tools\041_Bash.txt:4:cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.mmr_diverse import *; print('mmr_diverse OK')"
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\meta.json:42:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\meta.json:51:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:32:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:34:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:36:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:150:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:156:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:440:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:442:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:444:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:447:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:448:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:449:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:450:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:451:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:452:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:455:[Omitted long matching line]
+logs\lawbench-all-01\claude_sessions\20261029_083203_iter5\events.jsonl:459:[Omitted long matching line]
+
+[Showing results with pagination = limit: 20]

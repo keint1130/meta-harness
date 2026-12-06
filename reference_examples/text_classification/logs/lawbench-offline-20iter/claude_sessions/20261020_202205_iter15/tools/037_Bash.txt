@@ -1,0 +1,53 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I "C:/Users/keinf/AppData/Local/Temp/proto_anchor_expand.py" 2>&1
+
+description: Run anchor-expand prototype
+timeout: 30000
+
+--- output ---
+Val example 0:
+  True labels: {'掩饰、隐瞒犯罪所得、犯罪所得收益'}
+  Anchor labels (from top-3 similar): {'滥伐林木', '失火', '伪造、变造、买卖国家机关公文、证件、印章'}
+  True label in anchors? False
+  Coverage phase: 54 examples
+  Similarity phase: 33 examples (6 from anchor labels)
+  Total chars: 29972
+  Total selected: 87
+
+Val example 1:
+  True labels: {'生产、销售不符合安全标准的食品'}
+  Anchor labels (from top-3 similar): {'非法行医', '侵犯著作权', '合同诈骗', '诈骗'}
+  True label in anchors? False
+  Coverage phase: 54 examples
+  Similarity phase: 27 examples (12 from anchor labels)
+  Total chars: 29960
+  Total selected: 81
+
+Val example 2:
+  True labels: {'妨害作证', '故意伤害'}
+  Anchor labels (from top-3 similar): {'失火', '故意毁坏财物', '故意伤害'}
+  True label in anchors? True
+  Coverage phase: 54 examples
+  Similarity phase: 31 examples (10 from anchor labels)
+  Total chars: 29947
+  Total selected: 85
+
+Val example 3:
+  True labels: {'抢劫', '劫持船只、汽车', '盗窃'}
+  Anchor labels (from top-3 similar): {'单位行贿', '保险诈骗', '引诱、教唆、欺骗他人吸毒', '盗窃'}
+  True label in anchors? True
+  Coverage phase: 54 examples
+  Similarity phase: 24 examples (14 from anchor labels)
+  Total chars: 29872
+  Total selected: 78
+
+Val example 4:
+  True labels: {'窝藏、包庇', '故意伤害'}
+  Anchor labels (from top-3 similar): {'非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物', '非法狩猎', '合同诈骗', '盗窃'}
+  True label in anchors? False
+  Coverage phase: 54 examples
+  Similarity phase: 26 examples (14 from anchor labels)
+  Total chars: 29997
+  Total selected: 80

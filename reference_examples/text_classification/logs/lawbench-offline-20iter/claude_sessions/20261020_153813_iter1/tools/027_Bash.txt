@@ -1,0 +1,39 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+mem = json.loads(open('logs/lawbench-offline-20iter/LawBench/fewshot_all/gpt-oss-120b/memory.json').read())
+examples = json.loads(mem) if isinstance(mem, str) else mem
+exs = examples.get('examples', examples)
+# Count unique labels
+from collections import Counter
+labels = Counter()
+for ex in exs:
+    target = ex.get('target', '')
+    for charge in target.split(';'):
+        charge = charge.strip()
+        if charge:
+            labels[charge] += 1
+print(f'Total examples: {len(exs)}')
+print(f'Unique charges: {len(labels)}')
+print('Label distribution:')
+for label, count in labels.most_common():
+    print(f'  {count:3d}: {label}')
+"
+
+
+description: Analyze label distribution in training data
+timeout: 30000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 19, in <module>
+    print(f'  {count:3d}: {label}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 9: illegal multibyte sequence
+Total examples: 200
+Unique charges: 134
+Label distribution:
+   20: ����

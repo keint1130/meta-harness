@@ -1,0 +1,70 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && PYTHONIOENCODING=utf-8 uv run python -c "
+import json
+from collections import defaultdict
+
+with open('logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+state = json.loads([json.loads(l) for l in lines if json.loads(l).get('type') == 'checkpoint'][-1]['memory_state'])
+examples = state['examples']
+
+# Compute avg example text lengths
+raw_lens = [len(ex.get('raw_question', ex['input'])) for ex in examples]
+print(f'Raw question lengths: mean={sum(raw_lens)/len(raw_lens):.0f}, min={min(raw_lens)}, max={max(raw_lens)}')
+
+# Truncated at 300 chars
+trunc_lens = [min(l, 300) for l in raw_lens]
+print(f'Truncated (300) lengths: mean={sum(trunc_lens)/len(trunc_lens):.0f}')
+
+# How many fit in 30K - guide budget?
+# Guide is roughly 134 labels * ~40 chars = ~5K
+# Each example line: 'Case: <300 chars>\nCharge: <label>' ~ 350 chars
+per_example_chars = 350
+guide_estimate = 5000
+available = 30000 - guide_estimate - 500  # overhead
+max_examples = available // per_example_chars
+print(f'Estimated examples that fit: {max_examples} (with guide ~{guide_estimate} chars)')
+
+# If compressed to 60 chars each
+per_compressed = 110  # 'Case: <60 chars>\nCharge: <label>'
+max_compressed = available // per_compressed
+print(f'Compressed examples that fit: {max_compressed} (at 60 chars each)')
+print(f'Ratio: {max_compressed / max_examples:.1f}x more examples')
+
+# Unique labels covered by top-N examples
+label_counts = defaultdict(int)
+for ex in examples:
+    for lbl in ex['target'].split(';'):
+        label_counts[lbl.strip()] += 1
+
+print(f'Total unique labels: {len(label_counts)}')
+
+# How many unique labels in top-70 vs top-200 BM25 examples?
+# (rough estimate: top BM25 examples tend to cluster around popular labels)
+top_labels = sorted(label_counts.items(), key=lambda x: -x[1])
+cumulative_labels = set()
+for i, (lbl, ct) in enumerate(top_labels):
+    cumulative_labels.add(lbl)
+    if i + 1 in [10, 20, 30, 50, 70, 100, 134]:
+        print(f'Top {i+1} labels account for {sum(label_counts[l] for l in cumulative_labels)}/{sum(label_counts.values())} examples')
+" 2>&1
+
+description: Estimate context budget allocation for compressed vs normal examples
+timeout: 60000
+
+--- output ---
+Raw question lengths: mean=508, min=30, max=9784
+Truncated (300) lengths: mean=266
+Estimated examples that fit: 70 (with guide ~5000 chars)
+Compressed examples that fit: 222 (at 60 chars each)
+Ratio: 3.2x more examples
+Total unique labels: 134
+Top 10 labels account for 73/268 examples
+Top 20 labels account for 109/268 examples
+Top 30 labels account for 139/268 examples
+Top 50 labels account for 180/268 examples
+Top 70 labels account for 204/268 examples
+Top 100 labels account for 234/268 examples
+Top 134 labels account for 268/268 examples

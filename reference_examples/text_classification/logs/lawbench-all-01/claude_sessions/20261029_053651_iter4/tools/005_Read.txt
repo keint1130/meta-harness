@@ -1,0 +1,308 @@
+Read: agents\confusion_contrastive.py
+
+
+--- output ---
+1	"""Confusion-aware contrastive retrieval.
+2	
+3	Tracks a confusion matrix during training (which labels get predicted instead of
+4	which). At prediction time, uses BM25 to retrieve candidates, identifies the top
+5	candidate labels, then checks if those labels have known confusion partners.
+6	For confusable pairs, explicitly adds contrastive examples (one of each label)
+7	and a disambiguation note to the prompt.
+8	
+9	Key mechanism: the selection algorithm is confusion-aware — it doesn't just find
+10	similar examples, it actively adds examples that disambiguate confusable labels.
+11	"""
+12	
+13	import json
+14	import math
+15	from collections import defaultdict
+16	from typing import Any
+17	
+18	from ..llm import LLMCallable
+19	from ..memory_system import MemorySystem, extract_json_field
+20	
+21	MAX_CHARS = 30000
+22	TRUNC_CHARS = 300
+23	SENTENCE_ENDS = set("。！？；.!?;\n")
+24	TOP_K_FOR_CONFUSION = 10
+25	MAX_CONTRAST_PAIRS = 5
+26	
+27	PROMPT_TEMPLATE = """You are classifying criminal cases.
+28	
+29	**All possible charges (罪名):**
+30	{label_list}
+31	
+32	{contrast_section}
+33	
+34	{examples_section}
+35	
+36	**New case to classify:**
+37	{input}
+38	
+39	**Rules:**
+40	- Your answer MUST use EXACT charge names from the list above
+41	- If multiple charges apply, separate them with semicolons
+42	- Pay careful attention to the disambiguation notes above
+43	- Respond in JSON format
+44	
+45	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+46	
+47	
+48	def _tokenize(text: str) -> list[str]:
+49	    tokens = []
+50	    for ch in text:
+51	        if "一" <= ch <= "鿿":
+52	            tokens.append(ch)
+53	        elif ch.isalnum():
+54	            tokens.append(ch.lower())
+55	    return tokens
+56	
+57	
+58	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+59	    if len(text) <= limit:
+60	        return text
+61	    for i in range(limit, max(limit - 80, 0), -1):
+62	        if text[i] in SENTENCE_ENDS:
+63	            return text[: i + 1]
+64	    return text[:limit]
+65	
+66	
+67	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+68	    parts = []
+69	    for segment in answer.split(";"):
+70	        segment = segment.strip()
+71	        if not segment:
+72	            continue
+73	        for prefix in ["[罪名]", "[答案]"]:
+74	            if segment.startswith(prefix):
+75	                segment = segment[len(prefix):]
+76	        for suffix in ["<eoa>", "</eoa>"]:
+77	            if segment.endswith(suffix):
+78	                segment = segment[: -len(suffix)]
+79	        segment = segment.strip()
+80	        if not segment:
+81	            continue
+82	        if segment in known_labels:
+83	            parts.append(segment)
+84	            continue
+85	        if segment.endswith("罪") and segment[:-1] in known_labels:
+86	            parts.append(segment[:-1])
+87	            continue
+88	        parts.append(segment)
+89	    return ";".join(parts)
+90	
+91	
+92	class ConfusionContrastive(MemorySystem):
+93	
+94	    def __init__(self, llm: LLMCallable):
+95	        super().__init__(llm)
+96	        self.examples: list[dict[str, str]] = []
+97	        self._known_labels: set[str] = set()
+98	        self._confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+99	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+100	        self._index_dirty = True
+101	        self._tf_docs: list[dict[str, int]] = []
+102	        self._doc_lens: list[int] = []
+103	        self._idf: dict[str, float] = {}
+104	        self._avgdl: float = 1.0
+105	
+106	    def _rebuild_index(self) -> None:
+107	        if not self._index_dirty:
+108	            return
+109	        n = len(self.examples)
+110	        self._tf_docs = []
+111	        self._doc_lens = []
+112	        self._label_to_indices = defaultdict(list)
+113	        df: dict[str, int] = defaultdict(int)
+114	
+115	        for i, ex in enumerate(self.examples):
+116	            text = ex.get("raw_question", ex["input"])
+117	            tokens = _tokenize(text)
+118	            self._doc_lens.append(len(tokens))
+119	            tf: dict[str, int] = {}
+120	            for t in tokens:
+121	                tf[t] = tf.get(t, 0) + 1
+122	            self._tf_docs.append(tf)
+123	            for t in set(tokens):
+124	                df[t] += 1
+125	            for label in ex["target"].split(";"):
+126	                self._label_to_indices[label.strip()].append(i)
+127	
+128	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+129	        self._idf = {}
+130	        for t, freq in df.items():
+131	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+132	        self._index_dirty = False
+133	
+134	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+135	        tf = self._tf_docs[doc_idx]
+136	        dl = self._doc_lens[doc_idx]
+137	        k1, b = 1.2, 0.75
+138	        score = 0.0
+139	        for t in query_tokens:
+140	            if t not in tf:
+141	                continue
+142	            idf = self._idf.get(t, 0)
+143	            term_tf = tf[t]
+144	            score += idf * (term_tf * (k1 + 1)) / (
+145	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+146	            )
+147	        return score
+148	
+149	    def _get_confusable_labels(self, candidate_labels: set[str]) -> list[tuple[str, str, int]]:
+150	        """Find (truth, wrong_pred, count) pairs for candidate labels."""
+151	        pairs = []
+152	        for label in candidate_labels:
+153	            if label in self._confusion:
+154	                for wrong, count in self._confusion[label].items():
+155	                    pairs.append((label, wrong, count))
+156	            for truth, preds in self._confusion.items():
+157	                if label in preds:
+158	                    pairs.append((truth, label, preds[label]))
+159	        pairs.sort(key=lambda x: -x[2])
+160	        seen = set()
+161	        unique = []
+162	        for truth, wrong, count in pairs:
+163	            key = tuple(sorted([truth, wrong]))
+164	            if key not in seen:
+165	                seen.add(key)
+166	                unique.append((truth, wrong, count))
+167	        return unique[:MAX_CONTRAST_PAIRS]
+168	
+169	    def _build_contrast_section(self, confusable_pairs: list[tuple[str, str, int]], query_tokens: list[str]) -> tuple[str, set[int]]:
+170	        """Build contrast section with examples of each confusable label."""
+171	        if not confusable_pairs:
+172	            return "", set()
+173	
+174	        used_indices: set[int] = set()
+175	        sections = []
+176	
+177	        for label_a, label_b, count in confusable_pairs:
+178	            examples_a = self._label_to_indices.get(label_a, [])
+179	            examples_b = self._label_to_indices.get(label_b, [])
+180	            if not examples_a or not examples_b:
+181	                continue
+182	
+183	            best_a = max(examples_a, key=lambda i: self._bm25_score(query_tokens, i))
+184	            best_b = max(examples_b, key=lambda i: self._bm25_score(query_tokens, i))
+185	
+186	            ex_a = self.examples[best_a]
+187	            ex_b = self.examples[best_b]
+188	            text_a = _truncate_sentence(ex_a.get("raw_question", ex_a["input"]), 200)
+189	            text_b = _truncate_sentence(ex_b.get("raw_question", ex_b["input"]), 200)
+190	
+191	            sections.append(
+192	                f"⚠ '{label_a}' vs '{label_b}' (commonly confused):\n"
+193	                f"  → {label_a}: {text_a}\n"
+194	                f"  → {label_b}: {text_b}"
+195	            )
+196	            used_indices.add(best_a)
+197	            used_indices.add(best_b)
+198	
+199	        if sections:
+200	            return "**Disambiguation notes:**\n" + "\n\n".join(sections), used_indices
+201	        return "", set()
+202	
+203	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+204	        self._rebuild_index()
+205	
+206	        label_list = "、".join(sorted(self._known_labels)) if self._known_labels else "（no labels learned yet）"
+207	
+208	        if not self.examples:
+209	            prompt = PROMPT_TEMPLATE.format(
+210	                label_list=label_list,
+211	                contrast_section="",
+212	                examples_section="",
+213	                input=input,
+214	            )
+215	            response = self.call_llm(prompt)
+216	            answer = extract_json_field(response, "final_answer")
+217	            answer = _normalize_answer(answer, self._known_labels)
+218	            return answer, {"full_response": response, "num_examples": 0}
+219	
+220	        query_tokens = _tokenize(input)
+221	        scores = [(i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))]
+222	        scores.sort(key=lambda x: -x[1])
+223	
+224	        top_labels: set[str] = set()
+225	        for idx, _ in scores[:TOP_K_FOR_CONFUSION]:
+226	            for label in self.examples[idx]["target"].split(";"):
+227	                top_labels.add(label.strip())
+228	
+229	        confusable = self._get_confusable_labels(top_labels)
+230	        contrast_section, contrast_indices = self._build_contrast_section(confusable, query_tokens)
+231	
+232	        overhead = len(label_list) + len(contrast_section) + 500
+233	        example_budget = MAX_CHARS - overhead
+234	
+235	        parts = []
+236	        total = 0
+237	        for idx, _ in scores:
+238	            if idx in contrast_indices:
+239	                continue
+240	            ex = self.examples[idx]
+241	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+242	            part = f"Case: {question}\nCharge: {ex['target']}"
+243	            if total + len(part) > example_budget:
+244	                break
+245	            parts.append(part)
+246	            total += len(part) + 2
+247	
+248	        if parts:
+249	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+250	        else:
+251	            examples_section = ""
+252	
+253	        prompt = PROMPT_TEMPLATE.format(
+254	            label_list=label_list,
+255	            contrast_section=contrast_section,
+256	            examples_section=examples_section,
+257	            input=input,
+258	        )
+259	        response = self.call_llm(prompt)
+260	        answer = extract_json_field(response, "final_answer")
+261	        answer = _normalize_answer(answer, self._known_labels)
+262	        return answer, {
+263	            "full_response": response,
+264	            "num_examples": len(parts),
+265	            "num_contrast_pairs": len(confusable),
+266	        }
+267	
+268	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+269	        for r in batch_results:
+270	            ex = {"input": r["input"], "target": r["ground_truth"]}
+271	            if "raw_question" in r:
+272	                ex["raw_question"] = r["raw_question"]
+273	            self.examples.append(ex)
+274	            for label in r["ground_truth"].split(";"):
+275	                self._known_labels.add(label.strip())
+276	
+277	            if not r["was_correct"] and r.get("prediction"):
+278	                pred_labels = {s.strip() for s in r["prediction"].split(";") if s.strip()}
+279	                true_labels = {s.strip() for s in r["ground_truth"].split(";") if s.strip()}
+280	                for true_l in true_labels:
+281	                    for pred_l in pred_labels - true_labels:
+282	                        self._confusion[true_l][pred_l] += 1
+283	
+284	        self._index_dirty = True
+285	
+286	    def get_state(self) -> str:
+287	        confusion_serializable = {k: dict(v) for k, v in self._confusion.items()}
+288	        return json.dumps({
+289	            "examples": self.examples,
+290	            "known_labels": sorted(self._known_labels),
+291	            "confusion": confusion_serializable,
+292	        })
+293	
+294	    def set_state(self, state: str) -> None:
+295	        data = json.loads(state)
+296	        self.examples = data.get("examples", [])
+297	        self._known_labels = set(data.get("known_labels", []))
+298	        raw_confusion = data.get("confusion", {})
+299	        self._confusion = defaultdict(lambda: defaultdict(int))
+300	        for k, v in raw_confusion.items():
+301	            for k2, count in v.items():
+302	                self._confusion[k][k2] = count
+303	        self._index_dirty = True
+304	

@@ -1,0 +1,33 @@
+Bash
+
+command:
+# Count correct/incorrect for each dataset using forward slashes
+for ds in USPTO LawBench Symptom2Disease; do
+  echo "=== $ds fewshot_all ==="
+  grep -c '"ok": true' "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/paper-text-classification-repro/$ds/fewshot_all/gpt-oss-120b/log.jsonl"
+  grep -c '"ok": false' "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/paper-text-classification-repro/$ds/fewshot_all/gpt-oss-120b/log.jsonl"
+  echo "=== $ds no_memory ==="
+  grep -c '"ok": true' "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/paper-text-classification-repro/$ds/no_memory/gpt-oss-120b/log.jsonl"
+  grep -c '"ok": false' "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/paper-text-classification-repro/$ds/no_memory/gpt-oss-120b/log.jsonl"
+done
+
+
+--- output ---
+=== USPTO fewshot_all ===
+5
+45
+=== USPTO no_memory ===
+6
+44
+=== LawBench fewshot_all ===
+48
+152
+=== LawBench no_memory ===
+15
+185
+=== Symptom2Disease fewshot_all ===
+155
+45
+=== Symptom2Disease no_memory ===
+122
+78

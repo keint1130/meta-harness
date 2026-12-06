@@ -1,0 +1,28 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\Symptom2Disease/" 2>/dev/null | head -20
+
+description: List S2D memory systems with logs
+
+--- output ---
+adaptive_context_bm25
+adaptive_coverage
+bm25_retrieval
+calibrated_coverage
+candidate_rerank
+centroid_retrieval
+classification_guide
+compact_retrieval
+compressed_deep_coverage
+confusion_aware
+contrastive_retrieval
+coverage_bm25
+difficulty_aware
+discriminative_prompt
+dual_budget
+dual_strategy_coverage
+ensemble_predict
+fewshot_all
+focused_similarity
+ilf_retrieval

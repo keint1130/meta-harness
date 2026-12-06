@@ -1,0 +1,37 @@
+Write: logs\lawbench-offline-20iter-02\pending_eval.json
+
+content:
+{
+  "iteration": 1,
+  "candidates": [
+    {
+      "name": "label_informed_retriever",
+      "file": "agents/label_informed_retriever.py",
+      "hypothesis": "Providing the full label vocabulary + Jaccard similarity retrieval will beat random-sampled fewshot by constraining the model to known labels and surfacing relevant examples",
+      "axis": "exploitation",
+      "base_system": "fewshot_all",
+      "components": ["label_vocabulary", "jaccard_retrieval", "task_specific_prompt"]
+    },
+    {
+      "name": "decomposed_charge",
+      "file": "agents/decomposed_charge.py",
+      "hypothesis": "Decomposing compound labels into individual charge components and showing decomposed structure in examples will improve accuracy on compound-label cases (41% of labels)",
+      "axis": "exploration",
+      "base_system": "fewshot_all",
+      "components": ["charge_decomposition", "component_vocabulary", "jaccard_retrieval"]
+    },
+    {
+      "name": "summary_rules_memory",
+      "file": "agents/summary_rules_memory.py",
+      "hypothesis": "LLM-generated classification rules distilled from training examples provide more information-dense context than raw examples alone, improving accuracy within the same token budget",
+      "axis": "exploration",
+      "base_system": "fewshot_all",
+      "components": ["llm_rule_generation", "label_vocabulary", "jaccard_retrieval", "reflexion_inspired"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\pending_eval.json (file state is current in your context — no need to Read it back)

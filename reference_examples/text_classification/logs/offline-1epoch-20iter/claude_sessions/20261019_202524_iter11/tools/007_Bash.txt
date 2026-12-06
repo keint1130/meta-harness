@@ -1,0 +1,20 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\logs/" 2>/dev/null || echo "no nested logs dir"
+# Try the main logs structure
+for ds in USPTO Symptom2Disease LawBench; do
+  for sys in metric_router ensemble_predict dual_budget; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/$ds/$sys/openrouter_openai_gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      echo "=== $ds / $sys ==="
+      cat "$f"
+      echo
+    fi
+  done
+done
+
+description: Check val results for top systems per dataset
+
+--- output ---
+no nested logs dir

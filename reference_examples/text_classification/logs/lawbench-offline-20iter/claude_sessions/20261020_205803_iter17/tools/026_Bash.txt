@@ -1,0 +1,76 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json
+
+# Load examples
+with open(r'logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data['examples']
+
+# Parse labels
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return frozenset(c.strip() for c in target.split(';') if c.strip())
+
+# Build bigrams
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# For each example, find most similar example with different label
+bigrams = [char_bigrams(e.get('raw_question', e['input'])) for e in examples]
+labels = [parse_labels(e['target']) for e in examples]
+
+contrastive_pairs = []
+pair_sims = []
+for i in range(len(examples)):
+    best_j = -1
+    best_sim = -1
+    for j in range(len(examples)):
+        if i == j or labels[i] == labels[j]:
+            continue
+        sim = jaccard(bigrams[i], bigrams[j])
+        if sim > best_sim:
+            best_sim = sim
+            best_j = j
+    contrastive_pairs.append(best_j)
+    pair_sims.append(best_sim)
+
+print('Contrastive pair statistics:')
+print(f'  Mean similarity: {sum(pair_sims)/len(pair_sims):.4f}')
+print(f'  Min/Max: {min(pair_sims):.4f}/{max(pair_sims):.4f}')
+print(f'  >0.3 similarity: {sum(1 for s in pair_sims if s > 0.3)}')
+print(f'  >0.2 similarity: {sum(1 for s in pair_sims if s > 0.2)}')
+print(f'  >0.1 similarity: {sum(1 for s in pair_sims if s > 0.1)}')
+
+# Show some contrastive pairs
+print('\nSample contrastive pairs:')
+for i in [0, 10, 20, 50, 100]:
+    j = contrastive_pairs[i]
+    if j >= 0:
+        print(f'  Example {i}: {list(labels[i])[0][:20]} vs Example {j}: {list(labels[j])[0][:20]} (sim={pair_sims[i]:.3f})')
+" 2>&1
+
+description: Prototype contrastive pair computation
+timeout: 60000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 53, in <module>
+    print(f'  Example {i}: {list(labels[i])[0][:20]} vs Example {j}: {list(labels[j])[0][:20]} (sim={pair_sims[i]:.3f})')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 13: illegal multibyte sequence
+Contrastive pair statistics:
+  Mean similarity: 0.1512
+  Min/Max: 0.0747/0.2464
+  >0.3 similarity: 0
+  >0.2 similarity: 21
+  >0.1 similarity: 178
+
+Sample contrastive pairs:

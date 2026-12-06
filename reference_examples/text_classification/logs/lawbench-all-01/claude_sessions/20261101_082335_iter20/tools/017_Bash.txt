@@ -1,0 +1,22 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+lines = open('logs/lawbench-all-01/LawBench/top3_selftest_guide/gpt-oss-120b/log.jsonl', encoding='utf-8').readlines()
+val_preds = [json.loads(l) for l in lines if '\"type\": \"val_eval\"' in l or '\"type\": \"val_prediction\"' in l or '\"type\": \"predict\"' in l]
+print(f'Found {len(val_preds)} val entries')
+# check what types exist
+types = set()
+for l in lines:
+    d = json.loads(l)
+    types.add(d.get('type'))
+print('Types:', sorted(types))
+"
+
+
+description: Check log entry types
+
+--- output ---
+Found 0 val entries
+Types: ['checkpoint', 'done', 'meta', 'train_batch', 'val_epoch']

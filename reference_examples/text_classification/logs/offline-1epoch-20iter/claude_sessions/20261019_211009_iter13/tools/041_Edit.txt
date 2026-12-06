@@ -1,0 +1,33 @@
+Edit: agents\label_grounding_bm25.py
+
+replace_all: False
+old_string:
+    def set_state(self, state: str) -> None:
+        data = json.loads(state)
+        self.examples = data.get("examples", [])
+        self._set_cache = [
+            _tokenize_set(ex.get("raw_question", ex["input"])) for ex in self.examples
+        ]
+        self._label_set = set(ex["target"] for ex in self.examples)
+        self._bm25_index = BM25Index()
+        for ex in self.examples:
+            raw_q = ex.get("raw_question", ex["input"])
+            self._bm25_index.add_document(_tokenize_counter(raw_q))
+
+new_string:
+    def set_state(self, state: str) -> None:
+        data = json.loads(state)
+        self.examples = data.get("examples", [])
+        self._set_cache = [
+            _tokenize_set(ex.get("raw_question", ex["input"])) for ex in self.examples
+        ]
+        self._label_set = set(ex["target"] for ex in self.examples)
+        self._label_lower_map = {l.lower().strip(): l for l in self._label_set}
+        self._bm25_index = BM25Index()
+        for ex in self.examples:
+            raw_q = ex.get("raw_question", ex["input"])
+            self._bm25_index.add_document(_tokenize_counter(raw_q))
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\label_grounding_bm25.py has been updated successfully. (file state is current in your context — no need to Read it back)

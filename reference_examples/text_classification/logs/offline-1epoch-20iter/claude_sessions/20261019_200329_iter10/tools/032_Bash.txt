@@ -1,0 +1,104 @@
+Bash
+
+command:
+cat > /tmp/test_ngram.py << 'PYEOF'
+"""Prototype: Character n-gram similarity vs word-level TF-IDF."""
+import json, math, re
+from collections import Counter
+
+def tokenize_word(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_ngram(text, n=3):
+    """Character n-gram tokenization."""
+    text = text.lower()
+    tokens = set()
+    for i in range(len(text) - n + 1):
+        gram = text[i:i+n]
+        if gram.strip():
+            tokens.add(gram)
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def vec(self, tokens):
+        return {t: math.log(1.0 + self.num_docs / self.doc_freqs[t])
+                for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na*nb)
+
+base = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+
+for ds in ["Symptom2Disease", "LawBench"]:
+    f = f"{base}/{ds}/focused_similarity/gpt-oss-120b/memory.json"
+    with open(f) as fh:
+        examples = json.loads(fh.read())['examples']
+    
+    split = int(len(examples) * 0.8)
+    train, queries = examples[:split], examples[split:]
+    
+    # Word-level TF-IDF (baseline)
+    word_idx = TFIDFIndex()
+    word_tokens = [tokenize_word(ex.get('raw_question', ex['input'])) for ex in train]
+    for t in word_tokens:
+        word_idx.add(t)
+    word_vecs = [word_idx.vec(t) for t in word_tokens]
+    
+    # Char 3-gram TF-IDF
+    ng3_idx = TFIDFIndex()
+    ng3_tokens = [tokenize_ngram(ex.get('raw_question', ex['input']), 3) for ex in train]
+    for t in ng3_tokens:
+        ng3_idx.add(t)
+    ng3_vecs = [ng3_idx.vec(t) for t in ng3_tokens]
+    
+    # Char 4-gram TF-IDF
+    ng4_idx = TFIDFIndex()
+    ng4_tokens = [tokenize_ngram(ex.get('raw_question', ex['input']), 4) for ex in train]
+    for t in ng4_tokens:
+        ng4_idx.add(t)
+    ng4_vecs = [ng4_idx.vec(t) for t in ng4_tokens]
+    
+    for name, idx, toks, vecs in [("word", word_idx, word_tokens, word_vecs),
+                                    ("3gram", ng3_idx, ng3_tokens, ng3_vecs),
+                                    ("4gram", ng4_idx, ng4_tokens, ng4_vecs)]:
+        hits = 0
+        for qex in queries:
+            qt = tokenize_word(qex.get('raw_question', qex['input'])) if name=="word" else tokenize_ngram(qex.get('raw_question', qex['input']), 3 if name=="3gram" else 4)
+            qv = idx.vec(qt)
+            scores = [(idx.cosine(qv, vecs[i]), i) for i in range(len(train))]
+            scores.sort(reverse=True)
+            if qex['target'] in set(train[i]['target'] for _, i in scores[:10]):
+                hits += 1
+        n = len(queries)
+        print(f"  {ds} {name}: {hits}/{n} ({100*hits/n:.0f}%)")
+    print()
+PYEOF
+python -I /tmp/test_ngram.py
+
+description: Test character n-gram similarity vs word-level TF-IDF
+
+--- output ---
+  Symptom2Disease word: 38/40 (95%)
+  Symptom2Disease 3gram: 37/40 (92%)
+  Symptom2Disease 4gram: 37/40 (92%)
+
+  LawBench word: 15/40 (38%)
+  LawBench 3gram: 12/40 (30%)
+  LawBench 4gram: 10/40 (25%)

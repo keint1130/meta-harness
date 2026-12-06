@@ -1,0 +1,238 @@
+Read: agents\rrf_retrieval.py
+
+
+--- output ---
+1	"""RRF retrieval: greedy coverage + reciprocal rank fusion of text similarity and label relevance."""
+2	
+3	import hashlib
+4	import json
+5	import random
+6	from collections import defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+13	
+14	{label_catalog}
+15	
+16	{examples_section}
+17	
+18	**Problem:**
+19	{input}
+20	
+21	**Instructions:**
+22	- Use the examples above as reference for how to answer
+23	- Your answer must use the exact label names shown in the examples
+24	- Respond in JSON format
+25	
+26	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+27	
+28	MAX_CHARS = 30000
+29	CATALOG_PREFIX = "Known labels:\n"
+30	COVERAGE_BUDGET_RATIO = 0.6
+31	RRF_K = 60
+32	
+33	
+34	def _seed_for_input(input_text: str) -> int:
+35	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+36	
+37	
+38	def _parse_labels(target: str) -> set[str]:
+39	    target = target.replace("；", ";")
+40	    return {c.strip() for c in target.split(";") if c.strip()}
+41	
+42	
+43	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+44	    return set(zip(text, text[1:]))
+45	
+46	
+47	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+48	    if not a_bigrams or not b_bigrams:
+49	        return 0.0
+50	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+51	
+52	
+53	def _label_char_overlap(query_chars: set[str], label: str) -> float:
+54	    label_chars = set(label)
+55	    if not label_chars:
+56	        return 0.0
+57	    return len(label_chars & query_chars) / len(label_chars)
+58	
+59	
+60	class RrfRetrieval(MemorySystem):
+61	    def __init__(self, llm: LLMCallable):
+62	        super().__init__(llm)
+63	        self.examples: list[dict[str, str]] = []
+64	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+65	        self._all_labels: set[str] = set()
+66	        self._bigram_cache: list[set] = []
+67	
+68	    def _rebuild_index(self):
+69	        self._label_to_indices = defaultdict(list)
+70	        self._all_labels = set()
+71	        self._bigram_cache = []
+72	        for i, ex in enumerate(self.examples):
+73	            labels = _parse_labels(ex["target"])
+74	            self._all_labels.update(labels)
+75	            for label in labels:
+76	                self._label_to_indices[label].append(i)
+77	            text = ex.get("raw_question", ex["input"])
+78	            self._bigram_cache.append(_char_bigrams(text))
+79	
+80	    def _build_label_catalog(self) -> str:
+81	        if not self._all_labels:
+82	            return ""
+83	        labels_str = ", ".join(sorted(self._all_labels))
+84	        return CATALOG_PREFIX + labels_str
+85	
+86	    @staticmethod
+87	    def _ex_text_len(ex: dict) -> int:
+88	        q = ex.get("raw_question", ex["input"])
+89	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+90	
+91	    def _rrf_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+92	        if not self.examples:
+93	            return []
+94	
+95	        rng = random.Random(seed)
+96	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+97	
+98	        # Phase 1: Greedy coverage (identical to hybrid_retrieval)
+99	        uncovered = set(self._all_labels)
+100	        selected_idx = set()
+101	        selected_order = []
+102	        total_chars = 0
+103	        indices = list(range(len(self.examples)))
+104	
+105	        while uncovered:
+106	            best_idx = None
+107	            best_coverage = 0
+108	            best_len = float("inf")
+109	
+110	            rng.shuffle(indices)
+111	            for idx in indices:
+112	                if idx in selected_idx:
+113	                    continue
+114	                ex = self.examples[idx]
+115	                labels = _parse_labels(ex["target"])
+116	                new_cov = len(labels & uncovered)
+117	                elen = self._ex_text_len(ex)
+118	
+119	                if total_chars + elen > coverage_budget:
+120	                    continue
+121	
+122	                if new_cov > best_coverage or (
+123	                    new_cov == best_coverage and elen < best_len
+124	                ):
+125	                    best_idx = idx
+126	                    best_coverage = new_cov
+127	                    best_len = elen
+128	
+129	            if best_idx is None or best_coverage == 0:
+130	                break
+131	
+132	            selected_idx.add(best_idx)
+133	            selected_order.append(best_idx)
+134	            total_chars += self._ex_text_len(self.examples[best_idx])
+135	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+136	
+137	        # Phase 2: RRF of text similarity and label relevance
+138	        remaining_indices = [i for i in range(len(self.examples)) if i not in selected_idx]
+139	        if not remaining_indices:
+140	            return [self.examples[i] for i in selected_order]
+141	
+142	        query_bigrams = _char_bigrams(query_text)
+143	        query_chars = set(query_text)
+144	
+145	        # Ranking 1: text bigram similarity
+146	        text_scores = []
+147	        for i in remaining_indices:
+148	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+149	            text_scores.append((i, sim))
+150	        text_scores.sort(key=lambda x: (-x[1], x[0]))
+151	        text_rank = {idx: rank for rank, (idx, _) in enumerate(text_scores)}
+152	
+153	        # Ranking 2: label name character overlap with query
+154	        label_scores = []
+155	        for i in remaining_indices:
+156	            label = self.examples[i]["target"]
+157	            overlap = _label_char_overlap(query_chars, label)
+158	            label_scores.append((i, overlap))
+159	        label_scores.sort(key=lambda x: (-x[1], x[0]))
+160	        label_rank = {idx: rank for rank, (idx, _) in enumerate(label_scores)}
+161	
+162	        # Fuse rankings using RRF
+163	        fused = []
+164	        for idx in remaining_indices:
+165	            rrf_score = 1.0 / (RRF_K + text_rank[idx]) + 1.0 / (RRF_K + label_rank[idx])
+166	            fused.append((idx, rrf_score))
+167	        fused.sort(key=lambda x: (-x[1], x[0]))
+168	
+169	        for idx, _score in fused:
+170	            elen = self._ex_text_len(self.examples[idx])
+171	            if total_chars + elen > budget:
+172	                continue
+173	            selected_idx.add(idx)
+174	            selected_order.append(idx)
+175	            total_chars += elen
+176	
+177	        return [self.examples[i] for i in selected_order]
+178	
+179	    def _format_examples_section(self, input_text: str, seed: int):
+180	        catalog = self._build_label_catalog()
+181	        example_budget = MAX_CHARS - len(catalog) - 100
+182	
+183	        selected = self._rrf_select(input_text, seed, example_budget)
+184	
+185	        parts = []
+186	        for ex in selected:
+187	            q = ex.get("raw_question", ex["input"])
+188	            parts.append(f"Q: {q}\nA: {ex['target']}")
+189	
+190	        return catalog, "\n\n".join(parts)
+191	
+192	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+193	        seed = _seed_for_input(input)
+194	        label_catalog, examples_section = self._format_examples_section(input, seed)
+195	        prompt = PROMPT_TEMPLATE.format(
+196	            label_catalog=label_catalog,
+197	            examples_section=examples_section,
+198	            input=input,
+199	        )
+200	
+201	        response = self.call_llm(prompt)
+202	        answer = extract_json_field(response, "final_answer")
+203	
+204	        return answer, {
+205	            "full_response": response,
+206	            "num_examples": len(self.examples),
+207	        }
+208	
+209	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+210	        for r in batch_results:
+211	            ex = {"input": r["input"], "target": r["ground_truth"]}
+212	            if "raw_question" in r:
+213	                ex["raw_question"] = r["raw_question"]
+214	            self.examples.append(ex)
+215	        self._rebuild_index()
+216	
+217	    def get_context_length(self) -> int:
+218	        catalog = self._build_label_catalog()
+219	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+220	        selected = self._rrf_select(dummy_query, 42, MAX_CHARS - len(catalog) - 100)
+221	        total = len(catalog)
+222	        for ex in selected:
+223	            q = ex.get("raw_question", ex["input"])
+224	            total += len(f"Q: {q}\nA: {ex['target']}") + 2
+225	        return total
+226	
+227	    def get_state(self) -> str:
+228	        return json.dumps({"examples": self.examples}, indent=2)
+229	
+230	    def set_state(self, state: str) -> None:
+231	        data = json.loads(state)
+232	        self.examples = data.get("examples", [])
+233	        self._rebuild_index()
+234	

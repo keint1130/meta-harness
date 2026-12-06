@@ -1,0 +1,28 @@
+Read: logs\lawbench-all-01\reports\iteration_1.md
+
+
+--- output ---
+1	# Iteration 1 Report
+2	
+3	## Results
+4	| System | Val Acc | Delta | Axis |
+5	|--------|---------|-------|------|
+6	| exact_label_coverage | 42.0% | +0.0 | exploitation |
+7	| dual_score_coverage | 38.0% | -4.0 | exploration |
+8	| bm25_coverage | 32.0% | -10.0 | exploitation |
+9	| (frontier: fewshot_all) | 42.0% | baseline | — |
+10	
+11	## What changed
+12	All three systems replaced random sampling with BM25-based retrieval + coverage-first selection (one best example per label). Key differences: bm25_coverage used a generic prompt; exact_label_coverage added a classification-framed prompt + label normalization (strip 罪 suffix); dual_score_coverage fused BM25+Jaccard via reciprocal rank fusion.
+13	
+14	## Analysis
+15	- **Prompt matters more than retrieval**: exact_label_coverage beat bm25_coverage by 10pp purely through prompt design and answer normalization, despite identical retrieval.
+16	- **RRF fusion didn't help**: Jaccard added noise vs pure BM25 (dual_score 38% vs exact_label 42%).
+17	- **Coverage-first is budget-constrained**: 134 unique labels but only ~60-80 examples fit in 30K chars — half the label space is dropped. Labels with only 1 example (80 of 134) are especially likely to be cut.
+18	- **No learning from errors**: All systems accumulate examples but never adapt from mistakes.
+19	
+20	## Takeaways
+21	- Focus on prompt architecture and what information the model needs (full label vocabulary?) rather than retrieval metric tweaks.
+22	- Error-aware learning mechanisms remain unexplored.
+23	- The 30K char budget vs 134 labels tension is the key constraint to address.
+24	

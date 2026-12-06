@@ -1,0 +1,43 @@
+Grep
+
+pattern: check_answer|evaluator|exact|normalize
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+glob: **/*.py
+output_mode: content
+head_limit: 30
+
+--- output ---
+inner_loop.py:52:    """Normalize evaluator output to (ok, metrics).
+inner_loop.py:111:    check_answer: Callable[..., bool],
+inner_loop.py:180:                memory, val_examples, check_answer, max_workers
+inner_loop.py:226:        raw = check_answer(pred, ex["target"], **_get_eval_kwargs(ex))
+inner_loop.py:279:    check_answer: Callable[..., bool],
+inner_loop.py:295:        check_answer: Function (prediction, target, **kwargs) -> bool
+inner_loop.py:312:            check_answer=check_answer,
+inner_loop.py:353:            raw = check_answer(pred, tgt, **_get_eval_kwargs(ex))
+inner_loop.py:426:    check_answer: Callable[..., bool],
+inner_loop.py:446:        raw = check_answer(pred, ex["target"], **_get_eval_kwargs(ex))
+inner_loop.py:614:        train_examples, val_examples, test_examples, evaluator = (
+inner_loop.py:628:        train_examples, test_examples, evaluator = load_dataset_splits(
+inner_loop.py:703:                evaluator,
+inner_loop.py:723:                    evaluator,
+inner_loop.py:749:        combined = evaluate_memory(memory, val_examples + test_examples, evaluator)
+inner_loop.py:754:        result = evaluate_memory(memory, val_examples, evaluator)
+inner_loop.py:758:        result = evaluate_memory(memory, test_examples, evaluator)
+data\__init__.py:21:from .evaluators import (
+data\__init__.py:29:    get_evaluator,
+data\__init__.py:63:    "get_evaluator",
+data\api.py:10:from .evaluators import get_evaluator
+data\api.py:73:    return examples, get_evaluator(task)
+data\api.py:82:    evaluator = get_evaluator(task)
+data\api.py:91:        return train_examples[:num_train], test_examples[:num_test], evaluator
+data\api.py:101:            evaluator,
+data\api.py:114:    evaluator = get_evaluator(task)
+data\api.py:133:            evaluator,
+data\api.py:150:            evaluator,
+data\evaluators.py:91:    def normalize(value: str) -> str:
+data\evaluators.py:96:    return normalize(text) == normalize(target)
+
+[Showing results with pagination = limit: 30]

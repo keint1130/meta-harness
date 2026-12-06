@@ -1,0 +1,27 @@
+Bash
+
+command:
+python -c "
+import json
+lines = open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\universal_synth_guide\gpt-oss-120b\log.jsonl', encoding='utf-8').readlines()
+val_lines = [json.loads(l) for l in lines if '\"phase\": \"val\"' in l or '\"phase\":\"val\"' in l]
+if not val_lines:
+    val_lines = [json.loads(l) for l in lines[-50:]]
+    for d in val_lines[:5]:
+        print(json.dumps({k: str(v)[:80] for k,v in d.items()}, ensure_ascii=False))
+else:
+    correct = sum(1 for d in val_lines if d.get('was_correct'))
+    print(f'Val: {correct}/{len(val_lines)} = {correct/len(val_lines)*100:.1f}%')
+    errors = [d for d in val_lines if not d.get('was_correct')]
+    for d in errors[:8]:
+        print(f'  P:{d.get(\"prediction\",\"\")[:40]} | T:{d.get(\"ground_truth\",\"\")[:40]}')
+"
+
+description: Analyze val predictions from universal_synth_guide
+
+--- output ---
+{"type": "train_batch", "t": "0.44", "step": "153", "epoch": "0", "batch_size": "1", "train_ms": "0"}
+{"type": "train_batch", "t": "0.44", "step": "154", "epoch": "0", "batch_size": "1", "train_ms": "0"}
+{"type": "train_batch", "t": "0.44", "step": "155", "epoch": "0", "batch_size": "1", "train_ms": "0"}
+{"type": "train_batch", "t": "0.45", "step": "156", "epoch": "0", "batch_size": "1", "train_ms": "0"}
+{"type": "train_batch", "t": "0.45", "step": "157", "epoch": "0", "batch_size": "1", "train_ms": "0"}

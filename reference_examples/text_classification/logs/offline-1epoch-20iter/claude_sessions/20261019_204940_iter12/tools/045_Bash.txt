@@ -1,0 +1,90 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+# Self-critique: diff adaptive_context_bm25 vs bm25_retrieval
+diff agents/bm25_retrieval.py agents/adaptive_context_bm25.py | head -80
+
+description: Diff adaptive_context_bm25 vs base
+
+--- output ---
+1c1
+< """BM25 Retrieval — Okapi BM25 scoring with term frequency and length normalization.
+---
+> """Adaptive Context BM25 — per-query dynamic context budget allocation.
+3,15c3,14
+< Replaces TF-IDF cosine similarity with BM25 scoring, which introduces three
+< fundamental algorithmic differences:
+< 1. Term frequency tracking (Counter, not set) — repeated terms contribute
+<    more but with saturation (controlled by k1)
+< 2. Document length normalization — shorter docs get boosted relative to
+<    average doc length (controlled by b)
+< 3. Asymmetric scoring — query terms are looked up in the document, not
+<    the other way around (no per-document norm)
+< 
+< Routes between strategies like metric_router:
+< - Dense regime: Jaccard+diversity (proven on S2D)
+< - Sparse regime: BM25 scoring with per-label cap, reverse ordering,
+<   and label hints
+---
+> Changes the memory sizing strategy from a fixed MAX_CHARS budget to a per-query
+> adaptive budget based on BM25 score concentration:
+> 
+> - High confidence (top BM25 score >> median): the query has a clear match in the
+>   training set. Use a SMALLER context budget (20000 chars) with only the most
+>   relevant examples, reducing noise from irrelevant examples.
+> - Low confidence (scores are flat): no clear match exists. Use a LARGER context
+>   budget (40000 chars) to include more examples and increase the chance of
+>   covering the correct label.
+> 
+> This adapts memory sizing (axis D) per query rather than per dataset. All previous
+> systems used a fixed budget for all queries regardless of retrieval confidence.
+54c53,55
+< MAX_CHARS = 30000
+---
+> MAX_CHARS_CONFIDENT = 20000
+> MAX_CHARS_UNCERTAIN = 40000
+> MAX_CHARS_DENSE = 30000
+59a61
+> CONFIDENCE_RATIO_THRESHOLD = 3.0
+72d73
+<     """Tokenize preserving term frequency for BM25."""
+89,90d89
+<     """Okapi BM25 index with term frequency tracking and length normalization."""
+< 
+120d118
+<         """Compute BM25 score for a query against document at doc_idx."""
+124d121
+< 
+137,138c134,147
+< class BM25Retrieval(MemorySystem):
+<     """BM25-based retrieval with routing between dense and sparse strategies."""
+---
+> def _compute_confidence(scores: list[float]) -> float:
+>     """Compute retrieval confidence as ratio of top score to median score."""
+>     if len(scores) < 5:
+>         return 1.0
+>     top = scores[0]
+>     median_idx = len(scores) // 2
+>     median = scores[median_idx]
+>     if median <= 0:
+>         return float("inf") if top > 0 else 1.0
+>     return top / median
+> 
+> 
+> class AdaptiveContextBM25(MemorySystem):
+>     """BM25 retrieval with per-query adaptive context budget."""
+170c179
+<             if total_chars + part_len > MAX_CHARS:
+---
+>             if total_chars + part_len > MAX_CHARS_DENSE:
+182c191
+<             if total_chars + part_len > MAX_CHARS:
+---
+>             if total_chars + part_len > MAX_CHARS_DENSE:
+230a240,248
+>         sorted_scores = [s for s, _ in scored]
+>         confidence = _compute_confidence(sorted_scores)
+>         if confidence >= CONFIDENCE_RATIO_THRESHOLD:
+>             max_chars = MAX_CHARS_CONFIDENT
+>             strategy_tag = "sparse_bm25_confident"

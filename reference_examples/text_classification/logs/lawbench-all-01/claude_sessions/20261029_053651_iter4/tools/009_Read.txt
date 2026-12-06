@@ -1,0 +1,213 @@
+Read: agents\exact_label_coverage.py
+
+
+--- output ---
+1	"""BM25 coverage retrieval with classification-framed prompt and label normalization.
+2	
+3	Uses the same BM25 + coverage-first retrieval as bm25_coverage, but changes the
+4	prompt to explicitly instruct exact label matching, and normalizes the extracted
+5	answer by stripping common suffixes before returning.
+6	"""
+7	
+8	import json
+9	import math
+10	from collections import defaultdict
+11	from typing import Any
+12	
+13	from ..llm import LLMCallable
+14	from ..memory_system import MemorySystem, extract_json_field
+15	
+16	MAX_CHARS = 30000
+17	TRUNC_CHARS = 300
+18	SENTENCE_ENDS = set("。！？；.!?;\n")
+19	
+20	PROMPT_TEMPLATE = """You are classifying cases. Study the labeled examples below, then classify the new case.
+21	
+22	{examples_section}
+23	
+24	**New case to classify:**
+25	{input}
+26	
+27	**Rules:**
+28	- Your answer MUST use the EXACT same label text as shown in the examples above
+29	- Do NOT add any suffix or modify the label wording
+30	- If multiple labels apply, separate them with semicolons
+31	- Respond in JSON format
+32	
+33	{{"reasoning": "[your reasoning]", "final_answer": "[label(s) exactly as shown in examples]"}}"""
+34	
+35	
+36	def _tokenize(text: str) -> list[str]:
+37	    tokens = []
+38	    for ch in text:
+39	        if "一" <= ch <= "鿿":
+40	            tokens.append(ch)
+41	        elif ch.isalnum():
+42	            tokens.append(ch.lower())
+43	    return tokens
+44	
+45	
+46	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+47	    if len(text) <= limit:
+48	        return text
+49	    for i in range(limit, max(limit - 80, 0), -1):
+50	        if text[i] in SENTENCE_ENDS:
+51	            return text[: i + 1]
+52	    return text[:limit]
+53	
+54	
+55	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+56	    """Normalize extracted answer by matching against known labels."""
+57	    parts = []
+58	    for segment in answer.split(";"):
+59	        segment = segment.strip()
+60	        if not segment:
+61	            continue
+62	        # Strip common format artifacts
+63	        for prefix in ["[罪名]", "[答案]"]:
+64	            if segment.startswith(prefix):
+65	                segment = segment[len(prefix):]
+66	        for suffix in ["<eoa>", "</eoa>"]:
+67	            if segment.endswith(suffix):
+68	                segment = segment[: -len(suffix)]
+69	        segment = segment.strip()
+70	        if not segment:
+71	            continue
+72	        # Try exact match first
+73	        if segment in known_labels:
+74	            parts.append(segment)
+75	            continue
+76	        # Try stripping trailing 罪
+77	        if segment.endswith("罪") and segment[:-1] in known_labels:
+78	            parts.append(segment[:-1])
+79	            continue
+80	        # Keep as-is if no match
+81	        parts.append(segment)
+82	    return ";".join(parts)
+83	
+84	
+85	class ExactLabelCoverage(MemorySystem):
+86	
+87	    def __init__(self, llm: LLMCallable):
+88	        super().__init__(llm)
+89	        self.examples: list[dict[str, str]] = []
+90	        self._known_labels: set[str] = set()
+91	        self._index_dirty = True
+92	        self._tf_docs: list[dict[str, int]] = []
+93	        self._doc_lens: list[int] = []
+94	        self._df: dict[str, int] = {}
+95	        self._idf: dict[str, float] = {}
+96	        self._avgdl: float = 1.0
+97	
+98	    def _rebuild_index(self) -> None:
+99	        if not self._index_dirty:
+100	            return
+101	        n = len(self.examples)
+102	        self._tf_docs = []
+103	        self._doc_lens = []
+104	        self._df = defaultdict(int)
+105	
+106	        for ex in self.examples:
+107	            text = ex.get("raw_question", ex["input"])
+108	            tokens = _tokenize(text)
+109	            self._doc_lens.append(len(tokens))
+110	            tf: dict[str, int] = {}
+111	            for t in tokens:
+112	                tf[t] = tf.get(t, 0) + 1
+113	            self._tf_docs.append(tf)
+114	            for t in set(tokens):
+115	                self._df[t] += 1
+116	
+117	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+118	        self._idf = {}
+119	        for t, freq in self._df.items():
+120	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+121	        self._index_dirty = False
+122	
+123	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+124	        tf = self._tf_docs[doc_idx]
+125	        dl = self._doc_lens[doc_idx]
+126	        k1, b = 1.2, 0.75
+127	        score = 0.0
+128	        for t in query_tokens:
+129	            if t not in tf:
+130	                continue
+131	            idf = self._idf.get(t, 0)
+132	            term_tf = tf[t]
+133	            score += idf * (term_tf * (k1 + 1)) / (
+134	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+135	            )
+136	        return score
+137	
+138	    def _select_examples(self, query: str) -> list[str]:
+139	        self._rebuild_index()
+140	        if not self.examples:
+141	            return []
+142	
+143	        query_tokens = _tokenize(query)
+144	        scores = [self._bm25_score(query_tokens, i) for i in range(len(self.examples))]
+145	
+146	        # Coverage-first: best example per label
+147	        label_best: dict[str, tuple[int, float]] = {}
+148	        for i, ex in enumerate(self.examples):
+149	            for label in ex["target"].split(";"):
+150	                label = label.strip()
+151	                if label not in label_best or scores[i] > label_best[label][1]:
+152	                    label_best[label] = (i, scores[i])
+153	
+154	        selected_indices: list[int] = []
+155	        selected_set: set[int] = set()
+156	        for label in sorted(label_best, key=lambda l: -label_best[l][1]):
+157	            idx = label_best[label][0]
+158	            if idx not in selected_set:
+159	                selected_indices.append(idx)
+160	                selected_set.add(idx)
+161	
+162	        # Fill remaining budget
+163	        for i in sorted(range(len(self.examples)), key=lambda i: -scores[i]):
+164	            if i not in selected_set:
+165	                selected_indices.append(i)
+166	                selected_set.add(i)
+167	
+168	        parts = []
+169	        total = 0
+170	        for idx in selected_indices:
+171	            ex = self.examples[idx]
+172	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+173	            part = f"Case: {question}\nLabel: {ex['target']}"
+174	            if total + len(part) > MAX_CHARS:
+175	                break
+176	            parts.append(part)
+177	            total += len(part) + 2
+178	        return parts
+179	
+180	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+181	        parts = self._select_examples(input)
+182	        examples_section = "\n\n".join(parts)
+183	        prompt = PROMPT_TEMPLATE.format(examples_section=examples_section, input=input)
+184	        response = self.call_llm(prompt)
+185	        answer = extract_json_field(response, "final_answer")
+186	        answer = _normalize_answer(answer, self._known_labels)
+187	        return answer, {"full_response": response, "num_examples": len(parts)}
+188	
+189	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+190	        for r in batch_results:
+191	            ex = {"input": r["input"], "target": r["ground_truth"]}
+192	            if "raw_question" in r:
+193	                ex["raw_question"] = r["raw_question"]
+194	            self.examples.append(ex)
+195	            for label in r["ground_truth"].split(";"):
+196	                self._known_labels.add(label.strip())
+197	        self._index_dirty = True
+198	
+199	    def get_state(self) -> str:
+200	        return json.dumps(
+201	            {"examples": self.examples, "known_labels": sorted(self._known_labels)}
+202	        )
+203	
+204	    def set_state(self, state: str) -> None:
+205	        data = json.loads(state)
+206	        self.examples = data.get("examples", [])
+207	        self._known_labels = set(data.get("known_labels", []))
+208	        self._index_dirty = True
+209	

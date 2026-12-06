@@ -1,0 +1,30 @@
+Bash
+
+command:
+cd 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification' && PYTHONIOENCODING=utf-8 uv run python proto_test_retrieval.py
+
+description: Run retrieval prototype with UTF-8 encoding
+
+--- output ---
+Query: 被告人王某伪造假公章和证件 (Should match forgery case)
+  score=8.28  target=伪造、变造、买卖国家机关公文、证件、印章
+  score=1.12  target=非国家工作人员受贿
+  score=1.12  target=拐骗儿童
+
+Query: 被告人利用职务便利收受贿赂 (Should match bribery case)
+  score=14.51  target=非国家工作人员受贿
+  score=0.17  target=伪造、变造、买卖国家机关公文、证件、印章
+  score=0.17  target=拐卖妇女、儿童
+
+Query: 被告人将三岁儿童拐走 (Should match child kidnapping case)
+  score=5.55  target=拐骗儿童
+  score=1.96  target=拐卖妇女、儿童
+  score=0.17  target=伪造、变造、买卖国家机关公文、证件、印章
+
+--- English queries ---
+Query: My joints hurt and I have a high fever
+  score=2.72  target=dengue
+  score=0.32  target=psoriasis
+  score=0.32  target=typhoid
+
+Prototype OK

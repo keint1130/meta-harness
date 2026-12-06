@@ -1,0 +1,10 @@
+Bash [ERROR]
+
+command:
+tail -5 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\analytical_framework_prompt\gpt-oss-120b\log.jsonl" 2>/dev/null | python3 -c "import sys,json; [print(json.dumps({k:v for k,v in json.loads(l).items() if k in ['input','prediction','ground_truth','was_correct','phase']}, ensure_ascii=False)[:300]) for l in sys.stdin]"
+
+description: Check analytical_framework val predictions
+
+--- output ---
+Exit code 49
+Python

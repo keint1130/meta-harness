@@ -1,0 +1,98 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+import json
+from collections import defaultdict
+
+# Load memory state
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+if isinstance(data, str):
+    data = json.loads(data)
+
+confused = data.get('confused_labels', {})
+
+# === PROTOTYPE 2: Confusion cluster guide ===
+# Build confusion graph and find clusters
+graph = defaultdict(set)
+for a, b in confused.items():
+    graph[a].add(b)
+    graph[b].add(a)
+
+# Find connected components
+visited = set()
+clusters = []
+for node in graph:
+    if node in visited:
+        continue
+    cluster = set()
+    stack = [node]
+    while stack:
+        n = stack.pop()
+        if n in visited:
+            continue
+        visited.add(n)
+        cluster.add(n)
+        for neighbor in graph.get(n, set()):
+            if neighbor not in visited:
+                stack.append(neighbor)
+    clusters.append(cluster)
+
+print(f'Total confused labels: {len(graph)}')
+print(f'Number of clusters: {len(clusters)}')
+for i, cluster in enumerate(sorted(clusters, key=len, reverse=True)):
+    print(f'  Cluster {i+1} ({len(cluster)} labels):')
+    for lbl in sorted(cluster):
+        neighbors = [confused.get(lbl, '')]
+        print(f'    {lbl} (confused with: {neighbors[0]})')
+    print()
+" 2>&1
+
+description: Prototype 2: confusion cluster detection
+
+--- output ---
+Total confused labels: 23
+Number of clusters: 9
+  Cluster 1 (6 labels):
+    寻衅滋事 (confused with: 故意伤害)
+    故意伤害 (confused with: 故意伤害、编造、故意传播虚假恐怖信息)
+    故意伤害、编造、故意传播虚假恐怖信息 (confused with: )
+    编造、故意传播虚假恐怖信息 (confused with: 故意伤害、编造、故意传播虚假恐怖信息)
+    虐待被监管人 (confused with: 故意伤害)
+    非法携带枪支、弹药、管制刀具、危险物品危及公共安全 (confused with: 故意伤害)
+
+  Cluster 2 (3 labels):
+    伪造公司、企业、事业单位、人民团体印章 (confused with: 诈骗)
+    合同诈骗 (confused with: 诈骗)
+    诈骗 (confused with: )
+
+  Cluster 3 (2 labels):
+    生产、销售假药 (confused with: 非法生产、买卖、运输、邮寄、储存枪支、弹药、爆炸物)
+    非法生产、买卖、运输、邮寄、储存枪支、弹药、爆炸物 (confused with: )
+
+  Cluster 4 (2 labels):
+    买卖国家机关公文、证件、印章 (confused with: )
+    提供侵入、非法控制计算机信息系统程序、工具 (confused with: 买卖国家机关公文、证件、印章)
+
+  Cluster 5 (2 labels):
+    非法捕捞水产品 (confused with: )
+    非法猎捕、杀害珍贵、濒危野生动物 (confused with: 非法捕捞水产品)
+
+  Cluster 6 (2 labels):
+    贷款诈骗 (confused with: )
+    违法发放贷款 (confused with: 贷款诈骗)
+
+  Cluster 7 (2 labels):
+    盗窃 (confused with: )
+    职务侵占 (confused with: 盗窃)
+
+  Cluster 8 (2 labels):
+    故意毁坏财物 (confused with: )
+    破坏交通工具 (confused with: 故意毁坏财物)
+
+  Cluster 9 (2 labels):
+    失火 (confused with: 过失以危险方法危害公共安全)
+    过失以危险方法危害公共安全 (confused with: )

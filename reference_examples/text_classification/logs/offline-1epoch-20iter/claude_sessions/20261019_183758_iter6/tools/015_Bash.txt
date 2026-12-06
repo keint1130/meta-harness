@@ -1,0 +1,54 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  echo "=== $ds ==="
+  for sys in confusion_aware contrastive_retrieval tfidf_retrieval similarity_retrieval compact_retrieval fewshot_all no_memory reflexion_learner label_stratified mmr_retrieval taxonomy_similarity two_stage_classifier; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python3 -I -c "import json; print(json.load(open(r'$f'))['accuracy'])")
+      echo "  $sys: $acc"
+    fi
+  done
+done
+
+description: Read per-dataset val accuracy for all systems
+
+--- output ---
+=== USPTO ===
+Python   confusion_aware: 
+Python   contrastive_retrieval: 
+Python   tfidf_retrieval: 
+Python   similarity_retrieval: 
+Python   compact_retrieval: 
+Python   fewshot_all: 
+Python   no_memory: 
+Python   reflexion_learner: 
+Python   label_stratified: 
+Python   mmr_retrieval: 
+Python   taxonomy_similarity: 
+=== Symptom2Disease ===
+Python   confusion_aware: 
+Python   contrastive_retrieval: 
+Python   tfidf_retrieval: 
+Python   similarity_retrieval: 
+Python   compact_retrieval: 
+Python   fewshot_all: 
+Python   no_memory: 
+Python   reflexion_learner: 
+Python   label_stratified: 
+Python   mmr_retrieval: 
+Python   taxonomy_similarity: 
+=== LawBench ===
+Python   confusion_aware: 
+Python   contrastive_retrieval: 
+Python   tfidf_retrieval: 
+Python   similarity_retrieval: 
+Python   compact_retrieval: 
+Python   fewshot_all: 
+Python   no_memory: 
+Python   reflexion_learner: 
+Python   label_stratified: 
+Python   mmr_retrieval: 
+Python   taxonomy_similarity: 
+Python   two_stage_classifier:

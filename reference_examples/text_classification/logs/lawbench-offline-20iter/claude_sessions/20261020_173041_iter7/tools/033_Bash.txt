@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\hybrid_retrieval.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\nearest_then_cover.py"
+
+description: Copy hybrid_retrieval as base for nearest_then_cover
+
+--- output ---
+(Bash completed with no output)

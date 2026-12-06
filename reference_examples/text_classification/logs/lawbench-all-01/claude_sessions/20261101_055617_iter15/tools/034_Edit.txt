@@ -1,0 +1,13 @@
+Edit: agents\stratified_label_retrieval.py
+
+replace_all: False
+old_string: class UniversalSynthGuide(MemorySystem):
+new_string:
+TOP_CANDIDATE_LABELS = 5
+
+
+class StratifiedLabelRetrieval(MemorySystem):
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\stratified_label_retrieval.py has been updated successfully. (file state is current in your context — no need to Read it back)

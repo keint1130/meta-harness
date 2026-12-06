@@ -1,0 +1,124 @@
+Write: tmp_proto_stepwise.py
+
+content:
+"""Prototype: test the stepwise reasoning prompt architecture.
+
+Key idea: instead of a single "classify this" instruction, force the model through
+3 structured steps within one LLM call:
+1. Extract key factual elements from the case
+2. List top candidate charges with evidence
+3. Make final decision
+
+This changes axis A (prompt template) without touching retrieval or learning.
+"""
+
+# Test different prompt template variants
+VARIANT_A = """Based on the reference cases below, classify the criminal charge(s).
+
+{label_catalog}
+
+{examples_section}
+
+**Case to classify:**
+{input}
+
+**Follow these steps:**
+
+Step 1 - Key Facts: List the key criminal elements (who, what action, what result, what method/intent).
+
+Step 2 - Candidate Charges: Based on the facts and reference cases, list your top 3 most likely charges and briefly explain why each fits or doesn't fit.
+
+Step 3 - Final Answer: Choose the charge(s) that best match ALL the key facts.
+
+Respond in JSON:
+{{"step1_facts": "[key elements]", "step2_candidates": "[top 3 charges with reasoning]", "reasoning": "[why you chose the final answer]", "final_answer": "[charge name(s)]"}}"""
+
+VARIANT_B = """Based on the reference cases below, classify the criminal charge(s).
+
+{label_catalog}
+
+{examples_section}
+
+**Case to classify:**
+{input}
+
+**Analysis Process:**
+
+First, identify the core criminal conduct: What did the defendant do? What was the harm? What was the intent?
+
+Then, compare against the known charges. Consider which charge's elements are ALL present in the facts.
+
+Finally, give your answer — use exact charge names from the known labels list.
+
+{{"reasoning": "[your analysis following the process above]", "final_answer": "[charge name(s)]"}}"""
+
+VARIANT_C = """Classify the criminal charge(s) for the case below.
+
+{label_catalog}
+
+{examples_section}
+
+**Case to classify:**
+{input}
+
+**Instructions:**
+1. Read the case facts carefully and identify ALL criminal acts described
+2. For each criminal act, determine which charge from the known labels list matches
+3. If multiple distinct criminal acts are present, list all applicable charges separated by semicolons
+4. Use exact label names from the known labels list above
+
+{{"reasoning": "[identify criminal acts, then match each to a charge]", "final_answer": "[charge(s)]"}}"""
+
+# Test that all variants produce valid prompts and the answer field is extractable
+import re
+
+for name, template in [("A-stepwise", VARIANT_A), ("B-process", VARIANT_B), ("C-decompose", VARIANT_C)]:
+    prompt = template.format(
+        label_catalog="Known labels: theft, robbery, fraud",
+        examples_section="Q: stole a car\nA: theft\n\nQ: punched someone\nA: assault",
+        input="defendant forged documents to get money",
+    )
+
+    # Check template substitution worked
+    assert "{" not in prompt.split("final_answer")[0] or "{{" in template, f"{name}: template not fully substituted"
+    assert "final_answer" in prompt, f"{name}: missing final_answer field"
+
+    print(f"{name}: length={len(prompt)}, has_catalog={'Known labels' in prompt}, has_examples={'theft' in prompt}")
+
+# Test: extra prompt overhead from stepwise instructions
+base_prompt = """Solve the problem.
+
+{label_catalog}
+
+{examples_section}
+
+**Problem:**
+{input}
+
+{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+
+base = base_prompt.format(
+    label_catalog="Known labels: " + ", ".join([f"charge_{i}" for i in range(134)]),
+    examples_section="(examples here)",
+    input="(case text here)",
+)
+
+stepwise = VARIANT_C.format(
+    label_catalog="Known labels: " + ", ".join([f"charge_{i}" for i in range(134)]),
+    examples_section="(examples here)",
+    input="(case text here)",
+)
+
+overhead = len(stepwise) - len(base)
+print(f"\nPrompt overhead of stepwise vs base: {overhead} chars ({overhead/30000*100:.1f}% of 30K budget)")
+print(f"Base prompt shell: {len(base)} chars")
+print(f"Stepwise prompt shell: {len(stepwise)} chars")
+
+# Verify overhead is small enough not to significantly reduce example budget
+assert overhead < 500, f"Overhead too large: {overhead} chars"
+print("\nALL TESTS PASSED")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\tmp_proto_stepwise.py (file state is current in your context — no need to Read it back)

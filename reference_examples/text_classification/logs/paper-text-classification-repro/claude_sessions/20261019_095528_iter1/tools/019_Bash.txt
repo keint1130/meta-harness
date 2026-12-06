@@ -1,0 +1,20 @@
+Bash
+
+command:
+# Look at later USPTO logs 
+tail -20 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\USPTO\fewshot_all\gpt-oss-120b\log.jsonl"
+
+
+--- output ---
+<persisted-output>
+Output too large (92.5KB). Full output saved to: C:\Users\keinf\.claude\projects\C--Users-keinf-vscode-MoHarness-meta-harness-main-clean-reference-examples-text-classification\941508e5-5692-41d7-b271-fdf5f705480a\tool-results\bam6prdr9.txt
+
+Preview (first 2KB):
+{"type": "step", "t": 1815.9, "step": 41, "input_preview": "You are an expert organic chemist specializing in retrosynthesis analysis.\n\nRetrosynthesis Problem:\nContext: The reaction type is C-C bond formation.\nInput: N#Cc1cccc(C#CC2(O)CCN(C(=O)Cc3ccc(-n4cnnn4)", "pred": "N#Cc1cccc(Br)c1.BrC#CC2(O)CCN(C(=O)Cc3ccc(-n4cnnn4)cc3)CC2", "tgt": "C#CC1(O)CCN(C(=O)Cc2ccc(-n3cnnn3)cc2)CC1.N#Cc1cccc(Br)c1", "ok": false, "prompt_len": 8694, "prompt_hash": "395fc68d"}
+{"type": "learn_batch", "t": 1815.9, "batch_idx": 41, "batch_size": 1, "learn_ms": 0}
+{"type": "step", "t": 1849.11, "step": 42, "input_preview": "You are an expert organic chemist specializing in retrosynthesis analysis.\n\nRetrosynthesis Problem:\nContext: The reaction type is Oxidations.\nInput: Cc1cc(C=O)cc(C(F)(F)F)c1\nAnswer: \n\nStrategic Contex", "pred": "Cc1cc(CO)cc(C(F)(F)F)c1", "tgt": "Cc1cc(CO)cc(C(F)(F)F)c1", "ok": true, "prompt_len": 8841, "prompt_hash": "42cccef6"}
+{"type": "learn_batch", "t": 1849.11, "batch_idx": 42, "batch_size": 1, "learn_ms": 0}
+{"type": "step", "t": 1884.63, "step": 43, "input_preview": "You are an expert organic chemist specializing in retrosynthesis analysis.\n\nRetrosynthesis Problem:\nContext: The reaction type is Protections.\nInput: CC(C)(C)OC(=O)N1CCn2c(cc3ccccc32)C1\nAnswer: \n\nStra", "pred": "CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.N1CCn2c(cc3ccccc32)C1", "tgt": "CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.c1ccc2c(c1)cc1n2CCNC1", "ok": false, "prompt_len": 8967, "prompt_hash": "e2c26c6b"}
+{"type": "learn_batch", "t": 1884.64, "batch_idx": 43, "batch_size": 1, "learn_ms": 0}
+...
+</persisted-output>

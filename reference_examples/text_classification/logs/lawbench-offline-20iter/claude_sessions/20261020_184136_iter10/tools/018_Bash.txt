@@ -1,0 +1,28 @@
+Bash
+
+command:
+python -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+# Look at val_epoch
+for l in lines:
+    if l.get('type') == 'val_epoch':
+        print(json.dumps({k: v for k,v in l.items() if k != 'results'}, ensure_ascii=False))
+        results = l.get('results', [])
+        print(f'Num results: {len(results)}')
+        wrong = [r for r in results if not r.get('was_correct')]
+        print(f'Wrong: {len(wrong)}')
+        for w in wrong[:5]:
+            print(f'  Pred: {w.get(\"prediction\", \"?\")[:80]}')
+            print(f'  True: {w.get(\"ground_truth\", \"?\")[:80]}')
+            print()
+"
+
+
+description: Extract validation results from val_epoch entries
+
+--- output ---
+{"type": "val_epoch", "t": 105.25, "epoch": 0, "val_acc": 0.46, "val_correct": 23, "val_total": 50}
+Num results: 0
+Wrong: 0

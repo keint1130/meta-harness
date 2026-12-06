@@ -1,0 +1,22 @@
+Read: logs\offline-1epoch-20iter\USPTO\label_grounding_bm25\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.0,
+3	  "correct": 0,
+4	  "total": 30,
+5	  "dataset": "USPTO",
+6	  "memory": "agents/label_grounding_bm25.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "offline",
+10	  "num_epochs": 1,
+11	  "timestamp": "2026-10-20T06:10:38.602875",
+12	  "runtime_seconds": 2.09,
+13	  "memory_context_chars": 9655,
+14	  "llm_calls": 60,
+15	  "llm_input_tokens": 0,
+16	  "llm_output_tokens": 0,
+17	  "llm_total_tokens": 0
+18	}

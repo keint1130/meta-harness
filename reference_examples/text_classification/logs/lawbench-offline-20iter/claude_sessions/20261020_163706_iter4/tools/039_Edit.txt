@@ -1,0 +1,29 @@
+Edit: agents\tfidf_retrieval.py
+
+replace_all: False
+old_string:
+                if new_cov > best_coverage or (
+                    new_cov == best_coverage and elen < best_len
+                ):
+                    best_idx = idx
+                    best_coverage = new_cov
+                    best_len = elen
+
+                if best_idx is None or best_coverage == 0:
+                    continue
+
+            if best_idx is None or best_coverage == 0:
+
+new_string:
+                if new_cov > best_coverage or (
+                    new_cov == best_coverage and elen < best_len
+                ):
+                    best_idx = idx
+                    best_coverage = new_cov
+                    best_len = elen
+
+            if best_idx is None or best_coverage == 0:
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\tfidf_retrieval.py has been updated successfully.

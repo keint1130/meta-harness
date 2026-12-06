@@ -1,0 +1,11 @@
+Grep
+
+pattern: "type": "val_pred"
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\log.jsonl
+
+output_mode: content
+head_limit: 5
+
+--- output ---
+No matches found

@@ -1,0 +1,16 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\__init__.py" 2>/dev/null && cat "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\__init__.py" 2>/dev/null || echo "No __init__.py"
+
+description: Check agents package init
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\__init__.py
+"""Built-in agents and runtime-generated candidate agents."""
+
+from .fewshot_all import FewShotAll
+from .fewshot_memory import FewShotMemory
+from .no_memory import NoMemory
+
+__all__ = ["NoMemory", "FewShotMemory", "FewShotAll"]

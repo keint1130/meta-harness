@@ -1,0 +1,36 @@
+Bash
+
+command: python -I "C:/Users/keinf/AppData/Local/Temp/proto_analytical_prompt.py" 2>&1
+description: Measure analytical prompt overhead
+
+--- output ---
+Current template overhead: 309 chars
+Analytical template overhead: 605 chars
+Difference: +296 chars
+Impact on 30K budget: 0.99%
+
+--- Sample analytical prompt (truncated) ---
+You are classifying criminal charges based on case facts. Analyze the case systematically.
+
+Known labels:
+盗窃, 抢劫, 故意伤害, ...(134 labels total)
+
+**Reference cases:**
+Q: 被告人张某于2015年...
+A: 盗窃
+
+Q: 被告人李某...
+A: 故意伤害
+
+(~55 examples total)
+
+**Case to classify:**
+被告人王某于2016年...
+
+**Required analysis:**
+Step 1: Identify each distinct criminal act described in the case.
+Step 2: For each act, determine which charge from the catalog applies by comparing against the reference cases and catalog.
+Step 3: If the defendant committed multiple distinct crimes, list all applicable charges separated by semicolons.
+
+Your answer MUST use exact charge names from the catalog above.
+{"reasoning": "[step-by-step analysis]", "final_answer": "[charge(s)]"}

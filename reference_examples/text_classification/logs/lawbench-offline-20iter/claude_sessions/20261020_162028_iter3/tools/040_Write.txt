@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 3,
+  "candidates": [
+    {
+      "name": "confusion_contrastive",
+      "file": "agents/confusion_contrastive.py",
+      "hypothesis": "Tracking prediction errors during training and using the confusion matrix to select contrastive examples (disambiguating commonly confused labels) will outperform generic similarity backfill, because the model's errors follow systematic patterns (e.g. theft vs robbery) that targeted contrastive examples can address",
+      "axis": "exploitation",
+      "base_system": "hybrid_retrieval",
+      "components": ["confusion_matrix", "contrastive_selection", "error_tracking", "three_phase_retrieval"]
+    },
+    {
+      "name": "dense_sparse_memory",
+      "file": "agents/dense_sparse_memory.py",
+      "hypothesis": "A two-layer memory with compact reference entries for ALL 134 labels (8.5K chars) plus similarity-selected full examples (21K chars) will outperform single-layer approaches that can only fit ~58 examples covering ~40 labels, because the dense reference layer ensures the model has context for every label including the 80 singletons",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["dense_reference_layer", "sparse_detail_layer", "two_layer_architecture", "full_label_coverage"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

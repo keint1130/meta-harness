@@ -1,0 +1,41 @@
+Edit: agents\reasoning_enriched_synthesis.py
+
+replace_all: False
+old_string:
+class Top3SelftestGuide(MemorySystem):
+
+    def __init__(self, llm: LLMCallable):
+        super().__init__(llm)
+        self.examples: list[dict[str, str]] = []
+        self._known_labels: set[str] = set()
+        self._label_descriptions: dict[str, str] = {}
+        self._label_examples: dict[str, list[str]] = defaultdict(list)
+        self._confused_labels: dict[str, str] = {}
+        self._distilled = False
+        self._index_dirty = True
+        self._tf_docs: list[dict[str, int]] = []
+        self._doc_lens: list[int] = []
+        self._idf: dict[str, float] = {}
+        self._avgdl: float = 1.0
+
+new_string:
+class ReasoningEnrichedSynthesis(MemorySystem):
+
+    def __init__(self, llm: LLMCallable):
+        super().__init__(llm)
+        self.examples: list[dict[str, str]] = []
+        self._known_labels: set[str] = set()
+        self._label_descriptions: dict[str, str] = {}
+        self._label_examples: dict[str, list[str]] = defaultdict(list)
+        self._confused_labels: dict[str, str] = {}
+        self._confusion_reasons: dict[str, str] = {}
+        self._distilled = False
+        self._index_dirty = True
+        self._tf_docs: list[dict[str, int]] = []
+        self._doc_lens: list[int] = []
+        self._idf: dict[str, float] = {}
+        self._avgdl: float = 1.0
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\reasoning_enriched_synthesis.py has been updated successfully. (file state is current in your context — no need to Read it back)

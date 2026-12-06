@@ -1,0 +1,24 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+# Check no_memory and fewshot_all baselines per dataset
+for sys in no_memory fewshot_all; do
+  for ds in USPTO Symptom2Disease LawBench; do
+    f="logs/offline-1epoch-20iter/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(uv run python -I -c "import json; print(json.load(open('$f'))['accuracy'])")
+      echo "$ds/$sys: $acc"
+    fi
+  done
+done
+
+description: Check baseline per-dataset accuracy
+
+--- output ---
+USPTO/no_memory: 0.16666666666666666
+Symptom2Disease/no_memory: 0.62
+LawBench/no_memory: 0.04
+USPTO/fewshot_all: 0.2
+Symptom2Disease/fewshot_all: 0.8
+LawBench/fewshot_all: 0.28

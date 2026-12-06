@@ -1,0 +1,13 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "from text_classification.agents.label_informed_retriever import *; print('label_informed_retriever OK')" && uv run python -c "from text_classification.agents.decomposed_charge import *; print('decomposed_charge OK')" && uv run python -c "from text_classification.agents.summary_rules_memory import *; print('summary_rules_memory OK')"
+
+description: Validate all three system imports from parent dir
+timeout: 30000
+
+--- output ---
+label_informed_retriever OK
+decomposed_charge OK
+summary_rules_memory OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

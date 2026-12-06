@@ -1,0 +1,14 @@
+Grep
+
+pattern: import.*agents|from.*agents
+glob: *.py
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+output_mode: content
+
+--- output ---
+tests\test_evolution_contracts.py:16:from text_classification.agents.fewshot_memory import FewShotMemory, _seed_for_input
+tests\test_evolution_contracts.py:17:from text_classification.agents.two_stage_classifier import TwoStageClassifier
+meta_harness.py:202:                f"from text_classification.agents.{name} import *; print('OK')",
+meta_harness.py:264:            print(f"  Cleared {len(files)} candidate file(s) from agents/")

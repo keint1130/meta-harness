@@ -1,0 +1,21 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+# Look at prediction results for tfidf on USPTO (low accuracy)
+f="$base/USPTO/tfidf_retrieval/gpt-oss-120b/log.jsonl"
+python -I -c "
+import json, sys
+with open(sys.argv[1]) as fh:
+    lines = fh.readlines()
+# Find val_predict entries
+preds = [json.loads(l) for l in lines if '\"type\": \"val_predict\"' in l or '\"type\":\"val_predict\"' in l]
+print(f'Total val predictions: {len(preds)}')
+for p in preds[:10]:
+    print(json.dumps({k:v for k,v in p.items() if k in ['prediction','ground_truth','was_correct']}, indent=None))
+" "$f"
+
+description: Analyze USPTO prediction errors
+
+--- output ---
+Total val predictions: 0

@@ -1,0 +1,36 @@
+Bash
+
+command:
+# Look at the memory state for the frontier system to understand label coverage
+python -c "
+import json
+with open(r'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/memory.json') as f:
+    state = json.loads(json.load(f))
+    descs = state.get('label_descriptions', {})
+    labels = state.get('known_labels', [])
+    synth = sum(1 for d in descs.values() if d)
+    print(f'Known labels: {len(labels)}, Synthesized: {synth}/{len(descs)}')
+    # Show a few synthesized descriptions
+    for k, v in list(descs.items())[:5]:
+        print(f'  {k}: {v}')
+    print('...')
+    # Show labels without descriptions
+    empty = [k for k, v in descs.items() if not v]
+    print(f'Empty descriptions: {len(empty)}')
+    # Check example count per label
+    examples = state.get('examples', [])
+    from collections import Counter
+    label_counts = Counter()
+    for ex in examples:
+        for lab in ex['target'].split(';'):
+            label_counts[lab.strip()] += 1
+    print(f'Total examples: {len(examples)}')
+    print(f'Labels with >=3 examples: {sum(1 for c in label_counts.values() if c >= 3)}')
+    print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+    print(f'Labels with 2 examples: {sum(1 for c in label_counts.values() if c == 2)}')
+" 2>/dev/null || echo "No memory file"
+
+description: Analyze label coverage in frontier system
+
+--- output ---
+No memory file

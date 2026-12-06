@@ -1,0 +1,19 @@
+Bash
+
+command:
+head -5 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\log.jsonl" 2>/dev/null | python -c "
+import sys, json
+for line in sys.stdin:
+    d = json.loads(line)
+    meta = d.get('metadata', {})
+    print(f'correct={d.get(\"was_correct\")}, pred={d.get(\"prediction\")[:50] if d.get(\"prediction\") else None}, truth={d.get(\"ground_truth\")[:50] if d.get(\"ground_truth\") else None}, strategy={meta.get(\"strategy\")}, n_sel={meta.get(\"num_selected\")}, n_labels={meta.get(\"num_labels_covered\")}')
+"
+
+description: Analyze coverage_bm25 error patterns on LawBench
+
+--- output ---
+correct=None, pred=None, truth=None, strategy=None, n_sel=None, n_labels=None
+correct=None, pred=None, truth=None, strategy=None, n_sel=None, n_labels=None
+correct=None, pred=None, truth=None, strategy=None, n_sel=None, n_labels=None
+correct=None, pred=None, truth=None, strategy=None, n_sel=None, n_labels=None
+correct=None, pred=None, truth=None, strategy=None, n_sel=None, n_labels=None

@@ -1,0 +1,339 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  for sys in predict_verify_coverage dual_strategy_coverage coverage_bm25 calibrated_coverage self_consistency_coverage bm25_retrieval; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      echo "$ds/$sys: $(cat "$f")"
+    fi
+  done
+done
+
+description: Get per-dataset val results for key systems
+
+--- output ---
+USPTO/predict_verify_coverage: {
+  "accuracy": 0.26666666666666666,
+  "correct": 8,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/predict_verify_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T08:06:38.880469",
+  "runtime_seconds": 51.38,
+  "memory_context_chars": 1712,
+  "llm_calls": 120,
+  "llm_input_tokens": 33915,
+  "llm_output_tokens": 32278,
+  "llm_total_tokens": 66193
+}
+USPTO/dual_strategy_coverage: {
+  "accuracy": 0.26666666666666666,
+  "correct": 8,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/dual_strategy_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T08:06:53.702057",
+  "runtime_seconds": 3.29,
+  "memory_context_chars": 9655,
+  "llm_calls": 120,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+USPTO/coverage_bm25: {
+  "accuracy": 0.26666666666666666,
+  "correct": 8,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/coverage_bm25.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T06:13:35.229851",
+  "runtime_seconds": 157.73,
+  "memory_context_chars": 9716,
+  "llm_calls": 60,
+  "llm_input_tokens": 156328,
+  "llm_output_tokens": 53434,
+  "llm_total_tokens": 209762
+}
+USPTO/calibrated_coverage: {
+  "accuracy": 0.26666666666666666,
+  "correct": 8,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/calibrated_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T06:55:36.940003",
+  "runtime_seconds": 1.81,
+  "memory_context_chars": 9716,
+  "llm_calls": 60,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+USPTO/self_consistency_coverage: {
+  "accuracy": 0.26666666666666666,
+  "correct": 8,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/self_consistency_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T07:44:42.242044",
+  "runtime_seconds": 153.6,
+  "memory_context_chars": 9716,
+  "llm_calls": 120,
+  "llm_input_tokens": 312636,
+  "llm_output_tokens": 119129,
+  "llm_total_tokens": 431765
+}
+USPTO/bm25_retrieval: {
+  "accuracy": 0.23333333333333334,
+  "correct": 7,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/bm25_retrieval.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T05:31:09.565014",
+  "runtime_seconds": 111.91,
+  "memory_context_chars": 9655,
+  "llm_calls": 60,
+  "llm_input_tokens": 155983,
+  "llm_output_tokens": 55179,
+  "llm_total_tokens": 211162
+}
+Symptom2Disease/predict_verify_coverage: {
+  "accuracy": 0.88,
+  "correct": 44,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/predict_verify_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T08:05:49.738687",
+  "runtime_seconds": 2.24,
+  "memory_context_chars": 30194,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+Symptom2Disease/dual_strategy_coverage: {
+  "accuracy": 0.88,
+  "correct": 44,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/dual_strategy_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T08:06:52.586014",
+  "runtime_seconds": 2.18,
+  "memory_context_chars": 30194,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+Symptom2Disease/coverage_bm25: {
+  "accuracy": 0.88,
+  "correct": 44,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/coverage_bm25.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T06:10:59.726590",
+  "runtime_seconds": 2.22,
+  "memory_context_chars": 30194,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+Symptom2Disease/calibrated_coverage: {
+  "accuracy": 0.88,
+  "correct": 44,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/calibrated_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T06:55:37.304888",
+  "runtime_seconds": 2.18,
+  "memory_context_chars": 30194,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+Symptom2Disease/self_consistency_coverage: {
+  "accuracy": 0.88,
+  "correct": 44,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/self_consistency_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T07:42:10.869127",
+  "runtime_seconds": 2.22,
+  "memory_context_chars": 30194,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+Symptom2Disease/bm25_retrieval: {
+  "accuracy": 0.88,
+  "correct": 44,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/bm25_retrieval.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T05:29:20.408572",
+  "runtime_seconds": 2.75,
+  "memory_context_chars": 30194,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+LawBench/predict_verify_coverage: {
+  "accuracy": 0.44,
+  "correct": 22,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/predict_verify_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T08:06:13.203969",
+  "runtime_seconds": 25.7,
+  "memory_context_chars": 4588,
+  "llm_calls": 200,
+  "llm_input_tokens": 202055,
+  "llm_output_tokens": 15490,
+  "llm_total_tokens": 217545
+}
+LawBench/dual_strategy_coverage: {
+  "accuracy": 0.46,
+  "correct": 23,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/dual_strategy_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T08:06:59.018785",
+  "runtime_seconds": 8.6,
+  "memory_context_chars": 30539,
+  "llm_calls": 200,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+LawBench/coverage_bm25: {
+  "accuracy": 0.46,
+  "correct": 23,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/coverage_bm25.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T06:12:50.817211",
+  "runtime_seconds": 113.31,
+  "memory_context_chars": 30596,
+  "llm_calls": 100,
+  "llm_input_tokens": 1289230,
+  "llm_output_tokens": 28181,
+  "llm_total_tokens": 1317411
+}
+LawBench/calibrated_coverage: {
+  "accuracy": 0.46,
+  "correct": 23,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/calibrated_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T06:55:42.454978",
+  "runtime_seconds": 7.32,
+  "memory_context_chars": 30596,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+LawBench/self_consistency_coverage: {
+  "accuracy": 0.46,
+  "correct": 23,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/self_consistency_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T07:43:47.467812",
+  "runtime_seconds": 98.82,
+  "memory_context_chars": 30596,
+  "llm_calls": 200,
+  "llm_input_tokens": 2578458,
+  "llm_output_tokens": 43301,
+  "llm_total_tokens": 2621759
+}
+LawBench/bm25_retrieval: {
+  "accuracy": 0.44,
+  "correct": 22,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/bm25_retrieval.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T05:30:06.528167",
+  "runtime_seconds": 48.86,
+  "memory_context_chars": 30539,
+  "llm_calls": 100,
+  "llm_input_tokens": 1280776,
+  "llm_output_tokens": 24688,
+  "llm_total_tokens": 1305464
+}

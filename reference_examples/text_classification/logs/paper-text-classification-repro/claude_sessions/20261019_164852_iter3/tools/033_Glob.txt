@@ -1,0 +1,9 @@
+Glob
+
+pattern: data.py
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+.venv\Lib\site-packages\fsspec\implementations\data.py

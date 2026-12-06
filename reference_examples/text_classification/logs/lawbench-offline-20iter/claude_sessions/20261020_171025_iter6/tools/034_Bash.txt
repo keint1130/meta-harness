@@ -1,0 +1,57 @@
+Bash
+
+command:
+python -I -c "
+import json
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+
+examples = data['examples']
+def parse_labels(t):
+    t = t.replace('\uff1b', ';')
+    return {c.strip() for c in t.split(';') if c.strip()}
+
+all_labels = set()
+for ex in examples:
+    all_labels.update(parse_labels(ex['target']))
+
+catalog = ', '.join(sorted(all_labels))
+
+# Very compact format, no catalog (examples themselves contain labels)
+for trunc in [100, 110, 115, 120]:
+    total = 200  # minimal overhead for prompt template
+    total += len(catalog) + 20  # catalog
+    for ex in examples:
+        q = ex.get('raw_question', ex['input'])
+        if len(q) > trunc:
+            q = q[:trunc]
+        t = ex['target']
+        line = f'{q} -> {t}\n'
+        total += len(line)
+    print(f'Trunc {trunc}: total={total}, fits={total <= 30000}')
+
+# What about no catalog? Labels are in examples anyway
+for trunc in [100, 110, 120, 130]:
+    total = 200
+    for ex in examples:
+        q = ex.get('raw_question', ex['input'])
+        if len(q) > trunc:
+            q = q[:trunc]
+        t = ex['target']
+        line = f'{q} -> {t}\n'
+        total += len(line)
+    print(f'No catalog, trunc {trunc}: total={total}, fits={total <= 30000}')
+" 2>&1
+
+description: Fine-tune compression parameters
+
+--- output ---
+Trunc 100: total=24268, fits=True
+Trunc 110: total=26237, fits=True
+Trunc 115: total=27215, fits=True
+Trunc 120: total=28188, fits=True
+No catalog, trunc 100: total=22961, fits=True
+No catalog, trunc 110: total=24930, fits=True
+No catalog, trunc 120: total=26881, fits=True
+No catalog, trunc 130: total=28816, fits=True

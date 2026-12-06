@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 6,
+  "candidates": [
+    {
+      "name": "difficulty_aware",
+      "file": "agents/difficulty_aware.py",
+      "hypothesis": "Tracking per-example helpfulness from training predictions (boosting examples that were in context during correct predictions, dampening those present during errors) will improve retrieval quality and accuracy over raw similarity alone, because not all textually-similar examples are equally useful to the model",
+      "axis": "exploitation",
+      "base_system": "tfidf_retrieval",
+      "components": ["helpfulness_tracking", "feedback_loop", "weighted_retrieval", "tfidf_similarity", "label_diversity_pass"]
+    },
+    {
+      "name": "dual_budget",
+      "file": "agents/dual_budget.py",
+      "hypothesis": "Non-uniform context allocation — full text for top-10 most similar anchors (40% budget) and truncated text for remaining examples (60% budget) — will outperform uniform full-text display by increasing label coverage from 40% to 100% on high-cardinality tasks like LawBench while preserving detailed signal from the most relevant examples",
+      "axis": "exploration",
+      "base_system": "tfidf_retrieval",
+      "components": ["dual_tier_allocation", "anchor_full_text", "coverage_truncation", "tiered_prompt_template", "tfidf_similarity"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

@@ -1,0 +1,37 @@
+Write: logs\lawbench-offline-20iter-02\pending_eval.json
+
+content:
+{
+  "iteration": 3,
+  "candidates": [
+    {
+      "name": "bm25_retriever",
+      "file": "agents/bm25_retriever.py",
+      "hypothesis": "BM25 retrieval with IDF weighting will outperform Jaccard/MMR by upweighting rare discriminative legal terms — prototype showed 28% top-5 recall vs 17% for Jaccard",
+      "axis": "exploitation",
+      "base_system": "mmr_diversity_retriever",
+      "components": ["bm25_scoring", "idf_weighting", "mmr_diversity", "charge_decomposition"]
+    },
+    {
+      "name": "label_anchor_retriever",
+      "file": "agents/label_anchor_retriever.py",
+      "hypothesis": "Matching input against label names first (42.5% top-5 recall vs 17% for example-based) then retrieving label-specific examples will improve accuracy by surfacing the right label type more often",
+      "axis": "exploration",
+      "base_system": "mmr_diversity_retriever",
+      "components": ["label_name_matching", "label_grouped_retrieval", "compound_boosting", "charge_decomposition"]
+    },
+    {
+      "name": "tfidf_centroid_classifier",
+      "file": "agents/tfidf_centroid_classifier.py",
+      "hypothesis": "Per-label TF-IDF centroids combined with label-name matching (66% top-5 recall in LOO prototype) will dramatically improve retrieval quality and accuracy over flat example-based search",
+      "axis": "exploration",
+      "base_system": "mmr_diversity_retriever",
+      "components": ["tfidf_centroids", "cosine_similarity", "label_name_blending", "grouped_presentation"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\pending_eval.json (file state is current in your context — no need to Read it back)

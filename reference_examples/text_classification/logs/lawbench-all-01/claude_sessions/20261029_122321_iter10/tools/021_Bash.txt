@@ -1,0 +1,25 @@
+Bash
+
+command:
+python3 -c "
+import json, sys
+correct = 0
+wrong = []
+with open(sys.argv[1]) as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') != 'eval':
+            continue
+        if d.get('was_correct'):
+            correct += 1
+        else:
+            wrong.append({'pred': d.get('prediction',''), 'truth': d.get('ground_truth',''), 'input_start': d.get('input','')[:50]})
+print(f'Correct: {correct}, Wrong: {len(wrong)}')
+for w in wrong[:20]:
+    print(f'  pred=[{w[\"pred\"]}]  truth=[{w[\"truth\"]}]')
+" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl" 2>/dev/null || echo "Parse error"
+
+description: Analyze val errors from frontier system
+
+--- output ---
+Parse error

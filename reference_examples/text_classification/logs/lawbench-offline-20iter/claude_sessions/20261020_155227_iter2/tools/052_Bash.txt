@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.hybrid_retrieval import *; print('hybrid_retrieval OK')" && uv run python -c "from text_classification.agents.two_pass_classify import *; print('two_pass_classify OK')"
+
+description: Validate both new agent imports
+
+--- output ---
+hybrid_retrieval OK
+two_pass_classify OK

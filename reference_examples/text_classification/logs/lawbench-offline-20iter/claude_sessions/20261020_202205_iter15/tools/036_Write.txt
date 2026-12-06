@@ -1,0 +1,208 @@
+Write: ..\..\..\..\..\AppData\Local\Temp\proto_anchor_expand.py
+
+content:
+"""Prototype: anchor-expand retrieval mechanism."""
+import json
+import random
+import sys
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+def _parse_labels(target):
+    target = target.replace("\uff1b", ";")
+    return {c.strip() for c in target.split(";") if c.strip()}
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a_bigrams, b_bigrams):
+    if not a_bigrams or not b_bigrams:
+        return 0.0
+    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+
+# Load examples
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\cot_exemplar_memory\gpt-oss-120b\memory.json', encoding='utf-8') as f:
+    mem = json.load(f)
+examples = mem['examples']
+
+# Build index
+bigram_cache = [_char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+all_labels = set()
+label_to_indices = {}
+for i, ex in enumerate(examples):
+    labels = _parse_labels(ex['target'])
+    all_labels.update(labels)
+    for label in labels:
+        if label not in label_to_indices:
+            label_to_indices[label] = []
+        label_to_indices[label].append(i)
+
+# Simulate prediction for a few val examples
+# Use the last 10 examples as pseudo-val (they're from training, but illustrates the mechanism)
+pseudo_val = examples[190:]
+training = examples[:190]
+training_bigrams = bigram_cache[:190]
+
+MAX_CHARS = 30000
+COVERAGE_BUDGET_RATIO = 0.6
+ANCHOR_K = 3
+
+for val_idx, val_ex in enumerate(pseudo_val[:5]):
+    query_text = val_ex.get('raw_question', val_ex['input'])
+    query_bigrams = _char_bigrams(query_text)
+    true_labels = _parse_labels(val_ex['target'])
+
+    # Phase 1: Coverage (same as hybrid)
+    rng = random.Random(42)
+    coverage_budget = int(MAX_CHARS * COVERAGE_BUDGET_RATIO)
+    uncovered = set(all_labels)
+    selected_idx = set()
+    total_chars = 0
+    indices = list(range(len(training)))
+
+    while uncovered:
+        best_idx = None
+        best_coverage = 0
+        best_len = float('inf')
+
+        rng.shuffle(indices)
+        for idx in indices:
+            if idx in selected_idx:
+                continue
+            ex = training[idx]
+            labels = _parse_labels(ex['target'])
+            new_cov = len(labels & uncovered)
+            q = ex.get('raw_question', ex['input'])
+            elen = len(f"Q: {q}\nA: {ex['target']}") + 2
+
+            if total_chars + elen > coverage_budget:
+                continue
+            if new_cov > best_coverage or (new_cov == best_coverage and elen < best_len):
+                best_idx = idx
+                best_coverage = new_cov
+                best_len = elen
+
+        if best_idx is None or best_coverage == 0:
+            break
+        selected_idx.add(best_idx)
+        q = training[best_idx].get('raw_question', training[best_idx]['input'])
+        total_chars += len(f"Q: {q}\nA: {training[best_idx]['target']}") + 2
+        uncovered -= _parse_labels(training[best_idx]['target'])
+
+    coverage_count = len(selected_idx)
+
+    # Phase 2: ANCHOR-EXPAND
+    # Step 1: Find top-K similar (anchors)
+    remaining_sim = []
+    for i in range(len(training)):
+        if i in selected_idx:
+            continue
+        sim = _bigram_similarity(query_bigrams, training_bigrams[i])
+        remaining_sim.append((i, sim))
+    remaining_sim.sort(key=lambda x: -x[1])
+
+    # Get anchor labels from top-K
+    anchors = remaining_sim[:ANCHOR_K]
+    anchor_labels = set()
+    anchor_indices = []
+    for idx, sim in anchors:
+        labels = _parse_labels(training[idx]['target'])
+        anchor_labels.update(labels)
+        anchor_indices.append(idx)
+
+    # Step 2: Build interleaved selection
+    # Collect same-label examples (not yet selected, not anchors)
+    same_label_candidates = []
+    for idx in range(len(training)):
+        if idx in selected_idx or idx in set(i for i, _ in anchors):
+            continue
+        labels = _parse_labels(training[idx]['target'])
+        if labels & anchor_labels:
+            overlap = len(labels & anchor_labels)
+            same_label_candidates.append((idx, overlap))
+    same_label_candidates.sort(key=lambda x: -x[1])
+
+    # Remaining similarity candidates (excluding anchors and same-label)
+    same_label_set = set(i for i, _ in same_label_candidates)
+    other_sim = [(i, s) for i, s in remaining_sim[ANCHOR_K:] if i not in same_label_set]
+
+    # Add anchors first
+    sim_selected = []
+    for idx, sim in anchors:
+        q = training[idx].get('raw_question', training[idx]['input'])
+        elen = len(f"Q: {q}\nA: {training[idx]['target']}") + 2
+        if total_chars + elen <= MAX_CHARS:
+            selected_idx.add(idx)
+            sim_selected.append(idx)
+            total_chars += elen
+
+    # Interleave: 1 same-label, 1 similarity
+    sl_iter = iter(same_label_candidates)
+    os_iter = iter(other_sim)
+    turn = 0
+    while total_chars < MAX_CHARS:
+        added = False
+        if turn % 2 == 0:
+            # Try same-label
+            for idx, _ in sl_iter:
+                if idx in selected_idx:
+                    continue
+                q = training[idx].get('raw_question', training[idx]['input'])
+                elen = len(f"Q: {q}\nA: {training[idx]['target']}") + 2
+                if total_chars + elen <= MAX_CHARS:
+                    selected_idx.add(idx)
+                    sim_selected.append(idx)
+                    total_chars += elen
+                    added = True
+                    break
+        else:
+            # Try similarity
+            for idx, _ in os_iter:
+                if idx in selected_idx:
+                    continue
+                q = training[idx].get('raw_question', training[idx]['input'])
+                elen = len(f"Q: {q}\nA: {training[idx]['target']}") + 2
+                if total_chars + elen <= MAX_CHARS:
+                    selected_idx.add(idx)
+                    sim_selected.append(idx)
+                    total_chars += elen
+                    added = True
+                    break
+        if not added:
+            # Try the other type
+            for source in [sl_iter, os_iter]:
+                for idx_candidate in source:
+                    idx = idx_candidate[0] if isinstance(idx_candidate, tuple) else idx_candidate
+                    if idx in selected_idx:
+                        continue
+                    q = training[idx].get('raw_question', training[idx]['input'])
+                    elen = len(f"Q: {q}\nA: {training[idx]['target']}") + 2
+                    if total_chars + elen <= MAX_CHARS:
+                        selected_idx.add(idx)
+                        sim_selected.append(idx)
+                        total_chars += elen
+                        added = True
+                        break
+                if added:
+                    break
+            if not added:
+                break
+        turn += 1
+
+    # Check: how many anchor-label examples are in final selection?
+    anchor_label_in_selection = sum(1 for idx in sim_selected if _parse_labels(training[idx]['target']) & anchor_labels)
+    true_label_in_anchors = bool(true_labels & anchor_labels)
+
+    print(f"\nVal example {val_idx}:")
+    print(f"  True labels: {true_labels}")
+    print(f"  Anchor labels (from top-{ANCHOR_K} similar): {anchor_labels}")
+    print(f"  True label in anchors? {true_label_in_anchors}")
+    print(f"  Coverage phase: {coverage_count} examples")
+    print(f"  Similarity phase: {len(sim_selected)} examples ({anchor_label_in_selection} from anchor labels)")
+    print(f"  Total chars: {total_chars}")
+    print(f"  Total selected: {len(selected_idx)}")
+
+
+
+--- output ---
+File created successfully at: C:/Users/keinf/AppData/Local/Temp/proto_anchor_expand.py (file state is current in your context — no need to Read it back)

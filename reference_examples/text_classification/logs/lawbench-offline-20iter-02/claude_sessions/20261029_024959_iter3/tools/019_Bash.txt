@@ -1,0 +1,38 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Check what types of entries exist
+with open('logs/lawbench-offline-20iter-02/LawBench/mmr_diversity_retriever/gpt-oss-120b/log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+types = set(l.get('type') for l in lines)
+print('Types:', types)
+# Check val.json
+with open('logs/lawbench-offline-20iter-02/LawBench/mmr_diversity_retriever/gpt-oss-120b/val.json') as f:
+    val = json.load(f)
+print('Val:', json.dumps(val, indent=2)[:500])
+"
+
+description: Check log entry types and val.json
+
+--- output ---
+Types: {'train_batch', 'val_epoch', 'checkpoint', 'meta', 'done'}
+Val: {
+  "accuracy": 0.48,
+  "correct": 24,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/mmr_diversity_retriever.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-29T03:18:34.755022",
+  "runtime_seconds": 4631.51,
+  "memory_context_chars": 29799,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}

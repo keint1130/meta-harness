@@ -1,0 +1,224 @@
+Read: agents\two_pass_classify.py
+
+
+--- output ---
+1	"""Two-pass adaptive classification: narrow candidates, then classify with focused examples."""
+2	
+3	import json
+4	import re
+5	from collections import defaultdict
+6	from typing import Any
+7	
+8	from ..llm import LLMCallable
+9	from ..memory_system import MemorySystem, extract_json_field
+10	
+11	PASS1_TEMPLATE = """Given the following problem, identify the {n_candidates} most likely labels from the list below.
+12	
+13	Known labels:
+14	{label_list}
+15	
+16	**Problem:**
+17	{input}
+18	
+19	**Instructions:**
+20	- Select the {n_candidates} labels most likely to be the correct answer
+21	- Consider all aspects of the problem carefully
+22	- Respond in JSON format
+23	
+24	{{"reasoning": "[brief reasoning]", "candidates": ["label1", "label2", ...]}}"""
+25	
+26	PASS2_TEMPLATE = """Classify the problem below. Here are reference examples for the most relevant labels:
+27	
+28	{focused_examples}
+29	
+30	**Problem:**
+31	{input}
+32	
+33	**Instructions:**
+34	- Choose from the labels shown in the examples above
+35	- If multiple labels apply, separate them with semicolons
+36	- Use the exact label names from the examples
+37	- Respond in JSON format
+38	
+39	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+40	
+41	FALLBACK_TEMPLATE = """Solve the problem below based on the examples provided.
+42	
+43	Known labels:
+44	{label_list}
+45	
+46	{examples_section}
+47	
+48	**Problem:**
+49	{input}
+50	
+51	**Instructions:**
+52	- Use the examples above as reference for how to answer
+53	- Your answer must use the exact label names shown
+54	- Respond in JSON format
+55	
+56	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+57	
+58	N_CANDIDATES = 7
+59	MAX_EXAMPLES_PER_LABEL = 3
+60	MAX_CHARS = 30000
+61	
+62	
+63	class TwoPassClassify(MemorySystem):
+64	    def __init__(self, llm: LLMCallable):
+65	        super().__init__(llm)
+66	        self.examples: list[dict[str, str]] = []
+67	        self._label_to_examples: dict[str, list[dict]] = defaultdict(list)
+68	        self._all_labels: set[str] = set()
+69	
+70	    def _rebuild_index(self):
+71	        self._label_to_examples = defaultdict(list)
+72	        self._all_labels = set()
+73	        seen_per_label: dict[str, set] = defaultdict(set)
+74	        for ex in self.examples:
+75	            labels = self._parse_labels(ex["target"])
+76	            self._all_labels.update(labels)
+77	            for label in labels:
+78	                q = ex.get("raw_question", ex["input"])
+79	                ex_hash = hash(q)
+80	                if ex_hash not in seen_per_label[label]:
+81	                    seen_per_label[label].add(ex_hash)
+82	                    self._label_to_examples[label].append(ex)
+83	
+84	    @staticmethod
+85	    def _parse_labels(target: str) -> set[str]:
+86	        target = target.replace("；", ";")
+87	        return {c.strip() for c in target.split(";") if c.strip()}
+88	
+89	    def _extract_candidates(self, response: str) -> list[str]:
+90	        try:
+91	            data = json.loads(response)
+92	            if isinstance(data, dict) and "candidates" in data:
+93	                return [str(c) for c in data["candidates"]]
+94	        except json.JSONDecodeError:
+95	            pass
+96	
+97	        for match in re.finditer(r"```(?:json)?\s*([\s\S]*?)\s*```", response):
+98	            try:
+99	                data = json.loads(match.group(1))
+100	                if isinstance(data, dict) and "candidates" in data:
+101	                    return [str(c) for c in data["candidates"]]
+102	            except json.JSONDecodeError:
+103	                pass
+104	
+105	        match = re.search(r'"candidates"\s*:\s*\[(.*?)\]', response, re.DOTALL)
+106	        if match:
+107	            items = re.findall(r'"([^"]+)"', match.group(1))
+108	            if items:
+109	                return items
+110	
+111	        return []
+112	
+113	    def _build_focused_examples(self, candidate_labels: list[str]) -> str:
+114	        parts = []
+115	        total_chars = 0
+116	        budget = MAX_CHARS - 1000
+117	
+118	        for label in candidate_labels:
+119	            exs = self._label_to_examples.get(label, [])
+120	            if not exs:
+121	                parts.append(f"[{label}]\n(no examples available)\n")
+122	                total_chars += len(parts[-1])
+123	                continue
+124	
+125	            for ex in exs[:MAX_EXAMPLES_PER_LABEL]:
+126	                q = ex.get("raw_question", ex["input"])
+127	                entry = f"[{label}]\nQ: {q}\nA: {ex['target']}\n"
+128	                if total_chars + len(entry) > budget:
+129	                    break
+130	                parts.append(entry)
+131	                total_chars += len(entry)
+132	
+133	        return "\n".join(parts)
+134	
+135	    def _fallback_predict(self, input_text: str) -> tuple[str, dict]:
+136	        label_list = ", ".join(sorted(self._all_labels))
+137	        parts = []
+138	        total = 0
+139	        for ex in self.examples:
+140	            q = ex.get("raw_question", ex["input"])
+141	            entry = f"Q: {q}\nA: {ex['target']}"
+142	            if total + len(entry) > MAX_CHARS - 2000:
+143	                break
+144	            parts.append(entry)
+145	            total += len(entry) + 2
+146	
+147	        prompt = FALLBACK_TEMPLATE.format(
+148	            label_list=label_list,
+149	            examples_section="\n\n".join(parts),
+150	            input=input_text,
+151	        )
+152	        response = self.call_llm(prompt)
+153	        answer = extract_json_field(response, "final_answer")
+154	        return answer, {"full_response": response, "pass": "fallback"}
+155	
+156	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+157	        if not self._all_labels:
+158	            response = self.call_llm(
+159	                f"Answer this question:\n{input}\n\n"
+160	                '{"reasoning": "[reasoning]", "final_answer": "[answer]"}'
+161	            )
+162	            return extract_json_field(response, "final_answer"), {"full_response": response, "pass": "cold_start"}
+163	
+164	        if not self._label_to_examples:
+165	            return self._fallback_predict(input)
+166	
+167	        # Pass 1: Identify candidate labels
+168	        label_list = ", ".join(sorted(self._all_labels))
+169	        pass1_prompt = PASS1_TEMPLATE.format(
+170	            n_candidates=N_CANDIDATES,
+171	            label_list=label_list,
+172	            input=input,
+173	        )
+174	        pass1_response = self.call_llm(pass1_prompt)
+175	        candidates = self._extract_candidates(pass1_response)
+176	
+177	        if not candidates:
+178	            return self._fallback_predict(input)
+179	
+180	        valid_candidates = [c for c in candidates if c in self._all_labels]
+181	        if not valid_candidates:
+182	            valid_candidates = candidates[:N_CANDIDATES]
+183	
+184	        # Pass 2: Classify with focused examples
+185	        focused_examples = self._build_focused_examples(valid_candidates)
+186	        pass2_prompt = PASS2_TEMPLATE.format(
+187	            focused_examples=focused_examples,
+188	            input=input,
+189	        )
+190	        pass2_response = self.call_llm(pass2_prompt)
+191	        answer = extract_json_field(pass2_response, "final_answer")
+192	
+193	        return answer, {
+194	            "full_response": pass2_response,
+195	            "pass1_candidates": valid_candidates,
+196	            "pass": "two_pass",
+197	        }
+198	
+199	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+200	        for r in batch_results:
+201	            ex = {"input": r["input"], "target": r["ground_truth"]}
+202	            if "raw_question" in r:
+203	                ex["raw_question"] = r["raw_question"]
+204	            self.examples.append(ex)
+205	        self._rebuild_index()
+206	
+207	    def get_context_length(self) -> int:
+208	        if not self._all_labels:
+209	            return 0
+210	        label_list = ", ".join(sorted(self._all_labels))
+211	        return len(label_list) + 500
+212	
+213	    def get_state(self) -> str:
+214	        return json.dumps({"examples": self.examples}, indent=2)
+215	
+216	    def set_state(self, state: str) -> None:
+217	        data = json.loads(state)
+218	        self.examples = data.get("examples", [])
+219	        self._rebuild_index()
+220	

@@ -1,0 +1,100 @@
+Bash
+
+command:
+# Prototype 2: Focused label retrieval - test how many labels top-K BM25 matches cover
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, re, math
+from collections import Counter
+
+f = '$base/LawBench/coverage_bm25/gpt-oss-120b/memory.json'
+data = json.load(open(f))
+examples = data.get('examples', [])
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+# Build BM25 index
+doc_freqs = Counter()
+doc_tfs = []
+doc_lengths = []
+total_len = 0
+for e in examples:
+    raw = e.get('raw_question', e['input'])
+    tf = tokenize_counter(raw)
+    doc_tfs.append(tf)
+    dl = sum(tf.values())
+    doc_lengths.append(dl)
+    total_len += dl
+    for t in tf:
+        doc_freqs[t] += 1
+
+n = len(examples)
+avgdl = total_len / n if n > 0 else 1
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    score = 0
+    dtf = doc_tfs[doc_idx]
+    dl = doc_lengths[doc_idx]
+    for t in query_terms:
+        if t not in dtf:
+            continue
+        tf = dtf[t]
+        df = doc_freqs.get(t, 0)
+        idf = math.log(1 + (n - df + 0.5)/(df + 0.5))
+        num = tf * (k1 + 1)
+        den = tf + k1 * (1 - b + b * dl / avgdl)
+        score += idf * num / den
+    return score
+
+# Simulate: for a sample of examples, check how many unique labels top-K BM25 covers
+import random
+random.seed(42)
+sample_indices = random.sample(range(n), min(20, n))
+
+for K in [10, 20, 30, 40]:
+    total_labels = 0
+    correct_in_candidates = 0
+    for idx in sample_indices:
+        query = examples[idx].get('raw_question', examples[idx]['input'])
+        qt = tokenize_set(query)
+        true_label = examples[idx]['target']
+        
+        scored = [(bm25_score(qt, i), i) for i in range(n) if i != idx]
+        scored.sort(reverse=True)
+        
+        candidate_labels = set()
+        for _, i in scored[:K]:
+            candidate_labels.add(examples[i]['target'])
+        
+        total_labels += len(candidate_labels)
+        if true_label in candidate_labels:
+            correct_in_candidates += 1
+    
+    avg_labels = total_labels / len(sample_indices)
+    recall = correct_in_candidates / len(sample_indices)
+    print(f'Top-{K}: avg {avg_labels:.1f} candidate labels, true label recall {recall*100:.0f}%')
+"
+
+
+description: Prototype focused retrieval - check label coverage of top-K BM25
+
+--- output ---
+Top-10: avg 9.6 candidate labels, true label recall 25%
+Top-20: avg 18.9 candidate labels, true label recall 35%
+Top-30: avg 27.6 candidate labels, true label recall 40%
+Top-40: avg 35.9 candidate labels, true label recall 40%

@@ -1,0 +1,121 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys, math
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+
+examples = data['examples']
+
+# Simulate BM25 retrieval for a few val examples
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Build index
+n = len(examples)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+avgdl = sum(doc_lens) / n
+idf = {}
+for t, freq in df.items():
+    idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        i = idf.get(t, 0)
+        term_tf = tf[t]
+        score += i * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# Pick example 0 as query and check what BM25 top-K retrieves
+query_text = examples[0].get('raw_question', examples[0]['input'])
+query_tokens = tokenize(query_text)
+scores = [(i, bm25_score(query_tokens, i)) for i in range(n)]
+scores.sort(key=lambda x: -x[1])
+
+# Take top 78 (what fits at 300 char trunc)
+top_labels = Counter()
+for idx, sc in scores[:78]:
+    for l in examples[idx]['target'].split(';'):
+        top_labels[l.strip()] += 1
+
+print(f'Query label: {examples[0][\"target\"]}')
+print(f'Top-78 by BM25 - unique labels covered: {len(top_labels)}')
+print(f'Top labels in retrieval:')
+for l, c in top_labels.most_common(10):
+    print(f'  {c:2d}x {l}')
+
+# Do same for a few more queries
+for qi in [10, 50, 100, 150]:
+    query_text = examples[qi].get('raw_question', examples[qi]['input'])
+    query_tokens = tokenize(query_text)
+    scores = [(i, bm25_score(query_tokens, i)) for i in range(n)]
+    scores.sort(key=lambda x: -x[1])
+    top_labels = Counter()
+    for idx, sc in scores[:78]:
+        for l in examples[idx]['target'].split(';'):
+            top_labels[l.strip()] += 1
+    print(f'\\nQuery #{qi} label: {examples[qi][\"target\"]}')
+    print(f'  Unique labels in top-78: {len(top_labels)}')
+    print(f'  Top 5: {top_labels.most_common(5)}')
+" 2>&1
+
+description: Analyze BM25 retrieval redundancy
+
+--- output ---
+Query label: 伪造、变造、买卖国家机关公文、证件、印章
+Top-78 by BM25 - unique labels covered: 71
+Top labels in retrieval:
+  10x 盗窃
+   3x 受贿
+   3x 行贿
+   3x 非法吸收公众存款
+   3x 诈骗
+   3x 贪污
+   3x 合同诈骗
+   2x 伪造、变造、买卖国家机关公文、证件、印章
+   2x 单位行贿
+   2x 非法进行节育手术
+
+Query #10 label: 信用卡诈骗
+  Unique labels in top-78: 72
+  Top 5: [('盗窃', 9), ('故意伤害', 6), ('受贿', 5), ('信用卡诈骗', 4), ('非法吸收公众存款', 4)]
+
+Query #50 label: 虐待被监管人
+  Unique labels in top-78: 71
+  Top 5: [('故意伤害', 9), ('盗窃', 9), ('受贿', 5), ('重大责任事故', 4), ('滥用职权', 3)]
+
+Query #100 label: 故意伤害;虐待
+  Unique labels in top-78: 76
+  Top 5: [('故意伤害', 10), ('盗窃', 10), ('重大责任事故', 5), ('窝藏、包庇', 3), ('寻衅滋事', 2)]
+
+Query #150 label: 非法拘禁
+  Unique labels in top-78: 72
+  Top 5: [('盗窃', 10), ('故意伤害', 10), ('受贿', 4), ('合同诈骗', 4), ('非法吸收公众存款', 3)]

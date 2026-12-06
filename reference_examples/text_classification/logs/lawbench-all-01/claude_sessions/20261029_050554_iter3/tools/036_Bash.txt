@@ -1,0 +1,64 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+from collections import defaultdict
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    data = json.loads(f.read())
+if isinstance(data, str):
+    data = json.loads(data)
+
+examples = data['examples']
+label_examples = defaultdict(list)
+for ex in examples:
+    for label in ex['target'].split(';'):
+        label_examples[label.strip()].append(ex.get('raw_question', ex['input']))
+
+# Approach: for each label, extract first 40 chars of first example as snippet
+snippets = {}
+for label, texts in label_examples.items():
+    # Pick shortest text for most compact representation
+    shortest = min(texts, key=len)
+    snippets[label] = shortest[:40]
+
+# Format as compact reference
+lines = []
+total_chars = 0
+for label in sorted(snippets):
+    line = f'{label}: {snippets[label]}'
+    lines.append(line)
+    total_chars += len(line) + 1
+
+print(f'Compact label reference: {total_chars} chars for {len(snippets)} labels')
+print(f'Budget remaining: {30000 - total_chars} chars for BM25 examples')
+print(f'Sample lines:')
+for line in lines[:5]:
+    print(f'  {line}')
+print('...')
+for line in lines[-3:]:
+    print(f'  {line}')
+"
+
+
+description: Prototype compact label snippets
+
+--- output ---
+Compact label reference: 6763 chars for 134 labels
+Budget remaining: 23237 chars for BM25 examples
+Sample lines:
+  介绍贿赂: 事实:莱西市人民检察院指控：
+1、2013年8月份的一天，被告人房秀某以其在莱
+  传授犯罪方法: 事实:上海市浦东新区人民检察院指控：
+2016年8月底9月初，被告人倪某在获知
+  传播性病: 事实:杭州市上城区人民检察院指控被告人查某明知自己患有梅毒，于2008年6月13
+  伪造、变造、买卖国家机关公文、证件、印章: 事实:经审理查明，2014年10月9日下午，被告人黄某在珠海市香洲区汽车总站水晶
+  伪造、变造居民身份证: 事实:经审理查明，（一）盗窃部分
+1、2015年10月14日凌晨2时许，被告人
+...
+  非法转让、倒卖土地使用权: 事实:
+	二审审理查明的事实与证据和原审一致，本院予以确认。
+  非法进行节育手术: 事实:阜南县人民检察院指控：被告人郭某甲未取得医生执业资格，却在位于安徽省阜南县
+  非法采伐、毁坏国家重点保护植物: 事实:吉林省永吉县人民检察院指控：2012年春季，被告人吴某为种植农作物玉米开垦

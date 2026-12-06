@@ -1,0 +1,56 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+for sys in difficulty_aware dual_budget confusion_aware tfidf_retrieval similarity_retrieval compact_retrieval contrastive_retrieval fewshot_all no_memory two_stage_classifier; do
+  echo "=== $sys ==="
+  for ds in USPTO Symptom2Disease LawBench; do
+    f="$base/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python3 -I -c "import json,sys; print(round(json.load(open(sys.argv[1]))['accuracy']*100,1))" "$f" 2>/dev/null || echo "?")
+      echo "  $ds: $acc%"
+    fi
+  done
+done
+
+description: Get per-dataset accuracy as percentages
+
+--- output ---
+=== difficulty_aware ===
+  USPTO: ?%
+  Symptom2Disease: ?%
+  LawBench: ?%
+=== dual_budget ===
+  USPTO: ?%
+  Symptom2Disease: ?%
+  LawBench: ?%
+=== confusion_aware ===
+  USPTO: ?%
+  Symptom2Disease: ?%
+  LawBench: ?%
+=== tfidf_retrieval ===
+  USPTO: ?%
+  Symptom2Disease: ?%
+  LawBench: ?%
+=== similarity_retrieval ===
+  USPTO: ?%
+  Symptom2Disease: ?%
+  LawBench: ?%
+=== compact_retrieval ===
+  USPTO: ?%
+  Symptom2Disease: ?%
+  LawBench: ?%
+=== contrastive_retrieval ===
+  USPTO: ?%
+  Symptom2Disease: ?%
+  LawBench: ?%
+=== fewshot_all ===
+  USPTO: ?%
+  Symptom2Disease: ?%
+  LawBench: ?%
+=== no_memory ===
+  USPTO: ?%
+  Symptom2Disease: ?%
+  LawBench: ?%
+=== two_stage_classifier ===
+  LawBench: ?%

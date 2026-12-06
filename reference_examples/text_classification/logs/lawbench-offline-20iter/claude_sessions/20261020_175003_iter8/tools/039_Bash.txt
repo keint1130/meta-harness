@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/hybrid_retrieval.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/sim_tiebreak_coverage.py"
+
+description: Copy hybrid_retrieval as base for exploitation candidate
+
+--- output ---
+(Bash completed with no output)

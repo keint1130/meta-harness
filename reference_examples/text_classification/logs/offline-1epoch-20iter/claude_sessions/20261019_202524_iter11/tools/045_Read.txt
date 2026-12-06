@@ -1,0 +1,293 @@
+Read: agents\bm25_retrieval.py
+
+
+--- output ---
+1	"""Metric Router — adaptive retrieval pipeline based on label density.
+2	
+3	Routes between two proven retrieval strategies:
+4	- Dense regime (examples_per_label >= 3): Jaccard similarity with label
+5	  diversity pass, like similarity_retrieval (best on S2D at 88%)
+6	- Sparse regime (examples_per_label < 3): TF-IDF cosine with per-label
+7	  cap, reverse ordering, and label hints, like focused_similarity
+8	  (best on LawBench at 40%)
+9	
+10	The routing adapts automatically based on the ratio of training examples
+11	to unique labels, selecting the strategy empirically proven best for
+12	each regime.
+13	"""
+14	
+15	import json
+16	import math
+17	import re
+18	from collections import Counter
+19	from typing import Any
+20	
+21	from ..llm import LLMCallable
+22	from ..memory_system import MemorySystem, extract_json_field
+23	
+24	PROMPT_SIMPLE = """Solve the problem below based on the examples provided.
+25	
+26	{examples_section}
+27	
+28	**Problem:**
+29	{input}
+30	
+31	**Instructions:**
+32	- Follow the patterns shown in the examples above
+33	- Respond in JSON format
+34	
+35	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+36	
+37	PROMPT_FOCUSED = """Solve the problem below based on the examples provided.
+38	
+39	{label_hint}{examples_section}
+40	
+41	**Problem:**
+42	{input}
+43	
+44	**Instructions:**
+45	- Follow the patterns shown in the examples above
+46	- The label distribution hint above shows likely categories for similar inputs
+47	- Respond in JSON format
+48	
+49	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+50	
+51	MAX_CHARS = 30000
+52	MAX_PER_LABEL = 3
+53	LABEL_HINT_K = 20
+54	DENSITY_THRESHOLD = 3.0
+55	
+56	
+57	def _tokenize(text: str) -> set[str]:
+58	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+59	    chinese = re.findall(r"[一-鿿]", text)
+60	    tokens.update(chinese)
+61	    for i in range(len(chinese) - 1):
+62	        tokens.add(chinese[i] + chinese[i + 1])
+63	    return tokens
+64	
+65	
+66	def _jaccard(a: set[str], b: set[str]) -> float:
+67	    if not a or not b:
+68	        return 0.0
+69	    return len(a & b) / len(a | b)
+70	
+71	
+72	class TFIDFIndex:
+73	    __slots__ = ("doc_freqs", "num_docs")
+74	
+75	    def __init__(self) -> None:
+76	        self.doc_freqs: Counter = Counter()
+77	        self.num_docs: int = 0
+78	
+79	    def add_document(self, tokens: set[str]) -> None:
+80	        self.num_docs += 1
+81	        for t in tokens:
+82	            self.doc_freqs[t] += 1
+83	
+84	    def idf(self, term: str) -> float:
+85	        df = self.doc_freqs.get(term, 0)
+86	        if df == 0:
+87	            return 0.0
+88	        return math.log(1.0 + self.num_docs / df)
+89	
+90	    def tfidf_vector(self, tokens: set[str]) -> dict[str, float]:
+91	        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+92	
+93	    def cosine_similarity(self, vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
+94	        common = vec_a.keys() & vec_b.keys()
+95	        if not common:
+96	            return 0.0
+97	        dot = sum(vec_a[k] * vec_b[k] for k in common)
+98	        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+99	        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+100	        if norm_a == 0.0 or norm_b == 0.0:
+101	            return 0.0
+102	        return dot / (norm_a * norm_b)
+103	
+104	
+105	class MetricRouter(MemorySystem):
+106	    """Routes between Jaccard+diversity and TF-IDF+cap based on label density."""
+107	
+108	    def __init__(self, llm: LLMCallable):
+109	        super().__init__(llm)
+110	        self.examples: list[dict[str, str]] = []
+111	        self._token_cache: list[set[str]] = []
+112	        self._tfidf_index = TFIDFIndex()
+113	        self._vec_cache: list[dict[str, float]] = []
+114	        self._label_set: set[str] = set()
+115	
+116	    def _rebuild_vectors(self) -> None:
+117	        self._vec_cache = [
+118	            self._tfidf_index.tfidf_vector(tokens) for tokens in self._token_cache
+119	        ]
+120	
+121	    def _is_dense(self) -> bool:
+122	        if not self._label_set:
+123	            return False
+124	        return len(self.examples) / len(self._label_set) >= DENSITY_THRESHOLD
+125	
+126	    def _predict_dense(self, input_text: str, query_tokens: set[str]) -> tuple[str, dict[str, Any]]:
+127	        scored = []
+128	        for i in range(len(self.examples)):
+129	            sim = _jaccard(query_tokens, self._token_cache[i])
+130	            scored.append((sim, i))
+131	        scored.sort(reverse=True)
+132	
+133	        all_labels = set(self._label_set)
+134	        uncovered = set(all_labels)
+135	        selected_indices: set[int] = set()
+136	        total_chars = 0
+137	
+138	        for sim, i in scored:
+139	            label = self.examples[i]["target"]
+140	            if label not in uncovered:
+141	                continue
+142	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+143	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+144	            if total_chars + part_len > MAX_CHARS:
+145	                continue
+146	            selected_indices.add(i)
+147	            total_chars += part_len
+148	            uncovered.discard(label)
+149	
+150	        for sim, i in scored:
+151	            if i in selected_indices:
+152	                continue
+153	            ex = self.examples[i]
+154	            raw_q = ex.get("raw_question", ex["input"])
+155	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+156	            if total_chars + part_len > MAX_CHARS:
+157	                continue
+158	            selected_indices.add(i)
+159	            total_chars += part_len
+160	
+161	        result = []
+162	        for sim, i in scored:
+163	            if i in selected_indices:
+164	                result.append(self.examples[i])
+165	
+166	        parts = []
+167	        for ex in result:
+168	            raw_q = ex.get("raw_question", ex["input"])
+169	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+170	        examples_section = "\n\n".join(parts)
+171	
+172	        prompt = PROMPT_SIMPLE.format(
+173	            examples_section=examples_section,
+174	            input=input_text,
+175	        )
+176	        response = self.call_llm(prompt)
+177	        answer = extract_json_field(response, "final_answer")
+178	        return answer, {
+179	            "full_response": response,
+180	            "num_selected": len(result),
+181	            "strategy": "dense_jaccard_diversity",
+182	        }
+183	
+184	    def _build_label_hint(self, scored: list[tuple[float, int]]) -> str:
+185	        k = min(LABEL_HINT_K, len(scored))
+186	        if k == 0:
+187	            return ""
+188	        label_votes = Counter()
+189	        for _, i in scored[:k]:
+190	            label_votes[self.examples[i]["target"]] += 1
+191	        if not label_votes:
+192	            return ""
+193	        lines = ["**Labels most frequently seen for similar inputs:**"]
+194	        for label, count in label_votes.most_common(10):
+195	            lines.append(f"- {label} ({count}x)")
+196	        return "\n".join(lines) + "\n\n"
+197	
+198	    def _predict_sparse(self, input_text: str, query_tokens: set[str]) -> tuple[str, dict[str, Any]]:
+199	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+200	        scored = []
+201	        for i in range(len(self.examples)):
+202	            sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+203	            scored.append((sim, i))
+204	        scored.sort(reverse=True)
+205	
+206	        label_hint = self._build_label_hint(scored)
+207	
+208	        selected: list[tuple[float, dict[str, str]]] = []
+209	        total_chars = 0
+210	        per_label_count: Counter = Counter()
+211	
+212	        for sim, i in scored:
+213	            ex = self.examples[i]
+214	            label = ex["target"]
+215	            if per_label_count[label] >= MAX_PER_LABEL:
+216	                continue
+217	            raw_q = ex.get("raw_question", ex["input"])
+218	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+219	            if total_chars + part_len > MAX_CHARS:
+220	                continue
+221	            selected.append((sim, ex))
+222	            total_chars += part_len
+223	            per_label_count[label] += 1
+224	
+225	        selected.reverse()
+226	
+227	        parts = []
+228	        for _, ex in selected:
+229	            raw_q = ex.get("raw_question", ex["input"])
+230	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+231	        examples_section = "\n\n".join(parts)
+232	
+233	        prompt = PROMPT_FOCUSED.format(
+234	            label_hint=label_hint,
+235	            examples_section=examples_section,
+236	            input=input_text,
+237	        )
+238	        response = self.call_llm(prompt)
+239	        answer = extract_json_field(response, "final_answer")
+240	        return answer, {
+241	            "full_response": response,
+242	            "num_selected": len(selected),
+243	            "strategy": "sparse_tfidf_cap",
+244	        }
+245	
+246	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+247	        if not self.examples:
+248	            prompt = PROMPT_SIMPLE.format(
+249	                examples_section="", input=input_text
+250	            )
+251	            response = self.call_llm(prompt)
+252	            answer = extract_json_field(response, "final_answer")
+253	            return answer, {"full_response": response, "num_selected": 0}
+254	
+255	        query_tokens = _tokenize(input_text)
+256	
+257	        if self._is_dense():
+258	            return self._predict_dense(input_text, query_tokens)
+259	        else:
+260	            return self._predict_sparse(input_text, query_tokens)
+261	
+262	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+263	        for r in batch_results:
+264	            ex = {"input": r["input"], "target": r["ground_truth"]}
+265	            if "raw_question" in r:
+266	                ex["raw_question"] = r["raw_question"]
+267	            self.examples.append(ex)
+268	            self._label_set.add(ex["target"])
+269	            raw_q = ex.get("raw_question", ex["input"])
+270	            tokens = _tokenize(raw_q)
+271	            self._token_cache.append(tokens)
+272	            self._tfidf_index.add_document(tokens)
+273	        self._rebuild_vectors()
+274	
+275	    def get_state(self) -> str:
+276	        return json.dumps({"examples": self.examples}, indent=2)
+277	
+278	    def set_state(self, state: str) -> None:
+279	        data = json.loads(state)
+280	        self.examples = data.get("examples", [])
+281	        self._token_cache = [
+282	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+283	        ]
+284	        self._label_set = set(ex["target"] for ex in self.examples)
+285	        self._tfidf_index = TFIDFIndex()
+286	        for tokens in self._token_cache:
+287	            self._tfidf_index.add_document(tokens)
+288	        self._rebuild_vectors()
+289	

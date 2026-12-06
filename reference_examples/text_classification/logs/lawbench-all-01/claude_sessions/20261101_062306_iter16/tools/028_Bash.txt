@@ -1,0 +1,67 @@
+Bash
+
+command:
+PYTHONIOENCODING=utf-8 uv run python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json') as f:
+    state = json.load(f)
+    if isinstance(state, str):
+        state = json.loads(state)
+    descs = state.get('label_descriptions', {})
+    confused = state.get('confused_labels', {})
+    print(f'Labels: {len(descs)}')
+    print(f'Confused pairs: {len(confused)}')
+    print()
+    print('CONFUSED PAIRS:')
+    for k, v in confused.items():
+        print(f'  {k} -> {v}')
+    print()
+    print('SAMPLE DESCRIPTIONS (first 20):')
+    for i, (k, v) in enumerate(sorted(descs.items())[:20]):
+        print(f'  {k}: {v[:80]}')
+"
+
+description: Examine memory state with UTF-8 encoding
+
+--- output ---
+Labels: 134
+Confused pairs: 14
+
+CONFUSED PAIRS:
+  生产、销售假药 -> 非法生产、买卖、运输、邮寄、储存枪支、弹药、爆炸物
+  提供侵入、非法控制计算机信息系统程序、工具 -> 买卖国家机关公文、证件、印章
+  合同诈骗 -> 诈骗
+  编造、故意传播虚假恐怖信息 -> 故意伤害、编造、故意传播虚假恐怖信息
+  故意伤害 -> 故意伤害、编造、故意传播虚假恐怖信息
+  非法猎捕、杀害珍贵、濒危野生动物 -> 非法捕捞水产品
+  违法发放贷款 -> 贷款诈骗
+  非法携带枪支、弹药、管制刀具、危险物品危及公共安全 -> 故意伤害
+  寻衅滋事 -> 故意伤害
+  伪造公司、企业、事业单位、人民团体印章 -> 诈骗
+  职务侵占 -> 盗窃
+  破坏交通工具 -> 故意毁坏财物
+  虐待被监管人 -> 故意伤害
+  失火 -> 过失以危险方法危害公共安全
+
+SAMPLE DESCRIPTIONS (first 20):
+  介绍贿赂: 介绍贿赂指中介撮合行贿受贿，未直接收送贿赂。
+  传授犯罪方法: 传授犯罪方法罪在于向他人传授实施犯罪的技术手段，而非直接实施犯罪。
+  传播性病: 明知携带梅毒仍与他人发生性行为，构成传播性病。
+  伪造、变造、买卖国家机关公文、证件、印章: 专指伪造、变造或买卖国家机关公文、证件、印章，区别于一般诈骗。
+  伪造、变造居民身份证: 伪造、变造居民身份证指非法制作或改动身份证以冒用身份，区别于仅涉及盗窃、诈骗的行为。
+  伪造公司、企业、事业单位、人民团体印章: 伪造印章指制造假章，属于伪造行为；诈骗是以欺骗手段骗取财物。
+  侮辱: 侮辱罪是对受害人进行人格贬损的行为，区别于强奸等性侵罪。
+  侵占: 受托占有后以挂失补领手段非法取走全部存款。
+  侵犯著作权: 以营利为目的，未经授权复制、销售他人受版权保护的作品。
+  保险诈骗: 通过伪造事故等手段骗取保险金，专针对保险公司。
+  信用卡诈骗: 以虚假材料申请信用卡并恶意透支，属于申请诈骗而非盗刷。
+  倒卖车票、船票: 以营利为目的，利用他人身份证抢订并高价转售车票的行为。
+  假冒注册商标: 以假冒注册商标标识生产、销售商品，侵犯商标专用权。
+  冒充军人招摇撞骗: 以冒充军人身份骗取感情或金钱，区别于普通诈骗。
+  出售、购买、运输假币: 以已制假币为标的进行买卖、运输，且数额较大，区别于伪造货币罪的制造行为。
+  利用影响力受贿: 利用亲属或职务关系影响决策，收受贿赂的行为。
+  动植物检疫徇私舞弊: 利用检疫职权伪造检疫单据，为他人骗取财政补助。
+  劫持船只、汽车: 以暴力或胁迫非法劫持船只、汽车并控制使用。
+  包庇毒品犯罪分子: 指明知包庇毒品犯罪分子、帮助其逃避追查。
+  协助组织卖淫: 协助组织卖淫指帮助他人策划、招聘、管理卖淫活动，区别于单纯提供场所的容留卖淫。

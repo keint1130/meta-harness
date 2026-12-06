@@ -1,0 +1,32 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data.get('examples', [])
+from collections import Counter
+label_counts = Counter()
+for ex in examples:
+    t = ex['target'].replace('\uff1b', ';')
+    for l in t.split(';'):
+        l = l.strip()
+        if l:
+            label_counts[l] += 1
+print(f'Top 10 labels: {label_counts.most_common(10)}')
+print(f'Multi-label examples: {sum(1 for ex in examples if \";\" in ex[\"target\"] or \"\uff1b\" in ex[\"target\"])}')
+# Average example length
+import statistics
+lens = [len(ex.get('raw_question', ex['input'])) for ex in examples]
+print(f'Avg example len: {statistics.mean(lens):.0f}, median: {statistics.median(lens):.0f}, max: {max(lens)}, min: {min(lens)}')
+"
+
+
+description: Analyze data distribution with UTF-8 output
+
+--- output ---
+Top 10 labels: [('盗窃', 20), ('故意伤害', 11), ('诈骗', 6), ('受贿', 6), ('合同诈骗', 6), ('信用卡诈骗', 5), ('重大责任事故', 5), ('窝藏、包庇', 5), ('非法吸收公众存款', 5), ('伪造、变造、买卖国家机关公文、证件、印章', 4)]
+Multi-label examples: 63
+Avg example len: 508, median: 358, max: 9784, min: 30

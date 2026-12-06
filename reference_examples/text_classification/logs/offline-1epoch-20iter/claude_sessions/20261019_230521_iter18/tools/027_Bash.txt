@@ -1,0 +1,162 @@
+Bash
+
+command:
+python -c "
+import json, math, re, os
+from collections import Counter
+
+mem_path = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\memory.json'
+with open(mem_path) as f:
+    d = json.load(f)
+    if isinstance(d, str):
+        d = json.loads(d)
+    examples = d.get('examples', [])
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+set_cache = [tokenize_set(e.get('raw_question', e['input'])) for e in examples]
+counter_cache = [tokenize_counter(e.get('raw_question', e['input'])) for e in examples]
+
+doc_freqs = Counter()
+doc_lengths = []
+for tf in counter_cache:
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    for term in tf:
+        doc_freqs[term] += 1
+avgdl = sum(doc_lengths) / len(doc_lengths)
+num_docs = len(examples)
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    tf = counter_cache[doc_idx]
+    dl = doc_lengths[doc_idx]
+    score = 0.0
+    for term in query_terms:
+        if term not in tf:
+            continue
+        tfi = tf[term]
+        df = doc_freqs.get(term, 0)
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        score += idf * tfi * (k1 + 1) / (tfi + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# Try different approaches to help the predict_verify system
+# Key insight: the verify step needs to source candidates well
+# Let's see if combining coverage prediction + BM25 neighbors gives better recall
+
+n_test = 50
+
+# Simulate: if coverage_bm25 achieves 46% accuracy (23/50),
+# and BM25 top-5 recall is 32% (16/50),
+# how many total would we get if we UNION them?
+# (assuming some overlap)
+
+std_recall_5 = 0
+std_recall_10 = 0
+
+# Also: what if we use the TOP BM25 LABEL (not top example) as an additional signal?
+label_rank_recall_5 = 0
+label_rank_recall_10 = 0
+
+for test_idx in range(n_test):
+    query_text = examples[test_idx].get('raw_question', examples[test_idx]['input'])
+    query_tokens = tokenize_set(query_text)
+    true_label = examples[test_idx]['target']
+    
+    scores = [(bm25_score(query_tokens, i), i) for i in range(len(examples)) if i != test_idx]
+    scores.sort(reverse=True)
+    
+    # Per-label best BM25 score
+    label_best = {}
+    for score, i in scores:
+        label = examples[i]['target']
+        if label not in label_best or score > label_best[label]:
+            label_best[label] = score
+    
+    label_ranked = sorted(label_best.items(), key=lambda x: x[1], reverse=True)
+    
+    top5_labels = set(label for label, _ in label_ranked[:5])
+    top10_labels = set(label for label, _ in label_ranked[:10])
+    
+    if true_label in top5_labels:
+        label_rank_recall_5 += 1
+    if true_label in top10_labels:
+        label_rank_recall_10 += 1
+    
+    # Also check: example-level top-5 and top-10
+    top5_ex_labels = set(examples[i]['target'] for _, i in scores[:5])
+    top10_ex_labels = set(examples[i]['target'] for _, i in scores[:10])
+    if true_label in top5_ex_labels:
+        std_recall_5 += 1
+    if true_label in top10_ex_labels:
+        std_recall_10 += 1
+
+print('Example-level BM25 label recall:')
+print(f'  @5:  {std_recall_5}/{n_test} = {100*std_recall_5/n_test:.1f}%')
+print(f'  @10: {std_recall_10}/{n_test} = {100*std_recall_10/n_test:.1f}%')
+
+print('Label-level BM25 label recall (per-label max score):')
+print(f'  @5:  {label_rank_recall_5}/{n_test} = {100*label_rank_recall_5/n_test:.1f}%')
+print(f'  @10: {label_rank_recall_10}/{n_test} = {100*label_rank_recall_10/n_test:.1f}%')
+
+# For verify step: candidates = initial_prediction (1) + BM25 top-N labels
+# If initial is correct (46%), we just need to not flip it
+# If initial is wrong (54%), we need correct label in top-N BM25
+# But we already showed coverage with ~117 labels and still only got 46%
+# So the issue is DISCRIMINATION, not coverage
+
+# Let me check: how often does the correct label appear in coverage but model picks wrong?
+# Need actual val predictions...
+# Instead, let me estimate: 82% coverage, 46% accuracy
+# So on ~41 examples where correct label is in coverage, model gets 23 right, 18 wrong
+# On ~9 examples where correct label is NOT in coverage, model gets 0 right
+# So discrimination accuracy on covered examples: 23/41 = 56%
+
+# For verify to help on the 18 discrimination errors:
+# The correct label IS in coverage, so the coverage prediction just picked wrong
+# Verify shows full text of top candidates — if correct label is among them, might fix
+print()
+print('Estimated discrimination error analysis:')
+print(f'  ~82% coverage = ~41/50 have correct label in context')
+print(f'  23/50 correct = 23/41 discrimination accuracy = 56%')  
+print(f'  18/41 discrimination errors where verify could help')
+print(f'  Verify needs correct label in top-N candidates:')
+for n in [3, 5, 7, 10]:
+    print(f'    top-{n} label recall: {100*label_rank_recall_5/n_test if n<=5 else 100*label_rank_recall_10/n_test:.1f}%')
+" 2>/dev/null
+
+description: Analyze predict_verify feasibility and candidate recall
+timeout: 60000
+
+--- output ---
+Example-level BM25 label recall:
+  @5:  16/50 = 32.0%
+  @10: 18/50 = 36.0%
+Label-level BM25 label recall (per-label max score):
+  @5:  16/50 = 32.0%
+  @10: 18/50 = 36.0%
+
+Estimated discrimination error analysis:
+  ~82% coverage = ~41/50 have correct label in context
+  23/50 correct = 23/41 discrimination accuracy = 56%
+  18/41 discrimination errors where verify could help
+  Verify needs correct label in top-N candidates:
+    top-3 label recall: 32.0%
+    top-5 label recall: 32.0%
+    top-7 label recall: 36.0%
+    top-10 label recall: 36.0%

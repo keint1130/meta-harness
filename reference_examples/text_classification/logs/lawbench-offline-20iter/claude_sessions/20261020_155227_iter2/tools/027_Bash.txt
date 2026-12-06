@@ -1,0 +1,54 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json
+
+# Look at the memory.json to understand what examples look like
+mem = json.load(open('logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = mem.get('examples', [])
+print(f'Total examples in memory: {len(examples)}')
+
+# Count unique labels
+from collections import Counter
+label_counts = Counter()
+for ex in examples:
+    target = ex['target']
+    # parse semicolons
+    target = target.replace('\uff1b', ';')
+    labels = [c.strip() for c in target.split(';') if c.strip()]
+    for l in labels:
+        label_counts[l] += 1
+    
+print(f'Unique labels: {len(label_counts)}')
+print(f'\\nTop 20 labels:')
+for label, cnt in label_counts.most_common(20):
+    print(f'  {cnt:3d}x {label}')
+
+print(f'\\nBottom 10 labels:')
+for label, cnt in label_counts.most_common()[-10:]:
+    print(f'  {cnt:3d}x {label}')
+
+# Multi-label stats
+multi_label = sum(1 for ex in examples if ';' in ex['target'] or '\uff1b' in ex['target'])
+print(f'\\nMulti-label examples: {multi_label}/{len(examples)}')
+
+# Avg target length
+avg_len = sum(len(ex['target']) for ex in examples) / len(examples)
+print(f'Avg target length: {avg_len:.0f} chars')
+"
+
+description: Analyze LawBench dataset label distribution
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 23, in <module>
+    print(f'  {cnt:3d}x {label}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 9: illegal multibyte sequence
+Total examples in memory: 200
+Unique labels: 134
+
+Top 20 labels:
+   20x ����

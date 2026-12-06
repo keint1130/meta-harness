@@ -1,0 +1,35 @@
+Edit: agents\top3_selftest_guide.py [ERROR]
+
+replace_all: False
+old_string:
+"""Universal synthesis guide — synthesize descriptions for ALL labels.
+
+Builds on error_driven_resynthesize (52%) but addresses its biggest gap:
+103/134 labels only have raw 50-char snippets instead of synthesized descriptions.
+Those snippets are often uninformative (just the start of case text, sometimes
+from a multi-label case where the snippet describes a different charge).
+
+Key mechanism change: a new single-example synthesis prompt that leverages the
+charge name's inherent legal meaning. Chinese charge names encode rich semantics
+(e.g., "故意伤害" = intentional injury), so the LLM can generate a meaningful
+distinguishing description from just one case + the label name itself.
+
+Axis F (LLM usage in learning): universal synthesis vs threshold-gated synthesis.
+"""
+
+new_string:
+"""Top-3 self-test guide — richer confusion matrix from runner-up predictions.
+
+Builds on universal_synth_guide (52%) with a novel learning mechanism:
+instead of asking for a single top-1 prediction during self-test, asks the LLM
+for its top-3 most likely charges. Even correctly classified examples contribute
+confusion data through their 2nd and 3rd choices. This produces 2.2x more
+confusion pairs from the same 30 samples (validated in prototyping), enabling
+more targeted contrastive synthesis without additional LLM calls.
+
+Axis E (Learning trigger): top-3 confusion extraction vs. top-1 extraction.
+"""
+
+
+--- output ---
+<tool_use_error>File has not been read yet. Read it first before writing to it.</tool_use_error>

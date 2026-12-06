@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\hybrid_retrieval.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\contrastive_pair_memory.py"
+
+description: Copy base system for contrastive_pair
+
+--- output ---
+(Bash completed with no output)

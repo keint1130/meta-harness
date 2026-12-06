@@ -1,0 +1,58 @@
+Write: ..\..\..\..\..\tmp\proto_compress.py
+
+content:
+"""Prototype: How many more examples fit with truncation?"""
+import sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+import json
+import re
+from collections import Counter
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+MAX_CHARS = 30000
+
+for dataset in ["LawBench", "Symptom2Disease", "USPTO"]:
+    path = f"C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{dataset}/similarity_retrieval/gpt-oss-120b/memory.json"
+    try:
+        with open(path) as f:
+            data = json.loads(f.read())
+    except FileNotFoundError:
+        continue
+    examples = data["examples"]
+    labels = set(ex["target"] for ex in examples)
+
+    print(f"\n=== {dataset} ({len(examples)} examples, {len(labels)} labels) ===")
+
+    for max_len in [0, 200, 300, 500, 9999]:
+        total_chars = 0
+        fitted = 0
+        fitted_labels = set()
+        for ex in examples:
+            raw_q = ex.get("raw_question", ex["input"])
+            if max_len < 9999:
+                raw_q = raw_q[:max_len]
+            part = f"Q: {raw_q}\nA: {ex['target']}"
+            if total_chars + len(part) + 2 > MAX_CHARS:
+                break
+            total_chars += len(part) + 2
+            fitted += 1
+            fitted_labels.add(ex['target'])
+        label_name = "no trunc" if max_len >= 9999 else f"trunc@{max_len}"
+        print(f"  {label_name:12s}: {fitted:3d} examples, {len(fitted_labels):3d} labels, {total_chars:5d} chars")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\proto_compress.py (file state is current in your context — no need to Read it back)

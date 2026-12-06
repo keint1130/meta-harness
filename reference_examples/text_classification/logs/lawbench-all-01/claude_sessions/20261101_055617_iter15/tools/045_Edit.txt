@@ -1,0 +1,8 @@
+Edit: agents\query_contrastive_examples.py
+
+replace_all: False
+old_string: from collections import defaultdict
+new_string: from collections import Counter, defaultdict
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\query_contrastive_examples.py has been updated successfully. (file state is current in your context — no need to Read it back)

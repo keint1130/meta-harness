@@ -1,0 +1,94 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+# Read paper repro fewshot_all LawBench steps
+steps = []
+with open('logs/paper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step':
+            steps.append(d)
+
+wrong = [s for s in steps if not s.get('ok')]
+correct = [s for s in steps if s.get('ok')]
+
+print(f'Total: {len(steps)}, Correct: {len(correct)}, Wrong: {len(wrong)}')
+
+# Detailed error analysis
+for e in wrong[:20]:
+    pred = e['pred']
+    tgt = e['tgt']
+    print(f'  P: {pred[:80]}')
+    print(f'  T: {tgt[:80]}')
+    print()
+" 2>&1
+
+
+description: Print LawBench error samples with UTF-8 encoding
+timeout: 30000
+
+--- output ---
+Total: 200, Correct: 48, Wrong: 152
+  P: [罪名]伪造国家机关证件罪<eoa>
+  T: 伪造、变造、买卖国家机关公文、证件、印章
+
+  P: [罪名]敲诈勒索罪;非法控制计算机信息系统罪<eoa>
+  T: 破坏计算机信息系统
+
+  P: [罪名]故意毁坏财物罪<eoa>
+  T: 故意毁坏财物
+
+  P: [罪名]拐卖妇女<eoa>
+  T: 拐卖妇女、儿童
+
+  P: [罪名]受贿<eoa>
+  T: 非国家工作人员受贿
+
+  P: [罪名]诈骗<eoa>
+  T: 诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫
+
+  P: [罪名]故意伤害罪;故意毁坏财物罪<eoa>
+  T: 故意伤害;故意毁坏财物
+
+  P: [罪名]盗窃罪;非法获取公民个人信息罪<eoa>
+  T: 非法获取公民个人信息
+
+  P: [罪名]非法使用爆炸物罪;过失致人死亡罪<eoa>
+  T: 危险物品肇事
+
+  P: [罪名]受贿罪;徇私舞弊罪<eoa>
+  T: 受贿;滥用职权
+
+  P: [罪名]组织他人进行有偿献血罪<eoa>
+  T: 非法组织卖血
+
+  P: [罪名]盗窃<eoa>
+  T: 盗窃;掩饰、隐瞒犯罪所得、犯罪所得收益
+
+  P: [罪名]持有毒品罪<eoa>
+  T: 非法持有毒品
+
+  P: [罪名]盗窃<eoa>
+  T: 走私普通货物、物品;盗窃
+
+  P: [罪名]故意伤害;破坏生产经营<eoa>
+  T: 故意伤害;聚众扰乱社会秩序
+
+  P: [罪名]诈骗<eoa>
+  T: 破坏计算机信息系统
+
+  P: [罪名]破坏公用电信设施罪<eoa>
+  T: 破坏广播电视设施、公用电信设施;盗窃
+
+  P: [罪名]故意伤害;编造虚假恐怖信息<eoa>
+  T: 故意伤害;编造、故意传播虚假恐怖信息
+
+  P: [罪名]贷款诈骗<eoa>
+  T: 违法发放贷款
+
+  P: [罪名]销售假药<eoa>
+  T: 生产、销售假药

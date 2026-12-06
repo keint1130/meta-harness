@@ -1,0 +1,136 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_greedy_coverage.py
+
+content:
+"""Prototype: Greedy set-cover selection + explicit label catalog."""
+import json, random, hashlib
+from collections import defaultdict
+
+with open(r"C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\fewshot_all\gpt-oss-120b\memory.json", encoding="utf-8") as f:
+    state = json.loads(f.read())
+    examples = json.loads(state) if isinstance(state, str) else state
+    examples = examples.get("examples", examples)
+
+MAX_CHARS = 30000
+
+def parse_charges(target):
+    return set(c.strip() for c in target.replace("\uff1b", ";").split(";") if c.strip())
+
+# Group examples by label
+label_to_examples = defaultdict(list)
+for i, ex in enumerate(examples):
+    for charge in parse_charges(ex["target"]):
+        label_to_examples[charge].append(i)
+
+all_labels = set(label_to_examples.keys())
+
+def ex_len(ex):
+    q = ex.get("raw_question", ex["input"])
+    return len(f"Q: {q}\nA: {ex['target']}") + 2
+
+# === Strategy: Greedy set-cover ===
+def greedy_coverage_select(examples, label_to_examples, seed, max_chars=MAX_CHARS):
+    rng = random.Random(seed)
+    uncovered = set(label_to_examples.keys())
+    selected_idx = set()
+    selected_order = []
+    total_chars = 0
+
+    # Phase 1: Greedy set-cover - pick example covering most uncovered labels
+    while uncovered:
+        best_idx = None
+        best_new_coverage = 0
+        best_len = float('inf')
+
+        candidates = list(range(len(examples)))
+        rng.shuffle(candidates)
+
+        for idx in candidates:
+            if idx in selected_idx:
+                continue
+            ex = examples[idx]
+            charges = parse_charges(ex["target"])
+            new_coverage = len(charges & uncovered)
+            elen = ex_len(ex)
+
+            if new_coverage > best_new_coverage or (new_coverage == best_new_coverage and elen < best_len):
+                if total_chars + elen <= max_chars:
+                    best_idx = idx
+                    best_new_coverage = new_coverage
+                    best_len = elen
+
+        if best_idx is None or best_new_coverage == 0:
+            break
+
+        selected_idx.add(best_idx)
+        selected_order.append(best_idx)
+        total_chars += ex_len(examples[best_idx])
+        covered = parse_charges(examples[best_idx]["target"])
+        uncovered -= covered
+
+    # Phase 2: Fill remaining budget
+    remaining = [i for i in range(len(examples)) if i not in selected_idx]
+    rng.shuffle(remaining)
+    for idx in remaining:
+        elen = ex_len(examples[idx])
+        if total_chars + elen > max_chars:
+            continue
+        selected_idx.add(idx)
+        selected_order.append(idx)
+        total_chars += elen
+
+    return [examples[i] for i in selected_order], total_chars
+
+# === Build explicit label catalog ===
+def build_label_catalog(label_to_examples):
+    labels = sorted(label_to_examples.keys())
+    catalog = "已知罪名列表 (Known charges):\n"
+    catalog += "、".join(labels)
+    return catalog
+
+catalog = build_label_catalog(label_to_examples)
+print(f"Label catalog length: {len(catalog)} chars")
+print(f"Catalog preview: {catalog[:200]}...")
+
+# Random baseline
+def random_select(examples, seed, max_chars=MAX_CHARS):
+    rng = random.Random(seed)
+    shuffled = list(examples)
+    rng.shuffle(shuffled)
+    selected = []
+    total_chars = 0
+    for ex in shuffled:
+        elen = ex_len(ex)
+        if total_chars + elen > max_chars:
+            break
+        selected.append(ex)
+        total_chars += elen
+    return selected, total_chars
+
+for seed in [42, 123, 456, 789, 1234]:
+    rand_sel, rand_chars = random_select(examples, seed)
+    cov_sel, cov_chars = greedy_coverage_select(examples, label_to_examples, seed)
+
+    rand_charges = set()
+    for ex in rand_sel:
+        rand_charges |= parse_charges(ex["target"])
+
+    cov_charges = set()
+    for ex in cov_sel:
+        cov_charges |= parse_charges(ex["target"])
+
+    # With catalog, budget is reduced
+    catalog_budget = MAX_CHARS - len(catalog)
+    cov_sel_cat, cov_chars_cat = greedy_coverage_select(examples, label_to_examples, seed, catalog_budget)
+    cov_charges_cat = set()
+    for ex in cov_sel_cat:
+        cov_charges_cat |= parse_charges(ex["target"])
+
+    print(f"\nSeed {seed}:")
+    print(f"  Random:            {len(rand_sel):3d} examples, {rand_chars:5d} chars, {len(rand_charges):3d}/{len(all_labels)} charges")
+    print(f"  Greedy coverage:   {len(cov_sel):3d} examples, {cov_chars:5d} chars, {len(cov_charges):3d}/{len(all_labels)} charges (+{len(cov_charges)-len(rand_charges)})")
+    print(f"  Greedy + catalog:  {len(cov_sel_cat):3d} examples, {cov_chars_cat + len(catalog):5d} chars, {len(cov_charges_cat):3d}/{len(all_labels)} charges (catalog={len(catalog)})")
+
+
+
+--- output ---
+File created successfully at: C:\tmp\proto_greedy_coverage.py (file state is current in your context — no need to Read it back)

@@ -1,0 +1,77 @@
+Bash
+
+command:
+python -I -c "
+import json, re, math
+from collections import Counter
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+if isinstance(data, str):
+    data = json.loads(data)
+examples = data['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+# Compute pairwise Jaccard between examples with DIFFERENT labels
+caches = [tokenize_set(e.get('raw_question', e['input'])) for e in examples]
+
+# For each example, find most similar cross-label neighbor
+print('Cross-label similarity analysis:')
+contrast_sims = []
+for i in range(len(examples)):
+    best_sim = 0
+    best_j = -1
+    for j in range(len(examples)):
+        if i == j or examples[i]['target'] == examples[j]['target']:
+            continue
+        sim = len(caches[i] & caches[j]) / max(len(caches[i] | caches[j]), 1)
+        if sim > best_sim:
+            best_sim = sim
+            best_j = j
+    contrast_sims.append((best_sim, i, best_j))
+
+# Distribution of best cross-label similarities
+sims_vals = [s[0] for s in contrast_sims]
+sims_vals.sort(reverse=True)
+print(f'Top-10 cross-label similarities: {[f\"{s:.3f}\" for s in sims_vals[:10]]}')
+print(f'Top-50 mean: {sum(sims_vals[:50])/50:.3f}')
+print(f'Mean: {sum(sims_vals)/len(sims_vals):.3f}')
+print(f'Pairs with sim > 0.3: {sum(1 for s in sims_vals if s > 0.3)}')
+print(f'Pairs with sim > 0.2: {sum(1 for s in sims_vals if s > 0.2)}')
+print(f'Pairs with sim > 0.1: {sum(1 for s in sims_vals if s > 0.1)}')
+
+# Show a few high-similarity contrast pairs
+contrast_sims.sort(reverse=True)
+for sim, i, j in contrast_sims[:5]:
+    print(f'\nSim={sim:.3f}:')
+    print(f'  Label A: {examples[i][\"target\"][:40]}')
+    print(f'  Label B: {examples[j][\"target\"][:40]}')
+    print(f'  Text A (first 80 chars): {examples[i].get(\"raw_question\", examples[i][\"input\"])[:80]}')
+    print(f'  Text B (first 80 chars): {examples[j].get(\"raw_question\", examples[j][\"input\"])[:80]}')
+" 2>&1 | head -50
+
+description: Prototype cross-label contrast analysis on LawBench data
+timeout: 120000
+
+--- output ---
+Traceback (most recent call last):
+  File "<string>", line 51, in <module>
+    print(f'  Label A: {examples[i]["target"][:40]}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8d2d' in position 14: illegal multibyte sequence
+Cross-label similarity analysis:
+Top-10 cross-label similarities: ['0.282', '0.282', '0.274', '0.274', '0.273', '0.272', '0.271', '0.271', '0.270', '0.270']
+Top-50 mean: 0.252
+Mean: 0.199
+Pairs with sim > 0.3: 0
+Pairs with sim > 0.2: 94
+Pairs with sim > 0.1: 200
+
+Sim=0.282:

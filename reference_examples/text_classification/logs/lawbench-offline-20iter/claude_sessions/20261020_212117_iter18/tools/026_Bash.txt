@@ -1,0 +1,128 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.loads(f.read())
+examples = mem['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+from collections import defaultdict
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Leave-one-out evaluation: for each example, build prototypes WITHOUT that example
+# and check if the true label is in top-15
+hits_at_5 = 0
+hits_at_10 = 0
+hits_at_15 = 0
+total_labels = 0
+
+# Build full prototypes first, then subtract
+label_bigrams_per_ex = defaultdict(dict)  # label -> {ex_idx: bigrams}
+for i, ex in enumerate(examples):
+    text = ex.get('raw_question', ex['input'])
+    bgs = char_bigrams(text)
+    for label in parse_labels(ex['target']):
+        label_bigrams_per_ex[label][i] = bgs
+
+# Test on every 4th example (50 examples) for speed
+for test_idx in range(0, len(examples), 4):
+    ex = examples[test_idx]
+    query_text = ex.get('raw_question', ex['input'])
+    query_bigrams = char_bigrams(query_text)
+    true_labels = parse_labels(ex['target'])
+    
+    scores = []
+    for label, ex_bigrams_dict in label_bigrams_per_ex.items():
+        # Build prototype WITHOUT this example
+        proto = set()
+        for idx, bgs in ex_bigrams_dict.items():
+            if idx != test_idx:
+                proto |= bgs
+        if not proto:
+            continue
+        sim = jaccard_sim(query_bigrams, proto)
+        scores.append((label, sim, len(ex_bigrams_dict)))
+    
+    scores.sort(key=lambda x: -x[1])
+    
+    top_5 = {s[0] for s in scores[:5]}
+    top_10 = {s[0] for s in scores[:10]}
+    top_15 = {s[0] for s in scores[:15]}
+    
+    for tl in true_labels:
+        total_labels += 1
+        if tl in top_5: hits_at_5 += 1
+        if tl in top_10: hits_at_10 += 1
+        if tl in top_15: hits_at_15 += 1
+
+print(f'Leave-one-out prototype recall (n={total_labels}):')
+print(f'  recall@5:  {hits_at_5}/{total_labels} = {hits_at_5/total_labels:.1%}')
+print(f'  recall@10: {hits_at_10}/{total_labels} = {hits_at_10/total_labels:.1%}')
+print(f'  recall@15: {hits_at_15}/{total_labels} = {hits_at_15/total_labels:.1%}')
+
+# Check: does prototype size bias matter?
+# Compare prototype sizes for top-ranked vs bottom-ranked labels
+print()
+print('Prototype size distribution:')
+sizes = [(label, len(proto)) for label, proto in label_bigrams_per_ex.items()]
+sizes.sort(key=lambda x: -x[1])
+print(f'  Largest 5: {[(s[0][:6], s[1]) for s in sizes[:5]]}')
+print(f'  Smallest 5: {[(s[0][:6], s[1]) for s in sizes[-5:]]}')
+
+# Check if normalizing by prototype size helps
+# Use cosine-like normalization: intersection / sqrt(|A| * |B|)
+hits_norm_10 = 0
+total_labels_2 = 0
+for test_idx in range(0, len(examples), 4):
+    ex = examples[test_idx]
+    query_text = ex.get('raw_question', ex['input'])
+    query_bigrams = char_bigrams(query_text)
+    true_labels = parse_labels(ex['target'])
+    
+    scores = []
+    for label, ex_bigrams_dict in label_bigrams_per_ex.items():
+        proto = set()
+        for idx, bgs in ex_bigrams_dict.items():
+            if idx != test_idx:
+                proto |= bgs
+        if not proto:
+            continue
+        intersection = len(query_bigrams & proto)
+        norm_sim = intersection / (len(query_bigrams)**0.5 * len(proto)**0.5) if query_bigrams and proto else 0
+        scores.append((label, norm_sim))
+    
+    scores.sort(key=lambda x: -x[1])
+    top_10 = {s[0] for s in scores[:10]}
+    for tl in true_labels:
+        total_labels_2 += 1
+        if tl in top_10: hits_norm_10 += 1
+
+print(f'Normalized recall@10: {hits_norm_10}/{total_labels_2} = {hits_norm_10/total_labels_2:.1%}')
+"
+
+
+description: Leave-one-out prototype evaluation + bias check
+timeout: 60000
+
+--- output ---
+Leave-one-out prototype recall (n=67):
+  recall@5:  11/67 = 16.4%
+  recall@10: 15/67 = 22.4%
+  recall@15: 15/67 = 22.4%
+
+Prototype size distribution:
+  Largest 5: [('盗窃', 20), ('故意伤害', 11), ('诈骗', 6), ('受贿', 6), ('合同诈骗', 6)]
+  Smallest 5: [('倒卖车票、船', 1), ('妨害信用卡管', 1), ('劫持船只、汽', 1), ('逃税', 1), ('敲诈勒索', 1)]
+Normalized recall@10: 18/67 = 26.9%

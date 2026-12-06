@@ -1,0 +1,9 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\error_driven_resynthesize/"
+
+description: List error_driven_resynthesize logs
+
+--- output ---
+gpt-oss-120b

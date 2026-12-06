@@ -1,0 +1,147 @@
+Write: proto_test_2.py
+
+content:
+"""Prototype: per_label_summary_memory - test enriched catalog mechanism."""
+import json
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data['examples']
+
+def parse_labels(target):
+    target = target.replace('；', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+from collections import defaultdict, Counter
+
+# Build label-to-examples mapping
+label_to_examples = defaultdict(list)
+label_counts = Counter()
+for ex in examples:
+    labels = parse_labels(ex['target'])
+    for l in labels:
+        label_to_examples[l].append(ex)
+        label_counts[l] += 1
+
+all_labels = set(label_counts.keys())
+print(f"Total labels: {len(all_labels)}")
+
+# Count labels by example count
+by_count = Counter()
+for l, c in label_counts.items():
+    if c >= 5: by_count['5+'] += 1
+    elif c >= 3: by_count['3-4'] += 1
+    elif c >= 2: by_count['2'] += 1
+    else: by_count['1'] += 1
+print(f"Labels with 5+ examples: {by_count['5+']}")
+print(f"Labels with 3-4 examples: {by_count['3-4']}")
+print(f"Labels with 2 examples: {by_count['2']}")
+print(f"Labels with 1 example: {by_count['1']}")
+
+# Variant A: Enriched catalog with summaries for 3+ labels
+# Simulated summary: ~40 chars per label
+SUMMARY_LEN = 40
+labels_3plus = [l for l in all_labels if label_counts[l] >= 3]
+labels_2plus = [l for l in all_labels if label_counts[l] >= 2]
+labels_1 = [l for l in all_labels if label_counts[l] == 1]
+
+# Variant A: Flat catalog (current baseline)
+flat_catalog = "Known labels:\n" + ", ".join(sorted(all_labels))
+print(f"\nVariant A (flat catalog): {len(flat_catalog)} chars")
+
+# Variant B: Enriched catalog (summaries for 3+ examples)
+enriched_lines = []
+for l in sorted(all_labels):
+    if label_counts[l] >= 3:
+        enriched_lines.append(f"- {l}: [summary ~{SUMMARY_LEN} chars]")
+    else:
+        enriched_lines.append(f"- {l}")
+enriched_catalog = "Known labels:\n" + "\n".join(enriched_lines)
+print(f"Variant B (enriched 3+): {len(enriched_catalog)} chars")
+print(f"  Delta from flat: +{len(enriched_catalog) - len(flat_catalog)} chars")
+
+# Variant C: Enriched for 2+ examples
+enriched2_lines = []
+for l in sorted(all_labels):
+    if label_counts[l] >= 2:
+        enriched2_lines.append(f"- {l}: [summary ~{SUMMARY_LEN} chars]")
+    else:
+        enriched2_lines.append(f"- {l}")
+enriched2_catalog = "Known labels:\n" + "\n".join(enriched2_lines)
+print(f"Variant C (enriched 2+): {len(enriched2_catalog)} chars")
+print(f"  Delta from flat: +{len(enriched2_catalog) - len(flat_catalog)} chars")
+
+# Impact on example budget
+MAX_CHARS = 30000
+for name, cat_len in [("flat", len(flat_catalog)), ("enriched 3+", len(enriched_catalog)), ("enriched 2+", len(enriched2_catalog))]:
+    budget = MAX_CHARS - cat_len - 100
+    print(f"\n{name}: example budget = {budget} chars")
+
+# Test LLM call cost for summary generation
+# For labels with 3+ examples: batch them into groups
+labels_to_summarize = [l for l in sorted(all_labels) if label_counts[l] >= 3]
+print(f"\nLabels to summarize: {len(labels_to_summarize)}")
+
+# Variant B approach: one LLM call with all labels
+# For each label, include 2 example texts (truncated to 150 chars)
+prompt_parts = []
+for l in labels_to_summarize[:5]:
+    exs = label_to_examples[l][:2]
+    case_texts = [ex.get('raw_question', ex['input'])[:150] for ex in exs]
+    prompt_parts.append(f"Label: {l}\nExample 1: {case_texts[0]}...\nExample 2: {case_texts[1]}...")
+
+sample_prompt = f"""For each label below, write a one-sentence description of what characterizes cases with this charge.
+Focus on the key legal elements.
+
+{chr(10).join(prompt_parts)}
+
+Respond in JSON: {{"descriptions": {{"label1": "description1", ...}}}}"""
+
+print(f"Summary prompt length (5 labels): {len(sample_prompt)} chars")
+full_prompt_est = len(sample_prompt) * len(labels_to_summarize) / 5
+print(f"Estimated full prompt ({len(labels_to_summarize)} labels): {full_prompt_est:.0f} chars")
+
+# If too large, batch into 2-3 calls
+BATCH_SIZE = 15
+num_batches = (len(labels_to_summarize) + BATCH_SIZE - 1) // BATCH_SIZE
+print(f"Batched into {num_batches} LLM calls of ~{BATCH_SIZE} labels each")
+
+# When to generate summaries? After training when we have all examples.
+# Option 1: Generate at the end of training (after step 200)
+# Option 2: Generate periodically (every 100 steps)
+# Option 1 is simpler and avoids stale summaries
+print(f"\nTiming: Generate summaries after all training examples accumulated")
+print(f"Total extra LLM calls: {num_batches}")
+
+# Variant comparison
+print("\n=== COMPARISON ===")
+print(f"Flat catalog: {len(flat_catalog)} chars, 0 extra LLM calls")
+print(f"Enriched 3+:  {len(enriched_catalog)} chars, {num_batches} extra LLM calls")
+print(f"  -> Context cost: {len(enriched_catalog) - len(flat_catalog)} chars (~{(len(enriched_catalog) - len(flat_catalog)) / MAX_CHARS * 100:.1f}% of budget)")
+
+# The enriched catalog is much larger. Let me try a more compact format
+compact_lines = ["Known labels with descriptions:"]
+for l in sorted(all_labels):
+    if label_counts[l] >= 3:
+        compact_lines.append(f"{l}({label_counts[l]})[desc]")
+    else:
+        compact_lines.append(l)
+compact_catalog = "\n".join(compact_lines[:5]) + "..." # estimate
+compact_est = sum(len(l) + (SUMMARY_LEN if label_counts.get(l,0) >= 3 else 0) + 5 for l in all_labels)
+print(f"\nCompact enriched catalog: ~{compact_est} chars")
+print(f"  vs flat: {len(flat_catalog)} chars")
+print(f"  Delta: +{compact_est - len(flat_catalog)} chars")
+
+print("\n=== DECISION ===")
+print("Use enriched catalog for labels with 3+ examples.")
+print("Compact format: 'label(count): description' on single lines")
+print("Generate summaries after step 150 (enough examples seen)")
+print(f"Extra context cost: ~{compact_est - len(flat_catalog)} chars")
+print(f"Extra LLM calls: {num_batches}")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_test_2.py (file state is current in your context — no need to Read it back)

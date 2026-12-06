@@ -1,0 +1,80 @@
+Write: ..\..\..\..\..\tmp\proto_trunc_quality.py
+
+content:
+"""Check whether truncated LawBench examples still look informative."""
+import sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+import json
+
+with open("C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/memory.json") as f:
+    data = json.loads(f.read())
+examples = data["examples"]
+
+# Show a few examples truncated vs full
+for i in [0, 5, 20, 50]:
+    raw = examples[i].get("raw_question", examples[i]["input"])
+    label = examples[i]["target"]
+    print(f"--- Example {i} (label: {label}) ---")
+    print(f"Full length: {len(raw)} chars")
+    print(f"Truncated@200: {raw[:200]}")
+    print(f"Truncated@150: {raw[:150]}")
+    print()
+
+# Also check: are labels ever cut off? Labels go in A: field
+label_lens = [len(ex['target']) for ex in examples]
+print(f"Label lengths: min={min(label_lens)}, max={max(label_lens)}, avg={sum(label_lens)/len(label_lens):.0f}")
+
+# Simulate: leave-one-out retrieval with truncation vs without
+# For each example, find most similar via Jaccard, check if label matches
+import re
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+MAX_CHARS = 30000
+token_cache = [_tokenize(ex.get("raw_question", ex["input"])) for ex in examples]
+
+# Test: with truncation, fit more examples. Does the label of the query appear?
+for max_trunc in [200, 300, 9999]:
+    hits = 0
+    for qi in range(len(examples)):
+        query_tokens = token_cache[qi]
+        correct_label = examples[qi]["target"]
+
+        # Score all others
+        scored = [(jaccard(query_tokens, token_cache[i]), i) for i in range(len(examples)) if i != qi]
+        scored.sort(reverse=True)
+
+        # Select with budget, using truncated text for budget calc
+        total_chars = 0
+        selected_labels = set()
+        for _, i in scored:
+            ex = examples[i]
+            raw_q = ex.get("raw_question", ex["input"])
+            if max_trunc < 9999:
+                raw_q = raw_q[:max_trunc]
+            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+            if total_chars + part_len > MAX_CHARS:
+                continue
+            total_chars += part_len
+            selected_labels.add(ex['target'])
+
+        if correct_label in selected_labels:
+            hits += 1
+
+    name = "no trunc" if max_trunc >= 9999 else f"trunc@{max_trunc}"
+    print(f"{name}: correct label in context for {hits}/{len(examples)} ({hits/len(examples):.1%}) queries")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\proto_trunc_quality.py (file state is current in your context — no need to Read it back)

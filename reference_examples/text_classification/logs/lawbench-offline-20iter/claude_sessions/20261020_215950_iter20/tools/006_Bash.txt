@@ -1,0 +1,11 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/" | head -30
+
+description: List logs directory
+
+--- output ---
+lawbench-offline-20iter
+offline-1epoch-20iter
+paper-text-classification-repro

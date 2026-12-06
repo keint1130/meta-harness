@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.confusion_aware import *; print('confusion_aware OK')" && uv run python -c "from text_classification.agents.contrastive_retrieval import *; print('contrastive_retrieval OK')"
+
+description: Re-validate both agents after fix
+timeout: 30000
+
+--- output ---
+confusion_aware OK
+contrastive_retrieval OK

@@ -1,0 +1,10 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\reports\iter18_report.md" 2>/dev/null; echo "---"; ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\reports\iter19_report.md" 2>/dev/null; echo "exit=$?"
+
+description: Check for missing reports
+
+--- output ---
+---
+exit=2

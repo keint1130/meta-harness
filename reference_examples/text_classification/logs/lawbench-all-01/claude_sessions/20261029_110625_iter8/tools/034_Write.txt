@@ -1,0 +1,189 @@
+Write: logs\lawbench-all-01\proto_test.py
+
+content:
+"""Prototype test for iteration 8 mechanisms."""
+import json
+import math
+import sys
+from collections import defaultdict
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load real training data from log
+LOG_PATH = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/memory.json"
+
+with open(LOG_PATH, encoding='utf-8') as f:
+    state = json.load(f)
+if isinstance(state, str):
+    state = json.loads(state)
+
+examples = state['examples']
+labels = state.get('known_labels', [])
+label_descs = state.get('label_descriptions', {})
+
+print(f"Total examples: {len(examples)}")
+print(f"Total labels: {len(labels)}")
+print(f"Labels with descriptions: {len(label_descs)}")
+
+# Count per label
+label_counts = defaultdict(int)
+label_examples = defaultdict(list)
+for ex in examples:
+    for l in ex['target'].split(';'):
+        l = l.strip()
+        label_counts[l] += 1
+        label_examples[l].append(ex)
+
+# --- Prototype 1: Guide + Contrastive Fusion ---
+print("\n=== Prototype 1: Guide + Contrastive Fusion ===")
+# Key question: how much context does the guide section take?
+guide_chars = sum(len(f"{l}: {d}") for l, d in label_descs.items())
+print(f"Guide section: {guide_chars} chars ({len(label_descs)} labels)")
+
+# How much room for contrastive section?
+MAX_CHARS = 30000
+remaining = MAX_CHARS - guide_chars - 500  # overhead
+print(f"Remaining for contrastive + examples: {remaining} chars")
+
+# Simulate: identify confusable pairs using BM25 overlap
+def tokenize(text):
+    return [ch for ch in text if '\u4e00' <= ch <= '\u9fff' or ch.isalnum()]
+
+# Build label centroids (average token sets)
+label_vocab = defaultdict(set)
+for label, exs in label_examples.items():
+    for ex in exs:
+        label_vocab[label].update(tokenize(ex.get('raw_question', ex['input'])[:200]))
+
+# Find label pairs with high vocabulary overlap
+overlap_pairs = []
+label_list = list(label_vocab.keys())
+for i in range(len(label_list)):
+    for j in range(i+1, len(label_list)):
+        la, lb = label_list[i], label_list[j]
+        if not label_vocab[la] or not label_vocab[lb]:
+            continue
+        overlap = len(label_vocab[la] & label_vocab[lb]) / min(len(label_vocab[la]), len(label_vocab[lb]))
+        if overlap > 0.3:
+            overlap_pairs.append((la, lb, overlap))
+
+overlap_pairs.sort(key=lambda x: -x[2])
+print(f"Label pairs with >30% vocab overlap: {len(overlap_pairs)}")
+for la, lb, ov in overlap_pairs[:5]:
+    print(f"  {la} <-> {lb}: {ov:.2f}")
+
+# Budget allocation: guide ~8K, contrastive ~3K, examples ~18K
+contrastive_budget = 3000
+example_budget = remaining - contrastive_budget
+print(f"Budget: guide={guide_chars}, contrastive={contrastive_budget}, examples={example_budget}")
+
+# --- Prototype 2: Progressive Distillation ---
+print("\n=== Prototype 2: Progressive Distillation ===")
+# How many labels could get synthesis with MIN_EXAMPLES=1?
+for threshold in [1, 2, 3]:
+    count = sum(1 for c in label_counts.values() if c >= threshold)
+    print(f"  threshold={threshold}: {count}/{len(labels)} labels synthesizable")
+
+# Estimate LLM calls: one per label with examples
+total_synth_calls = len(labels)  # one per label for initial synthesis
+print(f"LLM calls for full synthesis: {total_synth_calls}")
+# Plus re-synthesis on new examples: at most one per training example
+print(f"Max re-synthesis calls: {len(examples)} (upper bound)")
+
+# Key design: synthesize from even 1 example. Different prompt needed.
+# Test: what does a single-example description look like?
+single_labels = [l for l, c in label_counts.items() if c == 1]
+print(f"Labels with exactly 1 example: {len(single_labels)}")
+# For these, the prompt would be: "Given this case for charge X, describe what distinguishes this charge"
+
+# --- Prototype 3: Dense Label Exemplar ---
+print("\n=== Prototype 3: Dense Label Exemplar ===")
+# Each label gets one optimally-selected representative example
+# Budget: 134 labels * ~120 chars each = ~16K chars (fits in 30K with room for overhead)
+
+# Selection: pick the example most distinctive for each label
+# Distinctiveness = BM25 self-score - max BM25 cross-score
+
+# Build simple TF-IDF for each example
+doc_tokens = []
+df = defaultdict(int)
+for ex in examples:
+    tokens = tokenize(ex.get('raw_question', ex['input']))
+    doc_tokens.append(tokens)
+    for t in set(tokens):
+        df[t] += 1
+
+n = len(examples)
+idf = {t: math.log((n - freq + 0.5) / (freq + 0.5) + 1) for t, freq in df.items()}
+
+def bm25_score(query_tokens, doc_idx):
+    tf = {}
+    for t in doc_tokens[doc_idx]:
+        tf[t] = tf.get(t, 0) + 1
+    dl = len(doc_tokens[doc_idx])
+    avgdl = sum(len(d) for d in doc_tokens) / n
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        score += idf.get(t, 0) * (tf[t] * (k1 + 1)) / (tf[t] + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# For each label, pick the example with best "distinctiveness"
+# = average BM25 similarity to same-label examples - max BM25 sim to different-label examples
+exemplars = {}
+for label, exs_for_label in label_examples.items():
+    if len(exs_for_label) == 1:
+        exemplars[label] = exs_for_label[0]
+        continue
+
+    best_idx = None
+    best_score = -999
+    label_indices = [i for i, ex in enumerate(examples) if label in ex['target']]
+    other_indices = [i for i, ex in enumerate(examples) if label not in ex['target']]
+
+    for idx in label_indices:
+        tokens = doc_tokens[idx]
+        # Self-similarity (average to same-label)
+        self_sim = sum(bm25_score(tokens, j) for j in label_indices if j != idx) / max(1, len(label_indices)-1)
+        # Cross-similarity (max to different-label)
+        cross_sims = [bm25_score(tokens, j) for j in other_indices[:20]]  # sample for speed
+        cross_sim = max(cross_sims) if cross_sims else 0
+        distinctiveness = self_sim - 0.5 * cross_sim
+        if distinctiveness > best_score:
+            best_score = distinctiveness
+            best_idx = idx
+
+    if best_idx is not None:
+        exemplars[label] = examples[best_idx]
+
+print(f"Exemplars selected: {len(exemplars)}/{len(labels)}")
+
+# Check total chars for all exemplars at 120 chars each
+trunc_len = 120
+total_exemplar_chars = 0
+for label, ex in exemplars.items():
+    text = ex.get('raw_question', ex['input'])[:trunc_len]
+    total_exemplar_chars += len(f"[{label}] {text}\n")
+print(f"Total exemplar chars: {total_exemplar_chars}")
+print(f"Remaining for guide: {MAX_CHARS - total_exemplar_chars - 500}")
+
+# Compare: should we use exemplar section OR guide section?
+# Guide section: ~8K chars for 134 descriptions
+# Exemplar section: ~16K chars for 134 examples
+# Can we fit both? 8K + 16K + 500 overhead = 24.5K < 30K -> YES
+combined = guide_chars + total_exemplar_chars + 500
+print(f"Combined guide + exemplars: {combined} chars (budget={MAX_CHARS})")
+remaining_for_bm25 = MAX_CHARS - combined
+print(f"Remaining for BM25 examples: {remaining_for_bm25}")
+
+print("\n=== Summary ===")
+print("P1 guide_contrastive_fusion: guide + confusion tracking. Budget feasible.")
+print(f"P2 progressive_distillation: synth all {len(labels)} labels. ~{len(labels)} extra LLM calls.")
+print(f"P3 dense_label_exemplar: {len(exemplars)} exemplars + guide = {combined} chars. Fits in budget.")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\proto_test.py (file state is current in your context — no need to Read it back)

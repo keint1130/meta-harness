@@ -1,0 +1,100 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, re
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open(r'logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+examples = data['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return frozenset(c.strip() for c in target.split(';') if c.strip())
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+BOILERPLATE = re.compile(r'(公诉机关|检察院|起诉书|被告人|认为|依法|规定|追究|刑事责任|提请|惩处|审理|查明|证据|证实|事实清楚|充分|应当|触犯|中华人民共和国刑法|犯罪事实|指控)')
+
+def unigram(q, d):
+    return jaccard(set(q), set(d))
+
+def bigram(q, d):
+    return jaccard(set(zip(q, q[1:])), set(zip(d, d[1:])))
+
+def stripped_bigram(q, d):
+    qc = BOILERPLATE.sub('', q)
+    dc = BOILERPLATE.sub('', d)
+    return jaccard(set(zip(qc, qc[1:])), set(zip(dc, dc[1:])))
+
+# Combination: average of unigram + stripped_bigram
+def combined_sim(q, d):
+    return (unigram(q, d) + stripped_bigram(q, d)) / 2
+
+# Combination 2: max of standard bigram and unigram
+def max_uni_bi(q, d):
+    return max(unigram(q, d), bigram(q, d))
+
+# Combination 3: weighted average
+def weighted_sim(q, d):
+    return 0.4 * unigram(q, d) + 0.6 * stripped_bigram(q, d)
+
+methods = {
+    'bigram': bigram,
+    'unigram': unigram,
+    'stripped_bigram': stripped_bigram,
+    'avg(uni+stripped)': combined_sim,
+    'max(uni, bi)': max_uni_bi,
+    '0.4uni+0.6stripped': weighted_sim,
+}
+
+for K in [5, 10, 20]:
+    print(f'--- Recall@{K} ---')
+    for name, sim_fn in methods.items():
+        hits = 0
+        total = 50
+        for qi in range(total):
+            qt = examples[qi].get('raw_question', examples[qi]['input'])
+            gt = parse_labels(examples[qi]['target'])
+            ranked = []
+            for i, ex in enumerate(examples):
+                if i == qi: continue
+                text = ex.get('raw_question', ex['input'])
+                ranked.append((sim_fn(qt, text), parse_labels(ex['target'])))
+            ranked.sort(key=lambda x: -x[0])
+            if any(gt & l for _, l in ranked[:K]):
+                hits += 1
+        print(f'  {name:25s}: {hits}/{total} = {hits/total:.1%}')
+    print()
+" 2>&1
+
+description: Compare recall at different K values across metrics
+timeout: 180000
+
+--- output ---
+--- Recall@5 ---
+  bigram                   : 20/50 = 40.0%
+  unigram                  : 24/50 = 48.0%
+  stripped_bigram          : 21/50 = 42.0%
+  avg(uni+stripped)        : 23/50 = 46.0%
+  max(uni, bi)             : 24/50 = 48.0%
+  0.4uni+0.6stripped       : 23/50 = 46.0%
+
+--- Recall@10 ---
+  bigram                   : 26/50 = 52.0%
+  unigram                  : 28/50 = 56.0%
+  stripped_bigram          : 28/50 = 56.0%
+  avg(uni+stripped)        : 27/50 = 54.0%
+  max(uni, bi)             : 28/50 = 56.0%
+  0.4uni+0.6stripped       : 27/50 = 54.0%
+
+--- Recall@20 ---
+  bigram                   : 28/50 = 56.0%
+  unigram                  : 29/50 = 58.0%
+  stripped_bigram          : 28/50 = 56.0%
+  avg(uni+stripped)        : 30/50 = 60.0%
+  max(uni, bi)             : 29/50 = 58.0%
+  0.4uni+0.6stripped       : 30/50 = 60.0%

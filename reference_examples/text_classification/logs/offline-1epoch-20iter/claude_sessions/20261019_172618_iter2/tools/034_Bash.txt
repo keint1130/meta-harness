@@ -1,0 +1,24 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && PYTHONIOENCODING=utf-8 uv run python -c "
+import json
+from collections import defaultdict
+
+# Check how many labels each dataset has
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    path = f'logs/offline-1epoch-20iter/{ds}/label_stratified/gpt-oss-120b/memory.json'
+    with open(path) as f:
+        data = json.load(f)
+        if isinstance(data, str): data = json.loads(data)
+    by_label = data['examples_by_label']
+    total = len(data['all_examples'])
+    print(f'{ds}: {len(by_label)} labels, {total} examples, avg {total/len(by_label):.1f}/label')
+"
+
+description: Check label counts per dataset
+
+--- output ---
+USPTO: 50 labels, 50 examples, avg 1.0/label
+Symptom2Disease: 22 labels, 200 examples, avg 9.1/label
+LawBench: 143 labels, 200 examples, avg 1.4/label

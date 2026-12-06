@@ -1,0 +1,158 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re, sys, io
+from collections import Counter
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+mem = json.load(open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json','r',encoding='utf-8'))
+examples = mem['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+doc_freqs = Counter()
+doc_tfs = []
+doc_lengths = []
+num_docs = len(examples)
+total_doc_len = 0
+set_caches = []
+
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tf = tokenize_counter(raw_q)
+    doc_tfs.append(tf)
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    total_doc_len += doc_len
+    set_caches.append(tokenize_set(raw_q))
+    for t in tf:
+        doc_freqs[t] += 1
+
+avgdl = total_doc_len / num_docs
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    doc_tf = doc_tfs[doc_idx]
+    dl = doc_lengths[doc_idx]
+    s = 0.0
+    for t in query_terms:
+        if t not in doc_tf: continue
+        tf_val = doc_tf[t]
+        df = doc_freqs.get(t, 0)
+        if df == 0: continue
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        num = tf_val * (k1 + 1)
+        den = tf_val + k1 * (1 - b + b * dl / avgdl)
+        s += idf * num / den
+    return s
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), 30)
+
+# Compare: BM25 only vs RRF(BM25, Jaccard) for coverage-first label-rank
+rrf_k = 60  # standard RRF constant
+
+bm25_label_rank_sum = 0
+rrf_label_rank_sum = 0
+bm25_wins = 0
+rrf_wins = 0
+ties = 0
+
+for qi in test_indices:
+    query_ex = examples[qi]
+    query_text = query_ex.get('raw_question', query_ex['input'])
+    true_label = query_ex['target']
+    query_terms = tokenize_set(query_text)
+    
+    indices = [i for i in range(len(examples)) if i != qi]
+    
+    # BM25 scores and ranks
+    bm25_scores = [(bm25_score(query_terms, i), i) for i in indices]
+    bm25_scores.sort(reverse=True)
+    bm25_rank = {i: r for r, (_, i) in enumerate(bm25_scores)}
+    
+    # Jaccard scores and ranks
+    jac_scores = [(jaccard(query_terms, set_caches[i]), i) for i in indices]
+    jac_scores.sort(reverse=True)
+    jac_rank = {i: r for r, (_, i) in enumerate(jac_scores)}
+    
+    # RRF fusion
+    rrf_scores = []
+    for i in indices:
+        rrf = 1.0/(rrf_k + bm25_rank[i]) + 1.0/(rrf_k + jac_rank[i])
+        rrf_scores.append((rrf, i))
+    rrf_scores.sort(reverse=True)
+    
+    # Coverage-first: find the rank of the first example with the true label
+    bm25_label_rank = next((j for j, (_, idx) in enumerate(bm25_scores) if examples[idx]['target'] == true_label), 999)
+    rrf_label_rank = next((j for j, (_, idx) in enumerate(rrf_scores) if examples[idx]['target'] == true_label), 999)
+    
+    bm25_label_rank_sum += bm25_label_rank
+    rrf_label_rank_sum += rrf_label_rank
+    
+    if rrf_label_rank < bm25_label_rank: rrf_wins += 1
+    elif bm25_label_rank < rrf_label_rank: bm25_wins += 1
+    else: ties += 1
+
+print(f'Coverage-first true-label rank (30 examples, lower=better):')
+print(f'  BM25 avg rank: {bm25_label_rank_sum/30:.1f}')
+print(f'  RRF avg rank:  {rrf_label_rank_sum/30:.1f}')
+print(f'  RRF better: {rrf_wins}, BM25 better: {bm25_wins}, ties: {ties}')
+
+# Also test different RRF k values
+for k in [10, 30, 60, 100]:
+    rrf_better = 0
+    for qi in test_indices:
+        query_text = examples[qi].get('raw_question', examples[qi]['input'])
+        true_label = examples[qi]['target']
+        query_terms = tokenize_set(query_text)
+        indices = [i for i in range(len(examples)) if i != qi]
+        
+        bm25_s = sorted([(bm25_score(query_terms, i), i) for i in indices], reverse=True)
+        jac_s = sorted([(jaccard(query_terms, set_caches[i]), i) for i in indices], reverse=True)
+        
+        bm25_r = {i: r for r, (_, i) in enumerate(bm25_s)}
+        jac_r = {i: r for r, (_, i) in enumerate(jac_s)}
+        
+        rrf_s = sorted([(1.0/(k+bm25_r[i]) + 1.0/(k+jac_r[i]), i) for i in indices], reverse=True)
+        
+        bm25_lr = next((j for j, (_, idx) in enumerate(bm25_s) if examples[idx]['target'] == true_label), 999)
+        rrf_lr = next((j for j, (_, idx) in enumerate(rrf_s) if examples[idx]['target'] == true_label), 999)
+        if rrf_lr < bm25_lr: rrf_better += 1
+    print(f'  k={k}: RRF better in {rrf_better}/30 cases')
+" 2>&1
+
+
+description: Prototype Reciprocal Rank Fusion of BM25+Jaccard rankings
+timeout: 120000
+
+--- output ---
+Coverage-first true-label rank (30 examples, lower=better):
+  BM25 avg rank: 511.2
+  RRF avg rank:  514.8
+  RRF better: 3, BM25 better: 10, ties: 17
+  k=10: RRF better in 3/30 cases
+  k=30: RRF better in 3/30 cases
+  k=60: RRF better in 3/30 cases
+  k=100: RRF better in 3/30 cases

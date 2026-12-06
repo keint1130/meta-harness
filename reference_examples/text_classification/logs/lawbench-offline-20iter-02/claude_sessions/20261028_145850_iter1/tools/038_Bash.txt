@@ -1,0 +1,10 @@
+Bash
+
+command:
+mkdir -p "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\reports"
+
+description: Create reports directory
+timeout: 5000
+
+--- output ---
+(Bash completed with no output)

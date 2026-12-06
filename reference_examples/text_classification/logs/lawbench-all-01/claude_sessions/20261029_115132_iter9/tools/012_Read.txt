@@ -1,0 +1,6 @@
+Read: logs\lawbench-all-01\LawBench\llm_distilled_guide\openrouter_openai_gpt-oss-120b\memory.json [ERROR]
+
+limit: 50
+
+--- output ---
+File does not exist. Note: your current working directory is C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification.

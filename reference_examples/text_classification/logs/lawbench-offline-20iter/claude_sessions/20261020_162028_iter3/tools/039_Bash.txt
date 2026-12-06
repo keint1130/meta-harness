@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.dense_sparse_memory import *; print('dense_sparse_memory OK')" && uv run python -c "from text_classification.agents.confusion_contrastive import *; print('confusion_contrastive OK')"
+
+description: Re-validate both modules import correctly
+
+--- output ---
+dense_sparse_memory OK
+confusion_contrastive OK

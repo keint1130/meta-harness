@@ -1,0 +1,162 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_bm25.py
+
+content:
+"""Prototype: BM25 vs bigram Jaccard on real LawBench examples."""
+import json, math, re, sys, io
+from collections import Counter
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+# Load real examples
+mp = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json'
+with open(mp, encoding='utf-8') as f:
+    state = json.load(f)
+if isinstance(state, str):
+    state = json.loads(state)
+examples = state.get('examples', [])
+
+print(f"Loaded {len(examples)} examples")
+
+# BM25 tokenizer for Chinese
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+# Char bigram (current approach)
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# BM25
+class BM25:
+    def __init__(self, k1=1.5, b=0.75):
+        self.k1, self.b = k1, b
+        self.doc_freqs = Counter()
+        self.n = 0
+        self.total_len = 0
+        self.doc_lens = []
+        self.doc_tfs = []
+
+    def add(self, tf):
+        self.n += 1
+        dl = sum(tf.values())
+        self.total_len += dl
+        self.doc_lens.append(dl)
+        self.doc_tfs.append(tf)
+        for t in tf:
+            self.doc_freqs[t] += 1
+
+    def score(self, query_terms, doc_idx):
+        tf = self.doc_tfs[doc_idx]
+        dl = self.doc_lens[doc_idx]
+        avgdl = self.total_len / self.n if self.n else 1
+        s = 0.0
+        for t in query_terms:
+            if t not in tf:
+                continue
+            freq = tf[t]
+            df = self.doc_freqs.get(t, 0)
+            idf = math.log(1 + (self.n - df + 0.5) / (df + 0.5))
+            num = freq * (self.k1 + 1)
+            den = freq + self.k1 * (1 - self.b + self.b * dl / avgdl)
+            s += idf * num / den
+        return s
+
+# Build indices
+bm25 = BM25()
+bigram_cache = []
+for ex in examples:
+    raw = ex.get('raw_question', ex['input'])
+    bm25.add(tokenize_counter(raw))
+    bigram_cache.append(char_bigrams(raw))
+
+# For a few queries, compare top-5 retrieval
+queries = [examples[i] for i in [0, 50, 100, 150, 199]]
+for q_ex in queries:
+    q_text = q_ex.get('raw_question', q_ex['input'])
+    q_target = q_ex['target']
+
+    # BM25 ranking
+    q_tokens = tokenize_set(q_text)
+    bm25_scores = [(bm25.score(q_tokens, i), i) for i in range(len(examples))]
+    bm25_scores.sort(reverse=True)
+
+    # Jaccard ranking
+    q_bigrams = char_bigrams(q_text)
+    jac_scores = [(bigram_jaccard(q_bigrams, bigram_cache[i]), i) for i in range(len(examples))]
+    jac_scores.sort(reverse=True)
+
+    print(f"\nQuery target: {q_target}")
+    print(f"  BM25 top-5 labels: {[examples[i]['target'] for _, i in bm25_scores[1:6]]}")
+    print(f"  Jaccard top-5 labels: {[examples[i]['target'] for _, i in jac_scores[1:6]]}")
+
+    # Check if correct label appears in top-K
+    for K in [5, 10, 20]:
+        bm25_labels = set()
+        jac_labels = set()
+        for _, i in bm25_scores[1:K+1]:
+            for l in q_target.replace('；', ';').split(';'):
+                if l.strip() in examples[i]['target']:
+                    bm25_labels.add(l.strip())
+        for _, i in jac_scores[1:K+1]:
+            for l in q_target.replace('；', ';').split(';'):
+                if l.strip() in examples[i]['target']:
+                    jac_labels.add(l.strip())
+        # Just count matches
+        bm25_hit = len(bm25_labels) > 0
+        jac_hit = len(jac_labels) > 0
+        print(f"    K={K}: BM25 label hit={bm25_hit}, Jaccard label hit={jac_hit}")
+
+# Coverage comparison
+print("\n--- Coverage Analysis ---")
+labels = set()
+for ex in examples:
+    for l in ex['target'].replace('；', ';').split(';'):
+        if l.strip():
+            labels.add(l.strip())
+print(f"Total unique labels: {len(labels)}")
+
+# How many labels covered by top-60 Jaccard vs BM25 for a query
+q_text = examples[25].get('raw_question', examples[25]['input'])
+q_tokens = tokenize_set(q_text)
+q_bigrams = char_bigrams(q_text)
+
+bm25_scores = [(bm25.score(q_tokens, i), i) for i in range(len(examples))]
+bm25_scores.sort(reverse=True)
+jac_scores = [(bigram_jaccard(q_bigrams, bigram_cache[i]), i) for i in range(len(examples))]
+jac_scores.sort(reverse=True)
+
+for K in [20, 40, 60]:
+    bm25_cov = set()
+    jac_cov = set()
+    for _, i in bm25_scores[:K]:
+        for l in examples[i]['target'].replace('；', ';').split(';'):
+            if l.strip():
+                bm25_cov.add(l.strip())
+    for _, i in jac_scores[:K]:
+        for l in examples[i]['target'].replace('；', ';').split(';'):
+            if l.strip():
+                jac_cov.add(l.strip())
+    print(f"  K={K}: BM25 labels={len(bm25_cov)}, Jaccard labels={len(jac_cov)}")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_bm25.py (file state is current in your context — no need to Read it back)

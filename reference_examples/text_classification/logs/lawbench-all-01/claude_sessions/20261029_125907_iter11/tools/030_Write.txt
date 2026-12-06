@@ -1,0 +1,90 @@
+Write: ..\..\..\..\..\tmp\proto_self_optimized.py
+
+content:
+"""Prototype: Self-optimized classification instructions.
+
+After self-testing, feed the errors to the LLM to generate GLOBAL classification
+guidelines. Tests the prompt structure and context budget.
+"""
+import json
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+# Simulate self-test errors (from the confused pairs data)
+confused_pairs = {
+    "伪造公司、企业、事业单位、人民团体印章": "诈骗",
+    "合同诈骗": "诈骗",
+    "失火": "过失以危险方法危害公共安全",
+    "寻衅滋事": "故意伤害",
+    "故意伤害": "故意伤害、编造、故意传播虚假恐怖信息",
+    "编造、故意传播虚假恐怖信息": "故意伤害、编造、故意传播虚假恐怖信息",
+    "职务侵占": "盗窃",
+    "虐待被监管人": "故意伤害",
+    "违法发放贷款": "贷款诈骗",
+    "非法携带枪支、弹药、管制刀具、危险物品危及公共安全": "故意伤害",
+}
+
+# The prompt to generate guidelines
+GUIDELINE_GEN_PROMPT = """I tested a classifier on criminal case charge prediction. Here are the common errors:
+
+{error_list}
+
+Based on these error patterns, write 3-5 concise classification guidelines (each under 40 characters, in Chinese) that would help avoid these mistakes. Focus on GENERAL principles, not specific charge pairs.
+
+Format each guideline as a numbered list item."""
+
+error_lines = []
+for true_label, pred_label in confused_pairs.items():
+    error_lines.append(f"- True: {true_label} → Predicted: {pred_label}")
+
+prompt = GUIDELINE_GEN_PROMPT.format(error_list="\n".join(error_lines))
+print(f"Guideline generation prompt: {len(prompt)} chars")
+print(f"\nPrompt content:\n{prompt}")
+
+# Simulate what guidelines might look like
+sample_guidelines = """1. 注意区分诈骗与伪造行为的本质区别
+2. 暴力行为须结合具体动机判断罪名
+3. 区分主观故意与过失的关键在于认知状态
+4. 财产类犯罪需关注行为人与财产的关系
+5. 多项指控时需逐一匹配具体行为"""
+
+print(f"\nSample guidelines: {len(sample_guidelines)} chars")
+print(f"Context budget impact: minimal (~200 chars)")
+
+# How this fits into the full prompt
+PROMPT_WITH_GUIDELINES = """You are classifying criminal cases.
+
+**Classification guidelines (learned from common mistakes):**
+{guidelines}
+
+**Classification guide (charge → key features):**
+{guide_section}
+
+{examples_section}
+
+**New case to classify:**
+{input}
+
+**Rules:**
+- Your answer MUST use EXACT charge names from the guide above
+- Follow the classification guidelines to avoid common mistakes
+- If multiple charges apply, separate them with semicolons
+- Respond in JSON format
+
+{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+
+# Estimate total prompt size
+full_prompt = PROMPT_WITH_GUIDELINES.format(
+    guidelines=sample_guidelines,
+    guide_section="[7396 chars guide]",
+    examples_section="[~21000 chars examples]",
+    input="[~500 chars input]",
+)
+print(f"\nEstimated full prompt overhead from guidelines: ~{len(sample_guidelines) + 100} chars")
+print("This is very efficient — minimal context cost for potentially high impact")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\proto_self_optimized.py (file state is current in your context — no need to Read it back)

@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.bm25_retrieval import *; print('bm25_retrieval OK')"
+
+description: Validate bm25_retrieval import
+
+--- output ---
+bm25_retrieval OK

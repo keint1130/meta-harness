@@ -1,0 +1,54 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json
+data = json.load(open('logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = data['examples']
+print(f'Total examples: {len(examples)}')
+
+# Label distribution
+from collections import Counter
+label_counts = Counter()
+for ex in examples:
+    target = ex['target'].replace('；', ';')
+    for l in target.split(';'):
+        l = l.strip()
+        if l:
+            label_counts[l] += 1
+
+print(f'Total unique labels: {len(label_counts)}')
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2 examples: {sum(1 for c in label_counts.values() if c == 2)}')
+print(f'Labels with 3+ examples: {sum(1 for c in label_counts.values() if c >= 3)}')
+print(f'Top 10 labels:')
+for label, count in label_counts.most_common(10):
+    print(f'  {label}: {count}')
+
+# Example text lengths
+lengths = [len(ex.get('raw_question', ex['input'])) for ex in examples]
+print(f'\\nExample lengths: min={min(lengths)}, max={max(lengths)}, avg={sum(lengths)//len(lengths)}')
+
+# Multi-label examples
+multi = sum(1 for ex in examples if ';' in ex['target'].replace('；', ';'))
+print(f'Multi-label examples: {multi}/{len(examples)}')
+"
+
+
+description: Analyze training data label distribution
+timeout: 30000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 23, in <module>
+    print(f'  {label}: {count}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f24' in position 4: illegal multibyte sequence
+Total examples: 200
+Total unique labels: 134
+Labels with 1 example: 80
+Labels with 2 examples: 23
+Labels with 3+ examples: 31
+Top 10 labels:
+  ����: 20

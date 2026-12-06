@@ -1,0 +1,278 @@
+Read: agents\confusion_contrastive.py
+
+
+--- output ---
+1	"""Confusion-contrastive retrieval: track prediction errors to select disambiguating examples."""
+2	
+3	import hashlib
+4	import json
+5	import random
+6	from collections import Counter, defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+13	
+14	{label_catalog}
+15	
+16	{examples_section}
+17	
+18	**Problem:**
+19	{input}
+20	
+21	**Instructions:**
+22	- Use the examples above as reference for how to answer
+23	- Your answer must use the exact label names shown in the examples
+24	- Pay attention to subtle differences between similar-sounding labels
+25	- Respond in JSON format
+26	
+27	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+28	
+29	MAX_CHARS = 30000
+30	CATALOG_PREFIX = "Known labels:\n"
+31	COVERAGE_BUDGET_RATIO = 0.5
+32	CONTRASTIVE_BUDGET_RATIO = 0.3
+33	
+34	
+35	def _seed_for_input(input_text: str) -> int:
+36	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+37	
+38	
+39	def _parse_labels(target: str) -> set[str]:
+40	    target = target.replace("；", ";")
+41	    return {c.strip() for c in target.split(";") if c.strip()}
+42	
+43	
+44	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+45	    return set(zip(text, text[1:]))
+46	
+47	
+48	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+49	    if not a_bigrams or not b_bigrams:
+50	        return 0.0
+51	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+52	
+53	
+54	class ConfusionContrastive(MemorySystem):
+55	    def __init__(self, llm: LLMCallable):
+56	        super().__init__(llm)
+57	        self.examples: list[dict[str, str]] = []
+58	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+59	        self._all_labels: set[str] = set()
+60	        self._bigram_cache: list[set] = []
+61	        self._confusion: Counter = Counter()
+62	
+63	    def _rebuild_index(self):
+64	        self._label_to_indices = defaultdict(list)
+65	        self._all_labels = set()
+66	        self._bigram_cache = []
+67	        for i, ex in enumerate(self.examples):
+68	            labels = _parse_labels(ex["target"])
+69	            self._all_labels.update(labels)
+70	            for label in labels:
+71	                self._label_to_indices[label].append(i)
+72	            text = ex.get("raw_question", ex["input"])
+73	            self._bigram_cache.append(_char_bigrams(text))
+74	
+75	    def _build_label_catalog(self) -> str:
+76	        if not self._all_labels:
+77	            return ""
+78	        labels_str = ", ".join(sorted(self._all_labels))
+79	        return CATALOG_PREFIX + labels_str
+80	
+81	    @staticmethod
+82	    def _ex_text_len(ex: dict) -> int:
+83	        q = ex.get("raw_question", ex["input"])
+84	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+85	
+86	    def _get_contrastive_labels(self) -> dict[str, list[str]]:
+87	        """For each label, find labels it's most commonly confused with."""
+88	        label_confusions: dict[str, Counter] = defaultdict(Counter)
+89	        for (pred, actual), count in self._confusion.items():
+90	            label_confusions[actual][pred] += count
+91	            label_confusions[pred][actual] += count
+92	
+93	        result = {}
+94	        for label, confusions in label_confusions.items():
+95	            result[label] = [l for l, _ in confusions.most_common(3)]
+96	        return result
+97	
+98	    def _contrastive_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+99	        if not self.examples:
+100	            return []
+101	
+102	        rng = random.Random(seed)
+103	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+104	        contrastive_budget = int(budget * CONTRASTIVE_BUDGET_RATIO)
+105	
+106	        uncovered = set(self._all_labels)
+107	        selected_idx = set()
+108	        selected_order = []
+109	        total_chars = 0
+110	        indices = list(range(len(self.examples)))
+111	
+112	        # Phase 1: Greedy coverage (50% budget)
+113	        while uncovered:
+114	            best_idx = None
+115	            best_coverage = 0
+116	            best_len = float("inf")
+117	
+118	            rng.shuffle(indices)
+119	            for idx in indices:
+120	                if idx in selected_idx:
+121	                    continue
+122	                ex = self.examples[idx]
+123	                labels = _parse_labels(ex["target"])
+124	                new_cov = len(labels & uncovered)
+125	                elen = self._ex_text_len(ex)
+126	
+127	                if total_chars + elen > coverage_budget:
+128	                    continue
+129	
+130	                if new_cov > best_coverage or (
+131	                    new_cov == best_coverage and elen < best_len
+132	                ):
+133	                    best_idx = idx
+134	                    best_coverage = new_cov
+135	                    best_len = elen
+136	
+137	            if best_idx is None or best_coverage == 0:
+138	                break
+139	
+140	            selected_idx.add(best_idx)
+141	            selected_order.append(best_idx)
+142	            total_chars += self._ex_text_len(self.examples[best_idx])
+143	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+144	
+145	        # Phase 2: Contrastive pairs for confused labels (30% budget)
+146	        contrastive_labels = self._get_contrastive_labels()
+147	        covered_labels = set()
+148	        for idx in selected_order:
+149	            covered_labels.update(_parse_labels(self.examples[idx]["target"]))
+150	
+151	        contrastive_targets = set()
+152	        for label in covered_labels:
+153	            for confused_label in contrastive_labels.get(label, []):
+154	                contrastive_targets.add(confused_label)
+155	
+156	        contrastive_candidates = []
+157	        for idx in range(len(self.examples)):
+158	            if idx in selected_idx:
+159	                continue
+160	            ex_labels = _parse_labels(self.examples[idx]["target"])
+161	            overlap = len(ex_labels & contrastive_targets)
+162	            if overlap > 0:
+163	                contrastive_candidates.append((idx, overlap))
+164	
+165	        contrastive_candidates.sort(key=lambda x: -x[1])
+166	        contrastive_chars = 0
+167	        for idx, _ in contrastive_candidates:
+168	            elen = self._ex_text_len(self.examples[idx])
+169	            if contrastive_chars + elen > contrastive_budget:
+170	                continue
+171	            if total_chars + elen > budget:
+172	                continue
+173	            selected_idx.add(idx)
+174	            selected_order.append(idx)
+175	            total_chars += elen
+176	            contrastive_chars += elen
+177	
+178	        # Phase 3: Fill remaining with similarity-based backfill
+179	        query_bigrams = _char_bigrams(query_text)
+180	        remaining = []
+181	        for i in range(len(self.examples)):
+182	            if i in selected_idx:
+183	                continue
+184	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+185	            remaining.append((i, sim))
+186	
+187	        remaining.sort(key=lambda x: -x[1])
+188	
+189	        for idx, _sim in remaining:
+190	            elen = self._ex_text_len(self.examples[idx])
+191	            if total_chars + elen > budget:
+192	                continue
+193	            selected_idx.add(idx)
+194	            selected_order.append(idx)
+195	            total_chars += elen
+196	
+197	        return [self.examples[i] for i in selected_order]
+198	
+199	    def _format_examples_section(self, input_text: str, seed: int):
+200	        catalog = self._build_label_catalog()
+201	        example_budget = MAX_CHARS - len(catalog) - 100
+202	
+203	        selected = self._contrastive_select(input_text, seed, example_budget)
+204	
+205	        parts = []
+206	        for ex in selected:
+207	            q = ex.get("raw_question", ex["input"])
+208	            parts.append(f"Q: {q}\nA: {ex['target']}")
+209	
+210	        return catalog, "\n\n".join(parts)
+211	
+212	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+213	        seed = _seed_for_input(input)
+214	        label_catalog, examples_section = self._format_examples_section(input, seed)
+215	        prompt = PROMPT_TEMPLATE.format(
+216	            label_catalog=label_catalog,
+217	            examples_section=examples_section,
+218	            input=input,
+219	        )
+220	
+221	        response = self.call_llm(prompt)
+222	        answer = extract_json_field(response, "final_answer")
+223	
+224	        return answer, {
+225	            "full_response": response,
+226	            "num_examples": len(self.examples),
+227	            "num_confusions": len(self._confusion),
+228	        }
+229	
+230	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+231	        for r in batch_results:
+232	            ex = {"input": r["input"], "target": r["ground_truth"]}
+233	            if "raw_question" in r:
+234	                ex["raw_question"] = r["raw_question"]
+235	            self.examples.append(ex)
+236	
+237	            if not r.get("was_correct", True) and r.get("prediction"):
+238	                pred_labels = _parse_labels(r["prediction"])
+239	                actual_labels = _parse_labels(r["ground_truth"])
+240	                if pred_labels != actual_labels:
+241	                    for pl in pred_labels:
+242	                        for al in actual_labels:
+243	                            if pl != al and pl in self._all_labels:
+244	                                self._confusion[(pl, al)] += 1
+245	
+246	        self._rebuild_index()
+247	
+248	    def get_context_length(self) -> int:
+249	        catalog = self._build_label_catalog()
+250	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+251	        selected = self._contrastive_select(dummy_query, 42, MAX_CHARS - len(catalog) - 100)
+252	        total = len(catalog)
+253	        for ex in selected:
+254	            q = ex.get("raw_question", ex["input"])
+255	            total += len(f"Q: {q}\nA: {ex['target']}") + 2
+256	        return total
+257	
+258	    def get_state(self) -> str:
+259	        return json.dumps({
+260	            "examples": self.examples,
+261	            "confusion": {f"{k[0]}|||{k[1]}": v for k, v in self._confusion.items()},
+262	        }, indent=2)
+263	
+264	    def set_state(self, state: str) -> None:
+265	        data = json.loads(state)
+266	        self.examples = data.get("examples", [])
+267	        raw_confusion = data.get("confusion", {})
+268	        self._confusion = Counter()
+269	        for key, count in raw_confusion.items():
+270	            parts = key.split("|||")
+271	            if len(parts) == 2:
+272	                self._confusion[(parts[0], parts[1])] = count
+273	        self._rebuild_index()
+274	

@@ -1,0 +1,114 @@
+Bash
+
+command:
+PYTHONIOENCODING=utf-8 python -I -c "
+import json, math, sys, random
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+mem = json.load(open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json'))
+data = json.loads(mem) if isinstance(mem, str) else mem
+examples = data['examples']
+confused_30 = data.get('confused_labels', {})
+
+# Simulate what 200-sample self-test would look like by using BM25 leave-one-out 
+# as a proxy for LLM confusion (not perfect, but gives density estimate)
+def tokenize(text):
+    return [ch if '\u4e00' <= ch <= '\u9fff' else ch.lower() for ch in text if ('\u4e00' <= ch <= '\u9fff') or ch.isalnum()]
+
+n = len(examples)
+df = defaultdict(int)
+tf_docs = []
+doc_lens = []
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n
+idf = {t: math.log((n-f+0.5)/(f+0.5)+1) for t,f in df.items()}
+
+def bm25(qtokens, didx):
+    tf = tf_docs[didx]
+    dl = doc_lens[didx]
+    k1, b = 1.2, 0.75
+    s = 0.0
+    for t in qtokens:
+        if t not in tf: continue
+        term_tf = tf[t]
+        s += idf[t]*(term_tf*(k1+1))/(term_tf+k1*(1-b+b*dl/avgdl))
+    return s
+
+# BM25 leave-one-out confusion (proxy for LLM confusion)
+confusion_200 = defaultdict(lambda: defaultdict(int))
+correct_200 = 0
+for qi in range(n):
+    qtokens = tokenize(examples[qi].get('raw_question', examples[qi]['input']))
+    true_labels = set(l.strip() for l in examples[qi]['target'].split(';'))
+    
+    scores = [(i, bm25(qtokens, i)) for i in range(n) if i != qi]
+    scores.sort(key=lambda x: -x[1])
+    
+    # Predict based on top-1 neighbor's label
+    pred_labels = set(l.strip() for l in examples[scores[0][0]]['target'].split(';'))
+    
+    if pred_labels == true_labels:
+        correct_200 += 1
+    else:
+        for tl in true_labels:
+            for pl in pred_labels - true_labels:
+                confusion_200[tl][pl] += 1
+
+# BM25 leave-one-out on 30-sample subset
+rng = random.Random(42)
+sample_30 = rng.sample(range(n), 30)
+confusion_30 = defaultdict(lambda: defaultdict(int))
+for qi in sample_30:
+    qtokens = tokenize(examples[qi].get('raw_question', examples[qi]['input']))
+    true_labels = set(l.strip() for l in examples[qi]['target'].split(';'))
+    scores = [(i, bm25(qtokens, i)) for i in range(n) if i != qi]
+    scores.sort(key=lambda x: -x[1])
+    pred_labels = set(l.strip() for l in examples[scores[0][0]]['target'].split(';'))
+    if pred_labels != true_labels:
+        for tl in true_labels:
+            for pl in pred_labels - true_labels:
+                confusion_30[tl][pl] += 1
+
+# Compare density
+pairs_30 = set()
+for tl, preds in confusion_30.items():
+    for pl in preds:
+        pairs_30.add((tl, pl))
+
+pairs_200 = set()
+for tl, preds in confusion_200.items():
+    for pl in preds:
+        pairs_200.add((tl, pl))
+
+print(f'=== Confusion density comparison (BM25 proxy) ===')
+print(f'30-sample: {len(confusion_30)} confused labels, {len(pairs_30)} pairs')
+print(f'200-sample: {len(confusion_200)} confused labels, {len(pairs_200)} pairs')
+print(f'200-sample BM25 accuracy: {correct_200}/{n} ({100*correct_200/n:.1f}%)')
+print(f'New pairs from full coverage: {len(pairs_200 - pairs_30)}')
+print()
+print(f'Actual LLM self-test (30 samples): {len(confused_30)} confused labels')
+print(f'Estimated LLM self-test (200 samples): ~{int(len(confused_30) * 200/30 * 0.6)}-{int(len(confused_30) * 200/30 * 0.8)} confused labels')
+" 2>&1
+
+description: Prototype dense self-test confusion analysis
+
+--- output ---
+=== Confusion density comparison (BM25 proxy) ===
+30-sample: 27 confused labels, 46 pairs
+200-sample: 131 confused labels, 275 pairs
+200-sample BM25 accuracy: 29/200 (14.5%)
+New pairs from full coverage: 229
+
+Actual LLM self-test (30 samples): 14 confused labels
+Estimated LLM self-test (200 samples): ~55-74 confused labels

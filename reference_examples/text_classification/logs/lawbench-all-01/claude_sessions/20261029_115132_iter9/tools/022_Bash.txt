@@ -1,0 +1,20 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+val_preds = [json.loads(l) for l in lines if json.loads(l).get('type') == 'val_predict']
+correct = [p for p in val_preds if p.get('correct')]
+wrong = [p for p in val_preds if not p.get('correct')]
+print(f'Correct: {len(correct)}, Wrong: {len(wrong)}')
+for p in wrong[:5]:
+    print(f'Pred: {p.get(\"prediction\",\"\")} | Truth: {p.get(\"ground_truth\",\"\")}')
+    print()
+"
+
+description: Analyze val predictions for top system
+
+--- output ---
+Correct: 0, Wrong: 0

@@ -1,0 +1,61 @@
+Write: tmp_proto_taxonomy.py
+
+content:
+"""Prototype: taxonomy grouping mechanism."""
+import json
+import math
+from collections import defaultdict
+
+# Load real training data labels from memory state
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.load(f)
+    if isinstance(state, str):
+        state = json.loads(state)
+
+labels = sorted(state.get('known_labels', []))
+descs = state.get('label_descriptions', {})
+print(f"Total labels: {len(labels)}")
+
+# Simulate taxonomy by manually grouping Chinese legal charge categories
+# In the real system, the LLM would do this grouping
+# Key question: does hierarchical organization actually reduce guide size or improve structure?
+
+# Count chars in current flat guide
+flat_guide_lines = []
+for label in labels:
+    desc = descs.get(label, '')
+    if desc and desc != label:
+        flat_guide_lines.append(f"{label}: {desc}")
+    else:
+        flat_guide_lines.append(label)
+flat_guide = "\n".join(flat_guide_lines)
+print(f"\nFlat guide size: {len(flat_guide)} chars")
+
+# Simulate hierarchical guide with categories
+# Each category header adds ~30 chars overhead but groups related labels
+# Estimate: 12 categories * 30 char header = 360 chars overhead
+# But: grouping visually separates unrelated labels, reducing confusion
+category_overhead = 12 * 40  # "## 经济犯罪 (Economic Crimes)\n"
+print(f"Category overhead: {category_overhead} chars")
+print(f"Hierarchical guide estimate: {len(flat_guide) + category_overhead} chars")
+
+# Simulate the taxonomy prompt (what we'd send to LLM)
+taxonomy_prompt = f"""Below are {len(labels)} criminal charge names. Group them into 10-15 high-level legal categories.
+
+Labels:
+{chr(10).join(labels[:20])}
+... ({len(labels)} total)
+
+Output format:
+Category Name: label1, label2, label3, ...
+
+Group by legal domain (economic crimes, violent crimes, drug crimes, etc.)."""
+
+print(f"\nTaxonomy prompt size: {len(taxonomy_prompt)} chars")
+print("\nPrototype verdict: taxonomy adds ~400 chars overhead but structures 134 labels into navigable groups.")
+print("Key risk: LLM taxonomy call could be unreliable. Mitigation: hardcoded fallback categories.")
+
+
+
+--- output ---
+File created successfully at: C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/tmp_proto_taxonomy.py (file state is current in your context — no need to Read it back)

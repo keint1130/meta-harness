@@ -1,0 +1,25 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+
+# Look at what types of entries exist
+with open('logs/offline-1epoch-20iter/LawBench/tfidf_retrieval/gpt-oss-120b/log.jsonl', 'r', encoding='utf-8') as f:
+    types = set()
+    count = 0
+    for line in f:
+        obj = json.loads(line)
+        types.add(obj.get('type', 'none'))
+        count += 1
+    print(f'Total lines: {count}')
+    print(f'Types: {types}')
+"
+
+
+description: Check log entry types for LawBench tfidf
+timeout: 15000
+
+--- output ---
+Total lines: 205
+Types: {'checkpoint', 'done', 'val_epoch', 'meta', 'train_batch'}

@@ -1,0 +1,24 @@
+{
+  "LawBench": {
+    "best_system": "multi_perspective_voter",
+    "accuracy": 46.0,
+    "ctx_len": 25761.0
+  },
+  "_pareto": [
+    {
+      "system": "multi_perspective_voter",
+      "test_accuracy": 46.0,
+      "ctx_len": 25761
+    },
+    {
+      "system": "predict_then_verify",
+      "test_accuracy": 42.0,
+      "ctx_len": 4989
+    },
+    {
+      "system": "no_memory",
+      "test_accuracy": 6.0,
+      "ctx_len": 191
+    }
+  ]
+}

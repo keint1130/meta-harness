@@ -1,0 +1,55 @@
+Bash [ERROR]
+
+command:
+# Prototype 1: Classification guide - test if LLM can generate a useful guide from examples
+# First, let's get sample training data to see what examples look like
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json
+
+# Load memory state from a coverage_bm25 run to see actual examples
+f = '$base/LawBench/coverage_bm25/gpt-oss-120b/memory.json'
+data = json.load(open(f))
+examples = data.get('examples', [])
+print(f'Total examples: {len(examples)}')
+
+# Count labels
+from collections import Counter
+label_counts = Counter(e['target'] for e in examples)
+print(f'Unique labels: {len(label_counts)}')
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for c in label_counts.values() if c >= 2)}')
+print(f'Labels with 3+ examples: {sum(1 for c in label_counts.values() if c >= 3)}')
+
+# Show a few sample labels and example lengths
+print()
+print('Sample labels and example lengths:')
+for label, count in label_counts.most_common(5):
+    exs = [e for e in examples if e['target'] == label]
+    lens = [len(e.get('raw_question', e['input'])) for e in exs]
+    print(f'  {label}: {count} examples, avg len {sum(lens)/len(lens):.0f} chars')
+
+# Show sample of a short label and its example
+for e in examples[:1]:
+    raw = e.get('raw_question', e['input'])
+    print(f'\nSample: label={e[\"target\"]}, len={len(raw)}')
+    print(f'  Text: {raw[:200]}...')
+"
+
+
+description: Analyze training data structure for prototyping
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 24, in <module>
+    print(f'  {label}: {count} examples, avg len {sum(lens)/len(lens):.0f} chars')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 4: illegal multibyte sequence
+Total examples: 200
+Unique labels: 143
+Labels with 1 example: 107
+Labels with 2+ examples: 36
+Labels with 3+ examples: 13
+
+Sample labels and example lengths:

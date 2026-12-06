@@ -1,0 +1,17 @@
+Grep
+
+pattern: LawBench|check_answer|evaluator
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\benchmark.py
+
+output_mode: content
+head_limit: 30
+
+--- output ---
+255:# Context chars are avg across LawBench, Symptom2Disease, USPTO
+277:    ("LawBench", "No Context"): 3.0,
+278:    ("LawBench", "Few-shot (N=4)"): 5.0,
+279:    ("LawBench", "Few-shot (N=16)"): 16.0,
+280:    ("LawBench", "Few-shot (N=64)"): 17.0,
+281:    ("LawBench", "ACE (9)"): 29.0,
+282:    ("LawBench", "MCE"): 23.0,

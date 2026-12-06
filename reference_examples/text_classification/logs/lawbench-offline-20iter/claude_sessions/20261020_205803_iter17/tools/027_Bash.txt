@@ -1,0 +1,66 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open(r'logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+examples = data['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return frozenset(c.strip() for c in target.split(';') if c.strip())
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+bigrams = [char_bigrams(e.get('raw_question', e['input'])) for e in examples]
+labels = [parse_labels(e['target']) for e in examples]
+
+# Contrastive pairs - show samples
+for i in [0, 10, 20, 50, 100]:
+    best_j, best_sim = -1, -1
+    for j in range(len(examples)):
+        if i == j or labels[i] == labels[j]: continue
+        sim = jaccard(bigrams[i], bigrams[j])
+        if sim > best_sim:
+            best_sim = sim
+            best_j = j
+    lab_i = ';'.join(sorted(labels[i]))
+    lab_j = ';'.join(sorted(labels[best_j]))
+    print(f'Ex{i} [{lab_i}] vs Ex{best_j} [{lab_j}] sim={best_sim:.3f}')
+
+# Budget analysis for contrastive pairs
+# Similarity phase budget with 60/40 split
+sim_budget = int(30000 * 0.4)
+print(f'\nSim budget: {sim_budget} chars')
+avg_len = sum(len(e.get('raw_question', e['input'])) for e in examples) / len(examples)
+single_ex = avg_len + 20  # Q: + A: overhead
+pair_ex = single_ex * 2 + 30  # pair overhead
+print(f'Avg single example: {single_ex:.0f} chars')
+print(f'Avg contrastive pair: {pair_ex:.0f} chars')
+print(f'Singles fitting in sim budget: {sim_budget / single_ex:.0f}')
+print(f'Pairs fitting in sim budget: {sim_budget / pair_ex:.0f} (showing {sim_budget / pair_ex * 2:.0f} examples)')
+" 2>&1
+
+description: Prototype contrastive pairs with UTF-8 output
+timeout: 60000
+
+--- output ---
+Ex0 [伪造、变造、买卖国家机关公文、证件、印章] vs Ex127 [贪污] sim=0.195
+Ex10 [信用卡诈骗] vs Ex36 [抢夺] sim=0.201
+Ex20 [盗窃;非法持有毒品] vs Ex73 [抢夺] sim=0.150
+Ex50 [虐待被监管人] vs Ex49 [强迫卖淫;故意伤害;组织、强迫、引诱、容留、介绍卖淫] sim=0.107
+Ex100 [故意伤害;虐待] vs Ex106 [故意伤害] sim=0.167
+
+Sim budget: 12000 chars
+Avg single example: 528 chars
+Avg contrastive pair: 1087 chars
+Singles fitting in sim budget: 23
+Pairs fitting in sim budget: 11 (showing 22 examples)

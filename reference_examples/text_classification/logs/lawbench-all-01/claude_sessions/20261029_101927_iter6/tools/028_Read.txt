@@ -1,0 +1,258 @@
+Read: agents\grouped_by_label.py
+
+
+--- output ---
+1	"""Grouped-by-label prompt architecture.
+2	
+3	Instead of presenting BM25-retrieved examples in a flat ranked list, groups
+4	them by their charge label. Each label gets an inline section header, making
+5	within-label patterns visible to the LLM. This also saves ~400 chars per
+6	query (by eliminating redundant per-example "Charge:" lines), allowing more
+7	examples to fit in the context.
+8	
+9	Key mechanism: prompt restructuring from flat example list to label-grouped
+10	sections, preserving BM25 relevance ordering within each group.
+11	"""
+12	
+13	import json
+14	import math
+15	from collections import defaultdict
+16	from typing import Any
+17	
+18	from ..llm import LLMCallable
+19	from ..memory_system import MemorySystem, extract_json_field
+20	
+21	MAX_CHARS = 30000
+22	TRUNC_CHARS = 300
+23	SENTENCE_ENDS = set("。！？；.!?;\n")
+24	
+25	PROMPT_TEMPLATE = """You are classifying criminal cases.
+26	
+27	**All possible charges (罪名):**
+28	{label_list}
+29	
+30	{examples_section}
+31	
+32	**New case to classify:**
+33	{input}
+34	
+35	**Rules:**
+36	- Your answer MUST use EXACT charge names from the list above
+37	- If multiple charges apply, separate them with semicolons
+38	- Study the grouped reference cases above — cases under the same charge share common patterns
+39	- Respond in JSON format
+40	
+41	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+42	
+43	
+44	def _tokenize(text: str) -> list[str]:
+45	    tokens = []
+46	    for ch in text:
+47	        if "一" <= ch <= "鿿":
+48	            tokens.append(ch)
+49	        elif ch.isalnum():
+50	            tokens.append(ch.lower())
+51	    return tokens
+52	
+53	
+54	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+55	    if len(text) <= limit:
+56	        return text
+57	    for i in range(limit, max(limit - 80, 0), -1):
+58	        if text[i] in SENTENCE_ENDS:
+59	            return text[: i + 1]
+60	    return text[:limit]
+61	
+62	
+63	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+64	    parts = []
+65	    for segment in answer.split(";"):
+66	        segment = segment.strip()
+67	        if not segment:
+68	            continue
+69	        for prefix in ["[罪名]", "[答案]"]:
+70	            if segment.startswith(prefix):
+71	                segment = segment[len(prefix):]
+72	        for suffix in ["<eoa>", "</eoa>"]:
+73	            if segment.endswith(suffix):
+74	                segment = segment[: -len(suffix)]
+75	        segment = segment.strip()
+76	        if not segment:
+77	            continue
+78	        if segment in known_labels:
+79	            parts.append(segment)
+80	            continue
+81	        if segment.endswith("罪") and segment[:-1] in known_labels:
+82	            parts.append(segment[:-1])
+83	            continue
+84	        parts.append(segment)
+85	    return ";".join(parts)
+86	
+87	
+88	class GroupedByLabel(MemorySystem):
+89	
+90	    def __init__(self, llm: LLMCallable):
+91	        super().__init__(llm)
+92	        self.examples: list[dict[str, str]] = []
+93	        self._known_labels: set[str] = set()
+94	        self._index_dirty = True
+95	        self._tf_docs: list[dict[str, int]] = []
+96	        self._doc_lens: list[int] = []
+97	        self._idf: dict[str, float] = {}
+98	        self._avgdl: float = 1.0
+99	
+100	    def _rebuild_index(self) -> None:
+101	        if not self._index_dirty:
+102	            return
+103	        n = len(self.examples)
+104	        self._tf_docs = []
+105	        self._doc_lens = []
+106	        df: dict[str, int] = defaultdict(int)
+107	
+108	        for ex in self.examples:
+109	            text = ex.get("raw_question", ex["input"])
+110	            tokens = _tokenize(text)
+111	            self._doc_lens.append(len(tokens))
+112	            tf: dict[str, int] = {}
+113	            for t in tokens:
+114	                tf[t] = tf.get(t, 0) + 1
+115	            self._tf_docs.append(tf)
+116	            for t in set(tokens):
+117	                df[t] += 1
+118	
+119	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+120	        self._idf = {}
+121	        for t, freq in df.items():
+122	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+123	        self._index_dirty = False
+124	
+125	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+126	        tf = self._tf_docs[doc_idx]
+127	        dl = self._doc_lens[doc_idx]
+128	        k1, b = 1.2, 0.75
+129	        score = 0.0
+130	        for t in query_tokens:
+131	            if t not in tf:
+132	                continue
+133	            idf = self._idf.get(t, 0)
+134	            term_tf = tf[t]
+135	            score += idf * (term_tf * (k1 + 1)) / (
+136	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+137	            )
+138	        return score
+139	
+140	    def _build_grouped_section(self, query_tokens: list[str], budget: int) -> tuple[str, int]:
+141	        """Select BM25 examples and group them by label."""
+142	        if not self.examples:
+143	            return "", 0
+144	
+145	        scores = [
+146	            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+147	        ]
+148	        scores.sort(key=lambda x: -x[1])
+149	
+150	        selected: list[tuple[int, float]] = []
+151	        total = 0
+152	        labels_seen: set[str] = set()
+153	        for idx, sc in scores:
+154	            ex = self.examples[idx]
+155	            label = ex["target"]
+156	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+157	            header_cost = (len(label) + 6) if label not in labels_seen else 0
+158	            part_len = len(question) + 4 + header_cost
+159	            if total + part_len > budget:
+160	                break
+161	            selected.append((idx, sc))
+162	            total += part_len
+163	            labels_seen.add(label)
+164	
+165	        groups: dict[str, list[tuple[str, float]]] = defaultdict(list)
+166	        for idx, sc in selected:
+167	            ex = self.examples[idx]
+168	            label = ex["target"]
+169	            text = _truncate_sentence(ex.get("raw_question", ex["input"]))
+170	            groups[label].append((text, sc))
+171	
+172	        group_max_score: dict[str, float] = {}
+173	        for label, cases in groups.items():
+174	            group_max_score[label] = max(sc for _, sc in cases)
+175	        sorted_labels = sorted(groups.keys(), key=lambda l: -group_max_score[l])
+176	
+177	        sections = []
+178	        count = 0
+179	        for label in sorted_labels:
+180	            cases = groups[label]
+181	            cases.sort(key=lambda x: -x[1])
+182	            section = f"【{label}】"
+183	            for text, _ in cases:
+184	                section += f"\n  {text}"
+185	                count += 1
+186	            sections.append(section)
+187	
+188	        return "\n\n".join(sections), count
+189	
+190	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+191	        self._rebuild_index()
+192	
+193	        label_list = "、".join(sorted(self._known_labels)) if self._known_labels else "（no labels learned yet）"
+194	
+195	        if not self.examples:
+196	            prompt = PROMPT_TEMPLATE.format(
+197	                label_list=label_list,
+198	                examples_section="",
+199	                input=input,
+200	            )
+201	            response = self.call_llm(prompt)
+202	            answer = extract_json_field(response, "final_answer")
+203	            answer = _normalize_answer(answer, self._known_labels)
+204	            return answer, {"full_response": response, "num_examples": 0}
+205	
+206	        query_tokens = _tokenize(input)
+207	
+208	        overhead = len(label_list) + 500
+209	        example_budget = MAX_CHARS - overhead
+210	
+211	        grouped_section, num_examples = self._build_grouped_section(
+212	            query_tokens, example_budget
+213	        )
+214	
+215	        if grouped_section:
+216	            examples_section = "**Reference cases (grouped by charge):**\n\n" + grouped_section
+217	        else:
+218	            examples_section = ""
+219	
+220	        prompt = PROMPT_TEMPLATE.format(
+221	            label_list=label_list,
+222	            examples_section=examples_section,
+223	            input=input,
+224	        )
+225	        response = self.call_llm(prompt)
+226	        answer = extract_json_field(response, "final_answer")
+227	        answer = _normalize_answer(answer, self._known_labels)
+228	        return answer, {
+229	            "full_response": response,
+230	            "num_examples": num_examples,
+231	        }
+232	
+233	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+234	        for r in batch_results:
+235	            ex = {"input": r["input"], "target": r["ground_truth"]}
+236	            if "raw_question" in r:
+237	                ex["raw_question"] = r["raw_question"]
+238	            self.examples.append(ex)
+239	            for label in r["ground_truth"].split(";"):
+240	                self._known_labels.add(label.strip())
+241	        self._index_dirty = True
+242	
+243	    def get_state(self) -> str:
+244	        return json.dumps({
+245	            "examples": self.examples,
+246	            "known_labels": sorted(self._known_labels),
+247	        })
+248	
+249	    def set_state(self, state: str) -> None:
+250	        data = json.loads(state)
+251	        self.examples = data.get("examples", [])
+252	        self._known_labels = set(data.get("known_labels", []))
+253	        self._index_dirty = True
+254	

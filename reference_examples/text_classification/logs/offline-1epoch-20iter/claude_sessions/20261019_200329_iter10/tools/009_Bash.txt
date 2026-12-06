@@ -1,0 +1,78 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  echo "=== $ds ==="
+  for sys in no_memory fewshot_all similarity_retrieval tfidf_retrieval confusion_aware difficulty_aware knn_discriminative focused_similarity centroid_retrieval compact_retrieval dual_budget ilf_retrieval adaptive_coverage contrastive_retrieval label_grouped mmr_retrieval reflexion_learner label_stratified taxonomy_similarity two_stage_classifier; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python -I -c "import json; print(round(json.load(open('$f'))['accuracy'],1))" 2>/dev/null)
+      printf "  %-25s %s\n" "$sys" "$acc"
+    fi
+  done
+done
+
+description: Get per-dataset accuracy for all systems
+
+--- output ---
+=== USPTO ===
+  no_memory                 0.2
+  fewshot_all               0.2
+  similarity_retrieval      0.2
+  tfidf_retrieval           0.2
+  confusion_aware           0.2
+  difficulty_aware          0.2
+  knn_discriminative        0.2
+  focused_similarity        0.2
+  centroid_retrieval        0.2
+  compact_retrieval         0.2
+  dual_budget               0.2
+  ilf_retrieval             0.2
+  adaptive_coverage         0.2
+  contrastive_retrieval     0.2
+  label_grouped             0.1
+  mmr_retrieval             0.2
+  reflexion_learner         0.1
+  label_stratified          0.2
+  taxonomy_similarity       0.1
+=== Symptom2Disease ===
+  no_memory                 0.6
+  fewshot_all               0.8
+  similarity_retrieval      0.9
+  tfidf_retrieval           0.9
+  confusion_aware           0.9
+  difficulty_aware          0.9
+  knn_discriminative        0.9
+  focused_similarity        0.8
+  centroid_retrieval        0.8
+  compact_retrieval         0.9
+  dual_budget               0.8
+  ilf_retrieval             0.8
+  adaptive_coverage         0.9
+  contrastive_retrieval     0.9
+  label_grouped             0.8
+  mmr_retrieval             0.8
+  reflexion_learner         0.8
+  label_stratified          0.8
+  taxonomy_similarity       0.9
+=== LawBench ===
+  no_memory                 0.0
+  fewshot_all               0.3
+  similarity_retrieval      0.4
+  tfidf_retrieval           0.4
+  confusion_aware           0.4
+  difficulty_aware          0.4
+  knn_discriminative        0.4
+  focused_similarity        0.4
+  centroid_retrieval        0.4
+  compact_retrieval         0.3
+  dual_budget               0.4
+  ilf_retrieval             0.3
+  adaptive_coverage         0.3
+  contrastive_retrieval     0.4
+  label_grouped             0.4
+  mmr_retrieval             0.4
+  reflexion_learner         0.2
+  label_stratified          0.3
+  taxonomy_similarity       0.3
+  two_stage_classifier      0.4

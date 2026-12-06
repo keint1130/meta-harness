@@ -1,0 +1,25 @@
+Read: ..\..\..\..\..\AppData\Local\Temp\claude\C--Users-keinf-vscode-MoHarness-meta-harness-main-clean-reference-examples-text-classification\5fa1bbea-1d39-4567-b4c5-88948945d48b\tasks\bfr7dfn2e.output
+
+
+--- output ---
+1	Selection order (first 10): ['1.000', '0.175', '0.163', '0.146', '0.195', '0.144', '0.192', '0.191', '0.190', '0.090']
+2	Selection order (last 10): ['0.168', '0.113', '0.109', '0.109', '0.107', '0.057', '0.106', '0.153', '0.051', '0.099']
+3	
+4	Reordered (first 10): ['0.051', '0.057', '0.069', '0.071', '0.072', '0.078', '0.083', '0.084', '0.090', '0.094']
+5	Reordered (last 10): ['0.175', '0.177', '0.178', '0.184', '0.188', '0.190', '0.191', '0.192', '0.195', '1.000']
+6	
+7	Total selected: 66, covering 82/134 labels
+8	
+9	Adaptive split (excluding self): focused=0, broad=200
+10	  max>0.2, count>=2: focused=25, broad=175
+11	  max>0.2, count>=3: focused=25, broad=175
+12	  max>0.2, count>=5: focused=23, broad=177
+13	  max>0.25, count>=2: focused=0, broad=200
+14	  max>0.25, count>=3: focused=0, broad=200
+15	  max>0.25, count>=5: focused=0, broad=200
+16	  max>0.3, count>=2: focused=0, broad=200
+17	  max>0.3, count>=3: focused=0, broad=200
+18	  max>0.3, count>=5: focused=0, broad=200
+19	
+20	[exited with code 0]
+21	

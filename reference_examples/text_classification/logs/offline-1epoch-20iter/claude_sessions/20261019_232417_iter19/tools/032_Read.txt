@@ -1,0 +1,23 @@
+Read: tmp_proto_prf.py
+
+offset: 125
+limit: 20
+
+--- output ---
+125	    for _, i in scored_exp:
+126	        lbl = examples[i]["target"]
+127	        if lbl not in seen2:
+128	            exp_labels.append(lbl)
+129	            seen2.add(lbl)
+130	
+131	    exp_rank = exp_labels.index(target) if target in exp_labels else -1
+132	
+133	    print(f"Query {qi}: target='{target[:30]}...' | std_rank={std_rank} | prf_rank={exp_rank} | delta={std_rank - exp_rank}")
+134	    if std_rank != exp_rank:
+135	        # Show expansion terms
+136	        print(f"  Expansion terms: {list(expansion_terms)[:5]}")
+137	
+138	print("\n--- Summary ---")
+139	print("Positive delta = PRF found the target label earlier (improvement)")
+140	print("Negative delta = PRF ranked the target label later (regression)")
+141	

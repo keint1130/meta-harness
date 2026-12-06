@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 11,
+  "candidates": [
+    {
+      "name": "universal_synth_guide",
+      "file": "agents/universal_synth_guide.py",
+      "hypothesis": "Synthesizing descriptions for ALL 134 labels (including 103 single-example ones) using a prompt that leverages the charge name's inherent legal meaning will improve accuracy by 2-4%, since the current 103 raw snippets are often uninformative case-text prefixes that don't describe the charge",
+      "axis": "exploitation",
+      "base_system": "error_driven_resynthesize",
+      "components": ["universal_label_synthesis", "single_example_synthesis_prompt", "label_name_semantic_priming", "self_test_confusion", "enhanced_contrastive_synthesis", "bm25_ranking"]
+    },
+    {
+      "name": "self_optimized_prompt",
+      "file": "agents/self_optimized_prompt.py",
+      "hypothesis": "LLM-generated global classification guidelines from self-test error patterns will improve accuracy by 2-3% by injecting compact meta-instructions (~200 chars) that address systematic decision errors across multiple charge pairs",
+      "axis": "exploration",
+      "base_system": "error_driven_resynthesize",
+      "components": ["llm_guideline_generation", "error_pattern_analysis", "meta_instruction_injection", "self_test_confusion", "enhanced_contrastive_synthesis", "bm25_ranking"]
+    },
+    {
+      "name": "selective_reverify",
+      "file": "agents/selective_reverify.py",
+      "hypothesis": "Conditional second-pass verification for known-hard labels (triggered only when the initial prediction is a frequently confused charge) will correct 15-25% of initial misclassifications on hard labels without changing correct easy predictions, improving accuracy by 2-4%",
+      "axis": "exploration",
+      "base_system": "error_driven_resynthesize",
+      "components": ["conditional_reverification", "hard_label_detection", "focused_contrastive_prompt", "self_test_confusion", "enhanced_contrastive_synthesis", "bm25_ranking"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

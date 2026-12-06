@@ -1,0 +1,126 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, sys
+from collections import defaultdict
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.load(f)
+examples = state['examples']
+
+def tokenize_unigram(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+def tokenize_bigram(text):
+    # CJK bigrams + unigrams for alphanumeric
+    chars = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            chars.append(ch)
+        elif ch.isalnum():
+            chars.append(ch.lower())
+        else:
+            chars.append(None)  # boundary marker
+    
+    tokens = []
+    for i in range(len(chars)):
+        if chars[i] is not None:
+            tokens.append(chars[i])  # unigram
+        if i + 1 < len(chars) and chars[i] is not None and chars[i+1] is not None:
+            if '\u4e00' <= chars[i] <= '\u9fff' and '\u4e00' <= chars[i+1] <= '\u9fff':
+                tokens.append(chars[i] + chars[i+1])  # CJK bigram
+    return tokens
+
+# Compare token counts
+ex0_text = examples[0].get('raw_question', examples[0]['input'])
+uni = tokenize_unigram(ex0_text)
+bi = tokenize_bigram(ex0_text)
+print(f'Example 0 text length: {len(ex0_text)}')
+print(f'Unigram tokens: {len(uni)}, unique: {len(set(uni))}')
+print(f'Bigram tokens: {len(bi)}, unique: {len(set(bi))}')
+print(f'Bigram-only tokens: {len([t for t in bi if len(t)==2])}')
+
+# Build both BM25 indices and compare retrieval for a test query
+def build_bm25_index(tokenizer):
+    n = len(examples)
+    tf_docs = []
+    doc_lens = []
+    df = defaultdict(int)
+    for ex in examples:
+        text = ex.get('raw_question', ex['input'])
+        tokens = tokenizer(text)
+        doc_lens.append(len(tokens))
+        tf = {}
+        for t in tokens:
+            tf[t] = tf.get(t, 0) + 1
+        tf_docs.append(tf)
+        for t in set(tokens):
+            df[t] += 1
+    avgdl = sum(doc_lens) / n
+    idf = {}
+    for t, freq in df.items():
+        idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+    return tf_docs, doc_lens, idf, avgdl
+
+def score_bm25(q_tokens, doc_idx, tf_docs, doc_lens, idf, avgdl):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    s = 0.0
+    for t in q_tokens:
+        if t not in tf:
+            continue
+        term_tf = tf[t]
+        s += idf.get(t, 0) * (term_tf * (k1+1)) / (term_tf + k1*(1-b+b*dl/avgdl))
+    return s
+
+uni_idx = build_bm25_index(tokenize_unigram)
+bi_idx = build_bm25_index(tokenize_bigram)
+
+# Compare retrieval for 5 queries
+print()
+for qi in [10, 30, 50, 70, 90]:
+    query = examples[qi].get('raw_question', examples[qi]['input'])
+    gt = examples[qi]['target']
+    
+    # Unigram BM25
+    q_uni = tokenize_unigram(query)
+    uni_scores = [(i, score_bm25(q_uni, i, *uni_idx)) for i in range(len(examples)) if i != qi]
+    uni_scores.sort(key=lambda x: -x[1])
+    uni_top10_labels = [examples[idx]['target'] for idx, _ in uni_scores[:10]]
+    uni_rank = next((r+1 for r, (idx, _) in enumerate(uni_scores) if gt in examples[idx]['target'] or examples[idx]['target'] in gt), 999)
+    
+    # Bigram BM25
+    q_bi = tokenize_bigram(query)
+    bi_scores = [(i, score_bm25(q_bi, i, *bi_idx)) for i in range(len(examples)) if i != qi]
+    bi_scores.sort(key=lambda x: -x[1])
+    bi_top10_labels = [examples[idx]['target'] for idx, _ in bi_scores[:10]]
+    bi_rank = next((r+1 for r, (idx, _) in enumerate(bi_scores) if gt in examples[idx]['target'] or examples[idx]['target'] in gt), 999)
+    
+    gt_short = gt[:25]
+    print(f'Query {qi} ({gt_short}): uni_rank={uni_rank}, bi_rank={bi_rank}')
+"
+
+
+description: Prototype bigram BM25 vs unigram BM25 retrieval comparison
+timeout: 60000
+
+--- output ---
+Example 0 text length: 341
+Unigram tokens: 305, unique: 150
+Bigram tokens: 552, unique: 340
+Bigram-only tokens: 247
+
+Query 10 (信用卡诈骗): uni_rank=1, bi_rank=1
+Query 30 (盗窃;引诱、教唆、欺骗他人吸毒): uni_rank=999, bi_rank=999
+Query 50 (虐待被监管人): uni_rank=5, bi_rank=7
+Query 70 (假冒注册商标): uni_rank=999, bi_rank=999
+Query 90 (动植物检疫徇私舞弊): uni_rank=999, bi_rank=999

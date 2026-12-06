@@ -1,0 +1,56 @@
+Edit: agents\reasoning_enriched_synthesis.py
+
+replace_all: False
+old_string:
+    def get_state(self) -> str:
+        return json.dumps({
+            "examples": self.examples,
+            "known_labels": sorted(self._known_labels),
+            "label_descriptions": self._label_descriptions,
+            "confused_labels": self._confused_labels,
+            "distilled": self._distilled,
+        })
+
+    def set_state(self, state: str) -> None:
+        data = json.loads(state)
+        self.examples = data.get("examples", [])
+        self._known_labels = set(data.get("known_labels", []))
+        self._label_descriptions = data.get("label_descriptions", {})
+        self._confused_labels = data.get("confused_labels", {})
+        self._distilled = data.get("distilled", False)
+        self._label_examples = defaultdict(list)
+        for ex in self.examples:
+            raw_text = ex.get("raw_question", ex["input"])
+            for label in ex["target"].split(";"):
+                self._label_examples[label.strip()].append(raw_text)
+        self._index_dirty = True
+
+new_string:
+    def get_state(self) -> str:
+        return json.dumps({
+            "examples": self.examples,
+            "known_labels": sorted(self._known_labels),
+            "label_descriptions": self._label_descriptions,
+            "confused_labels": self._confused_labels,
+            "confusion_reasons": self._confusion_reasons,
+            "distilled": self._distilled,
+        })
+
+    def set_state(self, state: str) -> None:
+        data = json.loads(state)
+        self.examples = data.get("examples", [])
+        self._known_labels = set(data.get("known_labels", []))
+        self._label_descriptions = data.get("label_descriptions", {})
+        self._confused_labels = data.get("confused_labels", {})
+        self._confusion_reasons = data.get("confusion_reasons", {})
+        self._distilled = data.get("distilled", False)
+        self._label_examples = defaultdict(list)
+        for ex in self.examples:
+            raw_text = ex.get("raw_question", ex["input"])
+            for label in ex["target"].split(";"):
+                self._label_examples[label.strip()].append(raw_text)
+        self._index_dirty = True
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\reasoning_enriched_synthesis.py has been updated successfully. (file state is current in your context — no need to Read it back)

@@ -1,0 +1,27 @@
+Edit: agents\label_name_boost_guide.py
+
+replace_all: False
+old_string:
+        query_tokens = _tokenize(input)
+        scores = [
+            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+        ]
+        scores.sort(key=lambda x: -x[1])
+
+new_string:
+        query_tokens = _tokenize(input)
+        query_token_set = set(query_tokens)
+        scores = []
+        for i in range(len(self.examples)):
+            base = self._bm25_score(query_tokens, i)
+            label_tokens = set(_tokenize(self.examples[i]["target"]))
+            overlap = query_token_set & label_tokens
+            if overlap:
+                boost = 1.0 + 0.3 * len(overlap) / max(1, len(label_tokens))
+                base *= boost
+            scores.append((i, base))
+        scores.sort(key=lambda x: -x[1])
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\label_name_boost_guide.py has been updated successfully.

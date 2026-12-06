@@ -1,0 +1,84 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+data = json.load(open('logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = data['examples']
+
+from collections import Counter
+label_counts = Counter()
+for ex in examples:
+    target = ex['target'].replace(chr(0xff1b), ';')
+    for l in target.split(';'):
+        l = l.strip()
+        if l:
+            label_counts[l] += 1
+
+print(f'Unique labels: {len(label_counts)}, Singletons: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2: {sum(1 for c in label_counts.values() if c == 2)}, 3+: {sum(1 for c in label_counts.values() if c >= 3)}')
+
+# Avg example text length
+lengths = [len(ex.get('raw_question', ex['input'])) for ex in examples]
+print(f'Avg example len: {sum(lengths)//len(lengths)}, median: {sorted(lengths)[len(lengths)//2]}')
+
+# Multi-label 
+multi = sum(1 for ex in examples if ';' in ex['target'].replace(chr(0xff1b), ';'))
+print(f'Multi-label: {multi}/{len(examples)}')
+
+# How many examples with the top label
+top_count = label_counts.most_common(1)[0][1]
+print(f'Most common label count: {top_count}')
+
+# Check kNN recall: for each example, compute its k nearest neighbors and check if true label is in their labels
+import random
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+
+# Leave-one-out kNN recall for k=10
+hits = 0
+total = 0
+for i in range(len(examples)):
+    sims = []
+    for j in range(len(examples)):
+        if i == j: continue
+        sims.append((j, bigram_sim(bigrams[i], bigrams[j])))
+    sims.sort(key=lambda x: -x[1])
+    true_labels = set()
+    target = examples[i]['target'].replace(chr(0xff1b), ';')
+    for l in target.split(';'):
+        l = l.strip()
+        if l: true_labels.add(l)
+    
+    knn_labels = set()
+    for idx, _ in sims[:10]:
+        t = examples[idx]['target'].replace(chr(0xff1b), ';')
+        for l in t.split(';'):
+            l = l.strip()
+            if l: knn_labels.add(l)
+    
+    if true_labels & knn_labels:
+        hits += 1
+    total += 1
+
+print(f'kNN@10 leave-one-out recall: {hits}/{total} = {hits/total:.2%}')
+"
+
+
+description: Analyze label distribution and kNN recall
+timeout: 60000
+
+--- output ---
+Unique labels: 134, Singletons: 80
+Labels with 2: 23, 3+: 31
+Avg example len: 508, median: 361
+Multi-label: 63/200
+Most common label count: 20
+kNN@10 leave-one-out recall: 87/200 = 43.50%

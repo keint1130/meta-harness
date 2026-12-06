@@ -1,0 +1,106 @@
+Bash
+
+command:
+python -c "
+import json, sys, re
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data['examples']
+
+# PROTOTYPE 1: keyfact extraction
+# Split text into sentences and find the one most overlapping with charge name
+
+def extract_keyfact(text, charge):
+    # Split by Chinese sentence delimiters
+    sents = re.split(r'[。！？；\n\r]+', text)
+    sents = [s.strip() for s in sents if len(s.strip()) > 5]
+    
+    if not sents:
+        return text[:80]
+    
+    charge_chars = set(charge.replace('、', '').replace('；', '').replace(';', ''))
+    
+    best_sent = sents[0]
+    best_score = 0
+    for s in sents:
+        s_chars = set(s)
+        overlap = len(s_chars & charge_chars)
+        # Normalize by charge length to favor sentences that cover more of the charge
+        score = overlap / max(len(charge_chars), 1)
+        if score > best_score:
+            best_score = score
+            best_sent = s
+    
+    # Truncate to 100 chars
+    return best_sent[:100]
+
+# Test keyfact extraction on first 10 examples
+print('=== KEYFACT EXTRACTION TEST ===')
+extra_chars_total = 0
+for ex in examples[:10]:
+    q = ex.get('raw_question', ex['input'])
+    charge = ex['target']
+    kf = extract_keyfact(q, charge)
+    extra = len(f'\nKey: {kf}')
+    extra_chars_total += extra
+    print(f'Charge: {charge}')
+    print(f'Key:    {kf}')
+    print(f'Extra chars: {extra}')
+    print()
+
+avg_extra = extra_chars_total / 10
+print(f'Average extra chars per example: {avg_extra:.0f}')
+print(f'With ~55 examples, total extra: {avg_extra * 55:.0f} chars')
+print(f'Budget impact: would lose ~{avg_extra * 55 / 500:.0f} examples to fit annotations')
+"
+
+
+description: Prototype keyfact extraction on real data
+
+--- output ---
+=== KEYFACT EXTRACTION TEST ===
+Charge: 伪造、变造、买卖国家机关公文、证件、印章
+Key:    公诉机关认为，被告人林某伪造房产证，其行为已经触犯《中华人民共和国刑法》××××之规定，犯罪事实清楚，证据确实、充分，应当以伪造国家机关证件罪追究被告人林某的刑事责任
+Extra chars: 89
+
+Charge: 破坏计算机信息系统
+Key:    上述事实，被告人梅某在开庭审理过程中亦无异议，并有被害人宋某、周某等人陈述、涟水县公安局出具及制作的发破案经过、辨认笔录、提取笔录、扣押清单、发还清单、涟水县公安局提取的电子数据、被告人户籍信息等证据
+Extra chars: 106
+
+Charge: 故意毁坏财物
+Key:    事实:湖北省十堰市茅箭区人民检察院指控，2015年2月8日至2015年3月19日期间，被告人李某甲以十堰市某商务酒店有限公司股东之间存在纠纷为由，先后于2015年2月8日、2015年2月9日、2015
+Extra chars: 106
+
+Charge: 拐骗儿童
+Key:    事实:洋县人民检察院指控，2016年4月2日15时许，被告人潘某某在为村民锄地时，将路过的幼儿张某某抱走藏匿，欲偷走自己收养
+Extra chars: 68
+
+Charge: 拐卖妇女、儿童
+Key:    以上事实，公诉机关提供了相关证据予以证实，据此认为被告人徐某拐卖妇女，其行为触犯了《中华人民共和国刑法》××规定，构成拐卖妇女罪，提请本院依法对其判处刑罚
+Extra chars: 83
+
+Charge: 非国家工作人员受贿
+Key:    事实:公诉机关指控，2013年4月，被告人韩某某在担任西宁某物业管理有限公司副总经理期间，在某小区保障性住房项目改造过程中利用职务之便利，非法收受闫某的行贿款200，000元人民币
+Extra chars: 96
+
+Charge: 行贿
+Key:    2013年11月18日，黄某某接到吴川市人民检察院办案人员的电话通知后，自行来到吴川市人民检察院接受调查，并如实交代了其为了获取高额拆迁补偿款而向于某甲行贿3万元的犯罪事实
+Extra chars: 92
+
+Charge: 诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫
+Key:    事实:黑龙江省巴彦县人民检察院指控，2012年6月9日，被告人张某某谎称以租车的名义将被害人李某某的轿车骗走后，张某某将骗得的轿车抵押给其朋友焦某某并借款人民币15,000元，此后李某某多次给张某某打
+Extra chars: 106
+
+Charge: 故意伤害;故意毁坏财物
+Key:    原告人陈某甲诉请判令被告人宋某赔偿其医疗费20371.8元，护理费4000元，住院伙食补助费600元、误工费4000元、住宿费600元、营养费50000元、交通费2000元，残疾赔偿金160000元、
+Extra chars: 106
+
+Charge: 非法获取公民个人信息
+Key:    事实:经审理查明，2009年被告人刘某在晋州市新世纪商城成立XXX商贸有限公司并担任总经理，2014年前后，为开展其公司的业务宣传，被告人刘某利用到圆通快递公司收发邮件的机会，在圆通快递的工作人员不知
+Extra chars: 106
+
+Average extra chars per example: 96
+With ~55 examples, total extra: 5269 chars
+Budget impact: would lose ~11 examples to fit annotations

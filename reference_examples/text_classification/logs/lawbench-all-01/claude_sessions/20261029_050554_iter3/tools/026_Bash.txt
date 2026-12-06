@@ -1,0 +1,38 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && head -30 logs/lawbench-offline-20iter-02/agents_snapshot_20261029/two_stage_classifier.py
+
+description: Check two-stage classifier from past runs
+
+--- output ---
+"""Two-stage label narrowing followed by focused classification."""
+
+import json
+import re
+from collections import defaultdict
+from typing import Any
+
+from ..llm import LLMCallable
+from ..memory_system import MemorySystem, extract_json_field
+
+STAGE1_TEMPLATE = """You are classifying an input into one of the following categories:
+{label_list}
+
+Given this input, which {top_k} categories are most likely?
+
+Input: {input}
+
+Return ONLY a JSON object:
+{{"top_labels": ["label1", "label2", ...]}}"""
+
+STAGE2_TEMPLATE = """Classify the input below into one of these categories: {candidate_labels}
+
+Here are examples for each category:
+
+{examples_section}
+
+**Input to classify:**
+{input}
+
+**Instructions:**

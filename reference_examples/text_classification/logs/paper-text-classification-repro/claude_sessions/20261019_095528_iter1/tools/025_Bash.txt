@@ -1,0 +1,6 @@
+Bash
+
+command: which python
+
+--- output ---
+/c/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/.venv/Scripts/python

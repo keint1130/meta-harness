@@ -1,0 +1,60 @@
+Bash
+
+command:
+uv run python -c "
+import json, sys, random, hashlib
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+if isinstance(mem, str):
+    mem = json.loads(mem)
+examples = mem['examples']
+
+from collections import defaultdict
+label_counts = defaultdict(int)
+label_to_idx = defaultdict(list)
+all_labels = set()
+for i, ex in enumerate(examples):
+    target = ex['target'].replace(chr(0xff1b), ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            label_counts[label] += 1
+            all_labels.add(label)
+            label_to_idx[label].append(i)
+
+# Simulate: what if we only cover labels with 2+ examples?
+frequent_labels = {l for l, c in label_counts.items() if c >= 2}
+print(f'All labels: {len(all_labels)}')
+print(f'Labels with 2+ examples: {len(frequent_labels)}')
+print(f'Singletons skipped: {len(all_labels) - len(frequent_labels)}')
+
+# Estimate budget savings
+# Average example length
+avg_len = sum(len(ex.get('raw_question', ex['input'])) + len(ex['target']) + 6 for ex in examples) / len(examples)
+print(f'Average example length: {avg_len:.0f} chars')
+
+# Coverage phase at 60% of 30K = 18K
+# With 134 labels: need ~65 examples (18K/280) → covers maybe 65 labels 
+# With 54 labels: need ~30 examples → covers all 54, leaves 12K for similarity
+coverage_budget_full = 18000
+coverage_budget_reduced = int(30 * avg_len)
+savings = coverage_budget_full - coverage_budget_reduced
+print(f'\\nWith all 134 labels: coverage budget = {coverage_budget_full}')
+print(f'With 54 labels: coverage budget ~ {coverage_budget_reduced}')
+print(f'Extra budget for similarity: ~{savings} chars (~{savings//int(avg_len)} more examples)')
+"
+
+
+description: Estimate budget savings from frequency-based coverage
+
+--- output ---
+All labels: 134
+Labels with 2+ examples: 54
+Singletons skipped: 80
+Average example length: 524 chars
+
+With all 134 labels: coverage budget = 18000
+With 54 labels: coverage budget ~ 15707
+Extra budget for similarity: ~2293 chars (~4 more examples)

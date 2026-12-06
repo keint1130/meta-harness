@@ -1,0 +1,186 @@
+Bash
+
+command:
+cat > /tmp/test_selection.py << 'PYEOF'
+"""Compare: TF-IDF with different selection strategies.
+Goal: find a strategy that gets both 88% on S2D AND 40% on LawBench."""
+import json, math, re
+from collections import Counter
+
+def tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def vec(self, tokens):
+        return {t: math.log(1.0 + self.num_docs / self.doc_freqs[t])
+                for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na*nb)
+
+def select_pure_sim(scored, examples, max_chars=30000, cap=3):
+    """TF-IDF pure similarity with per-label cap."""
+    selected = []
+    total_chars = 0
+    label_count = Counter()
+    for sim, i in scored:
+        ex = examples[i]
+        label = ex['target']
+        if label_count[label] >= cap:
+            continue
+        raw_q = ex.get('raw_question', ex['input'])
+        part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+        if total_chars + part_len > max_chars:
+            continue
+        selected.append(i)
+        total_chars += part_len
+        label_count[label] += 1
+    return selected
+
+def select_diversity_first(scored, examples, max_chars=30000):
+    """Diversity pass first, then fill with similarity."""
+    all_labels = set(ex['target'] for ex in examples)
+    uncovered = set(all_labels)
+    selected = set()
+    total_chars = 0
+    
+    for sim, i in scored:
+        label = examples[i]['target']
+        if label not in uncovered:
+            continue
+        raw_q = examples[i].get('raw_question', examples[i]['input'])
+        part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+        if total_chars + part_len > max_chars:
+            continue
+        selected.add(i)
+        total_chars += part_len
+        uncovered.discard(label)
+    
+    for sim, i in scored:
+        if i in selected:
+            continue
+        ex = examples[i]
+        raw_q = ex.get('raw_question', ex['input'])
+        part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+        if total_chars + part_len > max_chars:
+            continue
+        selected.add(i)
+        total_chars += part_len
+    
+    return [i for _, i in scored if i in selected]
+
+def select_sim_then_coverage(scored, examples, max_chars=30000, cap=3):
+    """Fill by similarity first (cap=3), then attempt coverage of missing labels."""
+    selected = []
+    total_chars = 0
+    label_count = Counter()
+    
+    # Step 1: fill by similarity
+    for sim, i in scored:
+        ex = examples[i]
+        label = ex['target']
+        if label_count[label] >= cap:
+            continue
+        raw_q = ex.get('raw_question', ex['input'])
+        part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+        if total_chars + part_len > max_chars:
+            continue
+        selected.append(i)
+        total_chars += part_len
+        label_count[label] += 1
+    
+    # Step 2: fill missing labels if budget allows
+    covered_labels = set(label_count.keys())
+    for sim, i in scored:
+        if i in set(selected):
+            continue
+        label = examples[i]['target']
+        if label in covered_labels:
+            continue
+        raw_q = examples[i].get('raw_question', examples[i]['input'])
+        part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+        if total_chars + part_len > max_chars:
+            continue
+        selected.append(i)
+        total_chars += part_len
+        covered_labels.add(label)
+    
+    return selected
+
+base = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+
+for ds in ["Symptom2Disease", "LawBench"]:
+    f = f"{base}/{ds}/focused_similarity/gpt-oss-120b/memory.json"
+    with open(f) as fh:
+        examples = json.loads(fh.read())['examples']
+    
+    tfidf = TFIDFIndex()
+    tokens_list = [tokenize(ex.get('raw_question', ex['input'])) for ex in examples]
+    for t in tokens_list:
+        tfidf.add(t)
+    vecs = [tfidf.vec(t) for t in tokens_list]
+    
+    # Simulate: use first 80% as train, last 20% as val
+    split = int(len(examples) * 0.8)
+    train = examples[:split]
+    train_tokens = tokens_list[:split]
+    train_vecs = vecs[:split]
+    queries = examples[split:]
+    
+    for name, selector in [
+        ("tfidf_cap3", lambda s, e: select_pure_sim(s, e, cap=3)),
+        ("diversity_first", lambda s, e: select_diversity_first(s, e)),
+        ("sim_then_cover", lambda s, e: select_sim_then_coverage(s, e, cap=3)),
+    ]:
+        hits = 0
+        avg_labels = 0
+        avg_count = 0
+        for qex in queries:
+            qt = tokenize(qex.get('raw_question', qex['input']))
+            qv = tfidf.vec(qt)
+            scored = [(tfidf.cosine(qv, train_vecs[i]), i) for i in range(len(train))]
+            scored.sort(reverse=True)
+            
+            sel = selector(scored, train)
+            sel_labels = set(train[i]['target'] for i in sel)
+            avg_labels += len(sel_labels)
+            avg_count += len(sel)
+            if qex['target'] in sel_labels:
+                hits += 1
+        n = len(queries)
+        print(f"  {ds} {name}: recall={hits}/{n} ({100*hits/n:.0f}%) labels={avg_labels/n:.1f} examples={avg_count/n:.0f}")
+    print()
+PYEOF
+python -I /tmp/test_selection.py
+
+description: Compare TF-IDF selection strategies on both datasets
+
+--- output ---
+  Symptom2Disease tfidf_cap3: recall=40/40 (100%) labels=22.0 examples=66
+  Symptom2Disease diversity_first: recall=40/40 (100%) labels=22.0 examples=160
+  Symptom2Disease sim_then_cover: recall=40/40 (100%) labels=22.0 examples=66
+
+  LawBench tfidf_cap3: recall=20/40 (50%) labels=50.1 examples=58
+  LawBench diversity_first: recall=20/40 (50%) labels=56.6 examples=57
+  LawBench sim_then_cover: recall=20/40 (50%) labels=50.1 examples=58

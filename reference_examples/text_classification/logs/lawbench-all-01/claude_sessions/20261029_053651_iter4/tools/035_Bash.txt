@@ -1,0 +1,137 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys, math
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+
+examples = data['examples']
+labels = data['known_labels']
+
+# === PROTOTYPE 1: MMR selection ===
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff': tokens.append(ch)
+        elif ch.isalnum(): tokens.append(ch.lower())
+    return tokens
+
+def char_set(text):
+    return set(ch for ch in text if '\u4e00' <= ch <= '\u9fff' or ch.isalnum())
+
+# Build BM25 index
+n = len(examples)
+tf_docs, doc_lens = [], []
+df = defaultdict(int)
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens: tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens): df[t] += 1
+avgdl = sum(doc_lens) / n
+idf = {t: math.log((n - freq + 0.5) / (freq + 0.5) + 1) for t, freq in df.items()}
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]; dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75; score = 0.0
+    for t in query_tokens:
+        if t not in tf: continue
+        i = idf.get(t, 0); term_tf = tf[t]
+        score += i * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# Pre-compute char sets for diversity
+doc_charsets = []
+for ex in examples:
+    doc_charsets.append(char_set(ex.get('raw_question', ex['input'])[:300]))
+
+def jaccard_sim(set_a, set_b):
+    if not set_a or not set_b: return 0.0
+    return len(set_a & set_b) / len(set_a | set_b)
+
+def mmr_select(query_text, budget=78, lam=0.7):
+    query_tokens = tokenize(query_text)
+    bm25_scores = [(i, bm25_score(query_tokens, i)) for i in range(n)]
+    max_bm25 = max(s for _, s in bm25_scores) or 1.0
+    norm_scores = {i: s / max_bm25 for i, s in bm25_scores}
+    
+    selected = []
+    selected_sets = []
+    remaining = set(range(n))
+    
+    for _ in range(budget):
+        if not remaining: break
+        best_idx, best_score = -1, -float('inf')
+        for idx in remaining:
+            rel = norm_scores[idx]
+            if selected_sets:
+                div = max(jaccard_sim(doc_charsets[idx], s) for s in selected_sets)
+            else:
+                div = 0.0
+            mmr = lam * rel - (1 - lam) * div
+            if mmr > best_score:
+                best_score = mmr
+                best_idx = idx
+        if best_idx < 0: break
+        selected.append(best_idx)
+        selected_sets.append(doc_charsets[best_idx])
+        remaining.discard(best_idx)
+    return selected
+
+# Compare BM25 top-K vs MMR for a few queries
+for qi in [0, 10, 50, 100]:
+    query_text = examples[qi].get('raw_question', examples[qi]['input'])
+    query_tokens = tokenize(query_text)
+    
+    # BM25 top-K
+    bm25_scores = [(i, bm25_score(query_tokens, i)) for i in range(n)]
+    bm25_scores.sort(key=lambda x: -x[1])
+    bm25_labels = Counter()
+    for idx, _ in bm25_scores[:78]:
+        for l in examples[idx]['target'].split(';'):
+            bm25_labels[l.strip()] += 1
+    
+    # MMR
+    mmr_indices = mmr_select(query_text, budget=78, lam=0.7)
+    mmr_labels = Counter()
+    for idx in mmr_indices:
+        for l in examples[idx]['target'].split(';'):
+            mmr_labels[l.strip()] += 1
+    
+    target = examples[qi]['target']
+    print(f'Query #{qi} (target={target}):')
+    print(f'  BM25: {len(bm25_labels)} labels, target in top-78: {target in bm25_labels}')
+    print(f'  MMR:  {len(mmr_labels)} labels, target in top-78: {target in mmr_labels}')
+    # Check max examples per label
+    bm25_max = max(bm25_labels.values())
+    mmr_max = max(mmr_labels.values())
+    print(f'  BM25 max per label: {bm25_max}, MMR max per label: {mmr_max}')
+" 2>&1
+
+description: Prototype MMR selection vs BM25 top-K
+timeout: 60000
+
+--- output ---
+Query #0 (target=伪造、变造、买卖国家机关公文、证件、印章):
+  BM25: 71 labels, target in top-78: True
+  MMR:  75 labels, target in top-78: True
+  BM25 max per label: 10, MMR max per label: 12
+Query #10 (target=信用卡诈骗):
+  BM25: 72 labels, target in top-78: True
+  MMR:  75 labels, target in top-78: True
+  BM25 max per label: 9, MMR max per label: 11
+Query #50 (target=虐待被监管人):
+  BM25: 71 labels, target in top-78: True
+  MMR:  75 labels, target in top-78: True
+  BM25 max per label: 9, MMR max per label: 9
+Query #100 (target=故意伤害;虐待):
+  BM25: 76 labels, target in top-78: False
+  MMR:  78 labels, target in top-78: False
+  BM25 max per label: 10, MMR max per label: 10

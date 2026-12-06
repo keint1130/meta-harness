@@ -1,0 +1,66 @@
+Read: agents\nearest_then_cover.py
+
+offset: 80
+limit: 60
+
+--- output ---
+80	        q = ex.get("raw_question", ex["input"])
+81	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+82	
+83	    def _nearest_then_cover_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+84	        if not self.examples:
+85	            return []
+86	
+87	        rng = random.Random(seed)
+88	        similarity_budget = int(budget * SIMILARITY_BUDGET_RATIO)
+89	
+90	        # Phase 1: Select most similar examples first (60% budget)
+91	        query_bigrams = _char_bigrams(query_text)
+92	        scored = []
+93	        for i in range(len(self.examples)):
+94	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+95	            scored.append((i, sim))
+96	        scored.sort(key=lambda x: -x[1])
+97	
+98	        selected_idx = set()
+99	        selected_order = []
+100	        total_chars = 0
+101	
+102	        for idx, _sim in scored:
+103	            elen = self._ex_text_len(self.examples[idx])
+104	            if total_chars + elen > similarity_budget:
+105	                continue
+106	            selected_idx.add(idx)
+107	            selected_order.append(idx)
+108	            total_chars += elen
+109	
+110	        # Phase 2: Coverage backfill — prioritize uncovered labels (40% budget)
+111	        covered_labels = set()
+112	        for idx in selected_idx:
+113	            covered_labels.update(_parse_labels(self.examples[idx]["target"]))
+114	        uncovered = self._all_labels - covered_labels
+115	
+116	        indices = list(range(len(self.examples)))
+117	        rng.shuffle(indices)
+118	
+119	        while uncovered:
+120	            best_idx = None
+121	            best_coverage = 0
+122	            best_len = float("inf")
+123	
+124	            for idx in indices:
+125	                if idx in selected_idx:
+126	                    continue
+127	                ex = self.examples[idx]
+128	                labels = _parse_labels(ex["target"])
+129	                new_cov = len(labels & uncovered)
+130	                elen = self._ex_text_len(ex)
+131	
+132	                if total_chars + elen > budget:
+133	                    continue
+134	
+135	                if new_cov > best_coverage or (
+136	                    new_cov == best_coverage and elen < best_len
+137	                ):
+138	                    best_idx = idx
+139	                    best_coverage = new_cov

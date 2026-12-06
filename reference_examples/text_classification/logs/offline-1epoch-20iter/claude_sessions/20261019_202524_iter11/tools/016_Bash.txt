@@ -1,0 +1,33 @@
+Bash
+
+command:
+# Read train_batch entries to see prediction patterns
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/metric_router/gpt-oss-120b/log.jsonl"
+python -I -c "
+import json
+errors = []
+correct = []
+with open(r'$f') as fh:
+    for line in fh:
+        d = json.loads(line)
+        if d.get('type') == 'train_batch':
+            for r in d.get('results', []):
+                if r.get('was_correct'):
+                    correct.append(r)
+                else:
+                    errors.append(r)
+print(f'Total: {len(correct)+len(errors)}, Correct: {len(correct)}, Errors: {len(errors)}')
+print()
+print('=== Sample errors (showing pred vs truth) ===')
+for e in errors[:5]:
+    print(f'pred={repr(e.get(\"prediction\",\"\")[:60])}, truth={repr(e.get(\"ground_truth\",\"\")[:60])}')
+    meta = e.get('metadata', {})
+    print(f'  strategy={meta.get(\"strategy\",\"\")}, num_sel={meta.get(\"num_selected\",\"\")}')
+"
+
+description: Analyze LawBench training prediction errors
+
+--- output ---
+Total: 0, Correct: 0, Errors: 0
+
+=== Sample errors (showing pred vs truth) ===

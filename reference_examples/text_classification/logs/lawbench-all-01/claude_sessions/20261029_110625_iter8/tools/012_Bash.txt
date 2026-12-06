@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\llm_distilled_guide\openrouter-openai-gpt-oss-120b/" 2>/dev/null
+
+description: Check log files for frontier system
+
+--- output ---
+Exit code 2

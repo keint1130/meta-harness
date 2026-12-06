@@ -1,0 +1,35 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+lines = open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl','r',encoding='utf-8').readlines()
+print(f'Total lines: {len(lines)}')
+# Parse first 5 lines
+for i, l in enumerate(lines[:5]):
+    d = json.loads(l)
+    print(f'Line {i}: phase={d.get(\"phase\",\"?\")}, keys={list(d.keys())[:8]}')
+# Parse last 5 lines
+for i, l in enumerate(lines[-5:]):
+    d = json.loads(l)
+    phase = d.get('phase','?')
+    correct = d.get('was_correct','?')
+    pred = str(d.get('prediction',''))[:40]
+    truth = str(d.get('ground_truth',''))[:40]
+    print(f'End-{5-i}: phase={phase}, correct={correct}, pred={pred}, truth={truth}')
+"
+
+description: Parse structure of LawBench log.jsonl for coverage_bm25
+
+--- output ---
+Total lines: 205
+Line 0: phase=?, keys=['type', 't', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs']
+Line 1: phase=?, keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+Line 2: phase=?, keys=['type', 't', 'step', 'memory_state']
+Line 3: phase=?, keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+Line 4: phase=?, keys=['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+End-5: phase=?, correct=?, pred=, truth=
+End-4: phase=?, correct=?, pred=, truth=
+End-3: phase=?, correct=?, pred=, truth=
+End-2: phase=?, correct=?, pred=, truth=
+End-1: phase=?, correct=?, pred=, truth=

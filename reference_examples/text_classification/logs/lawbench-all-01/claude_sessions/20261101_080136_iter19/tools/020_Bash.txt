@@ -1,0 +1,34 @@
+Bash [ERROR]
+
+command:
+python -c "
+import json
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    d = json.load(f)
+state = json.loads(d) if isinstance(d, str) else d
+# Show confused_labels structure
+confused = state['confused_labels']
+print(f'Confused labels: {len(confused)} entries')
+for k, v in list(confused.items())[:5]:
+    print(f'  {k}: {v}')
+# Show one label description
+descs = state['label_descriptions']
+for k, v in list(descs.items())[:3]:
+    print(f'  desc[{k}]: {str(v)[:120]}')
+# Show an example structure
+ex = state['examples'][0]
+print(f'Example keys: {list(ex.keys())}')
+print(f'  input[:80]: {ex.get(\"input\",\"\")[:80]}')
+print(f'  label: {ex.get(\"label\")}')
+"
+
+description: Examine memory state details
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 10, in <module>
+    print(f'  {k}: {v}')
+    ~~~~~^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4ea7' in position 3: illegal multibyte sequence
+Confused labels: 32 entries

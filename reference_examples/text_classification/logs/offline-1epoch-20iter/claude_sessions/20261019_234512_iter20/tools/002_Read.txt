@@ -1,0 +1,43 @@
+Read: logs\offline-1epoch-20iter\frontier_val.json
+
+
+--- output ---
+1	{
+2	  "USPTO": {
+3	    "best_system": "predict_verify_coverage",
+4	    "accuracy": 26.666666666666668,
+5	    "ctx_len": 1712.0
+6	  },
+7	  "Symptom2Disease": {
+8	    "best_system": "ensemble_predict",
+9	    "accuracy": 88.0,
+10	    "ctx_len": 11991.0
+11	  },
+12	  "LawBench": {
+13	    "best_system": "dual_strategy_coverage",
+14	    "accuracy": 46.0,
+15	    "ctx_len": 30539.0
+16	  },
+17	  "_pareto": [
+18	    {
+19	      "system": "dual_strategy_coverage",
+20	      "val_accuracy": 53.6,
+21	      "ctx_len": 23462
+22	    },
+23	    {
+24	      "system": "predict_verify_coverage",
+25	      "val_accuracy": 52.9,
+26	      "ctx_len": 12164
+27	    },
+28	    {
+29	      "system": "two_stage_classifier",
+30	      "val_accuracy": 38.0,
+31	      "ctx_len": 3088
+32	    },
+33	    {
+34	      "system": "no_memory",
+35	      "val_accuracy": 27.6,
+36	      "ctx_len": 191
+37	    }
+38	  ]
+39	}

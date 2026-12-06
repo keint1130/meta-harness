@@ -1,0 +1,29 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import sys; sys.stdout.reconfigure(encoding='utf-8')
+exec(open(r'C:\Users\keinf\AppData\Local\Temp\proto_exclusion.py', encoding='utf-8').read())
+" 2>&1
+
+description: Run exclusion prototype
+
+--- output ---
+Exclusion section:
+- 合同诈骗 ≠ 诈骗
+- 寻衅滋事 ≠ 故意伤害
+- 职务侵占 ≠ 盗窃
+- 失火 ≠ 过失以危险方法危害公共安全
+
+Length: 58 chars
+Pairs: 4
+
+Annotated guide:
+合同诈骗: 以合同为手段骗取对方财物 [≠诈骗]
+寻衅滋事: 无故滋事扰乱公共秩序 [≠故意伤害]
+故意伤害: 故意伤害他人身体健康 [≠寻衅滋事]
+诈骗: 以虚构事实骗取财物 [≠合同诈骗]
+
+Added chars: 33
+Overhead per confused pair annotation: ~10-15 chars
+For 14 confused pairs: ~200 extra chars total. Very cheap!

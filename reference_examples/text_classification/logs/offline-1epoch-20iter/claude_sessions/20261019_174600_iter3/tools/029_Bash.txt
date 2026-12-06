@@ -1,0 +1,144 @@
+Bash
+
+command:
+cat > /tmp/proto_taxonomy.py << 'PYEOF'
+"""Prototype: taxonomy-aware retrieval — skip diversity pass, pure similarity + label list."""
+import json
+import re
+from collections import Counter
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+def simulate_selection(examples, query, max_chars=30000, with_diversity=True):
+    """Compare diversity-first vs pure-similarity selection."""
+    query_tokens = _tokenize(query)
+    token_cache = [_tokenize(e.get("raw_question", e["input"])) for e in examples]
+    
+    scored = [(
+        _jaccard(query_tokens, token_cache[i]),
+        i
+    ) for i in range(len(examples))]
+    scored.sort(reverse=True)
+    
+    if with_diversity:
+        # Original similarity_retrieval approach
+        selected = set()
+        total_chars = 0
+        all_labels = set(e["target"] for e in examples)
+        uncovered = set(all_labels)
+        
+        # Pass 1: one per label
+        for sim, i in scored:
+            label = examples[i]["target"]
+            if label not in uncovered:
+                continue
+            rq = examples[i].get("raw_question", examples[i]["input"])
+            part_len = len(f"Q: {rq}\nA: {label}") + 2
+            if total_chars + part_len > max_chars:
+                continue
+            selected.add(i)
+            total_chars += part_len
+            uncovered.discard(label)
+        
+        # Pass 2: fill with similar
+        for sim, i in scored:
+            if i in selected:
+                continue
+            rq = examples[i].get("raw_question", examples[i]["input"])
+            part_len = len(f"Q: {rq}\nA: {examples[i]['target']}") + 2
+            if total_chars + part_len > max_chars:
+                continue
+            selected.add(i)
+            total_chars += part_len
+        
+        return len(selected), total_chars, len(uncovered)
+    else:
+        # Pure similarity (no diversity pass)
+        selected = set()
+        total_chars = 0
+        
+        for sim, i in scored:
+            rq = examples[i].get("raw_question", examples[i]["input"])
+            part_len = len(f"Q: {rq}\nA: {examples[i]['target']}") + 2
+            if total_chars + part_len > max_chars:
+                continue
+            selected.add(i)
+            total_chars += part_len
+        
+        labels_covered = len(set(examples[i]["target"] for i in selected))
+        all_labels = set(e["target"] for e in examples)
+        
+        # Cost of adding label list
+        label_list = "\n".join(f"- {l}" for l in sorted(all_labels))
+        label_list_header = f"**Known categories ({len(all_labels)}):**\n{label_list}\n\n"
+        
+        return len(selected), total_chars, len(all_labels) - labels_covered, len(label_list_header)
+
+# Test with LawBench data
+f = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/memory.json"
+d = json.load(open(f))
+examples = d["examples"]
+
+# Pick a sample query 
+query = examples[0].get("raw_question", examples[0]["input"])
+
+print("=== LawBench ===")
+n, chars, uncov = simulate_selection(examples, query, with_diversity=True)
+print(f"With diversity: {n} examples, {chars} chars, {uncov} labels uncovered")
+
+n, chars, uncov, label_header_len = simulate_selection(examples, query, with_diversity=False)
+print(f"Pure similarity: {n} examples, {chars} chars, {uncov} labels not in examples, label header={label_header_len} chars")
+
+# Test with Symptom2Disease
+f2 = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/similarity_retrieval/gpt-oss-120b/memory.json"
+d2 = json.load(open(f2))
+examples2 = d2["examples"]
+query2 = examples2[0].get("raw_question", examples2[0]["input"])
+
+print("\n=== Symptom2Disease ===")
+n, chars, uncov = simulate_selection(examples2, query2, with_diversity=True)
+print(f"With diversity: {n} examples, {chars} chars, {uncov} labels uncovered")
+
+n, chars, uncov, label_header_len = simulate_selection(examples2, query2, with_diversity=False)
+print(f"Pure similarity: {n} examples, {chars} chars, {uncov} labels not in examples, label header={label_header_len} chars")
+
+# USPTO
+f3 = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/similarity_retrieval/gpt-oss-120b/memory.json"
+d3 = json.load(open(f3))
+examples3 = d3["examples"]
+query3 = examples3[0].get("raw_question", examples3[0]["input"])
+
+print("\n=== USPTO ===")
+n, chars, uncov = simulate_selection(examples3, query3, with_diversity=True)
+print(f"With diversity: {n} examples, {chars} chars, {uncov} labels uncovered")
+
+n, chars, uncov, label_header_len = simulate_selection(examples3, query3, with_diversity=False)
+print(f"Pure similarity: {n} examples, {chars} chars, {uncov} labels not in examples, label header={label_header_len} chars")
+PYEOF
+python -I /tmp/proto_taxonomy.py
+
+description: Prototype taxonomy-aware retrieval approach
+
+--- output ---
+=== LawBench ===
+With diversity: 71 examples, 29994 chars, 72 labels uncovered
+Pure similarity: 74 examples, 29999 chars, 83 labels not in examples, label header=1936 chars
+
+=== Symptom2Disease ===
+With diversity: 175 examples, 29918 chars, 0 labels uncovered
+Pure similarity: 175 examples, 29918 chars, 0 labels not in examples, label header=367 chars
+
+=== USPTO ===
+With diversity: 50 examples, 8665 chars, 0 labels uncovered
+Pure similarity: 50 examples, 8665 chars, 0 labels not in examples, label header=2728 chars

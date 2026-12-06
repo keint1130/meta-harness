@@ -1,0 +1,99 @@
+Write: ..\..\..\..\..\tmp\proto_hierarchy.py
+
+content:
+"""Prototype: Hierarchical label navigation.
+
+Tests whether labels can be meaningfully grouped and whether
+a hierarchical prompt structure fits within context budget.
+"""
+import json
+import sys
+from collections import defaultdict
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+with open("C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/memory.json", encoding="utf-8") as f:
+    data = json.loads(f.read())
+
+labels = sorted(data["known_labels"])
+descs = data["label_descriptions"]
+
+# Simple rule-based clustering by common keywords in label names
+# Chinese criminal law categories are fairly regular
+CATEGORY_KEYWORDS = {
+    "财产犯罪": ["盗窃", "抢劫", "抢夺", "诈骗", "侵占", "敲诈勒索", "挪用", "职务侵占"],
+    "人身犯罪": ["故意伤害", "故意杀人", "过失致人", "绑架", "非法拘禁", "拐卖", "拐骗"],
+    "毒品犯罪": ["毒品", "贩卖毒品", "运输毒品", "制造毒品"],
+    "交通犯罪": ["交通肇事", "危险驾驶", "交通工具"],
+    "伪造犯罪": ["伪造", "变造", "假冒"],
+    "贿赂犯罪": ["贿赂", "行贿", "受贿"],
+    "枪支弹药犯罪": ["枪支", "弹药", "爆炸物", "管制"],
+    "信息犯罪": ["计算机", "信息", "网络"],
+    "税务金融犯罪": ["税", "发票", "信用卡", "金融", "保险", "贷款"],
+    "公共安全犯罪": ["公共安全", "危害公共", "放火", "失火", "爆炸"],
+    "卖淫犯罪": ["卖淫", "嫖娼"],
+    "知识产权犯罪": ["著作权", "商标", "商业秘密", "专利"],
+    "走私犯罪": ["走私"],
+    "环境犯罪": ["野生动物", "猎捕", "滥伐", "捕捞", "污染"],
+}
+
+categorized = defaultdict(list)
+uncategorized = []
+
+for label in labels:
+    placed = False
+    for category, keywords in CATEGORY_KEYWORDS.items():
+        for kw in keywords:
+            if kw in label:
+                categorized[category].append(label)
+                placed = True
+                break
+        if placed:
+            break
+    if not placed:
+        uncategorized.append(label)
+
+print("Categorization results:")
+for cat, labs in sorted(categorized.items()):
+    print(f"\n  {cat} ({len(labs)} labels):")
+    for l in labs:
+        print(f"    - {l}")
+
+print(f"\n  其他 ({len(uncategorized)} labels):")
+for l in uncategorized:
+    print(f"    - {l}")
+
+total_categorized = sum(len(v) for v in categorized.values())
+print(f"\nTotal categorized: {total_categorized}/{len(labels)}")
+print(f"Uncategorized: {len(uncategorized)}/{len(labels)}")
+
+# Build hierarchical guide and check size
+lines = []
+for cat in sorted(categorized.keys()):
+    labs = categorized[cat]
+    lines.append(f"\n## {cat}")
+    for l in labs:
+        desc = descs.get(l, "")
+        if desc:
+            lines.append(f"  {l}: {desc}")
+        else:
+            lines.append(f"  {l}")
+
+if uncategorized:
+    lines.append(f"\n## 其他犯罪")
+    for l in uncategorized:
+        desc = descs.get(l, "")
+        if desc:
+            lines.append(f"  {l}: {desc}")
+        else:
+            lines.append(f"  {l}")
+
+hierarchical_guide = "\n".join(lines)
+print(f"\nHierarchical guide size: {len(hierarchical_guide)} chars")
+print(f"Flat guide size: {7396} chars")
+print(f"Overhead: {len(hierarchical_guide) - 7396} chars")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\proto_hierarchy.py (file state is current in your context — no need to Read it back)

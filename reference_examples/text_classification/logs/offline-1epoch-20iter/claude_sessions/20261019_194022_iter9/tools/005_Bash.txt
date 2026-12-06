@@ -1,0 +1,16 @@
+Bash
+
+command:
+for d in USPTO Symptom2Disease LawBench; do
+  for s in centroid_retrieval label_grouped; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$d/$s/openrouter__openai__gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      echo "$d/$s: $(cat "$f" | head -5)"
+    fi
+  done
+done
+
+description: Get per-dataset val scores for iteration 8 systems
+
+--- output ---
+(Bash completed with no output)

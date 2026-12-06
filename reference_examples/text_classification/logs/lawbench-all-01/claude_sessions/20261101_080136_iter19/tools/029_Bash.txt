@@ -1,0 +1,118 @@
+Bash
+
+command:
+python -c "
+import json, sys, math, random
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load memory state
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    d = json.load(f)
+state = json.loads(d) if isinstance(d, str) else d
+examples = state['examples']
+descs = state['label_descriptions']
+confused = state['confused_labels']
+
+# Prototype 1: exemplar_guide — prototypical excerpts instead of descriptions
+# For each label, find the most representative training example
+# (highest average BM25 similarity to other examples with same label)
+label_examples = defaultdict(list)
+for i, ex in enumerate(examples):
+    for lbl in ex['target'].split(';'):
+        label_examples[lbl.strip()].append(i)
+
+# Simple prototype: just pick first example and truncate to 50 chars
+print('=== PROTOTYPE 1: Exemplar Guide ===')
+exemplar_guide_lines = []
+total_chars = 0
+for label in sorted(descs.keys()):
+    indices = label_examples.get(label, [])
+    if indices:
+        ex = examples[indices[0]]
+        raw = ex.get('raw_question', ex['input'])
+        # Strip common prefixes
+        for prefix in ['事实:', '事实：', '经审理查明，', '经审理查明:']:
+            if raw.startswith(prefix):
+                raw = raw[len(prefix):].lstrip()
+        snippet = raw[:50]
+        line = f'{label}: 例){snippet}'
+    else:
+        line = label
+    exemplar_guide_lines.append(line)
+    total_chars += len(line)
+
+print(f'Exemplar guide: {total_chars} chars ({len(exemplar_guide_lines)} entries)')
+print(f'Current synth guide: ~5132 chars')
+print(f'Savings: {5132 - total_chars} chars')
+print()
+
+# Prototype 2: inline contrastive — merge confusion into guide entries
+print('=== PROTOTYPE 2: Inline Contrastive ===')
+inline_guide_chars = 0
+inline_count = 0
+for label in sorted(descs.keys()):
+    desc = descs[label]
+    if label in confused:
+        confuser = confused[label]
+        confuser_desc = descs.get(confuser, '')
+        # Inline format: 'label: desc | ≠confuser: confuser_desc'
+        if confuser_desc and confuser_desc != confuser:
+            line = f'{label}: {desc} | ≠{confuser}: {confuser_desc}'
+        else:
+            line = f'{label}: {desc} | ≠{confuser}'
+        inline_count += 1
+    else:
+        if desc and desc != label:
+            line = f'{label}: {desc}'
+        else:
+            line = label
+    inline_guide_chars += len(line)
+print(f'Inline contrastive guide: {inline_guide_chars} chars')
+print(f'Entries with inline contrastive: {inline_count}/{len(descs)}')
+print(f'Size increase over base guide: {inline_guide_chars - 5132} chars')
+print()
+
+# Prototype 3: confusion-augmented examples
+print('=== PROTOTYPE 3: Confusion-Augmented Examples ===')
+# For BM25 retrieved examples, add disambiguation notes
+sample_labels_in_confusion = set(confused.keys())
+augmented_count = 0
+example_overhead = 0
+for i, ex in enumerate(examples[:50]):
+    for lbl in ex['target'].split(';'):
+        lbl = lbl.strip()
+        if lbl in confused:
+            confuser = confused[lbl]
+            note = f' (注意与{confuser}区分)'
+            augmented_count += 1
+            example_overhead += len(note)
+            break
+
+print(f'Examples with augmentation (first 50): {augmented_count}/50')
+print(f'Total overhead per 50 examples: {example_overhead} chars')
+print(f'Avg overhead per augmented example: {example_overhead/max(augmented_count,1):.0f} chars')
+# How many unique labels in confused set?
+print(f'Labels in confusion map: {len(confused)}/134')
+print(f'Would cover {augmented_count*2}% of examples if ratio holds')
+"
+
+description: Prototype 3 candidate mechanisms
+
+--- output ---
+=== PROTOTYPE 1: Exemplar Guide ===
+Exemplar guide: 8232 chars (134 entries)
+Current synth guide: ~5132 chars
+Savings: -3100 chars
+
+=== PROTOTYPE 2: Inline Contrastive ===
+Inline contrastive guide: 6297 chars
+Entries with inline contrastive: 32/134
+Size increase over base guide: 1165 chars
+
+=== PROTOTYPE 3: Confusion-Augmented Examples ===
+Examples with augmentation (first 50): 13/50
+Total overhead per 50 examples: 160 chars
+Avg overhead per augmented example: 12 chars
+Labels in confusion map: 32/134
+Would cover 26% of examples if ratio holds

@@ -1,0 +1,35 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+# Look at training predictions for error patterns
+uv run python -I -c "
+import json
+entries = []
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/log.jsonl') as fh:
+    for line in fh:
+        d = json.loads(line)
+        if d.get('type') == 'train_batch' and 'prediction' in d:
+            entries.append(d)
+print(f'Train entries with predictions: {len(entries)}')
+# Check val predictions
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/log.jsonl') as fh:
+    for line in fh:
+        d = json.loads(line)
+        if d.get('type') == 'val_predict':
+            entries.append(d)
+print(f'Val predict entries: {len(entries)}')
+# Show keys of first entry
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/log.jsonl') as fh:
+    for line in fh:
+        d = json.loads(line)
+        print('Keys:', list(d.keys()))
+        break
+"
+
+description: Explore log entry types and keys
+
+--- output ---
+Train entries with predictions: 0
+Val predict entries: 0
+Keys: ['type', 't', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'start_time']

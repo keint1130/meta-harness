@@ -1,0 +1,133 @@
+Bash
+
+command:
+python -I -c "
+import json, sys, math
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+    mem = json.loads(data) if isinstance(data, str) else data
+
+examples = mem['examples']
+
+# === PROTOTYPE: Co-occurrence section for multi-label awareness ===
+cooccur = defaultdict(lambda: defaultdict(int))
+for ex in examples:
+    labels = [l.strip() for l in ex['target'].split(';')]
+    if len(labels) > 1:
+        for i, l1 in enumerate(labels):
+            for l2 in labels[i+1:]:
+                cooccur[l1][l2] += 1
+                cooccur[l2][l1] += 1
+
+# Build compact co-occurrence section
+lines = []
+seen_pairs = set()
+for l1 in sorted(cooccur.keys()):
+    for l2, count in sorted(cooccur[l1].items(), key=lambda x: -x[1]):
+        pair = tuple(sorted([l1, l2]))
+        if pair not in seen_pairs and count >= 2:
+            seen_pairs.add(pair)
+            lines.append(f'{l1} + {l2} ({count}x)')
+
+print('Co-occurrence section (count>=2):')
+for l in lines:
+    print(f'  {l}')
+print(f'Total lines: {len(lines)}')
+
+# For count=1, just list the most common labels in multi-label cases
+multi_label_counts = Counter()
+for ex in examples:
+    labels = [l.strip() for l in ex['target'].split(';')]
+    if len(labels) > 1:
+        for l in labels:
+            multi_label_counts[l] += 1
+
+print()
+print('Labels most often in multi-label cases:')
+for l, c in multi_label_counts.most_common(10):
+    print(f'  {l}: appears in {c} multi-label cases')
+
+# Estimate section size
+section = '**Common charge combinations:**\\n'
+section += '\\n'.join(f'- {l}' for l in lines)
+section += '\\n\\nNote: Many cases involve MULTIPLE charges. Check if related charges also apply.'
+print(f'\\nSection size: {len(section)} chars')
+
+# === PROTOTYPE: Boundary example retrieval ===
+# Build TF-IDF centroids per label
+def tokenize(text):
+    return [ch for ch in text if '\u4e00' <= ch <= '\u9fff' or ch.isalnum()]
+
+label_texts = defaultdict(list)
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    for l in ex['target'].split(';'):
+        label_texts[l.strip()].append(text)
+
+# Compute TF-IDF centroids
+doc_freq = defaultdict(int)
+all_tokens_per_label = {}
+for label, texts in label_texts.items():
+    combined = ' '.join(texts)
+    tokens = tokenize(combined)
+    tf = Counter(tokens)
+    all_tokens_per_label[label] = tf
+    for t in set(tokens):
+        doc_freq[t] += 1
+
+n_labels = len(label_texts)
+# Find nearest neighbor labels for top-5 labels by example count
+top_labels = sorted(label_texts.keys(), key=lambda l: -len(label_texts[l]))[:5]
+print('\\nNearest neighbor labels (by TF-IDF cosine):')
+
+for label in top_labels:
+    tf_a = all_tokens_per_label[label]
+    best_sim = -1
+    best_label = None
+    for other, tf_b in all_tokens_per_label.items():
+        if other == label: continue
+        # Cosine similarity
+        dot = sum(tf_a.get(t, 0) * tf_b.get(t, 0) for t in set(tf_a) & set(tf_b))
+        norm_a = math.sqrt(sum(v*v for v in tf_a.values()))
+        norm_b = math.sqrt(sum(v*v for v in tf_b.values()))
+        if norm_a * norm_b == 0: continue
+        sim = dot / (norm_a * norm_b)
+        if sim > best_sim:
+            best_sim = sim
+            best_label = other
+    print(f'  {label} -> nearest: {best_label} (sim={best_sim:.3f})')
+" 2>&1
+
+description: Prototype co-occurrence and boundary retrieval
+
+--- output ---
+Co-occurrence section (count>=2):
+  包庇毒品犯罪分子 + 窝藏、包庇 (2x)
+  受贿 + 滥用职权 (3x)
+  引诱、容留、介绍卖淫 + 组织、强迫、引诱、容留、介绍卖淫 (2x)
+  掩饰、隐瞒犯罪所得、犯罪所得收益 + 盗窃 (2x)
+Total lines: 4
+
+Labels most often in multi-label cases:
+  盗窃: appears in 20 multi-label cases
+  故意伤害: appears in 10 multi-label cases
+  诈骗: appears in 6 multi-label cases
+  组织、强迫、引诱、容留、介绍卖淫: appears in 4 multi-label cases
+  危险驾驶: appears in 4 multi-label cases
+  窝藏、包庇: appears in 4 multi-label cases
+  受贿: appears in 3 multi-label cases
+  滥用职权: appears in 3 multi-label cases
+  虚开增值税专用发票、用于骗取出口退税、抵扣税款发票: appears in 3 multi-label cases
+  引诱、容留、介绍卖淫: appears in 2 multi-label cases
+
+Section size: 219 chars
+
+Nearest neighbor labels (by TF-IDF cosine):
+  盗窃 -> nearest: 非法处置查封、扣押、冻结的财产 (sim=0.937)
+  故意伤害 -> nearest: 窝藏、包庇 (sim=0.906)
+  诈骗 -> nearest: 故意伤害 (sim=0.902)
+  受贿 -> nearest: 滥用职权 (sim=0.947)
+  合同诈骗 -> nearest: 诈骗 (sim=0.884)

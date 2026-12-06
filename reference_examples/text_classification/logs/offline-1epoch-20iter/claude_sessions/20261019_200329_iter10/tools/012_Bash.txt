@@ -1,0 +1,32 @@
+Bash
+
+command:
+# Look at error patterns in focused_similarity (best LawBench) and similarity_retrieval (best S2D)
+for ds in LawBench Symptom2Disease USPTO; do
+  echo "=== $ds / focused_similarity errors ==="
+  f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/focused_similarity/gpt-oss-120b/log.jsonl"
+  if [ -f "$f" ]; then
+    python -I -c "
+import json
+errors = []
+with open('$f') as fh:
+    for line in fh:
+        d = json.loads(line)
+        if d.get('phase') == 'val' and not d.get('was_correct', True):
+            errors.append({'pred': d.get('prediction','?'), 'truth': d.get('ground_truth','?'), 'input': d.get('input','')[:80]})
+print(f'Total errors: {len(errors)}')
+for e in errors[:5]:
+    print(f'  pred={e[\"pred\"]} truth={e[\"truth\"]} input={e[\"input\"]}...')
+" 2>/dev/null
+  fi
+done
+
+description: Analyze error patterns in top systems
+
+--- output ---
+=== LawBench / focused_similarity errors ===
+Total errors: 0
+=== Symptom2Disease / focused_similarity errors ===
+Total errors: 0
+=== USPTO / focused_similarity errors ===
+Total errors: 0

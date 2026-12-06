@@ -1,0 +1,15 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.mmr_diversity_retriever import *; print('mmr_diversity_retriever OK')" && uv run python -c "from text_classification.agents.compressed_label_reference import *; print('compressed_label_reference OK')" && uv run python -c "from text_classification.agents.contrastive_error_memory import *; print('contrastive_error_memory OK')"
+
+description: Validate all 3 new agents import correctly
+timeout: 60000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    from text_classification.agents.mmr_diversity_retriever import *; print('mmr_diversity_retriever OK')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'text_classification'

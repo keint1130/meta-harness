@@ -1,0 +1,142 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_contrast_synthesis.py
+
+content:
+"""Prototype: contrast-aware synthesis.
+
+Test that we can find neighbor labels via BM25 centroid similarity
+and generate contrast-aware synthesis prompts.
+"""
+import json
+import math
+from collections import defaultdict
+
+# Load real data from the frontier's memory state
+with open(r'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.loads(f.read())
+    if isinstance(state, str):
+        state = json.loads(state)
+
+examples = state['examples']
+known_labels = state['known_labels']
+label_examples = defaultdict(list)
+for ex in examples:
+    raw = ex.get('raw_question', ex['input'])
+    for lab in ex['target'].split(';'):
+        label_examples[lab.strip()].append(raw)
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Build TF-IDF centroids per label
+label_centroids = {}
+df = defaultdict(int)
+all_texts = []
+for lab, texts in label_examples.items():
+    combined = ' '.join(texts)
+    tokens = tokenize(combined)
+    tf = defaultdict(int)
+    for t in tokens:
+        tf[t] += 1
+    label_centroids[lab] = dict(tf)
+    for t in set(tf):
+        df[t] += 1
+    all_texts.append(tokens)
+
+n_labels = len(label_centroids)
+idf = {}
+for t, freq in df.items():
+    idf[t] = math.log((n_labels + 1) / (freq + 1))
+
+# Convert to TF-IDF
+for lab in label_centroids:
+    tfidf = {}
+    tf = label_centroids[lab]
+    total = sum(tf.values())
+    for t, c in tf.items():
+        tfidf[t] = (c / total) * idf.get(t, 0)
+    label_centroids[lab] = tfidf
+
+def cosine_sim(a, b):
+    keys = set(a) & set(b)
+    if not keys:
+        return 0.0
+    dot = sum(a[k] * b[k] for k in keys)
+    na = sum(v**2 for v in a.values()) ** 0.5
+    nb = sum(v**2 for v in b.values()) ** 0.5
+    return dot / (na * nb) if na * nb > 0 else 0.0
+
+# For each label, find top 2 most similar labels
+print("=== Neighbor Labels ===")
+for lab in sorted(label_examples.keys())[:10]:
+    sims = []
+    for other in label_examples:
+        if other == lab:
+            continue
+        sim = cosine_sim(label_centroids.get(lab, {}), label_centroids.get(other, {}))
+        sims.append((other, sim))
+    sims.sort(key=lambda x: -x[1])
+    n_ex = len(label_examples[lab])
+    neighbors = sims[:2]
+    print(f"\n{lab} ({n_ex} examples):")
+    for n, s in neighbors:
+        print(f"  -> {n} (sim={s:.3f}, {len(label_examples[n])} examples)")
+
+# Now test the contrast-aware synthesis prompt format
+print("\n=== Contrast-Aware Synthesis Prompt (Example) ===")
+test_label = list(label_examples.keys())[0]
+test_texts = label_examples[test_label]
+sims = []
+for other in label_examples:
+    if other == test_label:
+        continue
+    sim = cosine_sim(label_centroids.get(test_label, {}), label_centroids.get(other, {}))
+    sims.append((other, sim))
+sims.sort(key=lambda x: -x[1])
+neighbor1, neighbor2 = sims[0][0], sims[1][0]
+
+prompt = f"""Below are case descriptions for the charge "{test_label}" and two similar but DIFFERENT charges.
+
+**Cases for "{test_label}":**
+{chr(10).join(f'{i+1}. {t[:120]}' for i, t in enumerate(test_texts[:3]))}
+
+**Cases for similar charge "{neighbor1}":**
+{chr(10).join(f'{i+1}. {t[:120]}' for i, t in enumerate(label_examples[neighbor1][:2]))}
+
+**Cases for similar charge "{neighbor2}":**
+{chr(10).join(f'{i+1}. {t[:120]}' for i, t in enumerate(label_examples[neighbor2][:2]))}
+
+Write ONE sentence (under 80 characters, in Chinese) describing what makes "{test_label}" DIFFERENT from "{neighbor1}" and "{neighbor2}". Focus on the key distinguishing element.
+
+Respond with just the sentence, nothing else."""
+
+print(f"Prompt length: {len(prompt)} chars")
+print(f"Target label: {test_label}")
+print(f"Neighbors: {neighbor1}, {neighbor2}")
+
+# Check: how many labels would benefit from contrast-aware synthesis?
+# Labels with >=1 example where we can find at least 1 similar neighbor
+benefiting = 0
+for lab in label_examples:
+    if label_examples[lab]:
+        sims_count = sum(1 for other in label_examples if other != lab and cosine_sim(label_centroids.get(lab, {}), label_centroids.get(other, {})) > 0.3)
+        if sims_count > 0:
+            benefiting += 1
+print(f"\nLabels with at least 1 similar neighbor (sim>0.3): {benefiting}/{len(label_examples)}")
+
+# Labels with only 1 example that get raw snippets in the frontier
+single_example = [lab for lab, texts in label_examples.items() if len(texts) == 1]
+print(f"Single-example labels: {len(single_example)}")
+# Among these, how many have a similar neighbor?
+single_with_neighbor = sum(1 for lab in single_example if any(cosine_sim(label_centroids.get(lab, {}), label_centroids.get(other, {})) > 0.3 for other in label_examples if other != lab))
+print(f"Single-example labels with similar neighbor: {single_with_neighbor}/{len(single_example)}")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_contrast_synthesis.py (file state is current in your context — no need to Read it back)

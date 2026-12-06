@@ -1,0 +1,107 @@
+Write: tmp_proto_knn_cot.py
+
+content:
+"""Prototype: test that kNN label boosting + forced reasoning combination works correctly."""
+import json
+import sys
+
+# Simulate a small set of examples with reasoning
+examples = [
+    {"input": "case about theft", "target": "theft", "raw_question": "case about theft", "reasoning": "The defendant stole property"},
+    {"input": "case about robbery", "target": "robbery", "raw_question": "case about robbery", "reasoning": "The defendant used force to take property"},
+    {"input": "case about fraud", "target": "fraud", "raw_question": "case about fraud"},
+    {"input": "another theft case", "target": "theft", "raw_question": "another theft case"},
+    {"input": "case about assault", "target": "assault", "raw_question": "case about assault", "reasoning": "Physical violence was used"},
+]
+
+# Test 1: kNN label voting produces sensible rankings
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+query = "stolen goods from a store"
+query_bg = char_bigrams(query)
+
+from collections import defaultdict
+votes = defaultdict(float)
+sims = []
+for i, ex in enumerate(examples):
+    sim = bigram_sim(query_bg, char_bigrams(ex["raw_question"]))
+    sims.append((i, sim))
+
+sims.sort(key=lambda x: -x[1])
+for idx, sim in sims[:3]:
+    for label in [examples[idx]["target"]]:
+        votes[label] += sim
+
+ranked = sorted(votes.items(), key=lambda x: -x[1])
+print("kNN votes:", ranked)
+assert len(ranked) > 0, "kNN voting should produce results"
+
+# Test 2: Reasoning is preserved in formatting
+for ex in examples:
+    if ex.get("reasoning"):
+        fmt = f"Q: {ex['raw_question']}\nReasoning: {ex['reasoning']}\nA: {ex['target']}"
+        assert "Reasoning:" in fmt
+        print(f"  CoT example: {fmt[:60]}...")
+    else:
+        fmt = f"Q: {ex['raw_question']}\nA: {ex['target']}"
+        assert "Reasoning:" not in fmt
+
+# Test 3: Label prior prompt generation
+top = ranked[:3]
+prior = "Suggested charges: " + ", ".join(f"{l} ({v:.3f})" for l, v in top)
+print("Label prior:", prior)
+assert "Suggested charges:" in prior
+
+# Test 4: Boosted selection - verify boosted labels get higher scores
+boosted = {l for l, _ in ranked[:2]}
+mid_labels = {l for l, _ in ranked[2:3]}
+
+remaining_scores = []
+for i, ex in enumerate(examples):
+    raw_sim = bigram_sim(query_bg, char_bigrams(ex["raw_question"]))
+    boost = 1.0
+    if {ex["target"]} & boosted:
+        boost = 2.0
+    elif {ex["target"]} & mid_labels:
+        boost = 1.5
+    remaining_scores.append((i, raw_sim * boost, ex["target"]))
+
+remaining_scores.sort(key=lambda x: -x[1])
+print("Boosted scores:", [(s[2], round(s[1], 4)) for s in remaining_scores])
+
+# Test 5: Combined prompt template works with both label_prior and reasoning
+template = """Solve the problem.
+
+{label_catalog}
+
+{label_prior}
+
+{examples_section}
+
+**Problem:**
+{input}
+
+{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+
+prompt = template.format(
+    label_catalog="Known labels: theft, robbery, fraud, assault",
+    label_prior=prior,
+    examples_section="Q: case about theft\nReasoning: stole property\nA: theft",
+    input=query,
+)
+assert "Suggested charges:" in prompt
+assert "Reasoning:" in prompt
+assert "Known labels:" in prompt
+print("\nCombined prompt length:", len(prompt))
+print("ALL TESTS PASSED")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\tmp_proto_knn_cot.py (file state is current in your context — no need to Read it back)

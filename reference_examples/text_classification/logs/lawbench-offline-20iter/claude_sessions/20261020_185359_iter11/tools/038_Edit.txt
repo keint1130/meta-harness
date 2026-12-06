@@ -1,0 +1,8 @@
+Edit: agents\self_verify_predict.py
+
+replace_all: False
+old_string:         primary_label = list(pred_labels)[0] if pred_labels else prediction
+new_string:         primary_label = sorted(pred_labels)[0] if pred_labels else prediction
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\self_verify_predict.py has been updated successfully. (file state is current in your context — no need to Read it back)

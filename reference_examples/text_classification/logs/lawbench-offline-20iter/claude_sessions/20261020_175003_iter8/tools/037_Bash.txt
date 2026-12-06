@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f /tmp/prototype_query_focused.py /tmp/prototype_qfc_v2.py /tmp/prototype_window_sim.py /tmp/prototype_explore.py
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

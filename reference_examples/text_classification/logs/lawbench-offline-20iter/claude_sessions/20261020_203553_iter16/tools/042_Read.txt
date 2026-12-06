@@ -1,0 +1,56 @@
+Read: agents\hybrid_retrieval.py
+
+limit: 50
+offset: 83
+
+--- output ---
+83	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+84	        if not self.examples:
+85	            return []
+86	
+87	        rng = random.Random(seed)
+88	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+89	
+90	        # Phase 1: Greedy coverage within 60% of budget
+91	        uncovered = set(self._all_labels)
+92	        selected_idx = set()
+93	        selected_order = []
+94	        total_chars = 0
+95	        indices = list(range(len(self.examples)))
+96	
+97	        while uncovered:
+98	            best_idx = None
+99	            best_coverage = 0
+100	            best_len = float("inf")
+101	
+102	            rng.shuffle(indices)
+103	            for idx in indices:
+104	                if idx in selected_idx:
+105	                    continue
+106	                ex = self.examples[idx]
+107	                labels = _parse_labels(ex["target"])
+108	                new_cov = len(labels & uncovered)
+109	                elen = self._ex_text_len(ex)
+110	
+111	                if total_chars + elen > coverage_budget:
+112	                    continue
+113	
+114	                if new_cov > best_coverage or (
+115	                    new_cov == best_coverage and elen < best_len
+116	                ):
+117	                    best_idx = idx
+118	                    best_coverage = new_cov
+119	                    best_len = elen
+120	
+121	            if best_idx is None or best_coverage == 0:
+122	                break
+123	
+124	            selected_idx.add(best_idx)
+125	            selected_order.append(best_idx)
+126	            total_chars += self._ex_text_len(self.examples[best_idx])
+127	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+128	
+129	        # Phase 2: Fill remaining budget with examples most similar to query
+130	        query_bigrams = _char_bigrams(query_text)
+131	        remaining = []
+132	        for i in range(len(self.examples)):

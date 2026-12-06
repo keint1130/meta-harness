@@ -1,0 +1,21 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+uv run python -I -c "
+import json
+# Check if val predictions are logged with details
+entries = []
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/log.jsonl') as fh:
+    for line in fh:
+        d = json.loads(line)
+        if d.get('type') == 'val_epoch':
+            entries.append(d)
+for e in entries:
+    print(json.dumps({k: v for k,v in e.items()}, ensure_ascii=False)[:300])
+"
+
+description: Check val epoch entry details
+
+--- output ---
+{"type": "val_epoch", "t": 45.81, "epoch": 0, "val_acc": 0.44, "val_correct": 22, "val_total": 50}

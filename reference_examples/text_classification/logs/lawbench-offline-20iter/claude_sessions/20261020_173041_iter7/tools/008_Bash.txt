@@ -1,0 +1,22 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench/" 2>/dev/null
+
+description: List dataset log directories
+
+--- output ---
+adaptive_context
+compressed_full_coverage
+confusion_contrastive
+dense_sparse_memory
+diversity_similarity
+error_rule_learner
+fewshot_all
+greedy_coverage
+hybrid_retrieval
+label_organized
+no_memory
+role_format_hybrid
+tfidf_retrieval
+two_pass_classify

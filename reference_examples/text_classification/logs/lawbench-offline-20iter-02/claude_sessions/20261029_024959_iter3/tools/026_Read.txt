@@ -1,0 +1,171 @@
+Read: agents\compressed_label_reference.py
+
+
+--- output ---
+1	"""Compressed label reference: all labels visible via snippets + detailed similar examples."""
+2	
+3	import json
+4	import re
+5	from collections import defaultdict
+6	from typing import Any
+7	
+8	from ..llm import LLMCallable
+9	from ..memory_system import MemorySystem, extract_json_field
+10	
+11	PROMPT_TEMPLATE = """You are classifying criminal charges based on case facts.
+12	
+13	**Quick reference — every known label with a case snippet:**
+14	{reference_section}
+15	
+16	**Detailed examples (most relevant to the current case):**
+17	{detail_section}
+18	
+19	**Case to classify:**
+20	{input}
+21	
+22	**Instructions:**
+23	- Your answer MUST exactly match one of the labels from the quick reference above
+24	- If multiple charges apply, separate with ";" exactly as shown
+25	- Use the detailed examples for reasoning, the reference for label accuracy
+26	- Respond in JSON format
+27	
+28	{{"reasoning": "[analyze which charges apply using the examples]", "final_answer": "[exact label from reference]"}}"""
+29	
+30	PROMPT_COLD = """Answer the following question.
+31	
+32	{input}
+33	
+34	**Answer in this exact JSON format:**
+35	{{"reasoning": "[Your chain of thought / reasoning process]", "final_answer": "[Your concise final answer here]"}}"""
+36	
+37	MAX_CHARS = 30000
+38	SNIPPET_LEN = 100
+39	DETAIL_BUDGET_RATIO = 0.35
+40	
+41	
+42	def _tokenize(text: str) -> set[str]:
+43	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+44	    chinese = re.findall(r"[一-鿿]", text)
+45	    tokens.update(chinese)
+46	    for i in range(len(chinese) - 1):
+47	        tokens.add(chinese[i] + chinese[i + 1])
+48	    return tokens
+49	
+50	
+51	def _jaccard(a: set[str], b: set[str]) -> float:
+52	    if not a or not b:
+53	        return 0.0
+54	    return len(a & b) / len(a | b)
+55	
+56	
+57	class CompressedLabelReference(MemorySystem):
+58	    """Two-section prompt: compressed reference for ALL labels + detailed similar examples."""
+59	
+60	    def __init__(self, llm: LLMCallable):
+61	        super().__init__(llm)
+62	        self.examples: list[dict[str, str]] = []
+63	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+64	        self._token_cache: dict[int, set[str]] = {}
+65	
+66	    def _get_tokens(self, idx: int, text: str) -> set[str]:
+67	        if idx not in self._token_cache:
+68	            self._token_cache[idx] = _tokenize(text)
+69	        return self._token_cache[idx]
+70	
+71	    def _build_reference_section(self, char_budget: int) -> str:
+72	        if not self._label_to_indices:
+73	            return ""
+74	
+75	        parts = []
+76	        total_chars = 0
+77	        for label in sorted(self._label_to_indices.keys()):
+78	            idx = self._label_to_indices[label][0]
+79	            raw_q = self.examples[idx].get("raw_question", self.examples[idx]["input"])
+80	            snippet = raw_q[:SNIPPET_LEN]
+81	            if len(raw_q) > SNIPPET_LEN:
+82	                snippet += "..."
+83	            part = f"- [{snippet}] -> {label}"
+84	            if total_chars + len(part) + 1 > char_budget:
+85	                break
+86	            parts.append(part)
+87	            total_chars += len(part) + 1
+88	
+89	        return "\n".join(parts)
+90	
+91	    def _build_detail_section(self, input_text: str, char_budget: int) -> str:
+92	        if not self.examples:
+93	            return ""
+94	
+95	        query_tokens = _tokenize(input_text)
+96	        scored = []
+97	        for i, ex in enumerate(self.examples):
+98	            raw_q = ex.get("raw_question", ex["input"])
+99	            sim = _jaccard(query_tokens, self._get_tokens(i, raw_q))
+100	            scored.append((sim, i))
+101	        scored.sort(reverse=True)
+102	
+103	        parts = []
+104	        total_chars = 0
+105	        for _, i in scored:
+106	            ex = self.examples[i]
+107	            raw_q = ex.get("raw_question", ex["input"])
+108	            part = f"Q: {raw_q}\nA: {ex['target']}"
+109	            if total_chars + len(part) + 2 > char_budget:
+110	                continue
+111	            parts.append(part)
+112	            total_chars += len(part) + 2
+113	
+114	        if not parts:
+115	            return "(no detailed examples fit)"
+116	        return "\n\n".join(parts)
+117	
+118	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+119	        if not self.examples:
+120	            response = self.call_llm(PROMPT_COLD.format(input=input_text))
+121	            answer = extract_json_field(response, "final_answer")
+122	            return answer, {"full_response": response, "mode": "cold"}
+123	
+124	        prompt_overhead = 600
+125	        available = MAX_CHARS - prompt_overhead
+126	        detail_budget = int(available * DETAIL_BUDGET_RATIO)
+127	        ref_budget = available - detail_budget
+128	
+129	        reference_section = self._build_reference_section(ref_budget)
+130	        detail_section = self._build_detail_section(input_text, detail_budget)
+131	
+132	        prompt = PROMPT_TEMPLATE.format(
+133	            reference_section=reference_section,
+134	            detail_section=detail_section,
+135	            input=input_text,
+136	        )
+137	
+138	        response = self.call_llm(prompt)
+139	        answer = extract_json_field(response, "final_answer")
+140	
+141	        return answer, {
+142	            "full_response": response,
+143	            "mode": "compressed_ref",
+144	            "num_examples": len(self.examples),
+145	            "num_labels": len(self._label_to_indices),
+146	        }
+147	
+148	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+149	        for r in batch_results:
+150	            idx = len(self.examples)
+151	            ex = {"input": r["input"], "target": r["ground_truth"]}
+152	            if "raw_question" in r:
+153	                ex["raw_question"] = r["raw_question"]
+154	            self.examples.append(ex)
+155	            self._label_to_indices[r["ground_truth"]].append(idx)
+156	
+157	    def get_state(self) -> str:
+158	        return json.dumps({"examples": self.examples}, indent=2)
+159	
+160	    def set_state(self, state: str) -> None:
+161	        data = json.loads(state)
+162	        self.examples = data.get("examples", [])
+163	        self._label_to_indices.clear()
+164	        self._token_cache.clear()
+165	        for i, ex in enumerate(self.examples):
+166	            self._label_to_indices[ex["target"]].append(i)
+167	

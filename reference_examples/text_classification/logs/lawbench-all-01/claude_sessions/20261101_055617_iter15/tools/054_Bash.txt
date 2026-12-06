@@ -1,0 +1,14 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\__init__.py" 2>/dev/null || echo "no init"; ls *.py | head -5
+
+description: Check package structure
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\__init__.py
+__init__.py
+benchmark.py
+claude_wrapper.py
+inner_loop.py
+llm.py

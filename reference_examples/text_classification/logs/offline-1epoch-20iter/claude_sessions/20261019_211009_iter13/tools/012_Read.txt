@@ -1,0 +1,22 @@
+Read: logs\offline-1epoch-20iter\LawBench\bm25_retrieval\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.44,
+3	  "correct": 22,
+4	  "total": 50,
+5	  "dataset": "LawBench",
+6	  "memory": "agents/bm25_retrieval.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "offline",
+10	  "num_epochs": 1,
+11	  "timestamp": "2026-10-20T05:30:06.528167",
+12	  "runtime_seconds": 48.86,
+13	  "memory_context_chars": 30539,
+14	  "llm_calls": 100,
+15	  "llm_input_tokens": 1280776,
+16	  "llm_output_tokens": 24688,
+17	  "llm_total_tokens": 1305464
+18	}

@@ -1,0 +1,14 @@
+Bash [ERROR]
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "from text_classification.agents.guide_contrastive_fusion import *; print('guide_contrastive_fusion OK')"
+
+description: Validate guide_contrastive_fusion imports
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    from text_classification.agents.guide_contrastive_fusion import *; print('guide_contrastive_fusion OK')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'text_classification'

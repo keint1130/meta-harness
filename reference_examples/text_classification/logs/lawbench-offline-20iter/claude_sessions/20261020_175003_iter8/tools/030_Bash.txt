@@ -1,0 +1,55 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -I "C:/tmp/prototype_query_focused.py"
+
+description: Run query-focused coverage prototype
+timeout: 60000
+
+--- output ---
+Loaded 200 examples
+Total labels: 134
+
+Top 10 labels by query similarity:
+  0.0185: 伪造、变造、买卖国家机关公文、证件、印章
+  0.0073: 伪造公司、企业、事业单位、人民团体印章
+  0.0039: 非法经营
+  0.0039: 挪用资金
+  0.0039: 贷款诈骗
+  0.0038: 违法发放贷款
+  0.0038: 传授犯罪方法
+  0.0038: 破坏生产经营
+  0.0038: 重大责任事故
+  0.0038: 包庇毒品犯罪分子
+
+True label: 伪造、变造、买卖国家机关公文、证件、印章
+
+True label recall at top-K (50 examples):
+  top-5: 29/50 = 58%
+  top-10: 32/50 = 64%
+  top-20: 37/50 = 74%
+  top-30: 39/50 = 78%
+  top-50: 43/50 = 86%
+
+
+Coverage comparison (budget=18000):
+
+  Example 0: true=['伪造、变造、买卖国家机关公文、证件、印章']
+    Standard: 55 examples, 76 labels covered, has_true=True
+    QFocused: 31 examples, 50 labels covered, has_true=True
+
+  Example 1: true=['破坏计算机信息系统']
+    Standard: 55 examples, 76 labels covered, has_true=False
+    QFocused: 17 examples, 24 labels covered, has_true=True
+
+  Example 2: true=['故意毁坏财物']
+    Standard: 55 examples, 76 labels covered, has_true=True
+    QFocused: 42 examples, 64 labels covered, has_true=True
+
+  Example 3: true=['拐骗儿童']
+    Standard: 55 examples, 76 labels covered, has_true=True
+    QFocused: 36 examples, 58 labels covered, has_true=True
+
+  Example 4: true=['拐卖妇女、儿童']
+    Standard: 55 examples, 76 labels covered, has_true=True
+    QFocused: 39 examples, 61 labels covered, has_true=True

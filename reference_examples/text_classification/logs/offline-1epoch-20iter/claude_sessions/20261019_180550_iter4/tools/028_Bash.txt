@@ -1,0 +1,33 @@
+Bash
+
+command:
+python -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.loads(f.read())
+examples = data['examples']
+print(f'Total examples: {len(examples)}')
+# Label distribution
+from collections import Counter
+labels = Counter(ex['target'] for ex in examples)
+print(f'Unique labels: {len(labels)}')
+print('Top 10 labels:')
+for label, count in labels.most_common(10):
+    print(f'  {label}: {count}')
+# Example lengths
+lengths = [len(ex.get('raw_question', ex['input'])) for ex in examples]
+print(f'Avg example length: {sum(lengths)/len(lengths):.0f} chars')
+print(f'Min: {min(lengths)}, Max: {max(lengths)}')
+" 2>&1 | head -30
+
+description: Analyze LawBench training data characteristics
+
+--- output ---
+Traceback (most recent call last):
+  File "<string>", line 13, in <module>
+    print(f'  {label}: {count}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 4: illegal multibyte sequence
+Total examples: 200
+Unique labels: 143
+Top 10 labels:

@@ -1,0 +1,36 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I "C:\tmp\proto_label_coverage.py" 2>&1 | python -c "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())"
+
+description: Prototype label coverage vs random selection
+timeout: 30000
+
+--- output ---
+Total examples: 200
+Unique charges: 134
+
+Seed 42:
+  Random: 71 examples, 29911 chars, 71/134 charges covered
+  Coverage: 49 examples, 30002 chars, 63/134 charges covered
+  Coverage improvement: +-8 charges
+
+Seed 123:
+  Random: 59 examples, 29362 chars, 56/134 charges covered
+  Coverage: 62 examples, 29964 chars, 72/134 charges covered
+  Coverage improvement: +16 charges
+
+Seed 456:
+  Random: 54 examples, 21883 chars, 57/134 charges covered
+  Coverage: 56 examples, 30002 chars, 66/134 charges covered
+  Coverage improvement: +9 charges
+
+Seed 789:
+  Random: 44 examples, 29816 chars, 46/134 charges covered
+  Coverage: 46 examples, 29954 chars, 57/134 charges covered
+  Coverage improvement: +11 charges
+
+Seed 1234:
+  Random: 57 examples, 27570 chars, 55/134 charges covered
+  Coverage: 45 examples, 29962 chars, 53/134 charges covered
+  Coverage improvement: +-2 charges

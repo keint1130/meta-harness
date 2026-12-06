@@ -1,0 +1,10 @@
+Bash
+
+command:
+cat "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\openrouter_openai_gpt-oss-120b\memory.json" | python -c "import sys,json; d=json.load(sys.stdin); print('num_examples:', len(d.get('examples',[]))); print('num_labels:', len(d.get('known_labels',[]))); conf = d.get('confusion',{}); total_conf = sum(sum(v.values()) for v in conf.values()); print('total_confusions:', total_conf); pairs = []; [pairs.extend([(k,k2,v2) for k2,v2 in v.items()]) for k,v in conf.items()]; pairs.sort(key=lambda x:-x[2]); print('top confusions:'); [print(f'  {p[0]} -> {p[1]}: {p[2]}') for p in pairs[:15]]" 2>/dev/null || echo "No memory file"
+
+description: Analyze confusion matrix from frontier system
+
+--- output ---
+cat: 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\openrouter_openai_gpt-oss-120b\memory.json': No such file or directory
+No memory file

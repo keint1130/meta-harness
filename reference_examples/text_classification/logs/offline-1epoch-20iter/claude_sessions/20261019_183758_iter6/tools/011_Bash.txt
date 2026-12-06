@@ -1,0 +1,41 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  echo "=== $ds ==="
+  for sys in confusion_aware contrastive_retrieval tfidf_retrieval similarity_retrieval compact_retrieval fewshot_all no_memory; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python3 -I -c "import json; d=json.load(open('$f')); print(d.get('accuracy','?'))" 2>/dev/null)
+      echo "  $sys: $acc"
+    fi
+  done
+done
+
+description: Read per-dataset val accuracy for key systems
+
+--- output ---
+=== USPTO ===
+  confusion_aware: 
+  contrastive_retrieval: 
+  tfidf_retrieval: 
+  similarity_retrieval: 
+  compact_retrieval: 
+  fewshot_all: 
+  no_memory: 
+=== Symptom2Disease ===
+  confusion_aware: 
+  contrastive_retrieval: 
+  tfidf_retrieval: 
+  similarity_retrieval: 
+  compact_retrieval: 
+  fewshot_all: 
+  no_memory: 
+=== LawBench ===
+  confusion_aware: 
+  contrastive_retrieval: 
+  tfidf_retrieval: 
+  similarity_retrieval: 
+  compact_retrieval: 
+  fewshot_all: 
+  no_memory:

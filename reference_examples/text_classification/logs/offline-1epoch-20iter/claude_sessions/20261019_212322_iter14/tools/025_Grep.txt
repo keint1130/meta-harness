@@ -1,0 +1,18 @@
+Grep
+
+pattern: "type":
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\log.jsonl
+
+output_mode: content
+head_limit: 5
+offset: 200
+
+--- output ---
+201:{"type": "train_batch", "t": 1.03, "step": 198, "epoch": 0, "batch_size": 1, "train_ms": 0}
+202:{"type": "train_batch", "t": 1.04, "step": 199, "epoch": 0, "batch_size": 1, "train_ms": 0}
+203:[Omitted long matching line]
+204:{"type": "val_epoch", "t": 110.45, "epoch": 0, "val_acc": 0.46, "val_correct": 23, "val_total": 50}
+205:{"type": "done", "t": 113.31, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.46, "test_acc": null, "runtime_seconds": 113.31, "memory_context_chars": 30596, "llm_calls": 100, "llm_input_tokens": 1289230, "llm_output_tokens": 28181}
+
+[Showing results with pagination = offset: 200]

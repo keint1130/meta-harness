@@ -1,0 +1,214 @@
+{
+  "LawBench": {
+    "two_pass_classify": {
+      "accuracy": 0.44,
+      "memory_context_chars": 6625.0,
+      "model": "gpt-oss-120b"
+    },
+    "tfidf_retrieval": {
+      "accuracy": 0.34,
+      "memory_context_chars": 30160.0,
+      "model": "gpt-oss-120b"
+    },
+    "stripped_unigram_memory": {
+      "accuracy": 0.46,
+      "memory_context_chars": 30233.0,
+      "model": "gpt-oss-120b"
+    },
+    "stepwise_classify": {
+      "accuracy": 0.0,
+      "memory_context_chars": 30267.0,
+      "model": "gpt-oss-120b"
+    },
+    "sim_tiebreak_coverage": {
+      "accuracy": 0.4,
+      "memory_context_chars": 30178.0,
+      "model": "gpt-oss-120b"
+    },
+    "self_verify_predict": {
+      "accuracy": 0.46,
+      "memory_context_chars": 3262.0,
+      "model": "gpt-oss-120b"
+    },
+    "rrf_retrieval": {
+      "accuracy": 0.38,
+      "memory_context_chars": 30157.0,
+      "model": "gpt-oss-120b"
+    },
+    "role_format_hybrid": {
+      "accuracy": 0.38,
+      "memory_context_chars": 30159.0,
+      "model": "gpt-oss-120b"
+    },
+    "query_first_prompt": {
+      "accuracy": 0.44,
+      "memory_context_chars": 29458.0,
+      "model": "gpt-oss-120b"
+    },
+    "no_memory": {
+      "accuracy": 0.04,
+      "memory_context_chars": 191.0,
+      "model": "gpt-oss-120b"
+    },
+    "negative_label_memory": {
+      "accuracy": 0.4,
+      "memory_context_chars": 30178.0,
+      "model": "gpt-oss-120b"
+    },
+    "nearest_then_cover": {
+      "accuracy": 0.44,
+      "memory_context_chars": 30165.0,
+      "model": "gpt-oss-120b"
+    },
+    "mmr_retrieval": {
+      "accuracy": 0.44,
+      "memory_context_chars": 30158.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_summary_memory": {
+      "accuracy": 0.38,
+      "memory_context_chars": 30216.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_prior_prompt": {
+      "accuracy": 0.44,
+      "memory_context_chars": 30168.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_priority_retrieval": {
+      "accuracy": 0.42,
+      "memory_context_chars": 30177.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_organized": {
+      "accuracy": 0.2,
+      "memory_context_chars": 29987.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_graph_retrieval": {
+      "accuracy": 0.4,
+      "memory_context_chars": 30232.0,
+      "model": "gpt-oss-120b"
+    },
+    "knn_label_boost_memory": {
+      "accuracy": 0.48,
+      "memory_context_chars": 30175.0,
+      "model": "gpt-oss-120b"
+    },
+    "knn_cot_hybrid": {
+      "accuracy": 0.42,
+      "memory_context_chars": 30297.0,
+      "model": "gpt-oss-120b"
+    },
+    "hybrid_retrieval": {
+      "accuracy": 0.46,
+      "memory_context_chars": 30162.0,
+      "model": "gpt-oss-120b"
+    },
+    "greedy_coverage": {
+      "accuracy": 0.38,
+      "memory_context_chars": 30085.0,
+      "model": "gpt-oss-120b"
+    },
+    "frequency_stratified_retrieval": {
+      "accuracy": 0.42,
+      "memory_context_chars": 30227.0,
+      "model": "gpt-oss-120b"
+    },
+    "forced_reasoning_memory": {
+      "accuracy": 0.48,
+      "memory_context_chars": 30339.0,
+      "model": "gpt-oss-120b"
+    },
+    "fewshot_all": {
+      "accuracy": 0.28,
+      "memory_context_chars": 29106.0,
+      "model": "gpt-oss-120b"
+    },
+    "error_rule_learner": {
+      "accuracy": 0.4,
+      "memory_context_chars": 30114.0,
+      "model": "gpt-oss-120b"
+    },
+    "error_boosted_retrieval": {
+      "accuracy": 0.46,
+      "memory_context_chars": 30162.0,
+      "model": "gpt-oss-120b"
+    },
+    "ensemble_predict": {
+      "accuracy": 0.4,
+      "memory_context_chars": 11007.0,
+      "model": "gpt-oss-120b"
+    },
+    "diversity_similarity": {
+      "accuracy": 0.44,
+      "memory_context_chars": 30182.0,
+      "model": "gpt-oss-120b"
+    },
+    "dense_sparse_memory": {
+      "accuracy": 0.44,
+      "memory_context_chars": 30250.0,
+      "model": "gpt-oss-120b"
+    },
+    "coverage_trunc_bm25": {
+      "accuracy": 0.42,
+      "memory_context_chars": 30138.0,
+      "model": "gpt-oss-120b"
+    },
+    "cot_exemplar_memory": {
+      "accuracy": 0.48,
+      "memory_context_chars": 30252.0,
+      "model": "gpt-oss-120b"
+    },
+    "corrective_cot_memory": {
+      "accuracy": 0.48,
+      "memory_context_chars": 30252.0,
+      "model": "gpt-oss-120b"
+    },
+    "contrastive_pair_memory": {
+      "accuracy": 0.44,
+      "memory_context_chars": 30225.0,
+      "model": "gpt-oss-120b"
+    },
+    "confusion_contrastive": {
+      "accuracy": 0.46,
+      "memory_context_chars": 30226.0,
+      "model": "gpt-oss-120b"
+    },
+    "confusion_aware_prompt": {
+      "accuracy": 0.44,
+      "memory_context_chars": 30145.0,
+      "model": "gpt-oss-120b"
+    },
+    "compressed_full_coverage": {
+      "accuracy": 0.38,
+      "memory_context_chars": 27088.0,
+      "model": "gpt-oss-120b"
+    },
+    "candidate_comparison_memory": {
+      "accuracy": 0.44,
+      "memory_context_chars": 23158.0,
+      "model": "gpt-oss-120b"
+    },
+    "bm25_hybrid_memory": {
+      "accuracy": 0.4,
+      "memory_context_chars": 30251.0,
+      "model": "gpt-oss-120b"
+    },
+    "anchor_expand_retrieval": {
+      "accuracy": 0.46,
+      "memory_context_chars": 30152.0,
+      "model": "gpt-oss-120b"
+    },
+    "analytical_framework_prompt": {
+      "accuracy": 0.0,
+      "memory_context_chars": 30251.0,
+      "model": "gpt-oss-120b"
+    },
+    "adaptive_context": {
+      "accuracy": 0.4,
+      "memory_context_chars": 25314.0,
+      "model": "gpt-oss-120b"
+    }
+  }
+}

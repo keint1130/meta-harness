@@ -1,0 +1,71 @@
+Write: ..\..\..\..\..\tmp\proto_anchor_boost.py
+
+content:
+"""Prototype: Anchor example boosting.
+
+During self-test, identify which training examples the model correctly classifies
+(without the guide). These "anchor" examples likely have clear distinguishing features.
+At prediction time, boost BM25 scores for anchor examples.
+"""
+import json
+import sys
+from collections import Counter, defaultdict
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+with open("C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/memory.json", encoding="utf-8") as f:
+    data = json.loads(f.read())
+
+examples = data["examples"]
+known_labels = data["known_labels"]
+confused_labels = data["confused_labels"]
+
+# Simulate self-test results:
+# With 30 examples tested, ~15 correct (based on ~50% base accuracy without guide)
+# The self-test uses no guide, just label list
+import random
+rng = random.Random(42)
+sample_indices = rng.sample(range(len(examples)), min(50, len(examples)))
+
+# Simulate: about 50% of self-test examples would be correct
+# (actual rate depends on model + label distribution)
+anchor_indices = set(sample_indices[:25])  # simulate ~50% correct
+non_anchor_indices = set(range(len(examples))) - anchor_indices
+
+print(f"Total examples: {len(examples)}")
+print(f"Self-test sample: {len(sample_indices)}")
+print(f"Simulated anchors (correctly classified without guide): {len(anchor_indices)}")
+print(f"Non-anchors: {len(non_anchor_indices)}")
+
+# Check label coverage of anchors
+anchor_labels = Counter()
+for idx in anchor_indices:
+    for lab in examples[idx]["target"].split(";"):
+        anchor_labels[lab.strip()] += 1
+
+print(f"\nAnchor label coverage: {len(anchor_labels)}/{len(known_labels)} labels")
+print(f"Labels with no anchors: {len(known_labels) - len(anchor_labels)}")
+
+# Simulate BM25 retrieval with boost
+# At prediction time: score = bm25_score + (boost_factor if anchor else 0)
+# The boost factor ensures anchors appear earlier in results
+
+# Key question: how many of the top-K BM25 results change when we boost anchors?
+print("\n--- Mechanism summary ---")
+print("1. Self-test N training examples (no guide, just label list)")
+print("2. Correctly classified examples become 'anchors'")
+print("3. At prediction time: BM25 score + boost for anchors")
+print("4. Anchors that are both BM25-relevant AND model-recognized get priority")
+print(f"\nWith boost factor, top-K results will prefer examples that:")
+print(f"  - Are textually similar to the query (BM25)")
+print(f"  - Have clear distinguishing features (model could classify without guide)")
+
+# Estimate: with 50 self-test + 134 synthesis + 50 val = 234 total calls
+# vs current: 30 self-test + 45 synthesis + 50 val = 125 calls
+print(f"\nEstimated LLM calls: 50 self-test + ~45 synthesis + 50 val = ~145")
+print(f"Current system calls: 30 self-test + ~45 synthesis + 50 val = ~125")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\proto_anchor_boost.py (file state is current in your context — no need to Read it back)

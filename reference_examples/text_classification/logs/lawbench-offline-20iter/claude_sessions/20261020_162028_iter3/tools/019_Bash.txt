@@ -1,0 +1,45 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl', 'r', encoding='utf-8') as f:
+    lines = [json.loads(l) for l in f]
+
+types = set(l.get('type') for l in lines)
+print('Types:', types)
+for t in types:
+    count = sum(1 for l in lines if l.get('type') == t)
+    print(f'  {t}: {count}')
+
+# Look at val results
+vals = [l for l in lines if l.get('type') == 'val']
+if vals:
+    print('Sample val:', json.dumps(vals[0], ensure_ascii=False)[:200])
+    
+# Look at other types
+for t in types:
+    sample = next(l for l in lines if l.get('type') == t)
+    print(f'\nSample {t}:', json.dumps(sample, ensure_ascii=False)[:300])
+"
+
+
+description: Inspect log types and structure
+
+--- output ---
+Types: {'done', 'val_epoch', 'train_batch', 'meta', 'checkpoint'}
+  done: 1
+  val_epoch: 1
+  train_batch: 200
+  meta: 1
+  checkpoint: 2
+
+Sample done: {"type": "done", "t": 107.0, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.46, "test_acc": null, "runtime_seconds": 107.0, "memory_context_chars": 30162, "llm_calls": 100, "llm_input_tokens": 1261229, "llm_output_tokens": 23933}
+
+Sample val_epoch: {"type": "val_epoch", "t": 105.25, "epoch": 0, "val_acc": 0.46, "val_correct": 23, "val_total": 50}
+
+Sample train_batch: {"type": "train_batch", "t": 0.0, "step": 0, "epoch": 0, "batch_size": 1, "train_ms": 0}
+
+Sample meta: {"type": "meta", "t": 0.0, "dataset": "LawBench", "memory": "hybrid_retrieval", "model": "openrouter/openai/gpt-oss-120b", "seed": 42, "mode": "offline", "num_epochs": 1, "start_time": "2026-10-21T00:52:47.249964"}
+
+Sample checkpoint: {"type": "checkpoint", "t": 0.0, "step": 0, "memory_state": "{\n  \"examples\": [\n    {\n      \"input\": \"\\u8bf7\\u4f60\\u6a21\\u62df\\u6cd5\\u5b98\\u4f9d\\u636e\\u4e0b\\u9762\\u4e8b\\u5b9e\\u7ed9\\u51fa\\u7f6a\\u540d\\u3002\\u8bf7\\u5148\\u8fdb\\u884c\\u63a8\\u7406\\u5206\\u6790\\uff0c\\u7136\\

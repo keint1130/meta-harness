@@ -1,0 +1,147 @@
+Bash
+
+command:
+python -I -c "
+import json, math, re
+from collections import Counter
+
+mem_f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json'
+mem = json.load(open(mem_f))
+examples = mem['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Build BM25 index
+doc_freqs = Counter()
+doc_tfs = []
+doc_lens = []
+set_cache = []
+num_docs = len(examples)
+total_len = 0
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tf = tokenize_counter(raw_q)
+    doc_tfs.append(tf)
+    dl = sum(tf.values())
+    doc_lens.append(dl)
+    total_len += dl
+    for t in tf:
+        doc_freqs[t] += 1
+    set_cache.append(tokenize_set(raw_q))
+avgdl = total_len / num_docs
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    score = 0.0
+    dtf = doc_tfs[doc_idx]
+    dl = doc_lens[doc_idx]
+    for term in query_terms:
+        if term not in dtf:
+            continue
+        tf = dtf[term]
+        df = doc_freqs.get(term, 0)
+        if df == 0:
+            continue
+        idf_val = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        num = tf * (k1 + 1)
+        den = tf + k1 * (1 - b + b * dl / avgdl)
+        score += idf_val * num / den
+    return score
+
+# Test RRF fusion vs BM25-only for coverage-first selection
+test_indices = list(range(180, 200))
+
+def coverage_first_labels(scored_list, exclude_idx):
+    \"\"\"Get the set of labels covered by coverage-first selection (1 per label).\"\"\"
+    seen = set()
+    selected_labels = []
+    for _, i in scored_list:
+        if i == exclude_idx:
+            continue
+        label = examples[i]['target']
+        if label in seen:
+            continue
+        seen.add(label)
+        selected_labels.append(label)
+    return selected_labels
+
+rrf_k = 60  # standard RRF constant
+
+for method_name in ['BM25-only', 'Jaccard-only', 'RRF(BM25+Jaccard)']:
+    correct_in_top20 = 0
+    correct_in_top50 = 0
+    label_at_rank = []
+    
+    for idx in test_indices:
+        query = examples[idx].get('raw_question', examples[idx]['input'])
+        gt = examples[idx]['target']
+        qt_set = tokenize_set(query)
+        qt_counter = tokenize_counter(query)
+        
+        if method_name == 'BM25-only':
+            scored = [(bm25_score(qt_set, i), i) for i in range(num_docs) if i != idx]
+            scored.sort(reverse=True)
+        elif method_name == 'Jaccard-only':
+            scored = [(jaccard(qt_set, set_cache[i]), i) for i in range(num_docs) if i != idx]
+            scored.sort(reverse=True)
+        else:
+            # RRF
+            bm25_scores = [(bm25_score(qt_set, i), i) for i in range(num_docs) if i != idx]
+            bm25_scores.sort(reverse=True)
+            jac_scores = [(jaccard(qt_set, set_cache[i]), i) for i in range(num_docs) if i != idx]
+            jac_scores.sort(reverse=True)
+            
+            bm25_rank = {i: r for r, (_, i) in enumerate(bm25_scores)}
+            jac_rank = {i: r for r, (_, i) in enumerate(jac_scores)}
+            
+            rrf_scores = []
+            for i in bm25_rank:
+                rrf = 1.0/(rrf_k + bm25_rank[i]) + 1.0/(rrf_k + jac_rank[i])
+                rrf_scores.append((rrf, i))
+            rrf_scores.sort(reverse=True)
+            scored = rrf_scores
+        
+        # Coverage-first label ordering
+        labels_in_order = coverage_first_labels(scored, idx)
+        
+        if gt in labels_in_order[:20]:
+            correct_in_top20 += 1
+        if gt in labels_in_order[:50]:
+            correct_in_top50 += 1
+        
+        try:
+            rank = labels_in_order.index(gt)
+            label_at_rank.append(rank)
+        except ValueError:
+            label_at_rank.append(999)
+    
+    avg_rank = sum(label_at_rank) / len(label_at_rank)
+    print(f'{method_name}: top-20 label recall={correct_in_top20}/{len(test_indices)}, top-50={correct_in_top50}/{len(test_indices)}, avg_label_rank={avg_rank:.1f}')
+" 2>&1
+
+description: Compare BM25, Jaccard, and RRF for label recall
+timeout: 60000
+
+--- output ---
+BM25-only: top-20 label recall=6/20, top-50=6/20, avg_label_rank=565.5
+Jaccard-only: top-20 label recall=3/20, top-50=4/20, avg_label_rank=570.5
+RRF(BM25+Jaccard): top-20 label recall=5/20, top-50=6/20, avg_label_rank=567.4

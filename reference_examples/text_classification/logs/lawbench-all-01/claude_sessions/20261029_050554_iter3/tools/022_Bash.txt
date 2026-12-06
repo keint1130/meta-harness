@@ -1,0 +1,35 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    raw = f.read()
+
+# Could be a JSON string containing JSON, or direct JSON
+data = json.loads(raw)
+if isinstance(data, str):
+    data = json.loads(data)
+
+confusion = data.get('confusion', {})
+print(f'Total known labels: {len(data.get(\"known_labels\", []))}')
+print(f'Labels with confusion entries: {len(confusion)}')
+pairs = []
+for truth, preds in confusion.items():
+    for pred, count in preds.items():
+        pairs.append((count, truth, pred))
+pairs.sort(reverse=True)
+print('Top confusion pairs:')
+for count, truth, pred in pairs[:25]:
+    print(f'  {truth} -> {pred} (x{count})')
+print(f'Total examples stored: {len(data.get(\"examples\", []))}')
+"
+
+
+description: Analyze confusion matrix from frontier system's memory
+
+--- output ---
+Total known labels: 134
+Labels with confusion entries: 0
+Top confusion pairs:
+Total examples stored: 200

@@ -1,0 +1,41 @@
+Bash
+
+command: PYTHONIOENCODING=utf-8 python /tmp/test_error_boosted.py 2>&1 | head -50
+description: Rerun prototype with UTF-8 encoding
+
+--- output ---
+Total examples: 200
+Hard examples: 86
+
+Standard top-10:
+  idx=127, sim=0.1946, easy, labels={'贪污'}
+  idx=190, sim=0.1924, easy, labels={'掩饰、隐瞒犯罪所得、犯罪所得收益'}
+  idx=95, sim=0.1910, HARD, labels={'滥伐林木'}
+  idx=23, sim=0.1898, HARD, labels={'违法发放贷款'}
+  idx=168, sim=0.1876, HARD, labels={'伪造、变造、买卖国家机关公文、证件、印章'}
+  idx=118, sim=0.1841, easy, labels={'容留他人吸毒'}
+  idx=5, sim=0.1784, easy, labels={'非国家工作人员受贿'}
+  idx=106, sim=0.1767, HARD, labels={'故意伤害'}
+  idx=7, sim=0.1755, HARD, labels={'引诱、容留、介绍卖淫', '组织、强迫、引诱、容留、介绍卖淫', '诈骗'}
+  idx=67, sim=0.1716, HARD, labels={'妨害公务'}
+
+Boosted top-10:
+  idx=95, sim=0.2864, HARD, labels={'滥伐林木'}
+  idx=23, sim=0.2847, HARD, labels={'违法发放贷款'}
+  idx=168, sim=0.2815, HARD, labels={'伪造、变造、买卖国家机关公文、证件、印章'}
+  idx=106, sim=0.2651, HARD, labels={'故意伤害'}
+  idx=7, sim=0.2632, HARD, labels={'引诱、容留、介绍卖淫', '组织、强迫、引诱、容留、介绍卖淫', '诈骗'}
+  idx=67, sim=0.2574, HARD, labels={'妨害公务'}
+  idx=56, sim=0.2475, HARD, labels={'失火'}
+  idx=149, sim=0.2442, HARD, labels={'窝藏、包庇', '包庇毒品犯罪分子'}
+  idx=160, sim=0.2429, HARD, labels={'挪用公款'}
+  idx=41, sim=0.2308, HARD, labels={'走私珍贵动物、珍贵动物制品'}
+
+Hard examples in standard top-10: 6
+Hard examples in boosted top-10: 10
+  boost=1.2: 9/10 hard examples in top-10
+  boost=1.5: 10/10 hard examples in top-10
+  boost=2.0: 10/10 hard examples in top-10
+  boost=3.0: 10/10 hard examples in top-10
+
+Prototype complete.

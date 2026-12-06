@@ -1,0 +1,116 @@
+Write: proto_test_realdata.py
+
+content:
+"""Test retrieval and catalog logic with real training data from logs."""
+import json
+import math
+import unicodedata
+
+
+def tokenize(text):
+    tokens = []
+    text = text.lower()
+    buf = []
+    for ch in text:
+        if unicodedata.category(ch).startswith("Lo"):
+            if buf:
+                word = "".join(buf).strip()
+                if word:
+                    tokens.append(word)
+                buf = []
+            tokens.append(ch)
+        elif ch.isalnum():
+            buf.append(ch)
+        else:
+            if buf:
+                word = "".join(buf).strip()
+                if word:
+                    tokens.append(word)
+                buf = []
+    if buf:
+        word = "".join(buf).strip()
+        if word:
+            tokens.append(word)
+    return tokens
+
+
+def load_examples_from_log(path, max_steps=50):
+    examples = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            entry = json.loads(line)
+            if entry.get("type") == "checkpoint" and "memory_state" in entry:
+                state = json.loads(entry["memory_state"])
+                for ex in state.get("examples", []):
+                    if ex not in examples:
+                        examples.append(ex)
+            if len(examples) >= max_steps:
+                break
+    return examples
+
+
+# Load LawBench training examples from fewshot_all log
+log_path = "logs/paper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/log.jsonl"
+examples = []
+with open(log_path, encoding="utf-8") as f:
+    for line in f:
+        entry = json.loads(line)
+        if entry.get("type") == "step":
+            examples.append({
+                "raw_question": entry["input_preview"][:200],
+                "input": entry["input_preview"],
+                "target": entry["tgt"],
+            })
+            if len(examples) >= 30:
+                break
+
+print(f"Loaded {len(examples)} LawBench examples")
+
+# Build index
+token_to_docs = {}
+doc_tokens = []
+for i, ex in enumerate(examples):
+    text = ex.get("raw_question", ex["input"])
+    toks = set(tokenize(text))
+    doc_tokens.append(toks)
+    for t in toks:
+        if t not in token_to_docs:
+            token_to_docs[t] = set()
+        token_to_docs[t].add(i)
+
+# Check unique labels
+labels = set(ex["target"] for ex in examples)
+print(f"Unique labels: {len(labels)}")
+
+# Test retrieval with last example as query
+query_ex = examples[-1]
+query = query_ex.get("raw_question", query_ex["input"])
+query_toks = set(tokenize(query))
+
+scores = []
+for i in range(len(examples) - 1):
+    score = 0.0
+    n = len(examples) - 1
+    for qt in query_toks:
+        if qt in doc_tokens[i]:
+            df = len(token_to_docs.get(qt, set()))
+            idf = math.log((n - df + 0.5) / (df + 0.5) + 1.0)
+            score += idf
+    scores.append((i, score))
+
+scores.sort(key=lambda x: -x[1])
+
+print(f"\nQuery target: {query_ex['target']}")
+print("Top 5 retrieved:")
+for i, (idx, score) in enumerate(scores[:5]):
+    print(f"  {i+1}. score={score:.2f}  target={examples[idx]['target']}")
+
+# Check catalog size
+catalog_chars = sum(len(f"- {l}\n") for l in labels)
+print(f"\nLabel catalog size: {catalog_chars} chars for {len(labels)} labels")
+print("Prototype real data OK")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_test_realdata.py (file state is current in your context — no need to Read it back)

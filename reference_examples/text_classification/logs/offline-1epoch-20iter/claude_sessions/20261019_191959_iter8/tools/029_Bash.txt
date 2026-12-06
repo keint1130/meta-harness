@@ -1,0 +1,130 @@
+Bash
+
+command:
+cat > /tmp/proto_label_hint.py << 'PYEOF'
+import json, math, re, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import Counter
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+# LawBench analysis: how often does the correct label share keywords with the query?
+f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/focused_similarity/gpt-oss-120b/memory.json'
+with open(f, encoding='utf-8') as fh:
+    examples = json.load(fh)['examples']
+
+labels = list(set(e['target'] for e in examples))
+
+print(f"Total labels: {len(labels)}")
+print(f"Total examples: {len(examples)}")
+
+# For each example, check if query text contains tokens from its correct label
+correct_label_matched = 0
+any_label_matched = 0
+false_matches = 0
+total_matches = 0
+
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    qtoks = tokenize_set(text)
+    correct_label = ex['target']
+    correct_toks = tokenize_set(correct_label)
+    
+    # Correct label match?
+    correct_overlap = len(qtoks & correct_toks)
+    if correct_overlap > 0:
+        correct_label_matched += 1
+    
+    # How many total labels match?
+    match_count = 0
+    for label in labels:
+        lt = tokenize_set(label)
+        if len(qtoks & lt) > 0:
+            match_count += 1
+    
+    if match_count > 0:
+        any_label_matched += 1
+        total_matches += match_count
+        false_matches += (match_count - (1 if correct_overlap > 0 else 0))
+
+print(f"\nCorrect label has keyword match: {correct_label_matched}/{len(examples)} ({100*correct_label_matched/len(examples):.1f}%)")
+print(f"Any label has keyword match: {any_label_matched}/{len(examples)} ({100*any_label_matched/len(examples):.1f}%)")
+print(f"Avg labels matching per query: {total_matches/max(any_label_matched,1):.1f}")
+print(f"Avg false matches per query: {false_matches/max(any_label_matched,1):.1f}")
+
+# Show examples of matches
+print("\nSample matches:")
+for ex in examples[:5]:
+    text = ex.get('raw_question', ex['input'])
+    qtoks = tokenize_set(text)
+    correct_label = ex['target']
+    correct_toks = tokenize_set(correct_label)
+    overlap = qtoks & correct_toks
+    matching_labels = [(l, len(qtoks & tokenize_set(l))) for l in labels if len(qtoks & tokenize_set(l)) > 0]
+    matching_labels.sort(key=lambda x: -x[1])
+    print(f"  Label: {correct_label}, overlap tokens: {overlap}, matched labels: {len(matching_labels)}")
+    for l, c in matching_labels[:5]:
+        print(f"    {l}: {c} tokens")
+
+# S2D analysis
+f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/focused_similarity/gpt-oss-120b/memory.json'
+with open(f, encoding='utf-8') as fh:
+    s2d_examples = json.load(fh)['examples']
+s2d_labels = list(set(e['target'] for e in s2d_examples))
+s2d_correct = sum(1 for ex in s2d_examples if len(tokenize_set(ex.get('raw_question', ex['input'])) & tokenize_set(ex['target'])) > 0)
+print(f"\nS2D: correct label keyword match: {s2d_correct}/{len(s2d_examples)} ({100*s2d_correct/len(s2d_examples):.1f}%)")
+
+PYEOF
+python -I /tmp/proto_label_hint.py 2>&1
+
+description: Analyze label-text keyword overlap patterns
+timeout: 60000
+
+--- output ---
+Total labels: 143
+Total examples: 200
+
+Correct label has keyword match: 190/200 (95.0%)
+Any label has keyword match: 200/200 (100.0%)
+Avg labels matching per query: 100.8
+Avg false matches per query: 99.9
+
+Sample matches:
+  Label: 伪造、变造、买卖国家机关公文、证件、印章, overlap tokens: {'伪', '机关', '关', '公', '件', '机', '伪造', '国家', '造', '国', '证', '家机', '家', '证件'}, matched labels: 99
+    伪造、变造、买卖国家机关公文、证件、印章: 14 tokens
+    隐匿、故意销毁会计凭证、会计帐簿、财务会计报告;虚开增值税专用发票、用于骗取出口退税、抵扣税款发票: 10 tokens
+    虚开增值税专用发票、用于骗取出口退税、抵扣税款发票;经济犯: 9 tokens
+    伪造公司、企业、事业单位、人民团体印章: 9 tokens
+    对非国家工作人员行贿;对单位行贿: 7 tokens
+  Label: 破坏计算机信息系统, overlap tokens: {'信', '信息', '计', '息', '破'}, matched labels: 108
+    隐匿、故意销毁会计凭证、会计帐簿、财务会计报告;虚开增值税专用发票、用于骗取出口退税、抵扣税款发票: 11 tokens
+    非法获取公民个人信息: 11 tokens
+    提供侵入、非法控制计算机信息系统程序、工具: 10 tokens
+    虚开增值税专用发票、用于骗取出口退税、抵扣税款发票;经济犯: 9 tokens
+    盗窃;非法处置查封、扣押、冻结的财产: 8 tokens
+  Label: 故意毁坏财物, overlap tokens: {'物', '坏'}, matched labels: 73
+    伪造公司、企业、事业单位、人民团体印章: 8 tokens
+    非法携带枪支、弹药、管制刀具、危险物品危及公共安全;寻衅滋事: 5 tokens
+    走私国家禁止进出口的货物、物品: 4 tokens
+    隐匿、故意销毁会计凭证、会计帐簿、财务会计报告;虚开增值税专用发票、用于骗取出口退税、抵扣税款发票: 4 tokens
+    危险物品肇事: 4 tokens
+  Label: 拐骗儿童, overlap tokens: {'儿'}, matched labels: 99
+    提供侵入、非法控制计算机信息系统程序、工具: 5 tokens
+    伪造公司、企业、事业单位、人民团体印章: 5 tokens
+    窝藏、包庇;包庇毒品犯罪分子: 5 tokens
+    非法获取公民个人信息: 5 tokens
+    隐匿、故意销毁会计凭证、会计帐簿、财务会计报告;虚开增值税专用发票、用于骗取出口退税、抵扣税款发票: 4 tokens
+  Label: 拐卖妇女、儿童, overlap tokens: {'妇', '拐', '卖妇', '女', '妇女', '拐卖', '卖'}, matched labels: 101
+    拐卖妇女、儿童;盗窃: 7 tokens
+    对非国家工作人员行贿;对单位行贿: 7 tokens
+    伪造、变造、买卖国家机关公文、证件、印章: 7 tokens
+    对非国家工作人员行贿: 7 tokens
+    拐卖妇女、儿童: 7 tokens
+
+S2D: correct label keyword match: 9/200 (4.5%)

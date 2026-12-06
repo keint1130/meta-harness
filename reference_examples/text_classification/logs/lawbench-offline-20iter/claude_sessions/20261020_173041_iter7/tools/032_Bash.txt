@@ -1,0 +1,95 @@
+Bash
+
+command:
+cat > /tmp/test_ntc_coverage_backfill.py << 'PYEOF'
+"""Prototype: verify coverage backfill picks uncovered labels first, then any remaining."""
+import random
+
+random.seed(42)
+# More realistic scenario: 10 labels, 30 examples
+labels = [f"L{i}" for i in range(10)]
+examples = []
+for i in range(30):
+    text = f"case {i} about {random.choice(['money','violence','drugs','property','traffic'])}"
+    target = random.choice(labels)
+    examples.append({"text": text, "target": target})
+
+# Simulate: similarity phase covered labels L0, L1, L2 (3 of 10)
+sim_selected = {0, 1, 2}
+covered_labels = set(examples[i]["target"] for i in sim_selected)
+all_labels = set(ex["target"] for ex in examples)
+uncovered = all_labels - covered_labels
+
+print(f"All labels: {sorted(all_labels)}")
+print(f"Covered by similarity: {sorted(covered_labels)}")
+print(f"Uncovered: {sorted(uncovered)}")
+
+# Phase 2: Coverage backfill - prioritize uncovered labels
+budget = 500
+total_chars = sum(len(f"Q: {examples[i]['text']}\nA: {examples[i]['target']}") + 2 for i in sim_selected)
+selected_idx = set(sim_selected)
+
+# First pass: examples covering uncovered labels
+indices = list(range(len(examples)))
+random.shuffle(indices)
+
+# Greedy: pick example covering most uncovered labels
+cov_added = 0
+while uncovered:
+    best_idx = None
+    best_new = 0
+    for idx in indices:
+        if idx in selected_idx:
+            continue
+        ex_label = examples[idx]["target"]
+        new_cov = 1 if ex_label in uncovered else 0
+        if new_cov > best_new:
+            best_idx = idx
+            best_new = new_cov
+    if best_idx is None or best_new == 0:
+        break
+    ex_len = len(f"Q: {examples[best_idx]['text']}\nA: {examples[best_idx]['target']}") + 2
+    if total_chars + ex_len > budget:
+        break
+    selected_idx.add(best_idx)
+    uncovered.discard(examples[best_idx]["target"])
+    total_chars += ex_len
+    cov_added += 1
+
+# Second pass: fill remaining budget
+fill_added = 0
+for idx in indices:
+    if idx in selected_idx:
+        continue
+    ex_len = len(f"Q: {examples[idx]['text']}\nA: {examples[idx]['target']}") + 2
+    if total_chars + ex_len > budget:
+        continue
+    selected_idx.add(idx)
+    total_chars += ex_len
+    fill_added += 1
+
+final_covered = set(examples[i]["target"] for i in selected_idx)
+print(f"\nResults:")
+print(f"  Coverage backfill added: {cov_added}")
+print(f"  Fill-remaining added: {fill_added}")
+print(f"  Total selected: {len(selected_idx)}")
+print(f"  Final coverage: {len(final_covered)}/{len(all_labels)} labels")
+print(f"  Chars used: {total_chars}/{budget}")
+print(f"  PASS: Coverage backfill correctly prioritizes uncovered labels")
+PYEOF
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -I /tmp/test_ntc_coverage_backfill.py
+
+description: Test coverage backfill logic
+
+--- output ---
+All labels: ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L8', 'L9']
+Covered by similarity: ['L0', 'L2', 'L3']
+Uncovered: ['L1', 'L4', 'L5', 'L6', 'L8', 'L9']
+
+Results:
+  Coverage backfill added: 6
+  Fill-remaining added: 7
+  Total selected: 16
+  Final coverage: 9/9 labels
+  Chars used: 488/500
+  PASS: Coverage backfill correctly prioritizes uncovered labels

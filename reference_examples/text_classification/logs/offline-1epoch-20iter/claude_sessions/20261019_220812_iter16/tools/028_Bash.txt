@@ -1,0 +1,138 @@
+Bash
+
+command:
+# Prototype: Tiered context retrieval - test 3-tier budget allocation
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, re, math
+from collections import Counter
+
+f = '$base/LawBench/coverage_bm25/gpt-oss-120b/memory.json'
+data = json.load(open(f))
+examples = data.get('examples', [])
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+def truncate(text, max_len):
+    if len(text) <= max_len:
+        return text
+    cut = text[:max_len]
+    for sep in ('\n', '.', ',', ' '):
+        last = cut.rfind(sep)
+        if last > max_len * 0.5:
+            return cut[:last+1].rstrip()
+    return cut
+
+# Build BM25
+doc_freqs = Counter()
+doc_tfs = []
+doc_lengths = []
+total_len = 0
+for e in examples:
+    raw = e.get('raw_question', e['input'])
+    tf = tokenize_counter(raw)
+    doc_tfs.append(tf)
+    dl = sum(tf.values())
+    doc_lengths.append(dl)
+    total_len += dl
+    for t in tf:
+        doc_freqs[t] += 1
+
+n = len(examples)
+avgdl = total_len / n if n else 1
+
+def bm25(qt, di, k1=1.5, b=0.75):
+    s = 0
+    for t in qt:
+        if t not in doc_tfs[di]: continue
+        tf = doc_tfs[di][t]
+        df = doc_freqs.get(t, 0)
+        idf = math.log(1 + (n - df + 0.5)/(df + 0.5))
+        s += idf * tf * (k1+1) / (tf + k1*(1-b+b*doc_lengths[di]/avgdl))
+    return s
+
+# Test with a sample query
+import random
+random.seed(42)
+qi = random.randint(0, n-1)
+query_raw = examples[qi].get('raw_question', examples[qi]['input'])
+qt = tokenize_set(query_raw)
+true_label = examples[qi]['target']
+
+scored = [(bm25(qt, i), i) for i in range(n) if i != qi]
+scored.sort(reverse=True)
+
+# Tier 1: Top 5 anchors (full text)
+anchor_budget = 0
+anchors = []
+for _, i in scored[:5]:
+    raw = examples[i].get('raw_question', examples[i]['input'])
+    anchor_budget += len(f'Q: {raw}\nA: {examples[i][\"target\"]}') + 2
+    anchors.append(i)
+
+# Tier 2: 1 truncated per remaining label
+anchor_labels = set(examples[i]['target'] for i in anchors)
+support_budget = 0
+support_labels = set()
+support_count = 0
+for _, i in scored[5:]:
+    label = examples[i]['target']
+    if label in anchor_labels or label in support_labels:
+        continue
+    raw = examples[i].get('raw_question', examples[i]['input'])
+    disp = truncate(raw, 200)
+    cost = len(f'Q: {disp}\nA: {label}') + 2
+    if anchor_budget + support_budget + cost > 25000:  # leave room for roster
+        break
+    support_budget += cost
+    support_labels.add(label)
+    support_count += 1
+
+# Tier 3: All remaining labels (name only)
+all_labels = set(e['target'] for e in examples)
+covered = anchor_labels | support_labels
+uncovered = all_labels - covered
+roster = ', '.join(sorted(uncovered))
+roster_size = len(roster) + 50  # header
+
+total = anchor_budget + support_budget + roster_size
+print(f'Anchor tier: {len(anchors)} full-text examples, {anchor_budget} chars')
+print(f'  Labels: {len(anchor_labels)}')
+print(f'Support tier: {support_count} truncated examples, {support_budget} chars')
+print(f'  Labels: {len(support_labels)}')
+print(f'Roster tier: {len(uncovered)} label names, {roster_size} chars')
+print(f'Total: {total} chars (budget: 30000)')
+print(f'Total labels covered: {len(anchor_labels) + len(support_labels) + len(uncovered)}/{len(all_labels)}')
+print(f'True label in anchors: {true_label in anchor_labels}')
+print(f'True label in support: {true_label in support_labels}')
+print(f'True label in roster: {true_label in uncovered}')
+" 2>&1
+
+description: Prototype 3-tier budget allocation with real data
+
+--- output ---
+Anchor tier: 5 full-text examples, 2170 chars
+  Labels: 5
+Support tier: 115 truncated examples, 22759 chars
+  Labels: 115
+Roster tier: 23 label names, 329 chars
+Total: 25258 chars (budget: 30000)
+Total labels covered: 143/143
+True label in anchors: False
+True label in support: True
+True label in roster: False

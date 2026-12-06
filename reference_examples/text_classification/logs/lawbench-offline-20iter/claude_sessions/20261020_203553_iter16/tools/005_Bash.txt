@@ -1,0 +1,9 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\LawBench/" 2>/dev/null | head -30
+
+description: List memory systems with logs
+
+--- output ---
+(Bash completed with no output)

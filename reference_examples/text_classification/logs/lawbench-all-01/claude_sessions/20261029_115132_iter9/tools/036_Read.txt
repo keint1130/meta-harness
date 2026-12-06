@@ -1,0 +1,76 @@
+Read: inner_loop.py
+
+offset: 200
+limit: 70
+
+--- output ---
+200	    # Restore best checkpoint if we did early stopping
+201	    if best_state is not None and best_epoch < num_epochs - 1:
+202	        print(
+203	            f"  early stopping: restoring epoch {best_epoch} (val={best_val_acc:.1%})",
+204	            flush=True,
+205	        )
+206	        memory.set_state(best_state)
+207	        if logger:
+208	            logger.log(
+209	                "early_stop", best_epoch=best_epoch, best_val_acc=round(best_val_acc, 4)
+210	            )
+211	
+212	    # Evaluation phase: predict on all examples (no updates)
+213	    # Skip when skip_train_eval=True (val-only mode — saves ~15 min per system)
+214	    if skip_train_eval:
+215	        return {
+216	            "accuracy": 0.0,
+217	            "correct": 0,
+218	            "total": len(examples),
+219	            "trajectory": trajectory,
+220	            "num_epochs": num_epochs,
+221	        }
+222	
+223	    def predict_one(idx: int, ex: dict[str, Any]) -> tuple:
+224	        pred, meta = memory.predict(ex["input"])
+225	        prompt_info = memory.get_last_prompt_info()
+226	        raw = check_answer(pred, ex["target"], **_get_eval_kwargs(ex))
+227	        ok, metrics = _unpack_eval_result(raw)
+228	        return idx, ex, pred, meta, ok, metrics, prompt_info
+229	
+230	    results = [None] * len(examples)
+231	    with ThreadPoolExecutor(max_workers=min(max_workers, len(examples))) as exe:
+232	        futures = {exe.submit(predict_one, i, ex): i for i, ex in enumerate(examples)}
+233	        for future in as_completed(futures):
+234	            idx, ex, pred, meta, ok, metrics, prompt_info = future.result()
+235	            results[idx] = (ex, pred, meta, ok, metrics, prompt_info)
+236	
+237	    correct = 0
+238	    for idx, (ex, pred, meta, ok, metrics, prompt_info) in enumerate(results):
+239	        global_idx = step_offset + total_steps + idx
+240	        correct += int(ok)
+241	
+242	        if logger:
+243	            logger.log(
+244	                "eval_step",
+245	                step=global_idx,
+246	                input_preview=ex["input"][:200],
+247	                pred=pred,
+248	                tgt=ex["target"],
+249	                ok=ok,
+250	                prompt_len=prompt_info["prompt_len"],
+251	                prompt_hash=prompt_info["prompt_hash"],
+252	            )
+253	
+254	        if trajectory is not None:
+255	            trajectory.append(
+256	                {
+257	                    "step": global_idx,
+258	                    "input": ex["input"],
+259	                    "prediction": pred,
+260	                    "target": ex["target"],
+261	                    "was_correct": ok,
+262	                    "metrics": metrics,
+263	                    "metadata": meta,
+264	                }
+265	            )
+266	
+267	    return {
+268	        "accuracy": correct / len(examples) if examples else 0.0,
+269	        "correct": correct,

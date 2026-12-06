@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.candidate_rerank import *; print('candidate_rerank OK')"
+
+description: Validate candidate_rerank import
+
+--- output ---
+candidate_rerank OK

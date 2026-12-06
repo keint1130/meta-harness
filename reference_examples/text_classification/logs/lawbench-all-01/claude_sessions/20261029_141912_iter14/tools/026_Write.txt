@@ -1,0 +1,101 @@
+Write: ..\..\..\..\..\AppData\Local\Temp\proto_exclusion.py
+
+content:
+"""Prototype: exclusion-aware guide with negative disambiguation."""
+
+def build_exclusion_section(confused_pairs: dict[str, str], label_descriptions: dict[str, str]) -> str:
+    """Build a negative disambiguation section.
+
+    confused_pairs: {true_label: commonly_confused_with}
+    """
+    lines = []
+    seen = set()
+
+    for true_label, confused_with in confused_pairs.items():
+        pair_key = tuple(sorted([true_label, confused_with]))
+        if pair_key in seen:
+            continue
+        seen.add(pair_key)
+
+        desc_a = label_descriptions.get(true_label, "")
+        desc_b = label_descriptions.get(confused_with, "")
+
+        # Format: explicit negative distinction
+        line = f"- {true_label} ≠ {confused_with}"
+        lines.append(line)
+
+    return "\n".join(lines)
+
+
+# Test with mock confused pairs
+confused = {
+    "合同诈骗": "诈骗",
+    "寻衅滋事": "故意伤害",
+    "职务侵占": "盗窃",
+    "失火": "过失以危险方法危害公共安全",
+}
+
+descs = {
+    "合同诈骗": "以合同为手段骗取对方财物",
+    "诈骗": "以虚构事实骗取财物",
+    "寻衅滋事": "无故滋事扰乱公共秩序",
+    "故意伤害": "故意伤害他人身体健康",
+}
+
+result = build_exclusion_section(confused, descs)
+print("Exclusion section:")
+print(result)
+print(f"\nLength: {len(result)} chars")
+print(f"Pairs: {len(result.splitlines())}")
+
+# Key insight: the exclusion section should be SHORT (just pairs)
+# The LLM-synthesized NEGATIVE descriptions go into the enhanced synthesis
+# The exclusion section is a compact "watch out" list
+
+# But wait - the ENHANCED_SYNTHESIS_PROMPT already generates contrastive descriptions
+# that distinguish label A from label B. What's different here?
+#
+# Current: "label A: [description that distinguishes from B]" (implicit negative)
+# New: Same + explicit "NOT B" annotation in the guide
+#
+# Actually, what if instead of a separate section, we ANNOTATE the guide entries
+# for confused labels with their negative counterpart?
+# Example: "合同诈骗: 以合同为手段骗取对方财物 [≠诈骗]"
+# This is more compact and directly adjacent to the positive description.
+
+def build_annotated_guide(label_descriptions: dict, confused_pairs: dict) -> str:
+    """Annotate guide entries with exclusion markers."""
+    # Build reverse map: label -> what it's confused with
+    exclusions = {}
+    for true_label, confused_with in confused_pairs.items():
+        if true_label not in exclusions:
+            exclusions[true_label] = []
+        exclusions[true_label].append(confused_with)
+        if confused_with not in exclusions:
+            exclusions[confused_with] = []
+        exclusions[confused_with].append(true_label)
+
+    lines = []
+    for label in sorted(label_descriptions.keys()):
+        desc = label_descriptions[label]
+        if label in exclusions:
+            excl = "、".join(exclusions[label])
+            lines.append(f"{label}: {desc} [≠{excl}]")
+        else:
+            if desc and desc != label:
+                lines.append(f"{label}: {desc}")
+            else:
+                lines.append(label)
+    return "\n".join(lines)
+
+result = build_annotated_guide(descs, confused)
+print("\nAnnotated guide:")
+print(result)
+print(f"\nAdded chars: {len(result) - sum(len(f'{k}: {v}') for k,v in descs.items())}")
+print("Overhead per confused pair annotation: ~10-15 chars")
+print("For 14 confused pairs: ~200 extra chars total. Very cheap!")
+
+
+
+--- output ---
+File created successfully at: C:/Users/keinf/AppData/Local/Temp/proto_exclusion.py (file state is current in your context — no need to Read it back)

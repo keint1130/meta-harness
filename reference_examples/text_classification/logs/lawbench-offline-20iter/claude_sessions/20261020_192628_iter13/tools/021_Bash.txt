@@ -1,0 +1,28 @@
+Bash
+
+command:
+uv run python -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+types = set()
+for l in lines:
+    d = json.loads(l)
+    types.add(d.get('type'))
+print('Entry types:', types)
+print(f'Total lines: {len(lines)}')
+# Check if there are predict entries in the last part of the file
+for l in lines[-20:]:
+    d = json.loads(l)
+    if d.get('type') not in ('train_batch', 'checkpoint', 'meta'):
+        print(json.dumps(d)[:200])
+"
+
+
+description: Find available log entry types
+
+--- output ---
+Entry types: {'train_batch', 'checkpoint', 'done', 'meta', 'val_epoch'}
+Total lines: 205
+{"type": "val_epoch", "t": 112.76, "epoch": 0, "val_acc": 0.48, "val_correct": 24, "val_total": 50}
+{"type": "done", "t": 115.6, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.48, "test_acc": null, "runtime_seconds": 115.6, "memory_context_chars": 30252, "llm_calls": 100, "ll

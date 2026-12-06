@@ -1,0 +1,13 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "import text_classification; print(text_classification.__file__)" 2>&1 | head -5
+
+description: Check package location
+
+--- output ---
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import text_classification; print(text_classification.__file__)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'text_classification'

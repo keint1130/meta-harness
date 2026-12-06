@@ -1,0 +1,114 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_label_match.py
+
+content:
+"""Prototype: label-name to query text matching for prior generation."""
+import json
+import sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+
+mem_path = r"C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json"
+with open(mem_path, encoding="utf-8") as f:
+    data = json.load(f)
+examples = data.get("examples", [])
+
+def _parse_labels(target):
+    target = target.replace("\uff1b", ";")
+    return {c.strip() for c in target.split(";") if c.strip()}
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Collect all unique labels
+all_labels = set()
+for ex in examples:
+    all_labels.update(_parse_labels(ex["target"]))
+
+print(f"Total unique labels: {len(all_labels)}")
+
+# Precompute label name bigrams
+label_bigrams = {label: _char_bigrams(label) for label in all_labels}
+
+# Test: for each example, compute label-name similarity to query text
+# and check if true label ranks highly
+recalls_by_k = {5: [], 10: [], 15: [], 20: []}
+
+for qi in range(len(examples)):
+    query_text = examples[qi].get("raw_question", examples[qi]["input"])
+    query_bigrams = _char_bigrams(query_text)
+    true_labels = _parse_labels(examples[qi]["target"])
+
+    # Score all labels by name similarity to query
+    label_scores = []
+    for label in all_labels:
+        sim = _bigram_similarity(query_bigrams, label_bigrams[label])
+        label_scores.append((label, sim))
+    label_scores.sort(key=lambda x: -x[1])
+
+    for k in recalls_by_k:
+        top_labels = {l for l, s in label_scores[:k]}
+        recall = len(true_labels & top_labels) / len(true_labels) if true_labels else 0
+        recalls_by_k[k].append(recall)
+
+for k, recalls in recalls_by_k.items():
+    avg = sum(recalls) / len(recalls)
+    full = sum(1 for r in recalls if r == 1.0) / len(recalls)
+    print(f"Label-name match K={k:2d}: avg_recall={avg:.1%}, full_recall={full:.1%}")
+
+# Show sample: best and worst cases
+query_text = examples[0].get("raw_question", examples[0]["input"])
+query_bigrams = _char_bigrams(query_text)
+label_scores = sorted(
+    [(l, _bigram_similarity(query_bigrams, label_bigrams[l])) for l in all_labels],
+    key=lambda x: -x[1]
+)
+print(f"\nSample query 0:")
+print(f"True: {examples[0]['target']}")
+print(f"Top 5 label matches by name: {[(l, f'{s:.3f}') for l, s in label_scores[:5]]}")
+
+# Now test COMBINED: k-NN example similarity + label-name match
+# Merge the two signals
+def combined_prior(query_text, examples_pool, label_bigrams_dict, all_labels_set, k_nn=10, k_name=10):
+    query_bg = _char_bigrams(query_text)
+
+    # k-NN labels
+    sims = []
+    ex_bigrams_list = [_char_bigrams(ex.get("raw_question", ex["input"])) for ex in examples_pool]
+    for i, ex in enumerate(examples_pool):
+        sim = _bigram_similarity(query_bg, ex_bigrams_list[i])
+        sims.append((i, sim))
+    sims.sort(key=lambda x: -x[1])
+    knn_labels = set()
+    for idx, _ in sims[:k_nn]:
+        knn_labels.update(_parse_labels(examples_pool[idx]["target"]))
+
+    # Label-name match
+    label_scores = [(l, _bigram_similarity(query_bg, label_bigrams_dict[l])) for l in all_labels_set]
+    label_scores.sort(key=lambda x: -x[1])
+    name_labels = {l for l, _ in label_scores[:k_name]}
+
+    return knn_labels | name_labels
+
+# Test combined
+recalls_combined = []
+for qi in range(len(examples)):
+    query_text = examples[qi].get("raw_question", examples[qi]["input"])
+    pool = [ex for i, ex in enumerate(examples) if i != qi]
+    true_labels = _parse_labels(examples[qi]["target"])
+
+    combined = combined_prior(query_text, pool, label_bigrams, all_labels, k_nn=10, k_name=10)
+    recall = len(true_labels & combined) / len(true_labels) if true_labels else 0
+    recalls_combined.append(recall)
+
+avg = sum(recalls_combined) / len(recalls_combined)
+full = sum(1 for r in recalls_combined if r == 1.0) / len(recalls_combined)
+print(f"\nCombined (knn=10 + name=10): avg_recall={avg:.1%}, full_recall={full:.1%}, avg_size={sum(len(combined_prior(examples[i].get('raw_question', examples[i]['input']), [ex for j, ex in enumerate(examples) if j != i], label_bigrams, all_labels, 10, 10)) for i in range(min(20, len(examples)))) / min(20, len(examples)):.0f}")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_label_match.py (file state is current in your context — no need to Read it back)

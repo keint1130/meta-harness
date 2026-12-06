@@ -1,0 +1,98 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && PYTHONIOENCODING=utf-8 uv run python -c "
+import json, re
+from collections import Counter, defaultdict
+
+# Load LawBench examples
+with open('logs/offline-1epoch-20iter/LawBench/fewshot_all/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+    if isinstance(data, str): data = json.loads(data)
+    examples = data['examples']
+
+labels = Counter(ex['target'] for ex in examples)
+print(f'{len(examples)} examples, {len(labels)} unique labels')
+
+# Tokenize for Chinese + English mixed text
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i] + chinese[i+1])
+    tokens.update(chinese)
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Test: similarity retrieval
+query = examples[50]
+query_tokens = tokenize(query.get('raw_question', query['input']))
+query_label = query['target']
+
+scored = []
+for i, ex in enumerate(examples):
+    if i == 50: continue
+    raw_q = ex.get('raw_question', ex['input'])
+    sim = jaccard(query_tokens, tokenize(raw_q))
+    scored.append((sim, ex['target'], i))
+
+scored.sort(reverse=True)
+same_label = [s for s in scored[:10] if s[1] == query_label]
+print(f'Query label has {len(same_label)} of top 10 matches by similarity: good={len(same_label)>0}')
+
+# More important: test selection with diversity
+def select_diverse(examples, query_tokens, budget_chars=30000):
+    scored = []
+    for i, ex in enumerate(examples):
+        raw_q = ex.get('raw_question', ex['input'])
+        sim = jaccard(query_tokens, tokenize(raw_q))
+        scored.append((sim, i, ex))
+    scored.sort(reverse=True)
+    
+    selected = []
+    total_chars = 0
+    seen = set()
+    all_labels = set(ex['target'] for ex in examples)
+    uncovered = set(all_labels)
+    
+    # Pass 1: one per uncovered label (most similar first)
+    for sim, i, ex in scored:
+        label = ex['target']
+        if label in uncovered:
+            raw_q = ex.get('raw_question', ex['input'])
+            part_len = len(f'Q: {raw_q}\nA: {label}')
+            if total_chars + part_len > budget_chars:
+                continue
+            selected.append(i)
+            total_chars += part_len + 2
+            uncovered.discard(label)
+            seen.add(i)
+    
+    # Pass 2: fill with most similar not yet selected
+    for sim, i, ex in scored:
+        if i in seen: continue
+        raw_q = ex.get('raw_question', ex['input'])
+        part_len = len(f'Q: {raw_q}\nA: {ex[\"target\"]}')
+        if total_chars + part_len > budget_chars:
+            continue
+        selected.append(i)
+        total_chars += part_len + 2
+        seen.add(i)
+    
+    return len(selected), total_chars, len(all_labels) - len(uncovered)
+
+n_sel, chars, labels_covered = select_diverse(examples, query_tokens)
+print(f'Selected {n_sel}/{len(examples)} examples, {chars} chars, {labels_covered}/{len(labels)} labels covered')
+print('Prototype OK')
+"
+
+description: Prototype similarity retrieval with diversity on LawBench
+
+--- output ---
+200 examples, 143 unique labels
+Query label has 1 of top 10 matches by similarity: good=True
+Selected 67/200 examples, 30001 chars, 67/143 labels covered
+Prototype OK

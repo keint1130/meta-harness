@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 17,
+  "candidates": [
+    {
+      "name": "label_name_boost_guide",
+      "file": "agents/label_name_boost_guide.py",
+      "hypothesis": "BM25 retrieval boosted by query-to-label-name character overlap will improve retrieval precision by 5-8% (validated: 64% -> 69.5% hit@15) because Chinese charge names contain characters that frequently appear in case descriptions, surfacing more correct-label examples and improving accuracy by 2-4%",
+      "axis": "exploitation",
+      "base_system": "universal_synth_guide",
+      "components": ["label_name_overlap_boost", "character_level_label_matching", "multiplicative_bm25_reranking", "universal_label_synthesis", "self_test_confusion"]
+    },
+    {
+      "name": "top3_selftest_guide",
+      "file": "agents/top3_selftest_guide.py",
+      "hypothesis": "Extracting top-3 predictions (not just top-1) during self-test will produce 2.2x more confusion pairs from the same 30 samples (validated: 46 -> 103 pairs in BM25 proxy) because even correct predictions contribute runner-up confusion data, enabling more targeted contrastive synthesis and 2-3% accuracy improvement",
+      "axis": "exploitation",
+      "base_system": "universal_synth_guide",
+      "components": ["top3_confusion_extraction", "rank_weighted_confusion", "runner_up_confusion_data", "universal_label_synthesis", "enhanced_contrastive_synthesis"]
+    },
+    {
+      "name": "confusion_aware_retrieval_guide",
+      "file": "agents/confusion_aware_retrieval_guide.py",
+      "hypothesis": "Combining three synergistic mechanisms (top-3 self-test for denser confusion, label-name BM25 boosting for better retrieval, confusion-injected example selection for boundary coverage) will improve accuracy by 3-5% because each addresses a different bottleneck: confusion detection sparsity, retrieval relevance, and example diversity for confusable labels",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["top3_confusion_extraction", "label_name_overlap_boost", "confusion_injected_retrieval", "confusion_graph_construction", "universal_label_synthesis"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

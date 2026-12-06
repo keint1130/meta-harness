@@ -1,0 +1,11 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b/"
+
+description: List model-level log files
+
+--- output ---
+log.jsonl
+memory.json
+val.json

@@ -1,0 +1,31 @@
+Bash
+
+command:
+python -c "
+import json
+correct = 0; wrong = 0; errors = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        obj = json.loads(line)
+        if obj.get('type') == 'val_step':
+            if obj.get('was_correct'):
+                correct += 1
+            else:
+                wrong += 1
+                errors.append({'pred': obj.get('prediction',''), 'truth': obj.get('ground_truth','')})
+print(f'Val correct: {correct}, wrong: {wrong}')
+if correct + wrong > 0:
+    print(f'accuracy: {correct/(correct+wrong)*100:.1f}%')
+print(f'\nError patterns (first 20):')
+for e in errors[:20]:
+    print(f'  PRED: {e[\"pred\"]}')
+    print(f'  TRUE: {e[\"truth\"]}')
+    print()
+"
+
+description: Analyze val errors from log entries
+
+--- output ---
+Val correct: 0, wrong: 0
+
+Error patterns (first 20):

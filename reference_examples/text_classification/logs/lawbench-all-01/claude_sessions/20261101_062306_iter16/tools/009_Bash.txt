@@ -1,0 +1,9 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/reports/iteration_15.md" 2>/dev/null && echo "EXISTS" || echo "MISSING"
+
+description: Check if iteration 15 report exists
+
+--- output ---
+MISSING

@@ -1,0 +1,30 @@
+Bash
+
+command:
+python -c "
+import json
+lines = open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\universal_synth_guide\gpt-oss-120b\log.jsonl', encoding='utf-8').readlines()
+for l in lines[-3:]:
+    d = json.loads(l)
+    print(d.get('type'), d.get('step'))
+# Find val entries  
+for l in lines:
+    d = json.loads(l)
+    if d.get('type') == 'eval':
+        print('Found eval:', json.dumps({k: str(v)[:60] for k,v in d.items()}, ensure_ascii=False))
+        break
+# check types
+types = set()
+for l in lines:
+    d = json.loads(l)
+    types.add(d.get('type'))
+print('Types found:', types)
+"
+
+description: Find entry types in log
+
+--- output ---
+checkpoint 199
+val_epoch None
+done None
+Types found: {'checkpoint', 'done', 'val_epoch', 'train_batch', 'meta'}

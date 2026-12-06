@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 1,
+  "candidates": [
+    {
+      "name": "reflexion_learner",
+      "file": "agents/reflexion_learner.py",
+      "hypothesis": "LLM-distilled error rules shown before few-shot examples will improve accuracy over raw examples alone by teaching the model to avoid repeated mistakes",
+      "axis": "exploitation",
+      "base_system": "fewshot_all",
+      "components": ["llm_learning", "error_reflection", "rule_extraction", "dual_prompt_sections"]
+    },
+    {
+      "name": "label_stratified",
+      "file": "agents/label_stratified.py",
+      "hypothesis": "Organizing examples by label with explicit category headers and per-label budget allocation will outperform flat random sampling by making the classification taxonomy visible",
+      "axis": "exploration",
+      "base_system": "fewshot_all",
+      "components": ["label_grouping", "stratified_selection", "taxonomy_prompt", "per_label_budget"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

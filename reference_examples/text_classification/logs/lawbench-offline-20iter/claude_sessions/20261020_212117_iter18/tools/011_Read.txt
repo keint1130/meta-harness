@@ -1,0 +1,7 @@
+Read: logs\lawbench-offline-20iter\LawBench\cot_exemplar_memory\openrouter_openai_gpt-oss-120b\log.jsonl [ERROR]
+
+offset: 0
+limit: 5
+
+--- output ---
+File does not exist. Note: your current working directory is C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification.

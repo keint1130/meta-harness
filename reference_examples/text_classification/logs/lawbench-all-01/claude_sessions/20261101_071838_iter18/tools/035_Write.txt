@@ -1,0 +1,71 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_explanation_v2.py
+
+content:
+"""Prototype v2: explanation-augmented examples — feasibility analysis.
+
+Instead of explaining ALL examples, generate compact "reasoning hints"
+for examples from the most confused labels only.
+"""
+import json
+import sys
+from collections import defaultdict
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    raw = json.load(f)
+    if isinstance(raw, str):
+        state = json.loads(raw)
+    else:
+        state = raw
+
+examples = state['examples']
+confused_labels = state.get('confused_labels', {})
+
+# Build confusion graph
+edges = defaultdict(set)
+for a, b in confused_labels.items():
+    edges[a].add(b)
+    edges[b].add(a)
+
+# Approach: Generate reasoning hints ONLY for examples whose label has 2+ confusion edges
+multi_confused = {l for l, n in edges.items() if len(n) >= 2}
+print(f"Multi-confused labels (2+ edges): {len(multi_confused)}")
+
+# How many examples have these labels?
+multi_ex_count = sum(1 for ex in examples
+                     for lbl in ex['target'].split(';')
+                     if lbl.strip() in multi_confused)
+print(f"Examples from multi-confused labels: {multi_ex_count}")
+
+# Better approach: generate reasoning hints per-label (not per-example)
+# Then attach hint to each example at prediction time
+all_confused = set(edges.keys())
+print(f"All confused labels: {len(all_confused)}")
+
+# Format comparison
+trunc = 300
+ex = examples[0]
+raw_q = ex.get('raw_question', ex['input'])[:trunc]
+
+fmt_standard = f"Case: {raw_q}\nCharge: {ex['target']}"
+fmt_hint = f"Case: {raw_q}\nCharge: {ex['target']} [关键：伪造证件用于抵押]"
+
+print(f"\nStandard: {len(fmt_standard)} chars")
+print(f"With hint: {len(fmt_hint)} chars")
+print(f"Hint overhead: {len(fmt_hint) - len(fmt_standard)} chars")
+
+# New approach: per-label reasoning hints stored in a dict
+# Much cheaper: only ~47 LLM calls (one per confused label)
+# Very compact: ~15 chars per hint, attached inline
+print(f"\nFinal approach:")
+print(f"  LLM calls for hint generation: {len(all_confused)}")
+print(f"  Per-hint overhead in prompt: ~15 chars")
+print(f"  Max total overhead (if all retrieved ex are hinted): ~{15*88} chars")
+print(f"  Typical overhead (50% of retrieved are hinted): ~{15*44} chars")
+print(f"  Context impact: loses ~2-3 examples")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_explanation_v2.py (file state is current in your context — no need to Read it back)

@@ -1,0 +1,26 @@
+Bash
+
+command:
+python -I -c "
+import json
+
+# Check per-dataset stats for all datasets  
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    mem_f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/coverage_bm25/gpt-oss-120b/memory.json'
+    try:
+        mem = json.load(open(mem_f))
+        examples = mem.get('examples', [])
+        labels = set(e['target'] for e in examples)
+        lens = [len(e.get('raw_question', e['input'])) for e in examples]
+        print(f'{ds}: {len(examples)} examples, {len(labels)} labels, ratio={len(examples)/len(labels):.1f}, avg_len={sum(lens)/len(lens):.0f} chars')
+    except Exception as e:
+        print(f'{ds}: error {e}')
+"
+
+
+description: Dataset characteristics for coverage_bm25
+
+--- output ---
+USPTO: 50 examples, 50 labels, ratio=1.0, avg_len=113 chars
+Symptom2Disease: 200 examples, 22 labels, ratio=9.1, avg_len=150 chars
+LawBench: 200 examples, 143 labels, ratio=1.4, avg_len=508 chars

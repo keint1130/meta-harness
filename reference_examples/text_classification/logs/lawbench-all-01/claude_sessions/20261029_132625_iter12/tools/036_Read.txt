@@ -1,0 +1,10 @@
+Read: agents\confusion_cluster_guide.py
+
+limit: 5
+
+--- output ---
+1	"""Error-driven guide resynthesis via self-testing.
+2	
+3	Builds on llm_distilled_guide but adds a self-testing phase before synthesis.
+4	Before building the guide, uses the LLM to predict a sample of training
+5	examples with just a label list (no guide, no examples). Labels that the model

@@ -1,0 +1,91 @@
+Edit: agents\mmr_retrieval.py
+
+replace_all: False
+old_string:
+        query_bigrams = _char_bigrams(query_text)
+        remaining = set()
+        for i in range(len(self.examples)):
+            if i not in selected_idx:
+                remaining.add(i)
+
+        while remaining:
+            best_idx = None
+            best_score = float("-inf")
+            found_any_fitting = False
+
+            for idx in remaining:
+                elen = self._ex_text_len(self.examples[idx])
+                if total_chars + elen > budget:
+                    continue
+                found_any_fitting = True
+
+                relevance = _bigram_similarity(query_bigrams, self._bigram_cache[idx])
+
+                if selected_order:
+                    max_redundancy = max(
+                        _bigram_similarity(self._bigram_cache[idx], self._bigram_cache[s])
+                        for s in selected_order
+                    )
+                else:
+                    max_redundancy = 0.0
+
+                score = MMR_LAMBDA * relevance - (1 - MMR_LAMBDA) * max_redundancy
+
+                if score > best_score:
+                    best_score = score
+                    best_idx = idx
+
+            if best_idx is None or not found_any_fitting:
+                break
+
+            selected_idx.add(best_idx)
+            selected_order.append(best_idx)
+            total_chars += self._ex_text_len(self.examples[best_idx])
+            remaining.discard(best_idx)
+
+new_string:
+        query_bigrams = _char_bigrams(query_text)
+        remaining = {}
+        for i in range(len(self.examples)):
+            if i not in selected_idx:
+                rel = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+                max_red = 0.0
+                for s in selected_order:
+                    sim = _bigram_similarity(self._bigram_cache[i], self._bigram_cache[s])
+                    if sim > max_red:
+                        max_red = sim
+                remaining[i] = (rel, max_red)
+
+        while remaining:
+            best_idx = None
+            best_score = float("-inf")
+            found_any_fitting = False
+
+            for idx, (rel, max_red) in remaining.items():
+                elen = self._ex_text_len(self.examples[idx])
+                if total_chars + elen > budget:
+                    continue
+                found_any_fitting = True
+                score = MMR_LAMBDA * rel - (1 - MMR_LAMBDA) * max_red
+                if score > best_score:
+                    best_score = score
+                    best_idx = idx
+
+            if best_idx is None or not found_any_fitting:
+                break
+
+            selected_idx.add(best_idx)
+            selected_order.append(best_idx)
+            total_chars += self._ex_text_len(self.examples[best_idx])
+            del remaining[best_idx]
+
+            new_bg = self._bigram_cache[best_idx]
+            for idx in remaining:
+                sim = _bigram_similarity(self._bigram_cache[idx], new_bg)
+                rel, max_red = remaining[idx]
+                if sim > max_red:
+                    remaining[idx] = (rel, sim)
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\mmr_retrieval.py has been updated successfully.

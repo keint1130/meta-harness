@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+ls 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/openrouter__openai__gpt-oss-120b/' 2>/dev/null
+
+description: List files in knn_label_boost_memory logs
+
+--- output ---
+Exit code 2

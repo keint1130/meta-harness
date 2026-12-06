@@ -1,0 +1,9 @@
+Glob
+
+pattern: logs/lawbench-all-01/LawBench/confusion_contrastive/*/val.json
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\val.json

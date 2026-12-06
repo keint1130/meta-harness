@@ -1,0 +1,96 @@
+Bash
+
+command:
+cat > /tmp/test_bm25.py << 'PYEOF'
+"""Prototype: BM25 scoring vs TF-IDF cosine on real examples."""
+import json, math, re
+from collections import Counter
+
+def tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+class BM25Index:
+    def __init__(self, k1=1.5, b=0.75):
+        self.k1, self.b = k1, b
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_dl = 0
+        self.doc_lengths = []
+        self.doc_tokens_list = []
+    
+    def add_document(self, tokens):
+        self.num_docs += 1
+        token_list = list(tokens)
+        self.doc_lengths.append(len(token_list))
+        self.total_dl += len(token_list)
+        # BM25 needs term frequency in document
+        tf = Counter(token_list)
+        self.doc_tokens_list.append(tf)
+        for t in set(token_list):
+            self.doc_freqs[t] += 1
+    
+    def score(self, query_tokens, doc_idx):
+        avgdl = self.total_dl / self.num_docs if self.num_docs > 0 else 1
+        dl = self.doc_lengths[doc_idx]
+        tf_doc = self.doc_tokens_list[doc_idx]
+        score = 0.0
+        for qt in query_tokens:
+            df = self.doc_freqs.get(qt, 0)
+            if df == 0:
+                continue
+            idf = math.log((self.num_docs - df + 0.5) / (df + 0.5) + 1.0)
+            tf = tf_doc.get(qt, 0)
+            tf_norm = (tf * (self.k1 + 1)) / (tf + self.k1 * (1 - self.b + self.b * dl / avgdl))
+            score += idf * tf_norm
+        return score
+
+# Load examples from a real dataset
+f = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/focused_similarity/gpt-oss-120b/memory.json"
+with open(f) as fh:
+    data = json.loads(fh.read())
+examples = data['examples']
+
+# Build BM25 index
+idx = BM25Index()
+all_tokens = []
+for ex in examples:
+    t = tokenize(ex.get('raw_question', ex['input']))
+    all_tokens.append(t)
+    idx.add_document(t)
+
+# Test query: pick first example as query
+query = examples[0]
+qt = tokenize(query.get('raw_question', query['input']))
+scores = [(idx.score(qt, i), i) for i in range(len(examples))]
+scores.sort(reverse=True)
+
+print("Top 10 BM25 retrievals:")
+for s, i in scores[:10]:
+    print(f"  score={s:.3f} label={examples[i]['target']} text={examples[i].get('raw_question', examples[i]['input'])[:60]}...")
+print(f"\nQuery label: {query['target']}")
+print(f"Top-10 label recall: {len(set(examples[i]['target'] for _, i in scores[:10]))}")
+PYEOF
+python -I /tmp/test_bm25.py
+
+description: Prototype BM25 scoring on real data
+
+--- output ---
+Top 10 BM25 retrievals:
+  score=42.310 label=typhoid text=I've been vomiting and having diarrhea for a few days, and I...
+  score=19.772 label=typhoid text=I've been having diarrhea for a few days now. It's really un...
+  score=18.108 label=typhoid text=I have been having diarrhea for a few days now. I have loose...
+  score=16.388 label=dengue text=I've been vomiting for the past few days and I have stomach ...
+  score=14.998 label=typhoid text=I have had diarrhea for a few days now. It is very watery an...
+  score=14.216 label=malaria text=I've been feeling really sick for the past few days. I have ...
+  score=12.037 label=impetigo text=I have been having a fever for a few days and now I have sor...
+  score=10.843 label=bronchial asthma text=I've had this cough for days, and it's really hard to breath...
+  score=10.623 label=bronchial asthma text=i have been having high fever since past few days , saliva a...
+  score=9.924 label=typhoid text=I've been having a lot of stomach pain and bloating, and I'v...
+
+Query label: typhoid
+Top-10 label recall: 5

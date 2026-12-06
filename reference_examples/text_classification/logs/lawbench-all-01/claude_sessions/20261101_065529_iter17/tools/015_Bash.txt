@@ -1,0 +1,20 @@
+Bash
+
+command:
+python -I -c "
+import json, sys
+lines = open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl').readlines()
+evals = [json.loads(l) for l in lines if '\"type\": \"eval\"' in l or '\"type\":\"eval\"' in l]
+# Show some val results
+for e in evals[:8]:
+    print(json.dumps({k:v for k,v in e.items() if k in ('type','step','input','prediction','ground_truth','was_correct')}, ensure_ascii=False)[:400])
+print(f'Total evals: {len(evals)}')
+correct = sum(1 for e in evals if e.get('was_correct'))
+print(f'Correct: {correct}/{len(evals)} = {100*correct/max(1,len(evals)):.1f}%')
+"
+
+description: Examine val evaluation results for universal_synth_guide
+
+--- output ---
+Total evals: 0
+Correct: 0/0 = 0.0%

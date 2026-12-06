@@ -1,0 +1,22 @@
+Read: logs\paper-text-classification-repro\Symptom2Disease\lesson_memory\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.78,
+3	  "correct": 39,
+4	  "total": 50,
+5	  "dataset": "Symptom2Disease",
+6	  "memory": "agents/lesson_memory.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "online",
+10	  "num_epochs": null,
+11	  "timestamp": "2026-10-19T19:36:55.566727",
+12	  "runtime_seconds": 2461.12,
+13	  "memory_context_chars": 30152,
+14	  "llm_calls": 259,
+15	  "llm_input_tokens": 1275388,
+16	  "llm_output_tokens": 113804,
+17	  "llm_total_tokens": 1389192
+18	}

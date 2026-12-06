@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/error_driven_resynthesize.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/self_optimized_prompt.py"
+
+description: Copy base system for candidate 2
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,11 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/"
+
+description: List log files for hybrid_retrieval model
+
+--- output ---
+log.jsonl
+memory.json
+val.json

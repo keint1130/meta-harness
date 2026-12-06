@@ -1,0 +1,96 @@
+Read: agents\label_graph_retrieval.py
+
+offset: 65
+limit: 90
+
+--- output ---
+65	        self._label_to_indices = defaultdict(list)
+66	        self._all_labels = set()
+67	        self._bigram_cache = []
+68	        self._cooccurrence = Counter()
+69	        for i, ex in enumerate(self.examples):
+70	            labels = _parse_labels(ex["target"])
+71	            self._all_labels.update(labels)
+72	            for label in labels:
+73	                self._label_to_indices[label].append(i)
+74	            text = ex.get("raw_question", ex["input"])
+75	            self._bigram_cache.append(_char_bigrams(text))
+76	            label_list = sorted(labels)
+77	            for a_idx in range(len(label_list)):
+78	                for b_idx in range(a_idx + 1, len(label_list)):
+79	                    pair = (label_list[a_idx], label_list[b_idx])
+80	                    self._cooccurrence[pair] += 1
+81	
+82	    def _get_neighbor_labels(self, seed_labels: set[str], top_k: int = 10) -> list[str]:
+83	        """Find labels that co-occur with the seed labels in multi-label examples."""
+84	        neighbor_scores: Counter = Counter()
+85	        for (a, b), count in self._cooccurrence.items():
+86	            if a in seed_labels and b not in seed_labels:
+87	                neighbor_scores[b] += count
+88	            elif b in seed_labels and a not in seed_labels:
+89	                neighbor_scores[a] += count
+90	        return [label for label, _ in neighbor_scores.most_common(top_k)]
+91	
+92	    def _build_label_catalog(self) -> str:
+93	        if not self._all_labels:
+94	            return ""
+95	        labels_str = ", ".join(sorted(self._all_labels))
+96	        return CATALOG_PREFIX + labels_str
+97	
+98	    @staticmethod
+99	    def _ex_text_len(ex: dict) -> int:
+100	        q = ex.get("raw_question", ex["input"])
+101	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+102	
+103	    def _graph_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+104	        if not self.examples:
+105	            return []
+106	
+107	        rng = random.Random(seed)
+108	        query_bigrams = _char_bigrams(query_text)
+109	        anchor_budget = int(budget * ANCHOR_BUDGET_RATIO)
+110	        graph_budget = int(budget * GRAPH_BUDGET_RATIO)
+111	
+112	        selected_idx = set()
+113	        selected_order = []
+114	        total_chars = 0
+115	
+116	        # Phase 1: Anchor — select most query-similar examples
+117	        scored = []
+118	        for i in range(len(self.examples)):
+119	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+120	            scored.append((i, sim))
+121	        scored.sort(key=lambda x: -x[1])
+122	
+123	        anchor_labels = set()
+124	        for idx, _sim in scored:
+125	            elen = self._ex_text_len(self.examples[idx])
+126	            if total_chars + elen > anchor_budget:
+127	                continue
+128	            selected_idx.add(idx)
+129	            selected_order.append(idx)
+130	            total_chars += elen
+131	            anchor_labels.update(_parse_labels(self.examples[idx]["target"]))
+132	
+133	        # Phase 2: Graph expansion — find co-occurring labels and add their examples
+134	        neighbor_labels = self._get_neighbor_labels(anchor_labels)
+135	        neighbor_candidates = []
+136	        for label in neighbor_labels:
+137	            for idx in self._label_to_indices.get(label, []):
+138	                if idx in selected_idx:
+139	                    continue
+140	                sim = _bigram_similarity(query_bigrams, self._bigram_cache[idx])
+141	                neighbor_candidates.append((idx, sim))
+142	
+143	        neighbor_candidates.sort(key=lambda x: -x[1])
+144	        seen_neighbor_labels = set()
+145	        graph_chars = 0
+146	        for idx, _sim in neighbor_candidates:
+147	            ex_labels = _parse_labels(self.examples[idx]["target"])
+148	            new_neighbor = ex_labels - anchor_labels - seen_neighbor_labels
+149	            if not new_neighbor:
+150	                continue
+151	            elen = self._ex_text_len(self.examples[idx])
+152	            if graph_chars + elen > graph_budget or total_chars + elen > budget:
+153	                continue
+154	            selected_idx.add(idx)

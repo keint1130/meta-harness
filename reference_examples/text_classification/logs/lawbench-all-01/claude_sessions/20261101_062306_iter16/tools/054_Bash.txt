@@ -1,0 +1,11 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/__init__.py" && ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/__init__.py" && ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/pyproject.toml"
+
+description: Check package structure
+
+--- output ---
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/__init__.py
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/__init__.py
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/pyproject.toml

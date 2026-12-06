@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 1,
+  "candidates": [
+    {
+      "name": "bm25_coverage",
+      "file": "agents/bm25_coverage.py",
+      "hypothesis": "BM25 similarity retrieval with coverage-first selection (1 best example per label, truncated to 300 chars at sentence boundaries) will dramatically improve over random-sampled fewshot_all by fitting 2-3x more label categories into the 30K context, improving LawBench accuracy from 28% to ~44%",
+      "axis": "exploitation",
+      "base_system": "fewshot_all",
+      "components": ["bm25_scoring", "inverted_index", "coverage_first_selection", "sentence_boundary_truncation", "cjk_character_tokenization"]
+    },
+    {
+      "name": "exact_label_coverage",
+      "file": "agents/exact_label_coverage.py",
+      "hypothesis": "Classification-framed prompt with explicit exact-match instruction plus post-extraction label normalization (stripping '罪' suffix) will improve over bm25_coverage by reducing format-mismatch errors that account for ~10% of LawBench failures",
+      "axis": "exploitation",
+      "base_system": "bm25_coverage",
+      "components": ["bm25_scoring", "coverage_first_selection", "classification_prompt_template", "label_normalization", "suffix_stripping", "known_label_vocabulary"]
+    },
+    {
+      "name": "dual_score_coverage",
+      "file": "agents/dual_score_coverage.py",
+      "hypothesis": "Reciprocal rank fusion of BM25 (term-weighted) and character Jaccard (pure surface overlap) will produce more robust retrieval than BM25 alone by capturing both semantic-weight and surface-similarity signals, improving coverage-first selection quality on LawBench by 2-4%",
+      "axis": "exploration",
+      "base_system": "bm25_coverage",
+      "components": ["bm25_scoring", "character_jaccard", "reciprocal_rank_fusion", "dual_metric_retrieval", "coverage_first_selection", "sentence_boundary_truncation"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

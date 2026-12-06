@@ -1,0 +1,379 @@
+Read: agents\self_consistency_coverage.py
+
+
+--- output ---
+1	"""Self-Consistency Coverage — variance reduction via multiple orderings.
+2	
+3	Builds on coverage_bm25 (the frontier system at 53.6%) with a self-consistency
+4	mechanism: in the sparse regime, makes 2 LLM predictions using different
+5	example orderings of the same selected examples. Different orderings exploit
+6	LLM position bias to produce diverse predictions.
+7	
+8	Disagreement resolution: when the two predictions differ, uses BM25 neighbor
+9	voting to pick the prediction whose label appears more frequently among the
+10	top-20 BM25 neighbors. This avoids the cost of a 3rd LLM call.
+11	
+12	Dense regime is unchanged (Jaccard+diversity, single call).
+13	"""
+14	
+15	import json
+16	import math
+17	import random
+18	import re
+19	from collections import Counter
+20	from typing import Any
+21	
+22	from ..llm import LLMCallable
+23	from ..memory_system import MemorySystem, extract_json_field
+24	
+25	PROMPT_SIMPLE = """Solve the problem below based on the examples provided.
+26	
+27	{examples_section}
+28	
+29	**Problem:**
+30	{input}
+31	
+32	**Instructions:**
+33	- Follow the patterns shown in the examples above
+34	- Respond in JSON format
+35	
+36	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+37	
+38	PROMPT_COVERAGE = """Solve the problem below based on the examples provided.
+39	
+40	{label_hint}{examples_section}
+41	
+42	**Problem:**
+43	{input}
+44	
+45	**Instructions:**
+46	- Follow the patterns shown in the examples above
+47	- The label distribution hint above shows likely categories for similar inputs
+48	- Choose from the labels shown in the examples when possible
+49	- Respond in JSON format
+50	
+51	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+52	
+53	MAX_CHARS = 30000
+54	TRUNC_CHARS = 300
+55	LABEL_HINT_K = 20
+56	DENSITY_THRESHOLD = 3.0
+57	BM25_K1 = 1.5
+58	BM25_B = 0.75
+59	
+60	
+61	def _tokenize_set(text: str) -> set[str]:
+62	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+63	    chinese = re.findall(r"[一-鿿]", text)
+64	    tokens.update(chinese)
+65	    for i in range(len(chinese) - 1):
+66	        tokens.add(chinese[i] + chinese[i + 1])
+67	    return tokens
+68	
+69	
+70	def _tokenize_counter(text: str) -> Counter:
+71	    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+72	    chinese = re.findall(r"[一-鿿]", text)
+73	    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+74	    tf: Counter = Counter(words)
+75	    tf.update(chinese)
+76	    tf.update(bigrams)
+77	    return tf
+78	
+79	
+80	def _jaccard(a: set[str], b: set[str]) -> float:
+81	    if not a or not b:
+82	        return 0.0
+83	    return len(a & b) / len(a | b)
+84	
+85	
+86	def _truncate(text: str, max_len: int) -> str:
+87	    if len(text) <= max_len:
+88	        return text
+89	    cut = text[:max_len]
+90	    for sep in ("\n", "。", ".", "；", "，", ",", " "):
+91	        last = cut.rfind(sep)
+92	        if last > max_len * 0.5:
+93	            return cut[: last + 1].rstrip()
+94	    return cut
+95	
+96	
+97	class BM25Index:
+98	
+99	    def __init__(self, k1: float = BM25_K1, b: float = BM25_B) -> None:
+100	        self.k1 = k1
+101	        self.b = b
+102	        self.doc_freqs: Counter = Counter()
+103	        self.num_docs: int = 0
+104	        self.total_doc_len: int = 0
+105	        self.doc_lengths: list[int] = []
+106	        self.doc_tfs: list[Counter] = []
+107	
+108	    @property
+109	    def avgdl(self) -> float:
+110	        return self.total_doc_len / self.num_docs if self.num_docs > 0 else 1.0
+111	
+112	    def add_document(self, tf: Counter) -> None:
+113	        self.num_docs += 1
+114	        doc_len = sum(tf.values())
+115	        self.total_doc_len += doc_len
+116	        self.doc_lengths.append(doc_len)
+117	        self.doc_tfs.append(tf)
+118	        for term in tf:
+119	            self.doc_freqs[term] += 1
+120	
+121	    def idf(self, term: str) -> float:
+122	        df = self.doc_freqs.get(term, 0)
+123	        if df == 0:
+124	            return 0.0
+125	        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+126	
+127	    def score(self, query_terms: set[str], doc_idx: int) -> float:
+128	        doc_tf = self.doc_tfs[doc_idx]
+129	        doc_len = self.doc_lengths[doc_idx]
+130	        avg = self.avgdl
+131	
+132	        score = 0.0
+133	        for term in query_terms:
+134	            if term not in doc_tf:
+135	                continue
+136	            tf = doc_tf[term]
+137	            term_idf = self.idf(term)
+138	            numerator = tf * (self.k1 + 1)
+139	            denominator = tf + self.k1 * (1 - self.b + self.b * doc_len / avg)
+140	            score += term_idf * numerator / denominator
+141	        return score
+142	
+143	
+144	class SelfConsistencyCoverage(MemorySystem):
+145	    """Coverage BM25 with self-consistency via multiple example orderings."""
+146	
+147	    def __init__(self, llm: LLMCallable):
+148	        super().__init__(llm)
+149	        self.examples: list[dict[str, str]] = []
+150	        self._set_cache: list[set[str]] = []
+151	        self._bm25_index = BM25Index()
+152	        self._label_set: set[str] = set()
+153	        self._rng = random.Random(42)
+154	
+155	    def _is_dense(self) -> bool:
+156	        if not self._label_set:
+157	            return False
+158	        return len(self.examples) / len(self._label_set) >= DENSITY_THRESHOLD
+159	
+160	    def _predict_dense(self, input_text: str, query_tokens: set[str]) -> tuple[str, dict[str, Any]]:
+161	        scored = []
+162	        for i in range(len(self.examples)):
+163	            sim = _jaccard(query_tokens, self._set_cache[i])
+164	            scored.append((sim, i))
+165	        scored.sort(reverse=True)
+166	
+167	        all_labels = set(self._label_set)
+168	        uncovered = set(all_labels)
+169	        selected_indices: set[int] = set()
+170	        total_chars = 0
+171	
+172	        for sim, i in scored:
+173	            label = self.examples[i]["target"]
+174	            if label not in uncovered:
+175	                continue
+176	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+177	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+178	            if total_chars + part_len > MAX_CHARS:
+179	                continue
+180	            selected_indices.add(i)
+181	            total_chars += part_len
+182	            uncovered.discard(label)
+183	
+184	        for sim, i in scored:
+185	            if i in selected_indices:
+186	                continue
+187	            ex = self.examples[i]
+188	            raw_q = ex.get("raw_question", ex["input"])
+189	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+190	            if total_chars + part_len > MAX_CHARS:
+191	                continue
+192	            selected_indices.add(i)
+193	            total_chars += part_len
+194	
+195	        result = []
+196	        for sim, i in scored:
+197	            if i in selected_indices:
+198	                result.append(self.examples[i])
+199	
+200	        parts = []
+201	        for ex in result:
+202	            raw_q = ex.get("raw_question", ex["input"])
+203	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+204	        examples_section = "\n\n".join(parts)
+205	
+206	        prompt = PROMPT_SIMPLE.format(
+207	            examples_section=examples_section,
+208	            input=input_text,
+209	        )
+210	        response = self.call_llm(prompt)
+211	        answer = extract_json_field(response, "final_answer")
+212	        return answer, {
+213	            "full_response": response,
+214	            "num_selected": len(result),
+215	            "strategy": "dense_jaccard_diversity",
+216	        }
+217	
+218	    def _build_label_hint(self, scored: list[tuple[float, int]]) -> str:
+219	        k = min(LABEL_HINT_K, len(scored))
+220	        if k == 0:
+221	            return ""
+222	        label_votes = Counter()
+223	        for _, i in scored[:k]:
+224	            label_votes[self.examples[i]["target"]] += 1
+225	        if not label_votes:
+226	            return ""
+227	        lines = ["**Labels most frequently seen for similar inputs:**"]
+228	        for label, count in label_votes.most_common(10):
+229	            lines.append(f"- {label} ({count}x)")
+230	        return "\n".join(lines) + "\n\n"
+231	
+232	    def _select_sparse_examples(self, scored: list[tuple[float, int]]) -> list[tuple[float, int]]:
+233	        """Coverage-first selection: best BM25 match per label, truncated."""
+234	        seen_labels: set[str] = set()
+235	        selected: list[tuple[float, int]] = []
+236	        total_chars = 0
+237	
+238	        for sim, i in scored:
+239	            ex = self.examples[i]
+240	            label = ex["target"]
+241	            if label in seen_labels:
+242	                continue
+243	            raw_q = ex.get("raw_question", ex["input"])
+244	            display_q = _truncate(raw_q, TRUNC_CHARS)
+245	            part_len = len(f"Q: {display_q}\nA: {label}") + 2
+246	            if total_chars + part_len > MAX_CHARS:
+247	                continue
+248	            selected.append((sim, i))
+249	            total_chars += part_len
+250	            seen_labels.add(label)
+251	
+252	        return selected
+253	
+254	    def _build_sparse_prompt(self, input_text: str, label_hint: str,
+255	                             selected: list[tuple[float, int]],
+256	                             ordering: str) -> str:
+257	        """Build prompt with a specific example ordering."""
+258	        ordered = list(selected)
+259	        if ordering == "reverse":
+260	            ordered.reverse()
+261	        elif ordering == "shuffle":
+262	            ordered = list(selected)
+263	            self._rng.shuffle(ordered)
+264	
+265	        parts = []
+266	        for _, i in ordered:
+267	            ex = self.examples[i]
+268	            raw_q = ex.get("raw_question", ex["input"])
+269	            display_q = _truncate(raw_q, TRUNC_CHARS)
+270	            parts.append(f"Q: {display_q}\nA: {ex['target']}")
+271	        examples_section = "\n\n".join(parts)
+272	
+273	        return PROMPT_COVERAGE.format(
+274	            label_hint=label_hint,
+275	            examples_section=examples_section,
+276	            input=input_text,
+277	        )
+278	
+279	    def _predict_sparse(self, input_text: str, query_terms: set[str]) -> tuple[str, dict[str, Any]]:
+280	        scored = []
+281	        for i in range(len(self.examples)):
+282	            sim = self._bm25_index.score(query_terms, i)
+283	            scored.append((sim, i))
+284	        scored.sort(reverse=True)
+285	
+286	        label_hint = self._build_label_hint(scored)
+287	        selected = self._select_sparse_examples(scored)
+288	
+289	        # Call 1: standard reverse ordering (least similar first, most similar last)
+290	        prompt1 = self._build_sparse_prompt(input_text, label_hint, selected, "reverse")
+291	        response1 = self.call_llm(prompt1)
+292	        answer1 = extract_json_field(response1, "final_answer")
+293	
+294	        # Call 2: random shuffle ordering
+295	        prompt2 = self._build_sparse_prompt(input_text, label_hint, selected, "shuffle")
+296	        response2 = self.call_llm(prompt2)
+297	        answer2 = extract_json_field(response2, "final_answer")
+298	
+299	        if answer1 == answer2:
+300	            return answer1, {
+301	                "full_response": response1,
+302	                "num_selected": len(selected),
+303	                "strategy": "sparse_self_consistency_agree",
+304	                "answer1": answer1,
+305	                "answer2": answer2,
+306	            }
+307	
+308	        # Disagreement: resolve via BM25 neighbor voting
+309	        label_votes = Counter()
+310	        for _, i in scored[:LABEL_HINT_K]:
+311	            label_votes[self.examples[i]["target"]] += 1
+312	
+313	        vote1 = label_votes.get(answer1, 0)
+314	        vote2 = label_votes.get(answer2, 0)
+315	
+316	        if vote1 >= vote2:
+317	            final_answer = answer1
+318	            chosen_response = response1
+319	        else:
+320	            final_answer = answer2
+321	            chosen_response = response2
+322	
+323	        return final_answer, {
+324	            "full_response": chosen_response,
+325	            "num_selected": len(selected),
+326	            "strategy": "sparse_self_consistency_disagree",
+327	            "answer1": answer1,
+328	            "answer2": answer2,
+329	            "vote1": vote1,
+330	            "vote2": vote2,
+331	            "chosen": "answer1" if vote1 >= vote2 else "answer2",
+332	        }
+333	
+334	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+335	        if not self.examples:
+336	            prompt = PROMPT_SIMPLE.format(
+337	                examples_section="", input=input_text
+338	            )
+339	            response = self.call_llm(prompt)
+340	            answer = extract_json_field(response, "final_answer")
+341	            return answer, {"full_response": response, "num_selected": 0}
+342	
+343	        query_tokens = _tokenize_set(input_text)
+344	
+345	        if self._is_dense():
+346	            return self._predict_dense(input_text, query_tokens)
+347	        else:
+348	            return self._predict_sparse(input_text, query_tokens)
+349	
+350	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+351	        for r in batch_results:
+352	            ex = {"input": r["input"], "target": r["ground_truth"]}
+353	            if "raw_question" in r:
+354	                ex["raw_question"] = r["raw_question"]
+355	            self.examples.append(ex)
+356	            self._label_set.add(ex["target"])
+357	            raw_q = ex.get("raw_question", ex["input"])
+358	            self._set_cache.append(_tokenize_set(raw_q))
+359	            self._bm25_index.add_document(_tokenize_counter(raw_q))
+360	
+361	    def get_state(self) -> str:
+362	        return json.dumps({"examples": self.examples}, indent=2)
+363	
+364	    def set_state(self, state: str) -> None:
+365	        data = json.loads(state)
+366	        self.examples = data.get("examples", [])
+367	        self._set_cache = [
+368	            _tokenize_set(ex.get("raw_question", ex["input"])) for ex in self.examples
+369	        ]
+370	        self._label_set = set(ex["target"] for ex in self.examples)
+371	        self._bm25_index = BM25Index()
+372	        for ex in self.examples:
+373	            raw_q = ex.get("raw_question", ex["input"])
+374	            self._bm25_index.add_document(_tokenize_counter(raw_q))
+375	

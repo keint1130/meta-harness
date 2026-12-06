@@ -1,0 +1,214 @@
+Read: agents\query_first_prompt.py
+
+
+--- output ---
+1	"""Query-first prompt: present the query before examples so the model reads examples in context."""
+2	
+3	import hashlib
+4	import json
+5	import random
+6	from collections import defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """**Case to classify:**
+13	{input}
+14	
+15	{label_catalog}
+16	
+17	**Reference examples:**
+18	
+19	{examples_section}
+20	
+21	**Instructions:**
+22	- Classify the case above into the applicable charge(s) from the label list
+23	- Use the reference examples for format and label matching
+24	- Your answer must use exact label names from the list
+25	- Respond in JSON format
+26	
+27	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+28	
+29	MAX_CHARS = 30000
+30	CATALOG_PREFIX = "Known labels:\n"
+31	COVERAGE_BUDGET_RATIO = 0.6
+32	
+33	
+34	def _seed_for_input(input_text: str) -> int:
+35	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+36	
+37	
+38	def _parse_labels(target: str) -> set[str]:
+39	    target = target.replace("；", ";")
+40	    return {c.strip() for c in target.split(";") if c.strip()}
+41	
+42	
+43	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+44	    return set(zip(text, text[1:]))
+45	
+46	
+47	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+48	    if not a_bigrams or not b_bigrams:
+49	        return 0.0
+50	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+51	
+52	
+53	class QueryFirstPrompt(MemorySystem):
+54	    def __init__(self, llm: LLMCallable):
+55	        super().__init__(llm)
+56	        self.examples: list[dict[str, str]] = []
+57	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+58	        self._all_labels: set[str] = set()
+59	        self._bigram_cache: list[set] = []
+60	
+61	    def _rebuild_index(self):
+62	        self._label_to_indices = defaultdict(list)
+63	        self._all_labels = set()
+64	        self._bigram_cache = []
+65	        for i, ex in enumerate(self.examples):
+66	            labels = _parse_labels(ex["target"])
+67	            self._all_labels.update(labels)
+68	            for label in labels:
+69	                self._label_to_indices[label].append(i)
+70	            text = ex.get("raw_question", ex["input"])
+71	            self._bigram_cache.append(_char_bigrams(text))
+72	
+73	    def _build_label_catalog(self) -> str:
+74	        if not self._all_labels:
+75	            return ""
+76	        labels_str = ", ".join(sorted(self._all_labels))
+77	        return CATALOG_PREFIX + labels_str
+78	
+79	    @staticmethod
+80	    def _ex_text_len(ex: dict) -> int:
+81	        q = ex.get("raw_question", ex["input"])
+82	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+83	
+84	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+85	        if not self.examples:
+86	            return []
+87	
+88	        rng = random.Random(seed)
+89	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+90	
+91	        uncovered = set(self._all_labels)
+92	        selected_idx = set()
+93	        selected_order = []
+94	        total_chars = 0
+95	        indices = list(range(len(self.examples)))
+96	
+97	        while uncovered:
+98	            best_idx = None
+99	            best_coverage = 0
+100	            best_len = float("inf")
+101	
+102	            rng.shuffle(indices)
+103	            for idx in indices:
+104	                if idx in selected_idx:
+105	                    continue
+106	                ex = self.examples[idx]
+107	                labels = _parse_labels(ex["target"])
+108	                new_cov = len(labels & uncovered)
+109	                elen = self._ex_text_len(ex)
+110	
+111	                if total_chars + elen > coverage_budget:
+112	                    continue
+113	
+114	                if new_cov > best_coverage or (
+115	                    new_cov == best_coverage and elen < best_len
+116	                ):
+117	                    best_idx = idx
+118	                    best_coverage = new_cov
+119	                    best_len = elen
+120	
+121	            if best_idx is None or best_coverage == 0:
+122	                break
+123	
+124	            selected_idx.add(best_idx)
+125	            selected_order.append(best_idx)
+126	            total_chars += self._ex_text_len(self.examples[best_idx])
+127	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+128	
+129	        query_bigrams = _char_bigrams(query_text)
+130	        remaining = []
+131	        for i in range(len(self.examples)):
+132	            if i in selected_idx:
+133	                continue
+134	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+135	            remaining.append((i, sim))
+136	
+137	        remaining.sort(key=lambda x: -x[1])
+138	
+139	        for idx, _sim in remaining:
+140	            elen = self._ex_text_len(self.examples[idx])
+141	            if total_chars + elen > budget:
+142	                continue
+143	            selected_idx.add(idx)
+144	            selected_order.append(idx)
+145	            total_chars += elen
+146	
+147	        # Reorder: least similar first, most similar last (nearest to instruction)
+148	        query_bigrams = _char_bigrams(query_text)
+149	        decorated = [(idx, _bigram_similarity(query_bigrams, self._bigram_cache[idx])) for idx in selected_order]
+150	        decorated.sort(key=lambda x: x[1])
+151	        selected_order = [idx for idx, _ in decorated]
+152	
+153	        return [self.examples[i] for i in selected_order]
+154	
+155	    def _format_examples_section(self, input_text: str, seed: int):
+156	        catalog = self._build_label_catalog()
+157	        example_budget = MAX_CHARS - len(catalog) - len(input_text) - 200
+158	
+159	        selected = self._hybrid_select(input_text, seed, example_budget)
+160	
+161	        parts = []
+162	        for ex in selected:
+163	            q = ex.get("raw_question", ex["input"])
+164	            parts.append(f"Q: {q}\nA: {ex['target']}")
+165	
+166	        return catalog, "\n\n".join(parts)
+167	
+168	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+169	        seed = _seed_for_input(input)
+170	        label_catalog, examples_section = self._format_examples_section(input, seed)
+171	        prompt = PROMPT_TEMPLATE.format(
+172	            label_catalog=label_catalog,
+173	            examples_section=examples_section,
+174	            input=input,
+175	        )
+176	
+177	        response = self.call_llm(prompt)
+178	        answer = extract_json_field(response, "final_answer")
+179	
+180	        return answer, {
+181	            "full_response": response,
+182	            "num_examples": len(self.examples),
+183	        }
+184	
+185	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+186	        for r in batch_results:
+187	            ex = {"input": r["input"], "target": r["ground_truth"]}
+188	            if "raw_question" in r:
+189	                ex["raw_question"] = r["raw_question"]
+190	            self.examples.append(ex)
+191	        self._rebuild_index()
+192	
+193	    def get_context_length(self) -> int:
+194	        catalog = self._build_label_catalog()
+195	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+196	        selected = self._hybrid_select(dummy_query, 42, MAX_CHARS - len(catalog) - len(dummy_query) - 200)
+197	        total = len(catalog) + len(dummy_query)
+198	        for ex in selected:
+199	            q = ex.get("raw_question", ex["input"])
+200	            total += len(f"Q: {q}\nA: {ex['target']}") + 2
+201	        return total
+202	
+203	    def get_state(self) -> str:
+204	        return json.dumps({"examples": self.examples}, indent=2)
+205	
+206	    def set_state(self, state: str) -> None:
+207	        data = json.loads(state)
+208	        self.examples = data.get("examples", [])
+209	        self._rebuild_index()
+210	

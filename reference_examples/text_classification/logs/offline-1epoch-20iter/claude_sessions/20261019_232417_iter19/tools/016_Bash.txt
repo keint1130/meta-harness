@@ -1,0 +1,11 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/"
+
+description: List files in LawBench coverage_bm25 model dir
+
+--- output ---
+log.jsonl
+memory.json
+val.json

@@ -1,0 +1,101 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -u -c "
+import json, sys, math, re
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-offline-20iter-02/LawBench/mmr_diversity_retriever/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+
+examples = mem['examples']
+labels = mem['all_labels']
+individual_charges = mem['individual_charges']
+
+# === PROTOTYPE 2: Label-anchored retrieval ===
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Test: Does matching against label names help?
+label_tokens = {label: tokenize_set(label) for label in labels}
+label_to_examples = defaultdict(list)
+for i, ex in enumerate(examples):
+    label_to_examples[ex['target']].append(i)
+
+# For each example, check: does input-to-label-name similarity find the right label?
+hits_top5 = 0
+hits_top10 = 0
+hits_top20 = 0
+for qi in range(len(examples)):
+    query = examples[qi].get('raw_question', examples[qi]['input'])
+    query_tokens = tokenize_set(query)
+    target = examples[qi]['target']
+    
+    # Score input against ALL label names
+    label_scores = [(jaccard(query_tokens, label_tokens[l]), l) for l in labels]
+    label_scores.sort(reverse=True)
+    
+    top5_labels = [l for _, l in label_scores[:5]]
+    top10_labels = [l for _, l in label_scores[:10]]
+    top20_labels = [l for _, l in label_scores[:20]]
+    
+    if target in top5_labels:
+        hits_top5 += 1
+    if target in top10_labels:
+        hits_top10 += 1
+    if target in top20_labels:
+        hits_top20 += 1
+
+print('=== Label-anchored retrieval analysis ===')
+print(f'Target in top-5 labels by name similarity: {hits_top5}/{len(examples)} ({100*hits_top5/len(examples):.1f}%)')
+print(f'Target in top-10 labels by name similarity: {hits_top10}/{len(examples)} ({100*hits_top10/len(examples):.1f}%)')
+print(f'Target in top-20 labels by name similarity: {hits_top20}/{len(examples)} ({100*hits_top20/len(examples):.1f}%)')
+
+# Compare: Does input-to-example-input similarity find the right label?
+doc_tokens = [tokenize_set(ex.get('raw_question', ex['input'])) for ex in examples]
+ex_hits_top5 = 0
+ex_hits_top10 = 0
+for qi in range(len(examples)):
+    query_tokens = tokenize_set(examples[qi].get('raw_question', examples[qi]['input']))
+    target = examples[qi]['target']
+    
+    ex_scores = [(jaccard(query_tokens, doc_tokens[i]), i) for i in range(len(examples)) if i != qi]
+    ex_scores.sort(reverse=True)
+    
+    top5_labels = set(examples[i]['target'] for _, i in ex_scores[:5])
+    top10_labels = set(examples[i]['target'] for _, i in ex_scores[:10])
+    
+    if target in top5_labels:
+        ex_hits_top5 += 1
+    if target in top10_labels:
+        ex_hits_top10 += 1
+
+print()
+print('=== Example-based retrieval analysis ===')
+print(f'Target in top-5 examples by input similarity: {ex_hits_top5}/{len(examples)} ({100*ex_hits_top5/len(examples):.1f}%)')
+print(f'Target in top-10 examples by input similarity: {ex_hits_top10}/{len(examples)} ({100*ex_hits_top10/len(examples):.1f}%)')
+" 2>&1
+
+description: Prototype label-anchored vs example-based retrieval
+timeout: 120000
+
+--- output ---
+=== Label-anchored retrieval analysis ===
+Target in top-5 labels by name similarity: 85/200 (42.5%)
+Target in top-10 labels by name similarity: 105/200 (52.5%)
+Target in top-20 labels by name similarity: 131/200 (65.5%)
+
+=== Example-based retrieval analysis ===
+Target in top-5 examples by input similarity: 34/200 (17.0%)
+Target in top-10 examples by input similarity: 45/200 (22.5%)

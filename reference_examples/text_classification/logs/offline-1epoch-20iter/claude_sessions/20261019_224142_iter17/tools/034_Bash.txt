@@ -1,0 +1,94 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re, sys, io
+from collections import Counter
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+mem = json.load(open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json','r',encoding='utf-8'))
+examples = mem['examples']
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+# Build IDF from all examples
+doc_freqs = Counter()
+num_docs = len(examples)
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tf = tokenize_counter(raw_q)
+    for t in tf:
+        doc_freqs[t] += 1
+
+def idf(term):
+    df = doc_freqs.get(term, 0)
+    if df == 0: return 0.0
+    return math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+
+# Extract keywords per label (top-5 by TF-IDF)
+from collections import defaultdict
+label_examples = defaultdict(list)
+for ex in examples:
+    label_examples[ex['target']].append(ex.get('raw_question', ex['input']))
+
+label_keywords = {}
+for label, texts in label_examples.items():
+    # Aggregate TF across all examples of this label
+    agg_tf = Counter()
+    for text in texts:
+        agg_tf.update(tokenize_counter(text))
+    # Score by TF * IDF
+    scored = [(t, agg_tf[t] * idf(t)) for t in agg_tf]
+    scored.sort(key=lambda x: -x[1])
+    label_keywords[label] = [t for t, _ in scored[:5]]
+
+# Compute total size of keyword section
+keyword_lines = []
+for label in sorted(label_keywords.keys()):
+    kws = ', '.join(label_keywords[label])
+    keyword_lines.append(f'{label}: {kws}')
+
+keyword_section = '\n'.join(keyword_lines)
+print(f'Number of labels: {len(label_keywords)}')
+print(f'Keyword section size: {len(keyword_section)} chars')
+print(f'Average line length: {len(keyword_section)/len(keyword_lines):.0f} chars')
+print(f'Budget for full-text anchors: {30000 - len(keyword_section)} chars')
+print()
+
+# Show a few keyword examples
+for label in list(sorted(label_keywords.keys()))[:5]:
+    kws = ', '.join(label_keywords[label])
+    print(f'  {label}: {kws}')
+
+# Estimate how many full-text anchors fit
+avg_example_len = sum(len(e.get('raw_question', e['input'])) for e in examples) / len(examples)
+remaining = 30000 - len(keyword_section) - 2000  # 2000 for prompt overhead and label hint
+anchors_fit = remaining / (avg_example_len + 30)  # +30 for Q: and A: formatting
+print(f'\\nFull-text anchors that fit: {anchors_fit:.0f} (avg {avg_example_len:.0f} chars each)')
+" 2>&1
+
+
+description: Prototype keyword extraction per label for coverage
+timeout: 30000
+
+--- output ---
+Number of labels: 143
+Keyword section size: 4245 chars
+Average line length: 30 chars
+Budget for full-text anchors: 25755 chars
+
+  介绍贿赂: 施某, 莱西, 西市, 莱, 人房
+  伪造、变造、买卖国家机关公文、证件、印章: 章, 印, 房产, 训记, 伪造
+  伪造公司、企业、事业单位、人民团体印章: 劳某, 人劳, 劳, 余姚, 姚市
+  侵犯著作权: 碟, 光碟, 人聂, 聂, 聂某
+  保险诈骗: 为京, 京, 牌, 车车, 车牌
+
+Full-text anchors that fit: 44 (avg 508 chars each)

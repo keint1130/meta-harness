@@ -1,0 +1,146 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_organized.py
+
+content:
+"""Prototype: Organized-by-label prompt structure.
+Compare flat Q/A list vs. examples grouped by charge type.
+"""
+import json, random
+from collections import defaultdict
+
+with open(r"C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\fewshot_all\gpt-oss-120b\memory.json", encoding="utf-8") as f:
+    state = json.loads(f.read())
+    examples = json.loads(state) if isinstance(state, str) else state
+    examples = examples.get("examples", examples)
+
+MAX_CHARS = 30000
+
+def parse_charges(target):
+    return set(c.strip() for c in target.replace("\uff1b", ";").split(";") if c.strip())
+
+# Group examples by their primary charge (first one listed)
+label_to_examples = defaultdict(list)
+for ex in examples:
+    charges = parse_charges(ex["target"])
+    primary = list(charges)[0] if charges else "unknown"
+    label_to_examples[primary].append(ex)
+
+def build_organized_section(examples_by_label, max_chars, seed=42):
+    """Build examples organized by charge type."""
+    rng = random.Random(seed)
+    labels = sorted(examples_by_label.keys())
+    rng.shuffle(labels)
+
+    sections = []
+    total_chars = 0
+    labels_included = 0
+    examples_included = 0
+
+    for label in labels:
+        exs = examples_by_label[label]
+        rng.shuffle(exs)
+
+        header = f"\n## {label}\n"
+        section_parts = [header]
+        section_chars = len(header)
+
+        for ex in exs[:2]:  # Max 2 examples per label
+            q = ex.get("raw_question", ex["input"])
+            # Truncate long questions to keep it compact
+            if len(q) > 400:
+                q = q[:400] + "..."
+            part = f"- {q}\n  Answer: {ex['target']}\n"
+            if total_chars + section_chars + len(part) > max_chars:
+                break
+            section_parts.append(part)
+            section_chars += len(part)
+            examples_included += 1
+
+        if len(section_parts) > 1:  # Has at least one example
+            sections.append("".join(section_parts))
+            total_chars += section_chars
+            labels_included += 1
+
+        if total_chars >= max_chars * 0.95:
+            break
+
+    return "".join(sections), total_chars, labels_included, examples_included
+
+def build_flat_section(examples, max_chars, seed=42):
+    """Build flat Q/A list (baseline approach)."""
+    rng = random.Random(seed)
+    shuffled = list(examples)
+    rng.shuffle(shuffled)
+
+    parts = []
+    total_chars = 0
+    for ex in shuffled:
+        q = ex.get("raw_question", ex["input"])
+        part = f"Q: {q}\nA: {ex['target']}\n\n"
+        if total_chars + len(part) > max_chars:
+            break
+        parts.append(part)
+        total_chars += len(part)
+
+    charges = set()
+    for ex in shuffled[:len(parts)]:
+        charges |= parse_charges(ex["target"])
+
+    return "".join(parts), total_chars, len(charges), len(parts)
+
+# Compare approaches
+for seed in [42, 123, 456]:
+    flat_text, flat_chars, flat_labels, flat_exs = build_flat_section(examples, MAX_CHARS, seed)
+    org_text, org_chars, org_labels, org_exs = build_organized_section(label_to_examples, MAX_CHARS, seed)
+
+    print(f"Seed {seed}:")
+    print(f"  Flat:      {flat_exs:3d} examples, {flat_chars:5d} chars, {flat_labels:3d} charges")
+    print(f"  Organized: {org_exs:3d} examples, {org_chars:5d} chars, {org_labels:3d} charges (grouped by label)")
+    print()
+
+# Also test: compact format with truncated questions
+def build_compact_organized(examples_by_label, max_chars, seed=42, max_q_len=200):
+    """Organized but with shorter question excerpts."""
+    rng = random.Random(seed)
+    labels = sorted(examples_by_label.keys())
+    rng.shuffle(labels)
+
+    sections = []
+    total_chars = 0
+    labels_included = 0
+    examples_included = 0
+
+    for label in labels:
+        exs = examples_by_label[label]
+        rng.shuffle(exs)
+
+        header = f"{label}: "
+        section_parts = [header]
+        section_chars = len(header)
+
+        for i, ex in enumerate(exs[:1]):  # Just 1 example per label, compact
+            q = ex.get("raw_question", ex["input"])
+            if len(q) > max_q_len:
+                q = q[:max_q_len] + "..."
+            sep = "" if i == 0 else " | "
+            part = f"{sep}{q}"
+            if total_chars + section_chars + len(part) > max_chars:
+                break
+            section_parts.append(part)
+            section_chars += len(part)
+            examples_included += 1
+
+        if len(section_parts) > 1:
+            sections.append("".join(section_parts) + "\n")
+            total_chars += section_chars + 1
+            labels_included += 1
+
+    return "".join(sections), total_chars, labels_included, examples_included
+
+for seed in [42, 123, 456]:
+    comp_text, comp_chars, comp_labels, comp_exs = build_compact_organized(label_to_examples, MAX_CHARS, seed, max_q_len=200)
+    print(f"Seed {seed} Compact: {comp_exs:3d} examples, {comp_chars:5d} chars, {comp_labels:3d} charges (1 per label, truncated)")
+
+
+
+--- output ---
+File created successfully at: C:\tmp\proto_organized.py (file state is current in your context — no need to Read it back)

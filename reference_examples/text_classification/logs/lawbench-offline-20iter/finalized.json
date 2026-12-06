@@ -1,0 +1,11 @@
+{
+  "status": "complete",
+  "started_at": "2026-10-21T18:42:06.573003",
+  "systems": [
+    "fewshot_all",
+    "knn_label_boost_memory",
+    "no_memory",
+    "self_verify_predict"
+  ],
+  "completed_at": "2026-10-21T18:51:55.231311"
+}

@@ -1,0 +1,36 @@
+Bash
+
+command:
+python -c "
+import json
+
+# Read memory state to check guide quality
+lines = open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\universal_synth_guide\gpt-oss-120b\log.jsonl', encoding='utf-8').readlines()
+
+# Get last checkpoint with memory_state 
+for l in reversed(lines):
+    d = json.loads(l)
+    if d.get('type') == 'checkpoint' and 'memory_state' in d:
+        state = json.loads(d['memory_state'])
+        descs = state.get('label_descriptions', {})
+        confused = state.get('confused_labels', {})
+        print(f'Labels described: {len(descs)}')
+        print(f'Confused pairs: {len(confused)}')
+        print(f'Examples stored: {len(state.get(\"examples\", []))}')
+        # Show sample descriptions
+        for k, v in list(descs.items())[:5]:
+            print(f'  {k}: {v}')
+        print('...')
+        # Show confused pairs
+        for k, v in list(confused.items())[:8]:
+            print(f'  {k} <-> {v}')
+        break
+"
+
+description: Examine memory state of top system
+
+--- output ---
+Labels described: 0
+Confused pairs: 0
+Examples stored: 200
+...

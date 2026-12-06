@@ -1,0 +1,29 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I "C:/Users/keinf/tmp/proto_knn_narrow.py" 2>&1
+
+description: Prototype KNN label narrowing
+timeout: 60000
+
+--- output ---
+Loaded 200 examples, 143 labels
+
+--- Label recall by KNN K (any occurrence in top-K) ---
+  K=  5: 17.0% (34/200)
+  K= 10: 22.5% (45/200)
+  K= 15: 25.0% (50/200)
+  K= 20: 26.5% (53/200)
+  K= 30: 31.0% (62/200)
+
+--- Label recall by top-N labels from K=20 neighbors ---
+  N=  3: 15.5% (31/200)
+  N=  5: 18.0% (36/200)
+  N=  8: 22.5% (45/200)
+  N= 10: 23.0% (46/200)
+
+--- Examples per label when budget holds ~35 examples ---
+  Standard (143 labels, 1/label): ~0.24 examples per label
+  KNN-focused (N=5): ~7.0 examples per label
+  KNN-focused (N=8): ~4.4 examples per label
+  KNN-focused (N=10): ~3.5 examples per label

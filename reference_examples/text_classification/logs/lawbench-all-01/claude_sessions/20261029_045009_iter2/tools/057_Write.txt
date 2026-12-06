@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 2,
+  "candidates": [
+    {
+      "name": "label_vocab_bm25",
+      "file": "agents/label_vocab_bm25.py",
+      "hypothesis": "Presenting the full label vocabulary (all 134 charges) as a compact list + BM25 top-K examples (instead of coverage-first which drops ~25 labels due to budget) will improve accuracy by ensuring the model knows all possible labels and uses pretrained knowledge for rare ones",
+      "axis": "exploitation",
+      "base_system": "exact_label_coverage",
+      "components": ["full_label_vocabulary", "bm25_top_k", "no_coverage_first", "label_constrained_prompt", "label_normalization"]
+    },
+    {
+      "name": "reflexion_learner",
+      "file": "agents/reflexion_learner.py",
+      "hypothesis": "LLM-generated lessons from incorrect predictions during training (one rule per confusion pair, ~80 chars each) will provide compressed decision-boundary knowledge that generalizes better than raw examples, improving accuracy by 3-5% over label_vocab_bm25",
+      "axis": "exploration",
+      "base_system": "exact_label_coverage",
+      "components": ["llm_lesson_generation", "reflexion_learning", "confusion_pair_tracking", "lesson_prompt_section", "bm25_top_k", "full_label_vocabulary"]
+    },
+    {
+      "name": "confusion_contrastive",
+      "file": "agents/confusion_contrastive.py",
+      "hypothesis": "Tracking the confusion matrix during training and adding explicit contrastive example pairs for confusable labels (with disambiguation notes) will reduce misclassification between similar charges by 5-10%",
+      "axis": "exploration",
+      "base_system": "exact_label_coverage",
+      "components": ["confusion_matrix_tracking", "contrastive_pair_retrieval", "disambiguation_notes", "confusion_aware_selection", "full_label_vocabulary", "bm25_ranking"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

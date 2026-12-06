@@ -1,0 +1,41 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+mem = json.load(open('logs/lawbench-all-01/LawBench/top3_selftest_guide/gpt-oss-120b/memory.json', encoding='utf-8'))
+# Check what's in the memory state
+state = json.loads(mem) if isinstance(mem, str) else mem
+print('Keys:', list(state.keys()))
+print('Num examples:', len(state.get('examples', [])))
+print('Num known labels:', len(state.get('known_labels', [])))
+print('Num label descriptions:', len(state.get('label_descriptions', {})))
+print('Num confused labels:', len(state.get('confused_labels', {})))
+print('Distilled:', state.get('distilled'))
+# Sample descriptions
+descs = state.get('label_descriptions', {})
+for i, (k, v) in enumerate(list(descs.items())[:5]):
+    print(f'  {k}: {v}')
+# confused labels sample
+confused = state.get('confused_labels', {})
+for i, (k, v) in enumerate(list(confused.items())[:10]):
+    print(f'  CONFUSED: {k} -> {v}')
+print(f'Total confused pairs: {len(confused)}')
+"
+
+
+description: Examine memory state of top system
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 15, in <module>
+    print(f'  {k}: {v}')
+    ~~~~~^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u7ecd' in position 3: illegal multibyte sequence
+Keys: ['examples', 'known_labels', 'label_descriptions', 'confused_labels', 'distilled']
+Num examples: 200
+Num known labels: 134
+Num label descriptions: 134
+Num confused labels: 32
+Distilled: True

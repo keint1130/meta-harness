@@ -1,0 +1,70 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, re, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load all datasets' labels
+datasets = {}
+for ds in ['LawBench', 'Symptom2Disease', 'USPTO']:
+    path = f'logs/offline-1epoch-20iter/{ds}/bm25_retrieval/gpt-oss-120b/memory.json'
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    labels = list(set(e['target'] for e in data['examples']))
+    datasets[ds] = labels
+
+# Test label grounding with various perturbation types and thresholds
+def char_ngrams(text, n=2):
+    chars = set(text.lower())
+    grams = set(text.lower()[i:i+n] for i in range(len(text.lower())-n+1))
+    return chars | grams
+
+def jaccard_ng(a, b):
+    sa, sb = char_ngrams(a), char_ngrams(b)
+    if not sa or not sb: return 0.0
+    return len(sa & sb) / len(sa | sb)
+
+# Variant A: case normalization first, then exact match
+# Variant B: case norm + whitespace strip, then exact match
+# Variant C: case norm + n-gram Jaccard grounding
+
+# Simulate: how often does case normalization alone fix S2D?
+s2d_labels = datasets['Symptom2Disease']
+lower_labels = {l.lower().strip(): l for l in s2d_labels}
+print(f'S2D lower-unique labels: {len(lower_labels)} (orig: {len(s2d_labels)})')
+
+# Test: common LLM capitalizations
+test_preds = ['Drug Reaction', 'Gastroesophageal Reflux Disease', 'COMMON COLD',
+              'Bronchial Asthma', 'heart attack', 'Dengue', 'chicken pox']
+for pred in test_preds:
+    norm = pred.lower().strip()
+    if norm in lower_labels:
+        print(f'  {pred!r} -> exact match (case)')
+    else:
+        scores = [(jaccard_ng(pred, l), l) for l in s2d_labels]
+        scores.sort(reverse=True)
+        if scores[0][0] >= 0.4:
+            print(f'  {pred!r} -> grounded to {scores[0][1]!r} (sim={scores[0][0]:.2f})')
+        else:
+            print(f'  {pred!r} -> no match (best: {scores[0][1]!r} sim={scores[0][0]:.2f})')
+
+# For USPTO, test if SMILES grounding makes sense
+print(f'\nUSPTO labels: {len(datasets[\"USPTO\"])} unique, avg length {sum(len(l) for l in datasets[\"USPTO\"])/len(datasets[\"USPTO\"]):.0f} chars')
+# SMILES labels are very specific — grounding unlikely to help
+" 2>&1
+
+
+description: Test label grounding across datasets
+
+--- output ---
+S2D lower-unique labels: 22 (orig: 22)
+  'Drug Reaction' -> exact match (case)
+  'Gastroesophageal Reflux Disease' -> exact match (case)
+  'COMMON COLD' -> exact match (case)
+  'Bronchial Asthma' -> exact match (case)
+  'heart attack' -> no match (best: 'drug reaction' sim=0.23)
+  'Dengue' -> exact match (case)
+  'chicken pox' -> exact match (case)
+
+USPTO labels: 50 unique, avg length 51 chars

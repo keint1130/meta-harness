@@ -1,0 +1,117 @@
+Write: ..\..\..\..\..\..\..\tmp\prototype_window_sim.py
+
+content:
+"""Prototype: Window-based similarity vs whole-document similarity."""
+import json
+import sys
+import io
+from collections import defaultdict
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def _parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+def _window_max_similarity(query_bigrams, doc_text, window_size=300, stride=150):
+    """Compute max bigram similarity across sliding windows of the document."""
+    if len(doc_text) <= window_size:
+        return _bigram_similarity(query_bigrams, _char_bigrams(doc_text))
+
+    max_sim = 0.0
+    for start in range(0, len(doc_text) - window_size + 1, stride):
+        window = doc_text[start:start + window_size]
+        window_bigrams = _char_bigrams(window)
+        sim = _bigram_similarity(query_bigrams, window_bigrams)
+        max_sim = max(max_sim, sim)
+
+    # Also check the last window (might not be aligned with stride)
+    if len(doc_text) > window_size:
+        last_window = doc_text[-window_size:]
+        last_bigrams = _char_bigrams(last_window)
+        max_sim = max(max_sim, _bigram_similarity(query_bigrams, last_bigrams))
+
+    return max_sim
+
+# Load data
+log_path = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl'
+last_checkpoint = None
+with open(log_path, encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'checkpoint':
+            last_checkpoint = d
+
+state = json.loads(last_checkpoint['memory_state'])
+examples = state['examples']
+
+# Compare whole-doc vs window similarity for retrieval
+# For a query, rank all training examples by similarity and check if same-label examples rank higher
+print("Comparing retrieval quality: whole-doc vs window similarity")
+print(f"{'Window size':<15} {'Top-1 match':<15} {'Top-5 match':<15} {'Top-10 match':<15}")
+
+# Build label index
+label_to_indices = defaultdict(list)
+all_labels = set()
+for i, ex in enumerate(examples):
+    labels = _parse_labels(ex['target'])
+    all_labels.update(labels)
+    for label in labels:
+        label_to_indices[label].append(i)
+
+# Test: for each of first 50 examples, find if same-label examples rank higher
+# with window vs whole-doc similarity
+def test_retrieval(examples, method='whole', window_size=300, stride=150, n_queries=50):
+    hits = {1: 0, 5: 0, 10: 0}
+
+    for qi in range(n_queries):
+        query = examples[qi].get('raw_question', examples[qi]['input'])
+        true_labels = _parse_labels(examples[qi]['target'])
+        query_bigrams = _char_bigrams(query)
+
+        # Score all other examples
+        scores = []
+        for di in range(len(examples)):
+            if di == qi:
+                continue
+            doc = examples[di].get('raw_question', examples[di]['input'])
+            doc_labels = _parse_labels(examples[di]['target'])
+
+            if method == 'whole':
+                sim = _bigram_similarity(query_bigrams, _char_bigrams(doc))
+            elif method == 'window':
+                sim = _window_max_similarity(query_bigrams, doc, window_size, stride)
+            else:  # combined: max of whole and window
+                whole_sim = _bigram_similarity(query_bigrams, _char_bigrams(doc))
+                win_sim = _window_max_similarity(query_bigrams, doc, window_size, stride)
+                sim = max(whole_sim, win_sim)
+
+            is_match = bool(true_labels & doc_labels)
+            scores.append((di, sim, is_match))
+
+        scores.sort(key=lambda x: -x[1])
+
+        for k in hits:
+            if any(s[2] for s in scores[:k]):
+                hits[k] += 1
+
+    return hits
+
+# Test different approaches
+for method, ws, st in [('whole', 0, 0), ('window', 200, 100), ('window', 300, 150), ('window', 400, 200), ('combined', 300, 150)]:
+    name = method if method == 'whole' else f"{method}_{ws}"
+    hits = test_retrieval(examples, method, ws, st)
+    print(f"{name:<15} {hits[1]}/50={hits[1]/50:.0%}{'':>5} {hits[5]}/50={hits[5]/50:.0%}{'':>5} {hits[10]}/50={hits[10]/50:.0%}")
+
+
+
+--- output ---
+File created successfully at: C:\tmp\prototype_window_sim.py (file state is current in your context — no need to Read it back)

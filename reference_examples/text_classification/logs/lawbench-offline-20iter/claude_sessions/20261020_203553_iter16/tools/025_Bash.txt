@@ -1,0 +1,20 @@
+Bash
+
+command:
+python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+# Check val for hybrid retrieval
+log = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\log.jsonl'
+with open(log, encoding='utf-8') as f:
+    lines = [json.loads(l) for l in f]
+for l in lines:
+    if l.get('type') in ('val_epoch', 'done'):
+        print({k: v for k,v in l.items() if k != 'memory_state'})
+" 2>&1
+
+description: Check hybrid_retrieval training performance
+
+--- output ---
+{'type': 'val_epoch', 't': 105.25, 'epoch': 0, 'val_acc': 0.46, 'val_correct': 23, 'val_total': 50}
+{'type': 'done', 't': 107.0, 'train_acc': 0.0, 'train_correct': 0, 'train_total': 200, 'val_acc': 0.46, 'test_acc': None, 'runtime_seconds': 107.0, 'memory_context_chars': 30162, 'llm_calls': 100, 'llm_input_tokens': 1261229, 'llm_output_tokens': 23933}

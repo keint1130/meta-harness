@@ -1,0 +1,29 @@
+Write: logs\paper-text-classification-repro\pending_eval.json
+
+content:
+{
+  "iteration": 2,
+  "candidates": [
+    {
+      "name": "knn_retrieval_memory",
+      "file": "agents/knn_retrieval_memory.py",
+      "hypothesis": "BM25-style similarity retrieval will outperform random selection by packing more relevant examples into the prompt, improving accuracy on LawBench (+4%) and USPTO (+3%) where domain-specific patterns in similar examples transfer better than random ones",
+      "axis": "exploitation",
+      "base_system": "fewshot_all",
+      "components": ["bm25_scoring", "inverted_token_index", "idf_weighting", "relevance_ranked_retrieval", "cjk_tokenization"]
+    },
+    {
+      "name": "label_catalog_memory",
+      "file": "agents/label_catalog_memory.py",
+      "hypothesis": "Including a catalog of all known labels in the prompt plus diversity-first example selection will improve exact-match accuracy on LawBench (+5%) by giving the model the valid answer vocabulary, addressing the dominant error mode of correct-category-wrong-name",
+      "axis": "exploration",
+      "base_system": "fewshot_all",
+      "components": ["label_catalog_prompt_section", "diversity_first_selection", "label_coverage_guarantee", "adaptive_catalog_sizing"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\pending_eval.json (file state is current in your context — no need to Read it back)

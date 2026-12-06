@@ -1,0 +1,215 @@
+Read: agents\dual_score_coverage.py
+
+
+--- output ---
+1	"""Dual-score retrieval: fuses BM25 and character Jaccard for coverage-first selection.
+2	
+3	Uses two complementary similarity metrics — BM25 (term-weighted, IDF-aware) and
+4	character-level Jaccard (pure surface overlap) — then fuses their rankings via
+5	reciprocal rank fusion to select the best example per label.
+6	"""
+7	
+8	import json
+9	import math
+10	from collections import defaultdict
+11	from typing import Any
+12	
+13	from ..llm import LLMCallable
+14	from ..memory_system import MemorySystem, extract_json_field
+15	
+16	MAX_CHARS = 30000
+17	TRUNC_CHARS = 300
+18	SENTENCE_ENDS = set("。！？；.!?;\n")
+19	RRF_K = 60  # reciprocal rank fusion constant
+20	
+21	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+22	
+23	{examples_section}
+24	
+25	**Problem:**
+26	{input}
+27	
+28	**Instructions:**
+29	- Follow the patterns shown in the examples above
+30	- Respond in JSON format
+31	
+32	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+33	
+34	
+35	def _tokenize(text: str) -> list[str]:
+36	    tokens = []
+37	    for ch in text:
+38	        if "一" <= ch <= "鿿":
+39	            tokens.append(ch)
+40	        elif ch.isalnum():
+41	            tokens.append(ch.lower())
+42	    return tokens
+43	
+44	
+45	def _char_set(text: str) -> set[str]:
+46	    return {ch for ch in text if "一" <= ch <= "鿿" or ch.isalnum()}
+47	
+48	
+49	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+50	    if len(text) <= limit:
+51	        return text
+52	    for i in range(limit, max(limit - 80, 0), -1):
+53	        if text[i] in SENTENCE_ENDS:
+54	            return text[: i + 1]
+55	    return text[:limit]
+56	
+57	
+58	class DualScoreCoverage(MemorySystem):
+59	
+60	    def __init__(self, llm: LLMCallable):
+61	        super().__init__(llm)
+62	        self.examples: list[dict[str, str]] = []
+63	        self._index_dirty = True
+64	        # BM25 state
+65	        self._tf_docs: list[dict[str, int]] = []
+66	        self._doc_lens: list[int] = []
+67	        self._idf: dict[str, float] = {}
+68	        self._avgdl: float = 1.0
+69	        # Jaccard state
+70	        self._doc_charsets: list[set[str]] = []
+71	
+72	    def _rebuild_index(self) -> None:
+73	        if not self._index_dirty:
+74	            return
+75	        n = len(self.examples)
+76	        self._tf_docs = []
+77	        self._doc_lens = []
+78	        self._doc_charsets = []
+79	        df: dict[str, int] = defaultdict(int)
+80	
+81	        for ex in self.examples:
+82	            text = ex.get("raw_question", ex["input"])
+83	            tokens = _tokenize(text)
+84	            self._doc_lens.append(len(tokens))
+85	            tf: dict[str, int] = {}
+86	            for t in tokens:
+87	                tf[t] = tf.get(t, 0) + 1
+88	            self._tf_docs.append(tf)
+89	            for t in set(tokens):
+90	                df[t] += 1
+91	            self._doc_charsets.append(_char_set(text))
+92	
+93	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+94	        self._idf = {}
+95	        for t, freq in df.items():
+96	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+97	        self._index_dirty = False
+98	
+99	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+100	        tf = self._tf_docs[doc_idx]
+101	        dl = self._doc_lens[doc_idx]
+102	        k1, b = 1.2, 0.75
+103	        score = 0.0
+104	        for t in query_tokens:
+105	            if t not in tf:
+106	                continue
+107	            idf = self._idf.get(t, 0)
+108	            term_tf = tf[t]
+109	            score += idf * (term_tf * (k1 + 1)) / (
+110	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+111	            )
+112	        return score
+113	
+114	    def _jaccard_score(self, query_chars: set[str], doc_idx: int) -> float:
+115	        doc_chars = self._doc_charsets[doc_idx]
+116	        intersection = len(query_chars & doc_chars)
+117	        union = len(query_chars | doc_chars)
+118	        return intersection / union if union else 0.0
+119	
+120	    def _fused_ranking(self, query: str) -> list[int]:
+121	        """Return example indices sorted by reciprocal rank fusion of BM25 + Jaccard."""
+122	        n = len(self.examples)
+123	        query_tokens = _tokenize(query)
+124	        query_chars = _char_set(query)
+125	
+126	        bm25_scores = [self._bm25_score(query_tokens, i) for i in range(n)]
+127	        jaccard_scores = [self._jaccard_score(query_chars, i) for i in range(n)]
+128	
+129	        bm25_rank = sorted(range(n), key=lambda i: -bm25_scores[i])
+130	        jaccard_rank = sorted(range(n), key=lambda i: -jaccard_scores[i])
+131	
+132	        bm25_rank_map = {idx: rank for rank, idx in enumerate(bm25_rank)}
+133	        jaccard_rank_map = {idx: rank for rank, idx in enumerate(jaccard_rank)}
+134	
+135	        rrf_scores = []
+136	        for i in range(n):
+137	            rrf = 1.0 / (RRF_K + bm25_rank_map[i]) + 1.0 / (
+138	                RRF_K + jaccard_rank_map[i]
+139	            )
+140	            rrf_scores.append((i, rrf))
+141	
+142	        rrf_scores.sort(key=lambda x: -x[1])
+143	        return [idx for idx, _ in rrf_scores]
+144	
+145	    def _select_examples(self, query: str) -> list[str]:
+146	        self._rebuild_index()
+147	        if not self.examples:
+148	            return []
+149	
+150	        ranked = self._fused_ranking(query)
+151	
+152	        # Build per-label best (by fused rank position)
+153	        label_best: dict[str, int] = {}
+154	        for rank_pos, idx in enumerate(ranked):
+155	            for label in self.examples[idx]["target"].split(";"):
+156	                label = label.strip()
+157	                if label not in label_best:
+158	                    label_best[label] = idx
+159	
+160	        # Coverage-first ordering: labels sorted by their best example's rank
+161	        selected_indices: list[int] = []
+162	        selected_set: set[int] = set()
+163	        rank_of_idx = {idx: pos for pos, idx in enumerate(ranked)}
+164	        for label in sorted(label_best, key=lambda l: rank_of_idx[label_best[l]]):
+165	            idx = label_best[label]
+166	            if idx not in selected_set:
+167	                selected_indices.append(idx)
+168	                selected_set.add(idx)
+169	
+170	        # Fill with remaining by fused rank
+171	        for idx in ranked:
+172	            if idx not in selected_set:
+173	                selected_indices.append(idx)
+174	                selected_set.add(idx)
+175	
+176	        parts = []
+177	        total = 0
+178	        for idx in selected_indices:
+179	            ex = self.examples[idx]
+180	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+181	            part = f"Q: {question}\nA: {ex['target']}"
+182	            if total + len(part) > MAX_CHARS:
+183	                break
+184	            parts.append(part)
+185	            total += len(part) + 2
+186	        return parts
+187	
+188	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+189	        parts = self._select_examples(input)
+190	        examples_section = "\n\n".join(parts)
+191	        prompt = PROMPT_TEMPLATE.format(examples_section=examples_section, input=input)
+192	        response = self.call_llm(prompt)
+193	        answer = extract_json_field(response, "final_answer")
+194	        return answer, {"full_response": response, "num_examples": len(parts)}
+195	
+196	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+197	        for r in batch_results:
+198	            ex = {"input": r["input"], "target": r["ground_truth"]}
+199	            if "raw_question" in r:
+200	                ex["raw_question"] = r["raw_question"]
+201	            self.examples.append(ex)
+202	        self._index_dirty = True
+203	
+204	    def get_state(self) -> str:
+205	        return json.dumps({"examples": self.examples})
+206	
+207	    def set_state(self, state: str) -> None:
+208	        data = json.loads(state)
+209	        self.examples = data.get("examples", [])
+210	        self._index_dirty = True
+211	

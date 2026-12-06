@@ -1,0 +1,38 @@
+Bash
+
+command:
+python -I -c "
+import json
+# Check if any val.json has results
+import os
+base = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench'
+for system in os.listdir(base):
+    vpath = os.path.join(base, system, 'gpt-oss-120b', 'val.json')
+    if os.path.exists(vpath):
+        v = json.load(open(vpath))
+        has_results = 'results' in v and len(v.get('results', [])) > 0
+        print(f'{system}: acc={v.get(\"accuracy\")}, has_results={has_results}')
+"
+
+description: Check all systems' val.json for detailed results
+
+--- output ---
+adaptive_multi_label: acc=0.3, has_results=False
+bm25_coverage: acc=0.32, has_results=False
+capped_label_bm25: acc=0.38, has_results=False
+confusion_contrastive: acc=0.46, has_results=False
+dual_score_coverage: acc=0.38, has_results=False
+exact_label_coverage: acc=0.42, has_results=False
+fewshot_all: acc=0.28, has_results=False
+grouped_by_label: acc=0.44, has_results=False
+knn_label_prior: acc=0.36, has_results=False
+label_anchor_compact: acc=0.46, has_results=False
+label_vocab_bm25: acc=0.4, has_results=False
+mmr_diverse: acc=0.42, has_results=False
+ngram_bm25_retrieval: acc=0.32, has_results=False
+no_memory: acc=0.04, has_results=False
+offline_confusion_proxy: acc=0.36, has_results=False
+query_label_filter: acc=0.28, has_results=False
+reflexion_learner: acc=0.44, has_results=False
+structured_legal_cot: acc=0.32, has_results=False
+two_pass_narrower: acc=0.04, has_results=False

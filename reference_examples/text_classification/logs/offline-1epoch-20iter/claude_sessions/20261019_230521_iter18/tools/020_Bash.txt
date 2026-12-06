@@ -1,0 +1,41 @@
+Bash
+
+command:
+python -c "
+import json, os
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+
+# Check USPTO label distribution
+mem_path = os.path.join(base, 'USPTO', 'coverage_bm25', 'gpt-oss-120b', 'memory.json')
+with open(mem_path) as f:
+    d = json.load(f)
+    if isinstance(d, str):
+        d = json.loads(d)
+    examples = d.get('examples', [])
+    labels = set(e['target'] for e in examples)
+    from collections import Counter
+    lc = Counter(e['target'] for e in examples)
+    print(f'USPTO: {len(examples)} examples, {len(labels)} labels')
+    print(f'Labels with 1 ex: {sum(1 for v in lc.values() if v==1)}, 2+ ex: {sum(1 for v in lc.values() if v>=2)}')
+
+# Check S2D label distribution
+mem_path = os.path.join(base, 'Symptom2Disease', 'coverage_bm25', 'gpt-oss-120b', 'memory.json')
+with open(mem_path) as f:
+    d = json.load(f)
+    if isinstance(d, str):
+        d = json.loads(d)
+    examples = d.get('examples', [])
+    labels = set(e['target'] for e in examples)
+    lc = Counter(e['target'] for e in examples)
+    print(f'S2D: {len(examples)} examples, {len(labels)} labels')
+    print(f'Labels with 1 ex: {sum(1 for v in lc.values() if v==1)}, 2+ ex: {sum(1 for v in lc.values() if v>=2)}')
+"
+
+description: Check USPTO and S2D label distributions
+
+--- output ---
+USPTO: 50 examples, 50 labels
+Labels with 1 ex: 50, 2+ ex: 0
+S2D: 200 examples, 22 labels
+Labels with 1 ex: 0, 2+ ex: 22

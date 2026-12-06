@@ -1,0 +1,55 @@
+Bash
+
+command:
+uv run python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+if isinstance(mem, str):
+    mem = json.loads(mem)
+examples = mem['examples']
+
+from collections import defaultdict
+label_counts = defaultdict(int)
+total_examples = len(examples)
+for ex in examples:
+    target = ex['target'].replace(chr(0xff1b), ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            label_counts[label] += 1
+
+# Compute frequency-weighted catalog
+sorted_labels = sorted(label_counts.items(), key=lambda x: -x[1])
+
+# Format as: label (N) where N = count
+catalog_with_freq = []
+for label, count in sorted_labels:
+    catalog_with_freq.append(f'{label}({count})')
+
+catalog_str = ', '.join(catalog_with_freq)
+print(f'Catalog with frequency ({len(catalog_str)} chars):')
+print(catalog_str[:500])
+print('...')
+print()
+
+# Compare to plain catalog
+plain = ', '.join(sorted(label_counts.keys()))
+print(f'Plain catalog: {len(plain)} chars')
+print(f'Freq catalog: {len(catalog_str)} chars')
+print(f'Extra chars: {len(catalog_str) - len(plain)}')
+"
+
+
+description: Prototype frequency-weighted label catalog
+
+--- output ---
+Catalog with frequency (1691 chars):
+盗窃(20), 故意伤害(11), 诈骗(6), 受贿(6), 合同诈骗(6), 信用卡诈骗(5), 重大责任事故(5), 窝藏、包庇(5), 非法吸收公众存款(5), 伪造、变造、买卖国家机关公文、证件、印章(4), 行贿(4), 组织、强迫、引诱、容留、介绍卖淫(4), 容留他人吸毒(4), 虚开增值税专用发票、用于骗取出口退税、抵扣税款发票(4), 危险驾驶(4), 开设赌场(4), 故意毁坏财物(3), 滥用职权(3), 掩饰、隐瞒犯罪所得、犯罪所得收益(3), 非法持有毒品(3), 生产、销售假药(3), 放火(3), 抢夺(3), 失火(3), 贪污(3), 非法持有、私藏枪支、弹药(3), 妨害公务(3), 非法占用农用地(3), 单位行贿(3), 职务侵占(3), 非法行医(3), 破坏计算机信息系统(2), 拐卖妇女、儿童(2), 非国家工作人员受贿(2), 引诱、容留、介绍卖淫(2), 爆炸(2), 滥伐林木(2), 挪用公款(2), 对非国家工作人员行贿(2), 虐待被监管人(2), 寻衅滋事(2), 赌博(2), 强制猥亵、侮辱妇女(2), 非法狩猎(2), 诬
+...
+
+Plain catalog: 1287 chars
+Freq catalog: 1691 chars
+Extra chars: 404

@@ -1,0 +1,17 @@
+Bash
+
+command:
+tail -15 "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/log.jsonl" | python -c "
+import sys, json
+for line in sys.stdin:
+    d = json.loads(line.strip())
+    if d.get('type') == 'val_result':
+        print(f'correct={d[\"was_correct\"]} pred={d[\"prediction\"][:40]} truth={d[\"ground_truth\"][:40]}')
+    elif d.get('type') in ('val_summary', 'end'):
+        print(json.dumps(d, ensure_ascii=False)[:200])
+"
+
+description: Read last entries of confusion_contrastive log
+
+--- output ---
+(Bash completed with no output)

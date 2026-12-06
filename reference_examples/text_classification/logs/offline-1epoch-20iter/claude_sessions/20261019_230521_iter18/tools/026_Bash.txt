@@ -1,0 +1,160 @@
+Bash
+
+command:
+python -c "
+import json, math, re, os
+from collections import Counter
+
+mem_path = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\memory.json'
+with open(mem_path) as f:
+    d = json.load(f)
+    if isinstance(d, str):
+        d = json.loads(d)
+    examples = d.get('examples', [])
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+set_cache = [tokenize_set(e.get('raw_question', e['input'])) for e in examples]
+counter_cache = [tokenize_counter(e.get('raw_question', e['input'])) for e in examples]
+
+doc_freqs = Counter()
+doc_lengths = []
+for tf in counter_cache:
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    for term in tf:
+        doc_freqs[term] += 1
+avgdl = sum(doc_lengths) / len(doc_lengths)
+num_docs = len(examples)
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    tf = counter_cache[doc_idx]
+    dl = doc_lengths[doc_idx]
+    score = 0.0
+    for term in query_terms:
+        if term not in tf:
+            continue
+        tfi = tf[term]
+        df = doc_freqs.get(term, 0)
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        score += idf * tfi * (k1 + 1) / (tfi + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# PROTOTYPE: Query expansion via pseudo-relevance feedback
+# Compare standard BM25 vs BM25 with query expansion on label recall@20
+n_test = 50
+standard_label_recall = 0
+expanded_label_recall = 0
+
+for test_idx in range(n_test):
+    query_text = examples[test_idx].get('raw_question', examples[test_idx]['input'])
+    query_tokens = tokenize_set(query_text)
+    true_label = examples[test_idx]['target']
+    
+    # Standard BM25 ranking
+    scores = [(bm25_score(query_tokens, i), i) for i in range(len(examples)) if i != test_idx]
+    scores.sort(reverse=True)
+    
+    # Standard label recall@20
+    std_top20_labels = set()
+    for _, i in scores[:20]:
+        std_top20_labels.add(examples[i]['target'])
+    if true_label in std_top20_labels:
+        standard_label_recall += 1
+    
+    # Query expansion: take high-IDF terms from top-3 examples
+    expansion_terms = set()
+    for _, i in scores[:3]:
+        tf = counter_cache[i]
+        # Get high-IDF terms from this document
+        term_scores = []
+        for term, count in tf.items():
+            df = doc_freqs.get(term, 1)
+            idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+            term_scores.append((idf * count, term))
+        term_scores.sort(reverse=True)
+        # Add top-5 terms from each
+        for _, term in term_scores[:5]:
+            expansion_terms.add(term)
+    
+    # Also add label name terms from top-3 examples
+    for _, i in scores[:3]:
+        label_tokens = tokenize_set(examples[i]['target'])
+        expansion_terms.update(label_tokens)
+    
+    # Expanded query = original + expansion terms
+    expanded_query = query_tokens | expansion_terms
+    
+    # Re-rank with expanded query
+    exp_scores = [(bm25_score(expanded_query, i), i) for i in range(len(examples)) if i != test_idx]
+    exp_scores.sort(reverse=True)
+    
+    exp_top20_labels = set()
+    for _, i in exp_scores[:20]:
+        exp_top20_labels.add(examples[i]['target'])
+    if true_label in exp_top20_labels:
+        expanded_label_recall += 1
+
+print(f'Label recall@20 over {n_test} queries:')
+print(f'  Standard BM25: {standard_label_recall}/{n_test} = {100*standard_label_recall/n_test:.1f}%')
+print(f'  Expanded BM25: {expanded_label_recall}/{n_test} = {100*expanded_label_recall/n_test:.1f}%')
+
+# Also check label recall@1 (top prediction)
+std_top1 = 0
+exp_top1 = 0
+for test_idx in range(n_test):
+    query_text = examples[test_idx].get('raw_question', examples[test_idx]['input'])
+    query_tokens = tokenize_set(query_text)
+    true_label = examples[test_idx]['target']
+    
+    scores = [(bm25_score(query_tokens, i), i) for i in range(len(examples)) if i != test_idx]
+    scores.sort(reverse=True)
+    if examples[scores[0][1]]['target'] == true_label:
+        std_top1 += 1
+    
+    expansion_terms = set()
+    for _, i in scores[:3]:
+        tf = counter_cache[i]
+        term_scores = [(math.log(1.0 + (num_docs - doc_freqs.get(t,1) + 0.5) / (doc_freqs.get(t,1) + 0.5)) * c, t) for t, c in tf.items()]
+        term_scores.sort(reverse=True)
+        for _, t in term_scores[:5]:
+            expansion_terms.add(t)
+        label_tokens = tokenize_set(examples[i]['target'])
+        expansion_terms.update(label_tokens)
+    
+    expanded_query = query_tokens | expansion_terms
+    exp_scores = [(bm25_score(expanded_query, i), i) for i in range(len(examples)) if i != test_idx]
+    exp_scores.sort(reverse=True)
+    if examples[exp_scores[0][1]]['target'] == true_label:
+        exp_top1 += 1
+
+print(f'Label recall@1:')
+print(f'  Standard BM25: {std_top1}/{n_test} = {100*std_top1/n_test:.1f}%')
+print(f'  Expanded BM25: {exp_top1}/{n_test} = {100*exp_top1/n_test:.1f}%')
+" 2>/dev/null
+
+description: Prototype query expansion via pseudo-relevance feedback on LawBench
+timeout: 120000
+
+--- output ---
+Label recall@20 over 50 queries:
+  Standard BM25: 20/50 = 40.0%
+  Expanded BM25: 19/50 = 38.0%
+Label recall@1:
+  Standard BM25: 11/50 = 22.0%
+  Expanded BM25: 5/50 = 10.0%

@@ -1,0 +1,32 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Check val epoch and done for coverage_bm25 on all datasets
+for ds in ['LawBench', 'USPTO', 'Symptom2Disease']:
+    lines = open(f'logs/offline-1epoch-20iter/{ds}/coverage_bm25/gpt-oss-120b/log.jsonl','r',encoding='utf-8').readlines()
+    for l in lines[-3:]:
+        d = json.loads(l)
+        if d.get('type') in ('val_epoch', 'done'):
+            print(f'{ds}: {d.get(\"type\")} => val_acc={d.get(\"val_acc\",\"?\")} train_acc={d.get(\"train_acc\",\"?\")}')
+# Check train_batch samples for LawBench
+lines = open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl','r',encoding='utf-8').readlines()
+train_batches = [json.loads(l) for l in lines if '\"train_batch\"' in l]
+# Show a few train_batch entries to see what fields are available
+for b in train_batches[:3]:
+    ks = list(b.keys())
+    print(f'train_batch keys: {ks}')
+    break
+"
+
+description: Check train/val accuracy for coverage_bm25 across datasets
+
+--- output ---
+LawBench: val_epoch => val_acc=0.46 train_acc=?
+LawBench: done => val_acc=0.46 train_acc=0.0
+USPTO: val_epoch => val_acc=0.2667 train_acc=?
+USPTO: done => val_acc=0.2667 train_acc=0.0
+Symptom2Disease: val_epoch => val_acc=0.88 train_acc=?
+Symptom2Disease: done => val_acc=0.88 train_acc=0.0
+train_batch keys: ['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']

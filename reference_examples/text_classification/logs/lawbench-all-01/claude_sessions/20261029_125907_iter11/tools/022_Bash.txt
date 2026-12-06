@@ -1,0 +1,84 @@
+Bash
+
+command:
+python -I -c "
+import sys, json
+sys.stdout.reconfigure(encoding='utf-8')
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.loads(f.read())
+
+# Get distribution of examples per label
+from collections import Counter
+label_counts = Counter()
+for ex in data['examples']:
+    for lab in ex['target'].split(';'):
+        label_counts[lab.strip()] += 1
+
+print('Label count distribution:')
+for count in sorted(set(label_counts.values())):
+    labels_with_count = sum(1 for l in label_counts if label_counts[l] == count)
+    print(f'  {count} examples: {labels_with_count} labels')
+
+# Show labels with 1 example and their snippets
+print('\nSample 1-example labels and their raw snippets:')
+one_example_labels = [l for l in label_counts if label_counts[l] == 1][:5]
+for label in one_example_labels:
+    desc = data['label_descriptions'].get(label, '')
+    print(f'  {label}:')
+    print(f'    desc: {desc[:100]}')
+    print()
+
+# Show labels with 3+ and their synthesized descriptions
+print('Sample synthesized descriptions:')
+multi_labels = [l for l in label_counts if label_counts[l] >= 3][:5]
+for label in multi_labels:
+    desc = data['label_descriptions'].get(label, '')
+    print(f'  {label}:')
+    print(f'    desc: {desc[:100]}')
+    print()
+"
+
+description: Analyze label distribution and description quality
+
+--- output ---
+Label count distribution:
+  1 examples: 80 labels
+  2 examples: 23 labels
+  3 examples: 15 labels
+  4 examples: 7 labels
+  5 examples: 4 labels
+  6 examples: 3 labels
+  11 examples: 1 labels
+  20 examples: 1 labels
+
+Sample 1-example labels and their raw snippets:
+  拐骗儿童:
+    desc: 洋县人民检察院指控，2016年4月2日15时许，被告人潘某某在为村民锄地时，将路过的幼儿张某某抱走藏…
+
+  非法获取公民个人信息:
+    desc: 2009年被告人刘某在晋州市新世纪商城成立XXX商贸有限公司并担任总经理，2014年前后，为开展其公…
+
+  危险物品肇事:
+    desc: 经审理查明：2014年12月20日12时许，被告人吴某（爆破员）与安全员杨某等人一起领取了720公斤…
+
+  非法组织卖血:
+    desc: 上海市徐汇区人民检察院指控：2015年8月，被告人任某某通过“QQ”聊天群获知张某丙（另案处理）招募…
+
+  走私普通货物、物品:
+    desc: 惠来县人民检察院指控：被告人曾某芬因无经济收入且吸毒成瘾，遂萌发盗窃摩托车的念头。
+
+Sample synthesized descriptions:
+  伪造、变造、买卖国家机关公文、证件、印章:
+    desc: 专指伪造、变造或买卖国家机关公文、证件、印章，区别于一般诈骗。
+
+  故意毁坏财物:
+    desc: 以毁坏财物为目的、非为人身伤害的故意行为。
+
+  行贿:
+    desc: 行贿指主动向公职人员提供金钱或财物以谋取不正当利益。
+
+  诈骗:
+    desc: 诈骗指以虚构事实或隐瞒真相骗取财物，区别于直接夺取或侵占。
+
+  组织、强迫、引诱、容留、介绍卖淫:
+    desc: 区别于个人卖淫，侧重组织、强迫、引诱等提供场所或人员。

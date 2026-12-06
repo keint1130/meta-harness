@@ -1,0 +1,118 @@
+Bash
+
+command:
+cat > /tmp/test_pmi.py << 'PYEOF'
+"""Prototype: PMI-boosted retrieval — adds label-term association signal to TF-IDF."""
+import json, math, re
+from collections import Counter, defaultdict
+
+def tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def vec(self, tokens):
+        return {t: math.log(1.0 + self.num_docs / self.doc_freqs[t])
+                for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na*nb)
+
+class PMIScorer:
+    """Computes PMI between terms and labels."""
+    def __init__(self):
+        self.term_label_count = defaultdict(Counter)  # term -> {label: count}
+        self.label_count = Counter()
+        self.term_count = Counter()
+        self.total = 0
+    
+    def add(self, tokens, label):
+        self.total += 1
+        self.label_count[label] += 1
+        for t in tokens:
+            self.term_label_count[t][label] += 1
+            self.term_count[t] += 1
+    
+    def pmi(self, term, label):
+        """Positive PMI between term and label."""
+        joint = self.term_label_count[term].get(label, 0)
+        if joint == 0:
+            return 0.0
+        p_joint = joint / self.total
+        p_term = self.term_count[term] / self.total
+        p_label = self.label_count[label] / self.total
+        pmi_val = math.log(p_joint / (p_term * p_label))
+        return max(0.0, pmi_val)  # positive PMI only
+    
+    def label_score(self, query_tokens, label):
+        """Sum of PMI between query terms and a label."""
+        return sum(self.pmi(t, label) for t in query_tokens)
+
+base = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+
+for ds in ["Symptom2Disease", "LawBench"]:
+    f = f"{base}/{ds}/focused_similarity/gpt-oss-120b/memory.json"
+    with open(f) as fh:
+        examples = json.loads(fh.read())['examples']
+    
+    split = int(len(examples) * 0.8)
+    train, queries = examples[:split], examples[split:]
+    
+    tfidf = TFIDFIndex()
+    pmi = PMIScorer()
+    train_tokens = [tokenize(ex.get('raw_question', ex['input'])) for ex in train]
+    for i, t in enumerate(train_tokens):
+        tfidf.add(t)
+        pmi.add(t, train[i]['target'])
+    tfidf_vecs = [tfidf.vec(t) for t in train_tokens]
+    
+    for alpha in [0.0, 0.1, 0.2, 0.5, 1.0]:
+        hits = 0
+        for qex in queries:
+            qt = tokenize(qex.get('raw_question', qex['input']))
+            qv = tfidf.vec(qt)
+            scores = []
+            for i in range(len(train)):
+                sim = tfidf.cosine(qv, tfidf_vecs[i])
+                pmi_s = pmi.label_score(qt, train[i]['target'])
+                scores.append((sim + alpha * pmi_s, i))
+            scores.sort(reverse=True)
+            if qex['target'] in set(train[i]['target'] for _, i in scores[:10]):
+                hits += 1
+        n = len(queries)
+        label = f"alpha={alpha}" if alpha > 0 else "tfidf_only"
+        print(f"  {ds} {label}: {hits}/{n} ({100*hits/n:.0f}%)")
+    print()
+PYEOF
+python -I /tmp/test_pmi.py
+
+description: Test PMI-boosted retrieval quality
+
+--- output ---
+  Symptom2Disease tfidf_only: 38/40 (95%)
+  Symptom2Disease alpha=0.1: 35/40 (88%)
+  Symptom2Disease alpha=0.2: 35/40 (88%)
+  Symptom2Disease alpha=0.5: 35/40 (88%)
+  Symptom2Disease alpha=1.0: 35/40 (88%)
+
+  LawBench tfidf_only: 15/40 (38%)
+  LawBench alpha=0.1: 10/40 (25%)
+  LawBench alpha=0.2: 10/40 (25%)
+  LawBench alpha=0.5: 10/40 (25%)
+  LawBench alpha=1.0: 10/40 (25%)

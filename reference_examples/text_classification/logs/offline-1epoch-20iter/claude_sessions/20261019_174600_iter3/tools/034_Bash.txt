@@ -1,0 +1,147 @@
+Bash
+
+command:
+cat > /tmp/proto_mmr.py << 'PYEOF'
+"""Prototype: MMR (Maximal Marginal Relevance) retrieval.
+Instead of two-pass (diversity then similarity), uses a single MMR pass
+that balances relevance and diversity."""
+import json, re, sys, io
+from collections import defaultdict
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def select_mmr(examples, query_tokens, token_cache, max_chars=30000, lam=0.7):
+    """Select examples using Maximal Marginal Relevance.
+    MMR score = lam * sim(query, ex) - (1-lam) * max(sim(ex, selected))
+    """
+    if not examples:
+        return []
+    
+    # Pre-compute query similarities
+    query_sims = [_jaccard(query_tokens, token_cache[i]) for i in range(len(examples))]
+    
+    selected = []
+    selected_indices = set()
+    total_chars = 0
+    
+    while True:
+        best_score = -float('inf')
+        best_idx = -1
+        
+        for i in range(len(examples)):
+            if i in selected_indices:
+                continue
+            
+            # Check budget
+            ex = examples[i]
+            rq = ex.get("raw_question", ex["input"])
+            part_len = len(f"Q: {rq}\nA: {ex['target']}") + 2
+            if total_chars + part_len > max_chars:
+                continue
+            
+            # MMR score
+            relevance = query_sims[i]
+            
+            if not selected:
+                redundancy = 0
+            else:
+                redundancy = max(_jaccard(token_cache[i], token_cache[j]) for j in selected_indices)
+            
+            score = lam * relevance - (1 - lam) * redundancy
+            
+            if score > best_score:
+                best_score = score
+                best_idx = i
+        
+        if best_idx < 0:
+            break
+        
+        ex = examples[best_idx]
+        rq = ex.get("raw_question", ex["input"])
+        part_len = len(f"Q: {rq}\nA: {ex['target']}") + 2
+        total_chars += part_len
+        selected.append(best_idx)
+        selected_indices.add(best_idx)
+    
+    return selected, total_chars
+
+def select_similarity(examples, query_tokens, token_cache, max_chars=30000):
+    """Baseline: pure similarity selection (current frontier Pass 1+2 combined)."""
+    scored = [(
+        _jaccard(query_tokens, token_cache[i]), i
+    ) for i in range(len(examples))]
+    scored.sort(reverse=True)
+    
+    selected = []
+    total_chars = 0
+    for sim, i in scored:
+        ex = examples[i]
+        rq = ex.get("raw_question", ex["input"])
+        part_len = len(f"Q: {rq}\nA: {ex['target']}") + 2
+        if total_chars + part_len > max_chars:
+            continue
+        selected.append(i)
+        total_chars += part_len
+    
+    return selected, total_chars
+
+for ds_name in ["LawBench", "Symptom2Disease", "USPTO"]:
+    f = f"C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds_name}/similarity_retrieval/gpt-oss-120b/memory.json"
+    d = json.load(open(f))
+    examples = d["examples"]
+    token_cache = [_tokenize(e.get("raw_question", e["input"])) for e in examples]
+    
+    all_labels = set(e["target"] for e in examples)
+    print(f"\n=== {ds_name} ({len(all_labels)} labels) ===")
+    
+    # Compare MMR vs pure similarity for a sample query
+    qi = 5
+    query = examples[qi].get("raw_question", examples[qi]["input"])
+    query_tokens = _tokenize(query)
+    
+    # Pure similarity
+    sim_sel, sim_chars = select_similarity(examples, query_tokens, token_cache)
+    sim_labels = set(examples[i]["target"] for i in sim_sel)
+    
+    # MMR with different lambdas
+    for lam in [0.5, 0.7, 0.9]:
+        mmr_sel, mmr_chars = select_mmr(examples, query_tokens, token_cache, lam=lam)
+        mmr_labels = set(examples[i]["target"] for i in mmr_sel)
+        print(f"  lam={lam}: {len(mmr_sel)} examples, {len(mmr_labels)} labels, {mmr_chars} chars")
+    
+    print(f"  PureSim: {len(sim_sel)} examples, {len(sim_labels)} labels, {sim_chars} chars")
+PYEOF
+python -I /tmp/proto_mmr.py
+
+description: Prototype MMR retrieval approach
+timeout: 120000
+
+--- output ---
+=== LawBench (143 labels) ===
+  lam=0.5: 75 examples, 64 labels, 29961 chars
+  lam=0.7: 83 examples, 69 labels, 29970 chars
+  lam=0.9: 80 examples, 66 labels, 30000 chars
+  PureSim: 80 examples, 65 labels, 30000 chars
+
+=== Symptom2Disease (22 labels) ===
+  lam=0.5: 176 examples, 22 labels, 29937 chars
+  lam=0.7: 177 examples, 22 labels, 29980 chars
+  lam=0.9: 178 examples, 22 labels, 29957 chars
+  PureSim: 178 examples, 22 labels, 29977 chars
+
+=== USPTO (50 labels) ===
+  lam=0.5: 50 examples, 50 labels, 8665 chars
+  lam=0.7: 50 examples, 50 labels, 8665 chars
+  lam=0.9: 50 examples, 50 labels, 8665 chars
+  PureSim: 50 examples, 50 labels, 8665 chars

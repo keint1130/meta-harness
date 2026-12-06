@@ -1,0 +1,106 @@
+Read: agents\candidate_rerank.py
+
+offset: 150
+limit: 100
+
+--- output ---
+150	                continue
+151	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+152	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+153	            if total_chars + part_len > MAX_CHARS:
+154	                continue
+155	            selected_indices.add(i)
+156	            total_chars += part_len
+157	            uncovered.discard(label)
+158	
+159	        for sim, i in scored:
+160	            if i in selected_indices:
+161	                continue
+162	            ex = self.examples[i]
+163	            raw_q = ex.get("raw_question", ex["input"])
+164	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+165	            if total_chars + part_len > MAX_CHARS:
+166	                continue
+167	            selected_indices.add(i)
+168	            total_chars += part_len
+169	
+170	        result = []
+171	        for sim, i in scored:
+172	            if i in selected_indices:
+173	                result.append(self.examples[i])
+174	
+175	        parts = []
+176	        for ex in result:
+177	            raw_q = ex.get("raw_question", ex["input"])
+178	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+179	        examples_section = "\n\n".join(parts)
+180	
+181	        prompt = PROMPT_SIMPLE.format(
+182	            examples_section=examples_section,
+183	            input=input_text,
+184	        )
+185	        response = self.call_llm(prompt)
+186	        answer = extract_json_field(response, "final_answer")
+187	        return answer, {
+188	            "full_response": response,
+189	            "num_selected": len(result),
+190	            "strategy": "dense_jaccard_diversity",
+191	        }
+192	
+193	    def _get_candidates(self, scored: list[tuple[float, int]]) -> list[tuple[str, int]]:
+194	        k = min(CANDIDATE_K, len(scored))
+195	        if k == 0:
+196	            return []
+197	        label_votes: Counter = Counter()
+198	        for _, i in scored[:k]:
+199	            label_votes[self.examples[i]["target"]] += 1
+200	        return label_votes.most_common(TOP_CANDIDATES)
+201	
+202	    def _predict_sparse(self, input_text: str, query_tokens: set[str]) -> tuple[str, dict[str, Any]]:
+203	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+204	        scored = []
+205	        for i in range(len(self.examples)):
+206	            sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+207	            scored.append((sim, i))
+208	        scored.sort(reverse=True)
+209	
+210	        candidates = self._get_candidates(scored)
+211	        candidate_labels = set(label for label, _ in candidates)
+212	
+213	        candidate_lines = []
+214	        for rank, (label, count) in enumerate(candidates, 1):
+215	            candidate_lines.append(f"{rank}. {label} ({count} similar examples)")
+216	        candidate_list = "\n".join(candidate_lines)
+217	
+218	        selected: list[tuple[float, dict[str, str]]] = []
+219	        total_chars = 0
+220	        per_label_count: Counter = Counter()
+221	
+222	        # Prioritize examples from candidate labels
+223	        for sim, i in scored:
+224	            ex = self.examples[i]
+225	            label = ex["target"]
+226	            if label not in candidate_labels:
+227	                continue
+228	            if per_label_count[label] >= MAX_PER_LABEL:
+229	                continue
+230	            raw_q = ex.get("raw_question", ex["input"])
+231	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+232	            if total_chars + part_len > MAX_CHARS:
+233	                continue
+234	            selected.append((sim, ex))
+235	            total_chars += part_len
+236	            per_label_count[label] += 1
+237	
+238	        # Fill remaining budget with other similar examples
+239	        for sim, i in scored:
+240	            ex = self.examples[i]
+241	            label = ex["target"]
+242	            if label in candidate_labels:
+243	                continue
+244	            if per_label_count[label] >= MAX_PER_LABEL:
+245	                continue
+246	            raw_q = ex.get("raw_question", ex["input"])
+247	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+248	            if total_chars + part_len > MAX_CHARS:
+249	                continue

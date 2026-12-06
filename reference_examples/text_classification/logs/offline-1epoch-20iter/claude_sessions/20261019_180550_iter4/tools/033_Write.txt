@@ -1,0 +1,110 @@
+Write: ..\..\..\..\..\tmp\proto_tfidf.py
+
+content:
+"""Prototype: TF-IDF cosine vs Jaccard similarity on real LawBench data."""
+import json
+import math
+import re
+from collections import Counter
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.doc_tokens = []
+
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+        self.doc_tokens.append(tokens)
+
+    def idf(self, term):
+        df = self.doc_freqs.get(term, 0)
+        if df == 0:
+            return 0.0
+        return math.log(1 + self.num_docs / df)
+
+    def tfidf_vec(self, tokens):
+        return {t: self.idf(t) for t in tokens}
+
+    def cosine_sim(self, vec_a, vec_b):
+        common = set(vec_a) & set(vec_b)
+        if not common:
+            return 0.0
+        dot = sum(vec_a[k] * vec_b[k] for k in common)
+        na = math.sqrt(sum(v*v for v in vec_a.values()))
+        nb = math.sqrt(sum(v*v for v in vec_b.values()))
+        if na == 0 or nb == 0:
+            return 0.0
+        return dot / (na * nb)
+
+# Load real data
+with open("C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/memory.json") as f:
+    data = json.loads(f.read())
+
+examples = data["examples"]
+print(f"Loaded {len(examples)} LawBench examples, {len(set(ex['target'] for ex in examples))} labels")
+
+# Build caches
+token_cache = [_tokenize(ex.get("raw_question", ex["input"])) for ex in examples]
+
+# Build TF-IDF index
+idx = TFIDFIndex()
+for t in token_cache:
+    idx.add(t)
+
+# Compare retrieval on a sample query (use first few examples as pseudo-queries)
+for qi in [0, 10, 50, 100]:
+    query = examples[qi]
+    query_tokens = token_cache[qi]
+    query_tfidf = idx.tfidf_vec(query_tokens)
+
+    jacc_scores = []
+    tfidf_scores = []
+    for i, ex in enumerate(examples):
+        if i == qi:
+            continue
+        j = jaccard(query_tokens, token_cache[i])
+        t = idx.cosine_sim(query_tfidf, idx.tfidf_vec(token_cache[i]))
+        jacc_scores.append((j, i))
+        tfidf_scores.append((t, i))
+
+    jacc_scores.sort(reverse=True)
+    tfidf_scores.sort(reverse=True)
+
+    jacc_top10 = set(i for _, i in jacc_scores[:10])
+    tfidf_top10 = set(i for _, i in tfidf_scores[:10])
+
+    overlap = jacc_top10 & tfidf_top10
+    print(f"\nQuery {qi} (label: {query['target'][:30]})")
+    print(f"  Top-10 overlap: {len(overlap)}/10")
+    print(f"  Jaccard top-5 labels: {[examples[i]['target'][:20] for _, i in jacc_scores[:5]]}")
+    print(f"  TF-IDF top-5 labels:  {[examples[i]['target'][:20] for _, i in tfidf_scores[:5]]}")
+
+    # Check if correct label appears in top-K
+    for K in [5, 10, 20, 30]:
+        jacc_labels = set(examples[i]['target'] for _, i in jacc_scores[:K])
+        tfidf_labels = set(examples[i]['target'] for _, i in tfidf_scores[:K])
+        jacc_hit = query['target'] in jacc_labels
+        tfidf_hit = query['target'] in tfidf_labels
+        if jacc_hit != tfidf_hit:
+            print(f"  K={K}: Jaccard={jacc_hit}, TF-IDF={tfidf_hit} <-- DIFFERENT")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\proto_tfidf.py (file state is current in your context — no need to Read it back)

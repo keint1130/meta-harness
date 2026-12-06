@@ -1,0 +1,214 @@
+Read: agents\stepwise_classify.py
+
+
+--- output ---
+1	"""Stepwise classification: structured multi-step reasoning prompt.
+2	
+3	Changes only the prompt template (axis A) — same hybrid retrieval and learning as hybrid_retrieval.
+4	Forces the model to decompose classification into: identify criminal acts -> match to charges -> output.
+5	"""
+6	
+7	import hashlib
+8	import json
+9	import random
+10	from collections import defaultdict
+11	from typing import Any
+12	
+13	from ..llm import LLMCallable
+14	from ..memory_system import MemorySystem, extract_json_field
+15	
+16	PROMPT_TEMPLATE = """Classify the criminal charge(s) for the case below.
+17	
+18	{label_catalog}
+19	
+20	{examples_section}
+21	
+22	**Case to classify:**
+23	{input}
+24	
+25	**Instructions:**
+26	1. Read the case facts carefully and identify ALL criminal acts described
+27	2. For each criminal act, determine which charge from the known labels list matches
+28	3. If multiple distinct criminal acts are present, list all applicable charges separated by semicolons
+29	4. Use exact label names from the known labels list above
+30	
+31	{{"reasoning": "[identify criminal acts, then match each to a charge]", "final_answer": "[charge(s)]"}}"""
+32	
+33	MAX_CHARS = 30000
+34	CATALOG_PREFIX = "Known labels:\n"
+35	COVERAGE_BUDGET_RATIO = 0.6
+36	
+37	
+38	def _seed_for_input(input_text: str) -> int:
+39	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+40	
+41	
+42	def _parse_labels(target: str) -> set[str]:
+43	    target = target.replace("；", ";")
+44	    return {c.strip() for c in target.split(";") if c.strip()}
+45	
+46	
+47	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+48	    return set(zip(text, text[1:]))
+49	
+50	
+51	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+52	    if not a_bigrams or not b_bigrams:
+53	        return 0.0
+54	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+55	
+56	
+57	class StepwiseClassify(MemorySystem):
+58	    def __init__(self, llm: LLMCallable):
+59	        super().__init__(llm)
+60	        self.examples: list[dict[str, str]] = []
+61	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+62	        self._all_labels: set[str] = set()
+63	        self._bigram_cache: list[set] = []
+64	
+65	    def _rebuild_index(self):
+66	        self._label_to_indices = defaultdict(list)
+67	        self._all_labels = set()
+68	        self._bigram_cache = []
+69	        for i, ex in enumerate(self.examples):
+70	            labels = _parse_labels(ex["target"])
+71	            self._all_labels.update(labels)
+72	            for label in labels:
+73	                self._label_to_indices[label].append(i)
+74	            text = ex.get("raw_question", ex["input"])
+75	            self._bigram_cache.append(_char_bigrams(text))
+76	
+77	    def _build_label_catalog(self) -> str:
+78	        if not self._all_labels:
+79	            return ""
+80	        labels_str = ", ".join(sorted(self._all_labels))
+81	        return CATALOG_PREFIX + labels_str
+82	
+83	    @staticmethod
+84	    def _ex_text_len(ex: dict) -> int:
+85	        q = ex.get("raw_question", ex["input"])
+86	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+87	
+88	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+89	        if not self.examples:
+90	            return []
+91	
+92	        rng = random.Random(seed)
+93	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+94	
+95	        # Phase 1: Greedy coverage within 60% of budget
+96	        uncovered = set(self._all_labels)
+97	        selected_idx = set()
+98	        selected_order = []
+99	        total_chars = 0
+100	        indices = list(range(len(self.examples)))
+101	
+102	        while uncovered:
+103	            best_idx = None
+104	            best_coverage = 0
+105	            best_len = float("inf")
+106	
+107	            rng.shuffle(indices)
+108	            for idx in indices:
+109	                if idx in selected_idx:
+110	                    continue
+111	                ex = self.examples[idx]
+112	                labels = _parse_labels(ex["target"])
+113	                new_cov = len(labels & uncovered)
+114	                elen = self._ex_text_len(ex)
+115	
+116	                if total_chars + elen > coverage_budget:
+117	                    continue
+118	
+119	                if new_cov > best_coverage or (
+120	                    new_cov == best_coverage and elen < best_len
+121	                ):
+122	                    best_idx = idx
+123	                    best_coverage = new_cov
+124	                    best_len = elen
+125	
+126	            if best_idx is None or best_coverage == 0:
+127	                break
+128	
+129	            selected_idx.add(best_idx)
+130	            selected_order.append(best_idx)
+131	            total_chars += self._ex_text_len(self.examples[best_idx])
+132	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+133	
+134	        # Phase 2: Fill remaining budget with examples most similar to query
+135	        query_bigrams = _char_bigrams(query_text)
+136	        remaining = []
+137	        for i in range(len(self.examples)):
+138	            if i in selected_idx:
+139	                continue
+140	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+141	            remaining.append((i, sim))
+142	
+143	        remaining.sort(key=lambda x: -x[1])
+144	
+145	        for idx, _sim in remaining:
+146	            elen = self._ex_text_len(self.examples[idx])
+147	            if total_chars + elen > budget:
+148	                continue
+149	            selected_idx.add(idx)
+150	            selected_order.append(idx)
+151	            total_chars += elen
+152	
+153	        return [self.examples[i] for i in selected_order]
+154	
+155	    def _format_examples_section(self, input_text: str, seed: int):
+156	        catalog = self._build_label_catalog()
+157	        example_budget = MAX_CHARS - len(catalog) - 200
+158	
+159	        selected = self._hybrid_select(input_text, seed, example_budget)
+160	
+161	        parts = []
+162	        for ex in selected:
+163	            q = ex.get("raw_question", ex["input"])
+164	            parts.append(f"Q: {q}\nA: {ex['target']}")
+165	
+166	        return catalog, "\n\n".join(parts)
+167	
+168	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+169	        seed = _seed_for_input(input)
+170	        label_catalog, examples_section = self._format_examples_section(input, seed)
+171	        prompt = PROMPT_TEMPLATE.format(
+172	            label_catalog=label_catalog,
+173	            examples_section=examples_section,
+174	            input=input,
+175	        )
+176	
+177	        response = self.call_llm(prompt)
+178	        answer = extract_json_field(response, "final_answer")
+179	
+180	        return answer, {
+181	            "full_response": response,
+182	            "num_examples": len(self.examples),
+183	        }
+184	
+185	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+186	        for r in batch_results:
+187	            ex = {"input": r["input"], "target": r["ground_truth"]}
+188	            if "raw_question" in r:
+189	                ex["raw_question"] = r["raw_question"]
+190	            self.examples.append(ex)
+191	        self._rebuild_index()
+192	
+193	    def get_context_length(self) -> int:
+194	        catalog = self._build_label_catalog()
+195	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+196	        selected = self._hybrid_select(dummy_query, 42, MAX_CHARS - len(catalog) - 200)
+197	        total = len(catalog)
+198	        for ex in selected:
+199	            q = ex.get("raw_question", ex["input"])
+200	            total += len(f"Q: {q}\nA: {ex['target']}") + 2
+201	        return total
+202	
+203	    def get_state(self) -> str:
+204	        return json.dumps({"examples": self.examples}, indent=2)
+205	
+206	    def set_state(self, state: str) -> None:
+207	        data = json.loads(state)
+208	        self.examples = data.get("examples", [])
+209	        self._rebuild_index()
+210	

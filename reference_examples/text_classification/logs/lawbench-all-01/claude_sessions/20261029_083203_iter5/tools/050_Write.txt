@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 5,
+  "candidates": [
+    {
+      "name": "mmr_diverse",
+      "file": "agents/mmr_diverse.py",
+      "hypothesis": "MMR iterative selection (lambda=0.7 balancing BM25 relevance and diversity) will outperform pure BM25 top-K by covering ~7% more unique labels in the context (80 vs 75 on training data), improving accuracy by 2-4%",
+      "axis": "exploitation",
+      "base_system": "confusion_contrastive",
+      "components": ["mmr_selection", "iterative_diversity", "bm25_relevance", "label_normalization"]
+    },
+    {
+      "name": "grouped_by_label",
+      "file": "agents/grouped_by_label.py",
+      "hypothesis": "Grouping BM25-retrieved examples by label in the prompt (with inline section headers) will improve accuracy by 2-3% by making within-label patterns visible and saving ~400 chars for additional examples",
+      "axis": "exploration",
+      "base_system": "confusion_contrastive",
+      "components": ["label_grouped_prompt", "bm25_ranking", "pattern_visibility", "budget_efficient_formatting"]
+    },
+    {
+      "name": "adaptive_multi_label",
+      "file": "agents/adaptive_multi_label.py",
+      "hypothesis": "Adaptive truncation (150 chars for well-represented labels, 300 for rare) combined with a multi-label co-occurrence section will improve accuracy by 2-3% by fitting more unique labels and helping the model recognize common charge combinations",
+      "axis": "exploration",
+      "base_system": "confusion_contrastive",
+      "components": ["adaptive_truncation", "label_coverage_tracking", "cooccurrence_matrix", "multi_label_prompt"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

@@ -1,0 +1,32 @@
+Read: logs\lawbench-all-01\reports\iteration_4.md
+
+
+--- output ---
+1	# Iteration 4 Report
+2	
+3	## Candidates
+4	- **capped_label_bm25** (38%, -8%): Per-label cap of 2 on BM25 top-K
+5	- **query_label_filter** (28%, -18%): Show only top-40 BM25-relevant labels
+6	- **offline_confusion_proxy** (36%, -10%): BM25 nearest-neighbor proxy confusion matrix
+7	
+8	## What happened
+9	All three regressed significantly from the 46% frontier.
+10	
+11	**capped_label_bm25:** The cap forced label diversity but excluded high-BM25 examples.
+12	BM25 relevance matters more than label diversity within the examples section.
+13	
+14	**query_label_filter:** Removing labels from the vocabulary is catastrophic.
+15	Even if BM25 ranks the correct label in the top 30, removing the other labels
+16	confused the model and reduced accuracy from 46% to 28%.
+17	
+18	**offline_confusion_proxy:** The proxy confusion (BM25 nearest-neighbor label mismatches)
+19	doesn't correspond to actual LLM prediction confusions. The constructed disambiguation
+20	notes are noise rather than signal.
+21	
+22	## Key takeaway
+23	In offline mode, the confusion matrix is always empty (was_correct=True for all training
+24	examples). All frontier systems at 46% are functionally BM25 + full label list — the
+25	"special" mechanisms (contrastive pairs, lessons) are dead code. Iteration 5 should
+26	focus on mechanisms that genuinely activate in offline mode: different retrieval
+27	algorithms, prompt structures, or training-time analysis that doesn't need error signal.
+28	

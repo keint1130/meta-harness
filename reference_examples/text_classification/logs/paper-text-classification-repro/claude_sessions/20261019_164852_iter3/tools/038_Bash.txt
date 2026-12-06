@@ -1,0 +1,103 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io, re
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+labels = set()
+with open('logs/paper-text-classification-repro/LawBench/knn_retrieval_memory/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step':
+            tgt = d['tgt']
+            for sep in [';', ';', ',', ',', '、']:
+                if sep in tgt:
+                    for part in tgt.split(sep):
+                        labels.add(part.strip())
+                    break
+            else:
+                labels.add(tgt.strip())
+
+errors = []
+all_steps = []
+with open('logs/paper-text-classification-repro/LawBench/knn_retrieval_memory/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step':
+            all_steps.append(d)
+            if not d.get('ok', True):
+                errors.append(d)
+
+def parse_charges(text):
+    match = re.search(r'\[罪名\](.*?)(?:<eoa>|$)', text)
+    if match:
+        text = match.group(1).strip()
+    text = re.sub(r'<eoa>.*', '', text).strip()
+    for sep in [';', ';', ',', ',', '、']:
+        if sep in text:
+            return [part.strip() for part in text.split(sep) if part.strip()]
+    return [text] if text else []
+
+def normalize_charge(charge, known_labels):
+    if charge in known_labels:
+        return charge
+    # Strip trailing '罪' (general: strip last char if rest matches)
+    if len(charge) > 1 and charge[:-1] in known_labels:
+        return charge[:-1]
+    # Strip trailing 2 chars (handles '罪名' etc)  
+    if len(charge) > 2 and charge[:-2] in known_labels:
+        return charge[:-2]
+    # Check if exactly one label contains this charge as substring
+    contains_matches = [l for l in known_labels if charge in l and l != charge]
+    if len(contains_matches) == 1:
+        return contains_matches[0]
+    # Check if exactly one label is a substring of this charge
+    substring_matches = [l for l in known_labels if l in charge and l != charge and len(l) > len(charge) * 0.5]
+    if len(substring_matches) == 1:
+        return substring_matches[0]
+    return charge
+
+fixed = 0
+broken = 0
+for e in errors:
+    pred_charges = parse_charges(e['pred'])
+    tgt_charges = parse_charges(e['tgt'])
+    norm_charges = [normalize_charge(c, labels) for c in pred_charges]
+    pred_set = set(pred_charges)
+    norm_set = set(norm_charges)
+    tgt_set = set(tgt_charges)
+    if norm_set == tgt_set:
+        fixed += 1
+        
+# Check that correct ones aren't broken
+correct_steps = [s for s in all_steps if s.get('ok', False)]
+broken = 0
+for s in correct_steps:
+    pred_charges = parse_charges(s['pred'])
+    tgt_charges = parse_charges(s['tgt'])
+    norm_charges = [normalize_charge(c, labels) for c in pred_charges]
+    pred_set = set(pred_charges)
+    norm_set = set(norm_charges)
+    tgt_set = set(tgt_charges)
+    if pred_set == tgt_set and norm_set != tgt_set:
+        broken += 1
+
+total = len(all_steps)
+correct = len(correct_steps)
+print(f'Total steps: {total}, correct: {correct}, errors: {len(errors)}')
+print(f'Fixed by normalization: {fixed}/{len(errors)}')
+print(f'Broken by normalization: {broken}/{correct}')
+print(f'Net accuracy change: {(fixed - broken)/total*100:+.1f}%')
+print(f'New accuracy: {(correct + fixed - broken)/total*100:.1f}%')
+"
+
+description: Test fuzzy normalization on all LawBench errors
+timeout: 30000
+
+--- output ---
+Total steps: 200, correct: 55, errors: 145
+Fixed by normalization: 9/145
+Broken by normalization: 0/55
+Net accuracy change: +4.5%
+New accuracy: 32.0%

@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f /tmp/proto_stratified.py /tmp/proto_bm25_difficulty.py /tmp/proto_query_contrastive.py
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

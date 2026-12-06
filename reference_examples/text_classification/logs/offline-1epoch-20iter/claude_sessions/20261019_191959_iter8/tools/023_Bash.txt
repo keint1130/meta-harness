@@ -1,0 +1,189 @@
+Bash [ERROR]
+
+command:
+cat > /tmp/proto_bm25.py << 'PYEOF'
+import json, math, re
+from collections import Counter
+
+def tokenize_ngrams(text, n=3):
+    """Character n-gram tokenization plus word tokens."""
+    text_lower = text.lower()
+    tokens = Counter()
+    # Word tokens
+    for w in re.findall(r"[a-zA-Z0-9]+", text_lower):
+        tokens[w] += 1
+    # Chinese characters + bigrams
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    for c in chinese:
+        tokens[c] += 1
+    for i in range(len(chinese) - 1):
+        tokens[chinese[i] + chinese[i+1]] += 1
+    # Character n-grams (captures subword patterns)
+    clean = re.sub(r'\s+', ' ', text_lower)
+    for i in range(len(clean) - n + 1):
+        ng = clean[i:i+n]
+        if ng.strip():
+            tokens[ng] += 1
+    return tokens
+
+class BM25Index:
+    def __init__(self, k1=1.2, b=0.75):
+        self.k1 = k1
+        self.b = b
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_doc_len = 0
+        self.doc_lengths = []
+        self.doc_term_freqs = []
+    
+    def add_document(self, term_freqs):
+        self.num_docs += 1
+        doc_len = sum(term_freqs.values())
+        self.doc_lengths.append(doc_len)
+        self.total_doc_len += doc_len
+        self.doc_term_freqs.append(term_freqs)
+        for t in term_freqs:
+            self.doc_freqs[t] += 1
+    
+    @property
+    def avgdl(self):
+        return self.total_doc_len / max(self.num_docs, 1)
+    
+    def idf(self, term):
+        df = self.doc_freqs.get(term, 0)
+        if df == 0:
+            return 0.0
+        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+    
+    def score(self, query_terms, doc_idx):
+        doc_tf = self.doc_term_freqs[doc_idx]
+        doc_len = self.doc_lengths[doc_idx]
+        avgdl = self.avgdl
+        score = 0.0
+        for term in query_terms:
+            if term not in doc_tf:
+                continue
+            tf = doc_tf[term]
+            idf_val = self.idf(term)
+            tf_norm = (tf * (self.k1 + 1)) / (tf + self.k1 * (1 - self.b + self.b * doc_len / avgdl))
+            score += idf_val * tf_norm
+        return score
+
+# Test with real data
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/focused_similarity/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+
+examples = data['examples']
+print(f"LawBench: {len(examples)} examples")
+
+# Build BM25 index
+idx = BM25Index()
+all_tf = []
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tf = tokenize_ngrams(text)
+    all_tf.append(tf)
+    idx.add_document(tf)
+
+print(f"Avg doc length: {idx.avgdl:.0f} tokens")
+print(f"Vocab size: {len(idx.doc_freqs)}")
+
+# Test retrieval on first few examples as queries
+for qi in [0, 10, 50, 100]:
+    query_text = examples[qi].get('raw_question', examples[qi]['input'])
+    query_tf = tokenize_ngrams(query_text)
+    query_terms = set(query_tf.keys())
+    
+    scores = []
+    for di in range(len(examples)):
+        if di == qi:
+            continue
+        s = idx.score(query_terms, di)
+        scores.append((s, di))
+    scores.sort(reverse=True)
+    
+    # Check if top neighbors share the label
+    query_label = examples[qi]['target']
+    top5_labels = [examples[scores[i][1]]['target'] for i in range(min(5, len(scores)))]
+    match = sum(1 for l in top5_labels if l == query_label)
+    print(f"\nQuery {qi} (label: {query_label[:30]})")
+    print(f"  Top-5 neighbor labels match: {match}/5")
+    print(f"  Top scores: {[f'{s:.2f}' for s, _ in scores[:5]]}")
+
+# Compare with TF-IDF cosine
+def tfidf_cosine(query_tokens_set, doc_tokens_set, idf_func):
+    vec_q = {t: idf_func(t) for t in query_tokens_set if idf_func(t) > 0}
+    vec_d = {t: idf_func(t) for t in doc_tokens_set if idf_func(t) > 0}
+    common = vec_q.keys() & vec_d.keys()
+    if not common:
+        return 0.0
+    dot = sum(vec_q[k] * vec_d[k] for k in common)
+    norm_q = math.sqrt(sum(v*v for v in vec_q.values()))
+    norm_d = math.sqrt(sum(v*v for v in vec_d.values()))
+    if norm_q == 0 or norm_d == 0:
+        return 0.0
+    return dot / (norm_q * norm_d)
+
+print("\n--- Comparison: BM25 ngram vs TF-IDF word ---")
+# Quick TF-IDF with word tokens only (like current system)
+word_df = Counter()
+word_tokens_list = []
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    toks = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    toks.update(chinese)
+    for i in range(len(chinese)-1):
+        toks.add(chinese[i]+chinese[i+1])
+    word_tokens_list.append(toks)
+    for t in toks:
+        word_df[t] += 1
+
+def word_idf(t):
+    df = word_df.get(t, 0)
+    if df == 0: return 0.0
+    return math.log(1.0 + len(examples) / df)
+
+for qi in [0, 10, 50, 100]:
+    query_toks = word_tokens_list[qi]
+    
+    bm25_scores = []
+    tfidf_scores = []
+    query_tf = tokenize_ngrams(examples[qi].get('raw_question', examples[qi]['input']))
+    query_terms = set(query_tf.keys())
+    
+    for di in range(len(examples)):
+        if di == qi: continue
+        bm25_scores.append((idx.score(query_terms, di), di))
+        tfidf_scores.append((tfidf_cosine(query_toks, word_tokens_list[di], word_idf), di))
+    
+    bm25_scores.sort(reverse=True)
+    tfidf_scores.sort(reverse=True)
+    
+    query_label = examples[qi]['target']
+    bm25_top5_match = sum(1 for _, i in bm25_scores[:5] if examples[i]['target'] == query_label)
+    tfidf_top5_match = sum(1 for _, i in tfidf_scores[:5] if examples[i]['target'] == query_label)
+    
+    # Check top-10 label overlap
+    bm25_top10 = set(i for _, i in bm25_scores[:10])
+    tfidf_top10 = set(i for _, i in tfidf_scores[:10])
+    overlap = len(bm25_top10 & tfidf_top10)
+    
+    print(f"Query {qi}: BM25 label match {bm25_top5_match}/5, TF-IDF {tfidf_top5_match}/5, top-10 overlap {overlap}/10")
+
+PYEOF
+python -I /tmp/proto_bm25.py 2>&1
+
+description: Prototype BM25 with n-gram tokenization on LawBench data
+timeout: 30000
+
+--- output ---
+Exit code 1
+LawBench: 200 examples
+Avg doc length: 1324 tokens
+Vocab size: 73912
+Traceback (most recent call last):
+  File "C:\Users\keinf\AppData\Local\Temp\proto_bm25.py", line 105, in <module>
+    print(f"\nQuery {qi} (label: {query_label[:30]})")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 18: illegal multibyte sequence

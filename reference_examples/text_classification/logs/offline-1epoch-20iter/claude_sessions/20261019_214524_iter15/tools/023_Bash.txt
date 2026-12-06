@@ -1,0 +1,168 @@
+Bash
+
+command:
+python -I -c "
+import json, math, re
+from collections import Counter
+
+# Load LawBench training data from coverage_bm25 memory
+mem_f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json'
+mem = json.load(open(mem_f))
+examples = mem['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+# Build BM25 index
+doc_freqs = Counter()
+doc_tfs = []
+doc_lens = []
+num_docs = len(examples)
+total_len = 0
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tf = tokenize_counter(raw_q)
+    doc_tfs.append(tf)
+    dl = sum(tf.values())
+    doc_lens.append(dl)
+    total_len += dl
+    for t in tf:
+        doc_freqs[t] += 1
+avgdl = total_len / num_docs
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    score = 0.0
+    dtf = doc_tfs[doc_idx]
+    dl = doc_lens[doc_idx]
+    for term in query_terms:
+        if term not in dtf:
+            continue
+        tf = dtf[term]
+        df = doc_freqs.get(term, 0)
+        if df == 0:
+            continue
+        idf_val = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        num = tf * (k1 + 1)
+        den = tf + k1 * (1 - b + b * dl / avgdl)
+        score += idf_val * num / den
+    return score
+
+# Prototype: Query expansion
+# Take some examples as test queries, compare BM25 with and without expansion
+import random
+random.seed(42)
+
+# Use last 20 examples as queries (simulating val)
+test_indices = list(range(180, 200))
+
+# Compute document frequencies for filtering common terms
+# A term is 'common' if it appears in >20% of docs
+common_threshold = num_docs * 0.2
+common_terms = {t for t, c in doc_freqs.items() if c > common_threshold}
+print(f'Common terms (>20% docs): {len(common_terms)}')
+
+def get_top_label(query_text, expansion=False):
+    qt = tokenize_set(query_text)
+    scores = [(bm25_score(qt, i), i) for i in range(num_docs)]
+    scores.sort(reverse=True)
+    
+    if expansion:
+        # Pseudo-relevance feedback from top-3
+        expansion_terms = set()
+        for _, i in scores[:3]:
+            raw_q = examples[i].get('raw_question', examples[i]['input'])
+            expansion_terms |= tokenize_set(raw_q)
+        # Remove common terms
+        expansion_terms -= common_terms
+        expanded_qt = qt | expansion_terms
+        scores = [(bm25_score(expanded_qt, i), i) for i in range(num_docs)]
+        scores.sort(reverse=True)
+    
+    return examples[scores[0]['target'] if isinstance(scores[0], dict) else scores[0][1]]['target'], scores
+
+# Check which labels the top-1 match has, with and without expansion
+hits_base = 0
+hits_expanded = 0
+for idx in test_indices:
+    query = examples[idx].get('raw_question', examples[idx]['input'])
+    gt = examples[idx]['target']
+    
+    # Base BM25
+    qt = tokenize_set(query)
+    scores_base = [(bm25_score(qt, i), i) for i in range(num_docs) if i != idx]
+    scores_base.sort(reverse=True)
+    top1_base = examples[scores_base[0][1]]['target']
+    
+    # Expanded BM25
+    expansion_terms = set()
+    for _, i in scores_base[:3]:
+        raw_q = examples[i].get('raw_question', examples[i]['input'])
+        expansion_terms |= tokenize_set(raw_q)
+    expansion_terms -= common_terms
+    expanded_qt = qt | expansion_terms
+    scores_exp = [(bm25_score(expanded_qt, i), i) for i in range(num_docs) if i != idx]
+    scores_exp.sort(reverse=True)
+    top1_exp = examples[scores_exp[0][1]]['target']
+    
+    if top1_base == gt:
+        hits_base += 1
+    if top1_exp == gt:
+        hits_expanded += 1
+
+print(f'Top-1 label recall (base BM25): {hits_base}/{len(test_indices)} ({100*hits_base/len(test_indices):.1f}%)')
+print(f'Top-1 label recall (expanded BM25): {hits_expanded}/{len(test_indices)} ({100*hits_expanded/len(test_indices):.1f}%)')
+
+# Check top-5 and top-10 label recall
+for k in [5, 10, 20]:
+    recall_base = 0
+    recall_exp = 0
+    for idx in test_indices:
+        query = examples[idx].get('raw_question', examples[idx]['input'])
+        gt = examples[idx]['target']
+        qt = tokenize_set(query)
+        
+        scores_base = [(bm25_score(qt, i), i) for i in range(num_docs) if i != idx]
+        scores_base.sort(reverse=True)
+        top_labels_base = set(examples[scores_base[j][1]]['target'] for j in range(min(k, len(scores_base))))
+        
+        expansion_terms = set()
+        for _, i in scores_base[:3]:
+            expansion_terms |= tokenize_set(examples[i].get('raw_question', examples[i]['input']))
+        expansion_terms -= common_terms
+        expanded_qt = qt | expansion_terms
+        scores_exp = [(bm25_score(expanded_qt, i), i) for i in range(num_docs) if i != idx]
+        scores_exp.sort(reverse=True)
+        top_labels_exp = set(examples[scores_exp[j][1]]['target'] for j in range(min(k, len(scores_exp))))
+        
+        if gt in top_labels_base:
+            recall_base += 1
+        if gt in top_labels_exp:
+            recall_exp += 1
+    
+    print(f'Top-{k} label recall - base: {recall_base}/{len(test_indices)} ({100*recall_base/len(test_indices):.1f}%), expanded: {recall_exp}/{len(test_indices)} ({100*recall_exp/len(test_indices):.1f}%)')
+" 2>&1
+
+description: Prototype query expansion on LawBench data
+timeout: 60000
+
+--- output ---
+Common terms (>20% docs): 345
+Top-1 label recall (base BM25): 2/20 (10.0%)
+Top-1 label recall (expanded BM25): 2/20 (10.0%)
+Top-5 label recall - base: 4/20 (20.0%), expanded: 4/20 (20.0%)
+Top-10 label recall - base: 5/20 (25.0%), expanded: 4/20 (20.0%)
+Top-20 label recall - base: 6/20 (30.0%), expanded: 4/20 (20.0%)

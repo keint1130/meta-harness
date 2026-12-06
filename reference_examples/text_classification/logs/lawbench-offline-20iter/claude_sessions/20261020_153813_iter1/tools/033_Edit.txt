@@ -1,0 +1,15 @@
+Edit: ..\..\..\..\..\..\..\tmp\proto_greedy_coverage.py
+
+replace_all: False
+old_string:
+catalog = build_label_catalog(label_to_examples)
+print(f"Label catalog length: {len(catalog)} chars")
+print(f"Catalog preview: {catalog[:200]}...")
+
+new_string:
+catalog = build_label_catalog(label_to_examples)
+print(f"Label catalog length: {len(catalog)} chars")
+
+
+--- output ---
+The file C:\tmp\proto_greedy_coverage.py has been updated successfully. (file state is current in your context — no need to Read it back)

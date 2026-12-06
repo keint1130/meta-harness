@@ -1,0 +1,56 @@
+Read: agents\bm25_difficulty_guide.py
+
+offset: 176
+limit: 50
+
+--- output ---
+176	    def _bm25_difficulty_test(self) -> dict[str, str]:
+177	        """BM25 leave-one-out confusion detection — zero LLM cost."""
+178	        if not self.examples:
+179	            return {}
+180	
+181	        self._rebuild_index()
+182	        n = len(self.examples)
+183	        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+184	
+185	        for i in range(n):
+186	            query_text = self.examples[i].get("raw_question", self.examples[i]["input"])
+187	            query_tokens = _tokenize(query_text)
+188	            true_labels = {
+189	                l.strip() for l in self.examples[i]["target"].split(";")
+190	            }
+191	
+192	            best_score = -1.0
+193	            best_idx = -1
+194	            for j in range(n):
+195	                if j == i:
+196	                    continue
+197	                score = self._bm25_score(query_tokens, j)
+198	                if score > best_score:
+199	                    best_score = score
+200	                    best_idx = j
+201	
+202	            if best_idx < 0:
+203	                continue
+204	
+205	            match_labels = {
+206	                l.strip() for l in self.examples[best_idx]["target"].split(";")
+207	            }
+208	            if not match_labels.intersection(true_labels):
+209	                for tl in true_labels:
+210	                    for ml in match_labels:
+211	                        confusion[tl][ml] += 1
+212	
+213	        result: dict[str, str] = {}
+214	        for true_label, preds in confusion.items():
+215	            if preds:
+216	                most_confused = max(preds, key=preds.get)
+217	                result[true_label] = most_confused
+218	
+219	        return result
+220	
+221	    def _distill_labels(self) -> None:
+222	        if self._distilled:
+223	            return
+224	
+225	        self._confused_labels = self._bm25_difficulty_test()

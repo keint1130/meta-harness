@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 8,
+  "candidates": [
+    {
+      "name": "centroid_retrieval",
+      "file": "agents/centroid_retrieval.py",
+      "hypothesis": "Label-level centroid ranking (average TF-IDF vectors per label) will outperform example-level TF-IDF retrieval by improving label recall at top-K — prototype shows centroid top-10 label recall of 36% vs 18.5% (LawBench) and 97.5% vs 67% (S2D), concentrating context on the most relevant label categories",
+      "axis": "exploitation",
+      "base_system": "focused_similarity",
+      "components": ["centroid_vectors", "label_level_ranking", "two_level_selection", "tfidf_similarity", "per_label_cap"]
+    },
+    {
+      "name": "label_grouped",
+      "file": "agents/label_grouped.py",
+      "hypothesis": "Organizing retrieved examples by label under explicit category headers will improve classification accuracy by changing the LLM's cognitive task from pattern-matching a flat Q/A list to comparing input against organized category exemplars, especially for high-cardinality tasks where categorical reasoning matters more than individual example similarity",
+      "axis": "exploration",
+      "base_system": "focused_similarity",
+      "components": ["label_grouped_prompt", "category_headers", "classification_framing", "tfidf_similarity", "per_label_cap"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

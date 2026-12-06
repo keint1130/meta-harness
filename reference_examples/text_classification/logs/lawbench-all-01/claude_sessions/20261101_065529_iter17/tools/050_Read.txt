@@ -1,0 +1,36 @@
+Read: agents\label_name_boost_guide.py
+
+offset: 299
+limit: 30
+
+--- output ---
+299	
+300	        guide_section = self._build_guide_section()
+301	
+302	        if not self.examples:
+303	            prompt = PROMPT_TEMPLATE.format(
+304	                guide_section=guide_section,
+305	                examples_section="",
+306	                input=input,
+307	            )
+308	            response = self.call_llm(prompt)
+309	            answer = extract_json_field(response, "final_answer")
+310	            answer = _normalize_answer(answer, self._known_labels)
+311	            return answer, {"full_response": response, "num_examples": 0}
+312	
+313	        query_tokens = _tokenize(input)
+314	        query_token_set = set(query_tokens)
+315	        scores = []
+316	        for i in range(len(self.examples)):
+317	            base = self._bm25_score(query_tokens, i)
+318	            label_tokens = set(_tokenize(self.examples[i]["target"]))
+319	            overlap = query_token_set & label_tokens
+320	            if overlap:
+321	                boost = 1.0 + 0.3 * len(overlap) / max(1, len(label_tokens))
+322	                base *= boost
+323	            scores.append((i, base))
+324	        scores.sort(key=lambda x: -x[1])
+325	
+326	        overhead = len(guide_section) + 500
+327	        example_budget = MAX_CHARS - overhead
+328	

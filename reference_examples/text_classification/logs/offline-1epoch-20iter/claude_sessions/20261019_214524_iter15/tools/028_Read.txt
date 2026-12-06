@@ -1,0 +1,26 @@
+Read: agents\coverage_bm25.py
+
+offset: 0
+limit: 20
+
+--- output ---
+0	"""Coverage BM25 — maximize label coverage via truncation in sparse regime.
+1	
+2	In the sparse regime, switches from the standard approach (full-text examples,
+3	per-label cap of 3) to a coverage-first strategy: take only 1 example per
+4	label, truncate to ~300 chars at sentence boundaries, and fit 2-3x more
+5	unique labels in the same context budget. Prototype shows 82% label coverage
+6	(117/143 labels) vs 41% (58/143) with full text on LawBench.
+7	
+8	Dense regime is unchanged (Jaccard+diversity, full text).
+9	"""
+10	
+11	import json
+12	import math
+13	import re
+14	from collections import Counter
+15	from typing import Any
+16	
+17	from ..llm import LLMCallable
+18	from ..memory_system import MemorySystem, extract_json_field
+19	

@@ -1,0 +1,20 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "
+import importlib
+m1 = importlib.import_module('.agents.label_vocab_bm25', package='text_classification')
+print('label_vocab_bm25 OK')
+m2 = importlib.import_module('.agents.reflexion_learner', package='text_classification')
+print('reflexion_learner OK')
+m3 = importlib.import_module('.agents.confusion_contrastive', package='text_classification')
+print('confusion_contrastive OK')
+" 2>&1
+
+description: Validate all three agent imports via importlib
+
+--- output ---
+label_vocab_bm25 OK
+reflexion_learner OK
+confusion_contrastive OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

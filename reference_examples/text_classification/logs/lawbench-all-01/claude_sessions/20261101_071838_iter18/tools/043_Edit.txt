@@ -1,0 +1,46 @@
+Edit: agents\reasoning_enriched_synthesis.py
+
+replace_all: False
+old_string:
+ENHANCED_SYNTHESIS_PROMPT = """The charge "{label}" is frequently confused with {confused_with}.
+
+**Cases for "{label}":**
+{target_cases}
+
+**Cases for commonly confused "{confused_label}":**
+{confused_cases}
+
+Write ONE sentence (under 80 characters, in Chinese) that clearly distinguishes "{label}" from "{confused_label}". Focus on the KEY difference a classifier should look for.
+
+Respond with just the sentence, nothing else."""
+
+new_string:
+REASONING_ENHANCED_SYNTHESIS_PROMPT = """The charge "{label}" is frequently confused with {confused_with}.
+
+**Why the model confuses them:** {confusion_reason}
+
+**Cases for "{label}":**
+{target_cases}
+
+**Cases for commonly confused "{confused_label}":**
+{confused_cases}
+
+Write ONE sentence (under 80 characters, in Chinese) that clearly distinguishes "{label}" from "{confused_label}". DIRECTLY ADDRESS the confusion reason above — explain why that reasoning leads to the wrong charge.
+
+Respond with just the sentence, nothing else."""
+
+FALLBACK_SYNTHESIS_PROMPT = """The charge "{label}" is frequently confused with {confused_with}.
+
+**Cases for "{label}":**
+{target_cases}
+
+**Cases for commonly confused "{confused_label}":**
+{confused_cases}
+
+Write ONE sentence (under 80 characters, in Chinese) that clearly distinguishes "{label}" from "{confused_label}". Focus on the KEY difference a classifier should look for.
+
+Respond with just the sentence, nothing else."""
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\reasoning_enriched_synthesis.py has been updated successfully. (file state is current in your context — no need to Read it back)

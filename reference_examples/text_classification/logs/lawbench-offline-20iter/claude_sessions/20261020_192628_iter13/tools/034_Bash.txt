@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/hybrid_retrieval.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/label_summary_memory.py"
+
+description: Copy base for label_summary_memory
+
+--- output ---
+(Bash completed with no output)

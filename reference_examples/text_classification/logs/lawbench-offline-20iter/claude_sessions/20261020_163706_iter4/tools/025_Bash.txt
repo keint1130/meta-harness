@@ -1,0 +1,23 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "
+import json
+# Check confusion_contrastive and two_pass_classify logs for error patterns
+for sys in ['confusion_contrastive', 'two_pass_classify', 'dense_sparse_memory']:
+    try:
+        with open(f'logs/lawbench-offline-20iter/LawBench/{sys}/gpt-oss-120b/val.json') as f:
+            val = json.load(f)
+        print(f'{sys}: accuracy={val[\"accuracy\"]}, ctx_chars={val.get(\"memory_context_chars\",\"?\")}, llm_calls={val.get(\"llm_calls\",\"?\")}')
+    except Exception as e:
+        print(f'{sys}: {e}')
+"
+
+
+description: Compare system performance metrics
+timeout: 30000
+
+--- output ---
+confusion_contrastive: accuracy=0.46, ctx_chars=30226, llm_calls=100
+two_pass_classify: accuracy=0.44, ctx_chars=6625, llm_calls=200
+dense_sparse_memory: accuracy=0.44, ctx_chars=30250, llm_calls=100

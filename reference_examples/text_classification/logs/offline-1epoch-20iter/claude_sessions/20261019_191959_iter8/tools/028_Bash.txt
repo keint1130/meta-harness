@@ -1,0 +1,119 @@
+Bash
+
+command:
+cat > /tmp/proto_label_boost.py << 'PYEOF'
+import json, math, re, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import Counter
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def idf(self, t):
+        df = self.doc_freqs.get(t, 0)
+        if df == 0: return 0.0
+        return math.log(1.0 + self.num_docs / df)
+    def vector(self, tokens):
+        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na * nb)
+
+def label_boost_score(query_tokens, label, tfidf):
+    """Score how well query tokens match a label name."""
+    label_tokens = tokenize_set(label)
+    overlap = query_tokens & label_tokens
+    if not overlap:
+        return 0.0
+    return sum(tfidf.idf(t) for t in overlap)
+
+for ds in ['LawBench', 'Symptom2Disease']:
+    f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        examples = json.load(fh)['examples']
+    
+    tfidf = TFIDFIndex()
+    all_tokens = []
+    for ex in examples:
+        text = ex.get('raw_question', ex['input'])
+        tokens = tokenize_set(text)
+        all_tokens.append(tokens)
+        tfidf.add(tokens)
+    all_vecs = [tfidf.vector(t) for t in all_tokens]
+    
+    total = len(examples)
+    
+    # Simulate retrieval with label boost
+    # For each query, select top examples using:
+    # score(qi, di) = tfidf_cosine(qi, di) + alpha * label_boost(qi, label(di))
+    # Then measure which examples get selected
+    
+    for alpha in [0.0, 0.02, 0.05, 0.1]:
+        correct = 0
+        for qi in range(total):
+            query_label = examples[qi]['target']
+            qtoks = all_tokens[qi]
+            qvec = all_vecs[qi]
+            
+            scores = []
+            for di in range(total):
+                if di == qi: continue
+                sim = tfidf.cosine(qvec, all_vecs[di])
+                lb = label_boost_score(qtoks, examples[di]['target'], tfidf)
+                scores.append((sim + alpha * lb, di))
+            scores.sort(reverse=True)
+            
+            # Select with per-label cap (like focused_similarity)
+            selected_labels = Counter()
+            selected = []
+            for _, di in scores:
+                label = examples[di]['target']
+                if selected_labels[label] >= 3:
+                    continue
+                selected.append(di)
+                selected_labels[label] += 1
+                if len(selected) >= 15:
+                    break
+            
+            # Check: does the selected set contain the correct label?
+            has_correct = any(examples[di]['target'] == query_label for di in selected)
+            if has_correct:
+                correct += 1
+        
+        print(f"{ds} alpha={alpha}: correct label in top-15 selected: {correct}/{total} ({100*correct/total:.1f}%)")
+    print()
+
+PYEOF
+python -I /tmp/proto_label_boost.py 2>&1
+
+description: Prototype adaptive label-boost retrieval
+timeout: 120000
+
+--- output ---
+LawBench alpha=0.0: correct label in top-15 selected: 76/200 (38.0%)
+LawBench alpha=0.02: correct label in top-15 selected: 68/200 (34.0%)
+LawBench alpha=0.05: correct label in top-15 selected: 64/200 (32.0%)
+LawBench alpha=0.1: correct label in top-15 selected: 61/200 (30.5%)
+
+Symptom2Disease alpha=0.0: correct label in top-15 selected: 191/200 (95.5%)
+Symptom2Disease alpha=0.02: correct label in top-15 selected: 191/200 (95.5%)
+Symptom2Disease alpha=0.05: correct label in top-15 selected: 191/200 (95.5%)
+Symptom2Disease alpha=0.1: correct label in top-15 selected: 191/200 (95.5%)

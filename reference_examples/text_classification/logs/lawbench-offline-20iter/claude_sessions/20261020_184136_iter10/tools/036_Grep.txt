@@ -1,0 +1,11 @@
+Grep
+
+pattern: check_answer|evaluator|def evaluate
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+glob: data.py
+output_mode: files_with_matches
+
+--- output ---
+No files found

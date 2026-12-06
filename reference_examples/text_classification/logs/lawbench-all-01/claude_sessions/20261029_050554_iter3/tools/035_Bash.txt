@@ -1,0 +1,89 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, math, sys
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    data = json.loads(f.read())
+if isinstance(data, str):
+    data = json.loads(data)
+
+examples = data['examples']
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+label_examples = defaultdict(list)
+for i, ex in enumerate(examples):
+    for label in ex['target'].split(';'):
+        label_examples[label.strip()].append(i)
+
+all_texts = [ex.get('raw_question', ex['input']) for ex in examples]
+n = len(all_texts)
+df = Counter()
+doc_tfs = []
+for text in all_texts:
+    toks = tokenize(text)
+    tf = Counter(toks)
+    doc_tfs.append(tf)
+    for t in set(toks):
+        df[t] += 1
+
+idf = {t: math.log((n + 1)/(freq + 1)) for t, freq in df.items()}
+
+# Compute centroids
+centroids = {}
+for label, indices in label_examples.items():
+    centroid = Counter()
+    for idx in indices:
+        for t, count in doc_tfs[idx].items():
+            centroid[t] += count * idf.get(t, 0) / len(indices)
+    norm = math.sqrt(sum(v*v for v in centroid.values())) or 1
+    centroids[label] = {t: v/norm for t, v in centroid.items()}
+
+# Test on ALL training examples: leave-one-out approximation
+top5, top10, top15 = 0, 0, 0
+for i, ex in enumerate(examples):
+    text = ex.get('raw_question', ex['input'])
+    true_labels = set(l.strip() for l in ex['target'].split(';'))
+    toks = tokenize(text)
+    tf = Counter(toks)
+    tnorm = math.sqrt(sum((count * idf.get(t, 0))**2 for t, count in tf.items())) or 1
+    
+    scores = {}
+    for label, centroid in centroids.items():
+        score = sum(centroid.get(t, 0) * (count * idf.get(t, 0) / tnorm) 
+                    for t, count in tf.items())
+        scores[label] = score
+    ranked = [l for l, _ in sorted(scores.items(), key=lambda x: -x[1])]
+    
+    if any(l in true_labels for l in ranked[:5]):
+        top5 += 1
+    if any(l in true_labels for l in ranked[:10]):
+        top10 += 1
+    if any(l in true_labels for l in ranked[:15]):
+        top15 += 1
+
+print(f'Centroid recall on training set (not LOO, so optimistic):')
+print(f'  Top-5:  {top5}/{n} = {top5/n:.1%}')
+print(f'  Top-10: {top10}/{n} = {top10/n:.1%}')
+print(f'  Top-15: {top15}/{n} = {top15/n:.1%}')
+"
+
+
+description: Evaluate centroid recall on training data
+
+--- output ---
+Centroid recall on training set (not LOO, so optimistic):
+  Top-5:  198/200 = 99.0%
+  Top-10: 200/200 = 100.0%
+  Top-15: 200/200 = 100.0%

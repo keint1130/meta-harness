@@ -1,0 +1,33 @@
+Bash
+
+command:
+python -I -c "
+import json
+# Read log for universal_synth_guide - just val results
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\universal_synth_guide\gpt-oss-120b\log.jsonl', encoding='utf-8') as f:
+    lines = f.readlines()
+    val_lines = [json.loads(l) for l in lines if '\"type\": \"val\"' in l or '\"type\":\"val\"' in l]
+    correct = 0
+    wrong = 0
+    wrong_examples = []
+    for vl in val_lines:
+        if vl.get('correct'):
+            correct += 1
+        else:
+            wrong += 1
+            if len(wrong_examples) < 10:
+                wrong_examples.append({
+                    'pred': vl.get('prediction','?'),
+                    'true': vl.get('ground_truth','?'),
+                    'input_snippet': vl.get('input','')[:80]
+                })
+    print(f'Correct: {correct}, Wrong: {wrong}')
+    print()
+    for i, we in enumerate(wrong_examples):
+        print(f'ERR {i+1}: pred={we[\"pred\"]}  true={we[\"true\"]}')
+" 2>&1 | head -40
+
+description: Analyze val errors for universal_synth_guide
+
+--- output ---
+Correct: 0, Wrong: 0

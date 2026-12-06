@@ -1,0 +1,30 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+lines = open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl').readlines()
+for line in lines:
+    d = json.loads(line)
+    if d.get('type') == 'val_epoch':
+        # Show val epoch details
+        preds = d.get('predictions', [])
+        correct = sum(1 for p in preds if p.get('was_correct'))
+        wrong = [p for p in preds if not p.get('was_correct')]
+        print(f'Val: {correct}/{len(preds)} correct ({correct/len(preds)*100:.1f}%)')
+        print(f'Wrong: {len(wrong)}')
+        for e in wrong[:20]:
+            print(f'  TRUE: {e.get(\"ground_truth\",\"\")}')
+            print(f'  PRED: {e.get(\"prediction\",\"\")}')
+            print()
+        break
+" 2>&1 | head -80
+
+description: Extract val epoch prediction errors
+
+--- output ---
+Traceback (most recent call last):
+  File "<string>", line 11, in <module>
+    print(f'Val: {correct}/{len(preds)} correct ({correct/len(preds)*100:.1f}%)')
+                                                  ~~~~~~~^~~~~~~~~~~
+ZeroDivisionError: division by zero

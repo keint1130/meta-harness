@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f "C:/Users/keinf/tmp/proto_tfidf.py" "C:/Users/keinf/tmp/proto_knn_narrow.py" "C:/Users/keinf/tmp/proto_compress.py" "C:/Users/keinf/tmp/proto_trunc_quality.py"
+
+description: Delete prototype scripts
+
+--- output ---
+(Bash completed with no output)

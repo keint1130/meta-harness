@@ -1,0 +1,26 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Read log file, find val predictions
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/log.jsonl') as f:
+    entries = [json.loads(l) for l in f]
+val_entries = [e for e in entries if e.get('type') == 'eval']
+print(f'Total val entries: {len(val_entries)}')
+if val_entries:
+    correct = sum(1 for e in val_entries if e.get('correct'))
+    print(f'Correct: {correct}/{len(val_entries)}')
+    # Look at errors
+    errors = [e for e in val_entries if not e.get('correct')]
+    for e in errors[:10]:
+        pred = e.get('prediction','?')[:60]
+        gt = e.get('ground_truth','?')[:60]
+        print(f'  pred={pred} | gt={gt}')
+"
+
+
+description: Analyze val predictions for frontier system
+
+--- output ---
+Total val entries: 0

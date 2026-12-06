@@ -1,0 +1,54 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -I -c "
+from text_classification.agents.label_priority_retrieval import LabelPriorityRetrieval
+from text_classification.agents.negative_label_memory import NegativeLabelMemory
+
+# Test with mock LLM
+def mock_llm(prompt):
+    return '{\"reasoning\": \"test\", \"final_answer\": \"test\"}'
+
+# Test label_priority_retrieval
+sys1 = LabelPriorityRetrieval(mock_llm)
+# Cold start predict
+answer, meta = sys1.predict('test input')
+print(f'label_priority cold start: answer={answer}')
+# Add some examples
+sys1.learn_from_batch([
+    {'input': 'case1', 'ground_truth': 'label_a', 'prediction': '', 'was_correct': False},
+    {'input': 'case2', 'ground_truth': 'label_b;label_c', 'prediction': '', 'was_correct': False},
+])
+answer, meta = sys1.predict('test input 2')
+print(f'label_priority with examples: answer={answer}, num_examples={meta[\"num_examples\"]}')
+state = sys1.get_state()
+sys1.set_state(state)
+print(f'label_priority state roundtrip: OK')
+
+# Test negative_label_memory
+sys2 = NegativeLabelMemory(mock_llm)
+answer, meta = sys2.predict('test input')
+print(f'negative_label cold start: answer={answer}')
+sys2.learn_from_batch([
+    {'input': 'case1', 'ground_truth': 'label_a', 'prediction': '', 'was_correct': False},
+    {'input': 'case2', 'ground_truth': 'label_b', 'prediction': '', 'was_correct': False},
+])
+answer, meta = sys2.predict('test input 2')
+print(f'negative_label with examples: answer={answer}, confusable_labels={meta[\"num_confusable_labels\"]}')
+state = sys2.get_state()
+sys2.set_state(state)
+print(f'negative_label state roundtrip: OK')
+
+print('\\nAll tests passed!')
+"
+
+
+description: End-to-end validation of both candidates
+timeout: 30000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 2, in <module>
+    from text_classification.agents.label_priority_retrieval import LabelPriorityRetrieval
+ModuleNotFoundError: No module named 'text_classification'

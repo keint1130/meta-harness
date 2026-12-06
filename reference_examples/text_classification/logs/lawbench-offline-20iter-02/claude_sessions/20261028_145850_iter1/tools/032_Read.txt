@@ -1,0 +1,23 @@
+Read: pyproject.toml
+
+
+--- output ---
+1	[project]
+2	name = "text-classification"
+3	version = "0.1.0"
+4	requires-python = ">=3.11"
+5	dependencies = [
+6	    "datasets",
+7	    "litellm==1.84.10",
+8	    "matplotlib>=3.10",
+9	    "openai-harmony",
+10	    "tenacity>=8",
+11	    "tqdm",
+12	]
+13	
+14	[tool.uv]
+15	package = false
+16	
+17	[tool.ruff]
+18	exclude = ["agents"]
+19	

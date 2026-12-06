@@ -1,0 +1,103 @@
+Bash
+
+command:
+python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Pull real error examples from LawBench log
+errors = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/paper-text-classification-repro/LawBench/fewshot_all/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step' and not d.get('ok', True):
+            errors.append({'input': d['input_preview'][:100], 'pred': d['pred'], 'tgt': d['tgt']})
+
+# Test lesson generation prompt construction
+def build_lesson_prompt(error_batch):
+    error_lines = []
+    for i, e in enumerate(error_batch[:5], 1):
+        error_lines.append(f'Error {i}:')
+        error_lines.append(f'  Predicted: {e[\"pred\"]}')
+        error_lines.append(f'  Correct:   {e[\"tgt\"]}')
+    errors_text = chr(10).join(error_lines)
+    return f'''Analyze these prediction errors and extract 1-3 concise rules to avoid similar mistakes in the future.
+
+{errors_text}
+
+Write each rule as a single actionable sentence. Focus on patterns, not individual cases.
+Format: one rule per line, starting with \"Rule:\"'''
+
+prompt = build_lesson_prompt(errors[:5])
+print('=== LESSON PROMPT ===')
+print(prompt)
+print(f'\\nPrompt length: {len(prompt)} chars')
+
+# Test contrastive pairs formatting
+def build_contrastive_section(errors, max_chars=10000):
+    parts = []
+    total = 0
+    for e in errors:
+        part = f'Wrong: {e[\"pred\"]}\\nCorrect: {e[\"tgt\"]}'
+        if total + len(part) > max_chars:
+            break
+        parts.append(part)
+        total += len(part) + 2
+    return chr(10).join(parts)
+
+contrastive = build_contrastive_section(errors[:10])
+print('\\n=== CONTRASTIVE SECTION ===')
+print(contrastive)
+print(f'\\nSection length: {len(contrastive)} chars')
+"
+
+
+
+--- output ---
+=== LESSON PROMPT ===
+Analyze these prediction errors and extract 1-3 concise rules to avoid similar mistakes in the future.
+
+Error 1:
+  Predicted: [罪名]伪造国家机关证件罪<eoa>
+  Correct:   伪造、变造、买卖国家机关公文、证件、印章
+Error 2:
+  Predicted: [罪名]敲诈勒索罪;非法控制计算机信息系统罪<eoa>
+  Correct:   破坏计算机信息系统
+Error 3:
+  Predicted: [罪名]故意毁坏财物罪<eoa>
+  Correct:   故意毁坏财物
+Error 4:
+  Predicted: [罪名]拐卖妇女<eoa>
+  Correct:   拐卖妇女、儿童
+Error 5:
+  Predicted: [罪名]受贿<eoa>
+  Correct:   非国家工作人员受贿
+
+Write each rule as a single actionable sentence. Focus on patterns, not individual cases.
+Format: one rule per line, starting with "Rule:"
+
+Prompt length: 564 chars
+
+=== CONTRASTIVE SECTION ===
+Wrong: [罪名]伪造国家机关证件罪<eoa>
+Correct: 伪造、变造、买卖国家机关公文、证件、印章
+Wrong: [罪名]敲诈勒索罪;非法控制计算机信息系统罪<eoa>
+Correct: 破坏计算机信息系统
+Wrong: [罪名]故意毁坏财物罪<eoa>
+Correct: 故意毁坏财物
+Wrong: [罪名]拐卖妇女<eoa>
+Correct: 拐卖妇女、儿童
+Wrong: [罪名]受贿<eoa>
+Correct: 非国家工作人员受贿
+Wrong: [罪名]诈骗<eoa>
+Correct: 诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫
+Wrong: [罪名]故意伤害罪;故意毁坏财物罪<eoa>
+Correct: 故意伤害;故意毁坏财物
+Wrong: [罪名]盗窃罪;非法获取公民个人信息罪<eoa>
+Correct: 非法获取公民个人信息
+Wrong: [罪名]非法使用爆炸物罪;过失致人死亡罪<eoa>
+Correct: 危险物品肇事
+Wrong: [罪名]受贿罪;徇私舞弊罪<eoa>
+Correct: 受贿;滥用职权
+
+Section length: 479 chars

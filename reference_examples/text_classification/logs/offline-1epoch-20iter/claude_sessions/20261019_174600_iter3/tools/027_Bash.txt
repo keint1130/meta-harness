@@ -1,0 +1,75 @@
+Bash
+
+command:
+python -I -c "
+import json
+
+# Load some real examples from USPTO
+f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/similarity_retrieval/gpt-oss-120b/memory.json'
+d = json.load(open(f))
+examples = d.get('examples', [])
+print(f'Total examples: {len(examples)}')
+
+from collections import Counter
+labels = Counter(e['target'] for e in examples)
+print(f'Labels: {len(labels)}')
+for label, count in labels.most_common():
+    rq = [e.get('raw_question', e['input']) for e in examples if e['target'] == label][0]
+    print(f'  {label}: {count} examples, sample len={len(rq)}')
+"
+
+description: Examine USPTO training data
+
+--- output ---
+Total examples: 50
+Labels: 50
+  CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COC(=O)[C@@H]([NH3+])c1ccccc1C: 1 examples, sample len=98
+  C#Cc1ccccc1.Clc1ncncc1I: 1 examples, sample len=87
+  O=C(NCC(=O)N1CCN(C(=O)c2ccccc2C(F)(F)F)CC1)c1ccc(-c2ccccc2OCc2ccccc2)cc1: 1 examples, sample len=124
+  COc1cc([N+](=O)[O-])ccc1Oc1ccc(Cl)c(Cl)c1: 1 examples, sample len=88
+  Cc1c(-c2ccc(=O)n(Cc3cccc(F)c3F)c2)c2cc(F)ccc2n1CC(=O)O: 1 examples, sample len=108
+  CCOC(=O)CN1C(=O)[C@@H](NC(=O)OC(C)(C)C)C[C@H]1C: 1 examples, sample len=106
+  Cc1ccc(Cl)cc1NN.Cl.O=C1CCNCC1: 1 examples, sample len=101
+  OCC12CC3CC(CC(C3)C1)C2: 1 examples, sample len=81
+  CC(=O)CCC(=O)c1cc(Br)ccc1OCc1ccc(F)cc1.COC(=O)c1cc(N)ccc1NC(C)=O: 1 examples, sample len=130
+  Cc1c(-c2ccccc2)nc2cc(Cl)ccc2c1C(=O)N[C@@H](C)C1CCCCC1.O=C1CCC(=O)N1Br: 1 examples, sample len=135
+  C[C@H]1C[C@@H](c2ccncc2NC(=O)c2ccc(F)c(-c3c(F)cccc3F)n2)C[C@@H](NC(=O)OC(C)(C)C)[C@H]1N=[N+]=[N-]: 1 examples, sample len=173
+  CC1CCCN1.O=C(NC1C2CC3CC(C2)CC1C3)c1cnn(-c2ccccc2)c1Cl: 1 examples, sample len=133
+  C/C=C\P(=O)(OC)OC.O=C1CCC(=O)N1Br: 1 examples, sample len=98
+  CN(Cc1cccc(C(=O)O)c1)C(=O)OC(C)(C)C.O=C1CNc2ccccc2N1: 1 examples, sample len=131
+  CI.COc1cc2c(cc1OC)-c1cc(=O)[nH]c(=O)n1CC2: 1 examples, sample len=121
+  COc1ccc2cc(CNCc3ccc(C(F)(F)F)cc3)c(-c3ccsc3)nc2c1: 1 examples, sample len=109
+  N#CCCCCCCc1nc(-c2ccccc2)c(-c2ccccc2)o1.[N-]=[N+]=[N-]: 1 examples, sample len=114
+  CCc1ccc(CCOc2cccc(OC(=O)c3ccccc3)c2)nc1: 1 examples, sample len=84
+  CSc1ccc(CN=[N+]=[N-])cc1: 1 examples, sample len=105
+  CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.NCCc1ccc(N)cc1: 1 examples, sample len=87
+  CCOC(=O)C(C)c1ccc(C#N)nc1: 1 examples, sample len=84
+  O=[N+]([O-])c1cccc2c(Cl)nccc12: 1 examples, sample len=77
+  COC(=O)c1[nH]c(C)c(C)c1C=O.ClCC=C(Cl)Cl: 1 examples, sample len=118
+  CC/C(=C\C(=O)OC)OC.O=C1CCC(=O)N1Br: 1 examples, sample len=101
+  CCC1(c2ccc(F)c(C=O)c2OC)OCCO1.C[P+](c1ccccc1)(c1ccccc1)c1ccccc1: 1 examples, sample len=95
+  C=C(C)COc1ccc(OCc2ccccc2)cc1.O=C(OO)c1cccc(Cl)c1: 1 examples, sample len=99
+  O=C1N(C(c2ccccc2)c2ccccc2)c2ccccc2C1(O)c1ccc(Br)cc1O: 1 examples, sample len=135
+  C=CC(=O)Cl.OC(COc1ccc2ccccc2c1)COc1ccc2ccccc2c1: 1 examples, sample len=123
+  O=CCCc1ccc2ccccc2c1.c1ccc(COc2ccccc2C[P+](c2ccccc2)(c2ccccc2)c2ccccc2)cc1: 1 examples, sample len=105
+  COC(=O)C1CCc2c(c(-c3ccncc3)nn2C(C)(C)C)C1: 1 examples, sample len=101
+  CC[C@@]1(O)CC[C@@]2(Cc3ccccc3)c3ccc(C(=O)Nc4cccnc4C)cc3COC(O)[C@H]2C1: 1 examples, sample len=152
+  N#Cc1cccc(B(O)O)c1.Nc1nc(Cl)c2nnn(Cc3cccc(C4(O)CCC4)n3)c2n1: 1 examples, sample len=116
+  CC(C)(C)OC(=O)N1CCc2oc3c(Cl)cc(Sc4ccccc4)cc3c2C1.O=C(OO)c1cccc(Cl)c1: 1 examples, sample len=110
+  CC(=O)OC(C)=O.CCCOc1cc(F)cc(CC(N)C(O)[C@H]2CO[C@@H](OCC(C)(C)C)[C@H](C)N2C(=O)OC(C)(C)C)c1: 1 examples, sample len=169
+  CCCCOC(=O)/C=C/c1cc(CO[Si](C)(C)C(C)(C)C)cc(OC)n1: 1 examples, sample len=104
+  COC(=O)CN(c1ccccc1C)S(=O)(=O)c1ccccc1C(O)c1cc(OC)c2c(c1)OCO2: 1 examples, sample len=119
+  Cc1ccc(C#N)c(Br)c1.O=C1CCC(=O)N1Br: 1 examples, sample len=97
+  COCCN(C)c1cc(NC(=O)OC(C)(C)C)c(N)cc1Cl.Cc1cc(-c2cc(C(=O)CC(=O)OC(C)(C)C)ccn2)on1: 1 examples, sample len=149
+  O=S(=O)([O-])CCCBr.Oc1cc(Cl)ccc1Cl.[Na+]: 1 examples, sample len=120
+  CC(N)=S.CCOC(=O)C(Br)C(=O)c1ccc(C)cc1: 1 examples, sample len=99
+  CC(C)(C)n1ncc(O)c(Cl)c1=O.CCOC(C)COc1ccc(CBr)cc1: 1 examples, sample len=128
+  C#CC1(O)CCN(C(=O)Cc2ccc(-n3cnnn3)cc2)CC1.N#Cc1cccc(Br)c1: 1 examples, sample len=119
+  Cc1cc(CO)cc(C(F)(F)F)c1: 1 examples, sample len=82
+  CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.c1ccc2c(c1)cc1n2CCNC1: 1 examples, sample len=94
+  CC(C)(C)c1cc(C=O)c(O)c(-c2ccc(C(F)(F)F)nc2)c1.NO: 1 examples, sample len=132
+  Cc1nc(N)sc1CCO[N+](=O)[O-].O=C(O)CCCCC1CCSS1: 1 examples, sample len=121
+  CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.O=C1NCc2ccc([N+](=O)[O-])cc21: 1 examples, sample len=102
+  COc1cccc(Nc2c(C(N)=O)cnc3c(C)cc(S(=O)(=O)c4cccc(C(=O)Nc5ccc(-c6ccc(CO)cc6)cc5)c4)cc23)c1: 1 examples, sample len=147
+  CCNc1nccc2c1c(C(=O)OC)nn2-c1cccc(C#C[C@]2(O)CCN(C)C2=O)c1.N: 1 examples, sample len=142
+  CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COc1cccc(F)c1C1CCN(c2cn[nH]c(=O)c2Br)CC1: 1 examples, sample len=112

@@ -1,0 +1,73 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, sys, os, re, math
+from collections import Counter
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+def build_index(examples):
+    doc_freqs = Counter()
+    num_docs = len(examples)
+    token_sets = []
+    for ex in examples:
+        raw = ex.get('raw_question', ex['input'])
+        tokens = tokenize(raw)
+        token_sets.append(tokens)
+        for t in tokens:
+            doc_freqs[t] += 1
+    def idf(term):
+        df = doc_freqs.get(term, 0)
+        return math.log(1.0 + num_docs / df) if df > 0 else 0.0
+    def tfidf_vec(tokens):
+        return {t: idf(t) for t in tokens if doc_freqs.get(t, 0) > 0}
+    def cosine(a, b):
+        common = a.keys() & b.keys()
+        if not common: return 0.0
+        dot = sum(a[k]*b[k] for k in common)
+        na = math.sqrt(sum(v*v for v in a.values()))
+        nb = math.sqrt(sum(v*v for v in b.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na * nb)
+    vecs = [tfidf_vec(ts) for ts in token_sets]
+    return vecs, cosine, token_sets
+
+# Test: For each example (leave-one-out), check KNN agreement level
+for ds in ['Symptom2Disease', 'LawBench', 'USPTO']:
+    f = f'{sys.argv[1]}/{ds}/tfidf_retrieval/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        examples = json.load(fh).get('examples', [])
+    vecs, cosine, _ = build_index(examples)
+    
+    agree_high, agree_med, agree_low = 0, 0, 0
+    for i in range(len(examples)):
+        scores = [(cosine(vecs[i], vecs[j]), j) for j in range(len(examples)) if i != j]
+        scores.sort(reverse=True)
+        top_labels = Counter()
+        for _, j in scores[:10]:
+            top_labels[examples[j]['target']] += 1
+        # Agreement = fraction of top-10 that share the most common label
+        most_common_count = top_labels.most_common(1)[0][1]
+        agreement = most_common_count / 10
+        if agreement >= 0.5: agree_high += 1
+        elif agreement >= 0.3: agree_med += 1
+        else: agree_low += 1
+    print(f'{ds}: high_agree={agree_high} ({agree_high*100/len(examples):.0f}%), med={agree_med} ({agree_med*100/len(examples):.0f}%), low={agree_low} ({agree_low*100/len(examples):.0f}%)')
+" "$base" 2>&1
+
+description: Analyze KNN agreement levels to design adaptive strategy
+timeout: 300000
+
+--- output ---
+Symptom2Disease: high_agree=86 (43%), med=93 (46%), low=21 (10%)
+LawBench: high_agree=0 (0%), med=17 (8%), low=183 (92%)
+USPTO: high_agree=0 (0%), med=0 (0%), low=50 (100%)

@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "from text_classification.agents.two_pass_narrower import *; print('two_pass_narrower OK')" && uv run python -c "from text_classification.agents.centroid_label_ranker import *; print('centroid_label_ranker OK')"
+
+description: Validate remaining two system imports
+
+--- output ---
+two_pass_narrower OK
+centroid_label_ranker OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

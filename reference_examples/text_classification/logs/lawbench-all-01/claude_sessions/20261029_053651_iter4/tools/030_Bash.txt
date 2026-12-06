@@ -1,0 +1,14 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json') as f:
+    state = json.load(f)
+print(type(state), list(state.keys())[:5] if isinstance(state, dict) else 'not dict')
+" 2>&1
+
+description: Check memory.json structure
+
+--- output ---
+<class 'dict'> ['examples', 'known_labels', 'confusion']

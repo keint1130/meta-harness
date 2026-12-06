@@ -1,0 +1,26 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/USPTO/"
+
+description: List USPTO subdirectories
+
+--- output ---
+centroid_retrieval
+compact_retrieval
+confusion_aware
+contrastive_retrieval
+difficulty_aware
+dual_budget
+fewshot_all
+focused_similarity
+knn_discriminative
+label_grouped
+label_stratified
+mmr_retrieval
+no_memory
+reflexion_learner
+similarity_retrieval
+taxonomy_similarity
+tfidf_retrieval
+two_stage_classifier

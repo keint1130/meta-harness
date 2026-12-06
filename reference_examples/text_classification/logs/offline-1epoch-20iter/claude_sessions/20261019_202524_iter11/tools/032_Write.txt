@@ -1,0 +1,151 @@
+Write: proto_graph.py
+
+content:
+"""Prototype: spreading activation retrieval via similarity graph."""
+import json
+import math
+import re
+from collections import Counter
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[一-鿿]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add_document(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def tfidf_vector(self, tokens):
+        return {t: math.log(1.0 + self.num_docs / self.doc_freqs[t])
+                for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine_similarity(self, vec_a, vec_b):
+        common = vec_a.keys() & vec_b.keys()
+        if not common:
+            return 0.0
+        dot = sum(vec_a[k] * vec_b[k] for k in common)
+        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+        if norm_a == 0.0 or norm_b == 0.0:
+            return 0.0
+        return dot / (norm_a * norm_b)
+
+
+def test_graph(examples, graph_k=10, decay=0.3, label=""):
+    index = TFIDFIndex()
+    token_cache = []
+    for ex in examples:
+        raw_q = ex.get("raw_question", ex["input"])
+        tokens = _tokenize(raw_q)
+        token_cache.append(tokens)
+        index.add_document(tokens)
+
+    vec_cache = [index.tfidf_vector(t) for t in token_cache]
+    N = len(examples)
+
+    # Build similarity graph: top-K neighbors per node
+    graph = {}
+    for i in range(N):
+        scored = []
+        for j in range(N):
+            if i == j:
+                continue
+            sim = index.cosine_similarity(vec_cache[i], vec_cache[j])
+            if sim > 0:
+                scored.append((sim, j))
+        scored.sort(reverse=True)
+        graph[i] = [(j, sim) for sim, j in scored[:graph_k]]
+
+    ks = [1, 3, 5, 10, 20]
+    label_recall_direct = {k: 0 for k in ks}
+    label_recall_spread = {k: 0 for k in ks}
+    # Count how many times spread changes the ranking
+    rank_changes = 0
+
+    for qi in range(N):
+        query_vec = vec_cache[qi]
+
+        # Direct similarity scores
+        direct_scores = {}
+        for i in range(N):
+            if i == qi:
+                continue
+            sim = index.cosine_similarity(query_vec, vec_cache[i])
+            direct_scores[i] = sim
+
+        # Spreading activation
+        spread_bonus = {}
+        for node_idx, act in direct_scores.items():
+            if act <= 0:
+                continue
+            for neighbor, edge_weight in graph.get(node_idx, []):
+                if neighbor == qi:
+                    continue
+                added = act * edge_weight * decay
+                spread_bonus[neighbor] = spread_bonus.get(neighbor, 0.0) + added
+
+        # Combine
+        final_scores = {}
+        for i in range(N):
+            if i == qi:
+                continue
+            final_scores[i] = direct_scores.get(i, 0.0) + spread_bonus.get(i, 0.0)
+
+        direct_ranked = sorted(direct_scores.items(), key=lambda x: -x[1])
+        spread_ranked = sorted(final_scores.items(), key=lambda x: -x[1])
+
+        # Check if top-1 changed
+        if direct_ranked[0][0] != spread_ranked[0][0]:
+            rank_changes += 1
+
+        target = examples[qi]["target"]
+        for k in ks:
+            top_d = set(examples[idx]["target"] for idx, _ in direct_ranked[:k])
+            if target in top_d:
+                label_recall_direct[k] += 1
+
+            top_s = set(examples[idx]["target"] for idx, _ in spread_ranked[:k])
+            if target in top_s:
+                label_recall_spread[k] += 1
+
+    print(f"\n{label} (graph_k={graph_k}, decay={decay}):")
+    print(f"  Top-1 rank changes: {rank_changes}/{N} ({rank_changes/N*100:.1f}%)")
+    for k in ks:
+        d = label_recall_direct[k]
+        s = label_recall_spread[k]
+        delta = s - d
+        marker = " <--" if delta > 0 else (" !!!" if delta < 0 else "")
+        print(f"  @{k}: direct={d} ({d/N*100:.1f}%), spread={s} ({s/N*100:.1f}%), delta={delta:+d}{marker}")
+
+
+for ds in ["LawBench", "USPTO"]:
+    mem_path = f"logs/offline-1epoch-20iter/{ds}/metric_router/gpt-oss-120b/memory.json"
+    try:
+        with open(mem_path) as f:
+            state = json.load(f)
+            if isinstance(state, str):
+                state = json.loads(state)
+            examples = state["examples"]
+    except Exception as e:
+        print(f"Skipping {ds}: {e}")
+        continue
+
+    labels = Counter(e["target"] for e in examples)
+    print(f"\n{'='*60}")
+    print(f"Dataset: {ds} ({len(examples)} ex, {len(labels)} labels)")
+
+    for gk in [5, 10]:
+        for decay in [0.2, 0.4, 0.6]:
+            test_graph(examples, graph_k=gk, decay=decay, label=ds)
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_graph.py (file state is current in your context — no need to Read it back)

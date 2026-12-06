@@ -1,0 +1,56 @@
+Read: agents\label_summary_memory.py
+
+offset: 155
+limit: 50
+
+--- output ---
+155	                continue
+156	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+157	            remaining.append((i, sim))
+158	
+159	        remaining.sort(key=lambda x: -x[1])
+160	
+161	        for idx, _sim in remaining:
+162	            elen = self._ex_text_len(self.examples[idx])
+163	            if total_chars + elen > budget:
+164	                continue
+165	            selected_idx.add(idx)
+166	            selected_order.append(idx)
+167	            total_chars += elen
+168	
+169	        return [self.examples[i] for i in selected_order]
+170	
+171	    def _format_examples_section(self, input_text: str, seed: int):
+172	        catalog = self._build_label_catalog()
+173	        example_budget = MAX_CHARS - len(catalog) - 100
+174	
+175	        selected = self._hybrid_select(input_text, seed, example_budget)
+176	
+177	        parts = []
+178	        for ex in selected:
+179	            q = ex.get("raw_question", ex["input"])
+180	            parts.append(f"Q: {q}\nA: {ex['target']}")
+181	
+182	        return catalog, "\n\n".join(parts)
+183	
+184	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+185	        seed = _seed_for_input(input)
+186	        label_catalog, examples_section = self._format_examples_section(input, seed)
+187	        prompt = PROMPT_TEMPLATE.format(
+188	            label_catalog=label_catalog,
+189	            examples_section=examples_section,
+190	            input=input,
+191	        )
+192	
+193	        response = self.call_llm(prompt)
+194	        answer = extract_json_field(response, "final_answer")
+195	
+196	        return answer, {
+197	            "full_response": response,
+198	            "num_examples": len(self.examples),
+199	            "num_descriptions": len(self._label_descriptions),
+200	        }
+201	
+202	    def _generate_label_summaries(self):
+203	        labels_to_summarize = [
+204	            l for l in sorted(self._all_labels)

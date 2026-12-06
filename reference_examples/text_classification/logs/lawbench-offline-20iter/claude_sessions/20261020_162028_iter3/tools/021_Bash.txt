@@ -1,0 +1,61 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+with open('logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    state = json.load(f)
+
+if isinstance(state, str):
+    state = json.loads(state)
+examples = state.get('examples', [])
+
+from collections import Counter
+all_labels = Counter()
+for ex in examples:
+    target = ex['target'].replace('\uff1b', ';')
+    for c in target.split(';'):
+        c = c.strip()
+        if c:
+            all_labels[c] += 1
+
+print(f'Total examples: {len(examples)}')
+print(f'Unique labels: {len(all_labels)}')
+print(f'Labels with 1 example: {sum(1 for v in all_labels.values() if v == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for v in all_labels.values() if v >= 2)}')
+top10 = all_labels.most_common(10)
+print(f'Top 10 labels (by count): {[(l[:20], c) for l, c in top10]}')
+multi = sum(1 for ex in examples if ';' in ex['target'].replace('\uff1b', ';'))
+print(f'Multi-label examples: {multi}/{len(examples)}')
+
+avg_q = sum(len(ex.get('raw_question', ex['input'])) for ex in examples) / len(examples)
+avg_t = sum(len(ex['target']) for ex in examples) / len(examples)
+print(f'Avg question: {avg_q:.0f} chars, Avg target: {avg_t:.0f} chars')
+
+# Count how many labels could fit in 30K budget as examples
+total_chars = 0
+count_fit = 0
+for ex in examples:
+    q = ex.get('raw_question', ex['input'])
+    total_chars += len(f'Q: {q}\nA: {ex[\"target\"]}') + 2
+    if total_chars <= 30000:
+        count_fit += 1
+print(f'Examples fitting in 30K budget (sequential): {count_fit}/{len(examples)}')
+print(f'Total chars for all examples: {total_chars}')
+"
+
+
+description: Analyze label distribution with UTF-8 output
+
+--- output ---
+Total examples: 200
+Unique labels: 134
+Labels with 1 example: 80
+Labels with 2+ examples: 54
+Top 10 labels (by count): [('盗窃', 20), ('故意伤害', 11), ('诈骗', 6), ('受贿', 6), ('合同诈骗', 6), ('信用卡诈骗', 5), ('重大责任事故', 5), ('窝藏、包庇', 5), ('非法吸收公众存款', 5), ('伪造、变造、买卖国家机关公文、证件、印章', 4)]
+Multi-label examples: 63/200
+Avg question: 508 chars, Avg target: 9 chars
+Examples fitting in 30K budget (sequential): 58/200
+Total chars for all examples: 105318

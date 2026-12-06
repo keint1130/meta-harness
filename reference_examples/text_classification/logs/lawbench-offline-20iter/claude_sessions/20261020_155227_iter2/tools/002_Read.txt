@@ -1,0 +1,28 @@
+Read: logs\lawbench-offline-20iter\frontier_val.json
+
+
+--- output ---
+1	{
+2	  "LawBench": {
+3	    "best_system": "greedy_coverage",
+4	    "accuracy": 38.0,
+5	    "ctx_len": 30085.0
+6	  },
+7	  "_pareto": [
+8	    {
+9	      "system": "greedy_coverage",
+10	      "val_accuracy": 38.0,
+11	      "ctx_len": 30085
+12	    },
+13	    {
+14	      "system": "fewshot_all",
+15	      "val_accuracy": 28.0,
+16	      "ctx_len": 29106
+17	    },
+18	    {
+19	      "system": "no_memory",
+20	      "val_accuracy": 4.0,
+21	      "ctx_len": 191
+22	    }
+23	  ]
+24	}

@@ -1,0 +1,244 @@
+Read: agents\adaptive_context.py
+
+
+--- output ---
+1	"""Adaptive context: organized prompt with sectioned examples and similarity-based ordering."""
+2	
+3	import hashlib
+4	import json
+5	import random
+6	from collections import defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+13	
+14	{label_catalog}
+15	
+16	{reference_section}
+17	
+18	{relevant_section}
+19	
+20	**Problem:**
+21	{input}
+22	
+23	**Instructions:**
+24	- Pay close attention to the closely related cases above
+25	- Your answer must use the exact label names shown in the examples
+26	- Respond in JSON format
+27	
+28	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+29	
+30	MAX_CHARS = 30000
+31	CATALOG_PREFIX = "Known labels:\n"
+32	RELEVANT_BUDGET_RATIO = 0.35
+33	NUM_RELEVANT_TARGET = 12
+34	
+35	
+36	def _seed_for_input(input_text: str) -> int:
+37	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+38	
+39	
+40	def _parse_labels(target: str) -> set[str]:
+41	    target = target.replace("；", ";")
+42	    return {c.strip() for c in target.split(";") if c.strip()}
+43	
+44	
+45	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+46	    return set(zip(text, text[1:]))
+47	
+48	
+49	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+50	    if not a_bigrams or not b_bigrams:
+51	        return 0.0
+52	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+53	
+54	
+55	class AdaptiveContext(MemorySystem):
+56	    def __init__(self, llm: LLMCallable):
+57	        super().__init__(llm)
+58	        self.examples: list[dict[str, str]] = []
+59	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+60	        self._all_labels: set[str] = set()
+61	        self._bigram_cache: list[set] = []
+62	
+63	    def _rebuild_index(self):
+64	        self._label_to_indices = defaultdict(list)
+65	        self._all_labels = set()
+66	        self._bigram_cache = []
+67	        for i, ex in enumerate(self.examples):
+68	            labels = _parse_labels(ex["target"])
+69	            self._all_labels.update(labels)
+70	            for label in labels:
+71	                self._label_to_indices[label].append(i)
+72	            text = ex.get("raw_question", ex["input"])
+73	            self._bigram_cache.append(_char_bigrams(text))
+74	
+75	    def _build_label_catalog(self) -> str:
+76	        if not self._all_labels:
+77	            return ""
+78	        labels_str = ", ".join(sorted(self._all_labels))
+79	        return CATALOG_PREFIX + labels_str
+80	
+81	    @staticmethod
+82	    def _ex_text_len(ex: dict) -> int:
+83	        q = ex.get("raw_question", ex["input"])
+84	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+85	
+86	    def _build_organized_sections(self, query_text: str, seed: int, budget: int):
+87	        if not self.examples:
+88	            return "", ""
+89	
+90	        rng = random.Random(seed)
+91	        query_bigrams = _char_bigrams(query_text)
+92	        sims = [_bigram_similarity(query_bigrams, bg) for bg in self._bigram_cache]
+93	
+94	        relevant_budget = int(budget * RELEVANT_BUDGET_RATIO)
+95	        reference_budget = budget - relevant_budget
+96	
+97	        # Phase 1: Select relevant examples (top by similarity)
+98	        ranked = sorted(range(len(self.examples)), key=lambda i: -sims[i])
+99	        relevant_idx: set[int] = set()
+100	        relevant_order: list[int] = []
+101	        relevant_chars = 0
+102	
+103	        for idx in ranked:
+104	            if len(relevant_order) >= NUM_RELEVANT_TARGET:
+105	                break
+106	            elen = self._ex_text_len(self.examples[idx])
+107	            if relevant_chars + elen > relevant_budget:
+108	                continue
+109	            relevant_idx.add(idx)
+110	            relevant_order.append(idx)
+111	            relevant_chars += elen
+112	
+113	        # Phase 2: Greedy coverage for reference section
+114	        uncovered = set(self._all_labels)
+115	        for idx in relevant_idx:
+116	            uncovered -= _parse_labels(self.examples[idx]["target"])
+117	
+118	        reference_idx: set[int] = set()
+119	        reference_order: list[int] = []
+120	        reference_chars = 0
+121	        indices = list(range(len(self.examples)))
+122	
+123	        while uncovered:
+124	            best_idx = None
+125	            best_coverage = 0
+126	            best_len = float("inf")
+127	
+128	            rng.shuffle(indices)
+129	            for idx in indices:
+130	                if idx in relevant_idx or idx in reference_idx:
+131	                    continue
+132	                ex = self.examples[idx]
+133	                labels = _parse_labels(ex["target"])
+134	                new_cov = len(labels & uncovered)
+135	                elen = self._ex_text_len(ex)
+136	
+137	                if reference_chars + elen > reference_budget:
+138	                    continue
+139	
+140	                if new_cov > best_coverage or (
+141	                    new_cov == best_coverage and elen < best_len
+142	                ):
+143	                    best_idx = idx
+144	                    best_coverage = new_cov
+145	                    best_len = elen
+146	
+147	            if best_idx is None or best_coverage == 0:
+148	                break
+149	
+150	            reference_idx.add(best_idx)
+151	            reference_order.append(best_idx)
+152	            reference_chars += self._ex_text_len(self.examples[best_idx])
+153	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+154	
+155	        # Fill remaining reference budget with similarity backfill
+156	        remaining = []
+157	        for i in range(len(self.examples)):
+158	            if i in relevant_idx or i in reference_idx:
+159	                continue
+160	            remaining.append((i, sims[i]))
+161	        remaining.sort(key=lambda x: -x[1])
+162	
+163	        for idx, _ in remaining:
+164	            elen = self._ex_text_len(self.examples[idx])
+165	            if reference_chars + elen > reference_budget:
+166	                continue
+167	            reference_idx.add(idx)
+168	            reference_order.append(idx)
+169	            reference_chars += elen
+170	
+171	        # Format reference section
+172	        ref_parts = []
+173	        for idx in reference_order:
+174	            ex = self.examples[idx]
+175	            q = ex.get("raw_question", ex["input"])
+176	            ref_parts.append(f"Q: {q}\nA: {ex['target']}")
+177	        reference_section = ""
+178	        if ref_parts:
+179	            reference_section = "## Reference cases\n" + "\n\n".join(ref_parts)
+180	
+181	        # Format relevant section: ascending similarity so most similar is last (near query)
+182	        relevant_order_sorted = sorted(relevant_order, key=lambda i: sims[i])
+183	        rel_parts = []
+184	        for idx in relevant_order_sorted:
+185	            ex = self.examples[idx]
+186	            q = ex.get("raw_question", ex["input"])
+187	            rel_parts.append(f"Q: {q}\nA: {ex['target']}")
+188	        relevant_section = ""
+189	        if rel_parts:
+190	            relevant_section = "## Closely related cases\n" + "\n\n".join(rel_parts)
+191	
+192	        return reference_section, relevant_section
+193	
+194	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+195	        seed = _seed_for_input(input)
+196	        label_catalog = self._build_label_catalog()
+197	        example_budget = MAX_CHARS - len(label_catalog) - 200
+198	
+199	        reference_section, relevant_section = self._build_organized_sections(
+200	            input, seed, example_budget
+201	        )
+202	
+203	        prompt = PROMPT_TEMPLATE.format(
+204	            label_catalog=label_catalog,
+205	            reference_section=reference_section,
+206	            relevant_section=relevant_section,
+207	            input=input,
+208	        )
+209	
+210	        response = self.call_llm(prompt)
+211	        answer = extract_json_field(response, "final_answer")
+212	
+213	        return answer, {
+214	            "full_response": response,
+215	            "num_examples": len(self.examples),
+216	        }
+217	
+218	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+219	        for r in batch_results:
+220	            ex = {"input": r["input"], "target": r["ground_truth"]}
+221	            if "raw_question" in r:
+222	                ex["raw_question"] = r["raw_question"]
+223	            self.examples.append(ex)
+224	        self._rebuild_index()
+225	
+226	    def get_context_length(self) -> int:
+227	        catalog = self._build_label_catalog()
+228	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+229	        budget = MAX_CHARS - len(catalog) - 200
+230	        ref, rel = self._build_organized_sections(dummy_query, 42, budget)
+231	        return len(catalog) + len(ref) + len(rel)
+232	
+233	    def get_state(self) -> str:
+234	        return json.dumps({"examples": self.examples}, indent=2)
+235	
+236	    def set_state(self, state: str) -> None:
+237	        data = json.loads(state)
+238	        self.examples = data.get("examples", [])
+239	        self._rebuild_index()
+240	

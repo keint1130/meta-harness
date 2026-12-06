@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 3,
+  "candidates": [
+    {
+      "name": "taxonomy_similarity",
+      "file": "agents/taxonomy_similarity.py",
+      "hypothesis": "Adding an explicit label taxonomy section to the prompt and using pure similarity retrieval (no diversity pass) will improve accuracy on high-cardinality tasks by letting the model know the full label space while devoting context budget to the most relevant examples",
+      "axis": "exploitation",
+      "base_system": "similarity_retrieval",
+      "components": ["label_taxonomy_prompt", "pure_similarity_selection", "classification_framing", "budget_aware_taxonomy"]
+    },
+    {
+      "name": "mmr_retrieval",
+      "file": "agents/mmr_retrieval.py",
+      "hypothesis": "Maximal Marginal Relevance selection (balancing query relevance against redundancy with already-selected examples) will produce better example sets than the ad-hoc two-pass diversity/similarity approach, especially for high-cardinality tasks where forced per-label coverage wastes context budget",
+      "axis": "exploration",
+      "base_system": "similarity_retrieval",
+      "components": ["mmr_selection", "incremental_pairwise_index", "relevance_diversity_tradeoff", "single_pass_selection"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

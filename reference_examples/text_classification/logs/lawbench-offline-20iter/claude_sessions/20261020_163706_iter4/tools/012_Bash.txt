@@ -1,0 +1,16 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench/" 2>/dev/null
+
+description: List LawBench log subdirectories
+
+--- output ---
+confusion_contrastive
+dense_sparse_memory
+fewshot_all
+greedy_coverage
+hybrid_retrieval
+label_organized
+no_memory
+two_pass_classify

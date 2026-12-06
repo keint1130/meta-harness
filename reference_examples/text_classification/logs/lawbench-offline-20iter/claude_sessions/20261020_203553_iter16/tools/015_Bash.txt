@@ -1,0 +1,23 @@
+Bash
+
+command:
+python -I -c "
+import json
+# Check val results for the key systems
+import os
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench'
+for sys in ['cot_exemplar_memory', 'corrective_cot_memory', 'forced_reasoning_memory', 'hybrid_retrieval']:
+    vp = os.path.join(base, sys, 'gpt-oss-120b', 'val.json')
+    if os.path.exists(vp):
+        with open(vp) as f:
+            d = json.load(f)
+        print(sys, d.get('accuracy'), 'ctx_len:', d.get('avg_context_chars'))
+" 2>/dev/null
+
+description: Check val results for top systems
+
+--- output ---
+cot_exemplar_memory 0.48 ctx_len: None
+corrective_cot_memory 0.48 ctx_len: None
+forced_reasoning_memory 0.48 ctx_len: None
+hybrid_retrieval 0.46 ctx_len: None

@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && PYTHONPATH="$(dirname $(pwd))" uv run python -c "from text_classification.agents.tiered_label_guide import *; print('tiered_label_guide OK')" && PYTHONPATH="$(dirname $(pwd))" uv run python -c "from text_classification.agents.pairwise_distinction_guide import *; print('pairwise_distinction_guide OK')" && PYTHONPATH="$(dirname $(pwd))" uv run python -c "from text_classification.agents.compressed_exemplars_guide import *; print('compressed_exemplars_guide OK')"
+
+description: Validate all 3 candidate imports with correct PYTHONPATH
+
+--- output ---
+tiered_label_guide OK
+pairwise_distinction_guide OK
+compressed_exemplars_guide OK

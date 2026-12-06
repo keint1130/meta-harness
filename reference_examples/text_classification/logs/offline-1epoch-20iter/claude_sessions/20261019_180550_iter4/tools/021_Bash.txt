@@ -1,0 +1,27 @@
+Bash [ERROR]
+
+command:
+python3 -c "
+import json
+# Read LawBench val log entries (predictions)
+lines = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'val_prediction':
+            lines.append(d)
+print(f'Total val predictions: {len(lines)}')
+# Show first 5 wrong ones
+wrong = [l for l in lines if not l.get('was_correct')]
+print(f'Wrong predictions: {len(wrong)}')
+for w in wrong[:5]:
+    print(f'  Predicted: {w[\"prediction\"][:60]}')
+    print(f'  Ground truth: {w[\"ground_truth\"][:60]}')
+    print()
+"
+
+description: Analyze LawBench val prediction errors
+
+--- output ---
+Exit code 49
+Python

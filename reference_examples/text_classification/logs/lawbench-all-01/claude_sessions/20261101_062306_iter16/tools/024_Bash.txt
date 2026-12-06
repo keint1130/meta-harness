@@ -1,0 +1,17 @@
+Bash [ERROR]
+
+command:
+python3 -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl') as f:
+    types = set()
+    for line in f:
+        obj = json.loads(line)
+        types.add(obj.get('type','?'))
+    print(types)
+" 2>/dev/null
+
+description: List log entry types
+
+--- output ---
+Exit code 49

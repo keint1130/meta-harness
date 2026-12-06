@@ -1,0 +1,118 @@
+Bash
+
+command:
+python -c "
+import json, math, re, os
+from collections import Counter
+
+mem_path = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\memory.json'
+with open(mem_path) as f:
+    d = json.load(f)
+    if isinstance(d, str):
+        d = json.loads(d)
+    examples = d.get('examples', [])
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+set_cache = [tokenize_set(e.get('raw_question', e['input'])) for e in examples]
+counter_cache = [tokenize_counter(e.get('raw_question', e['input'])) for e in examples]
+
+doc_freqs = Counter()
+doc_lengths = []
+for tf in counter_cache:
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    for term in tf:
+        doc_freqs[term] += 1
+avgdl = sum(doc_lengths) / len(doc_lengths)
+num_docs = len(examples)
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    tf = counter_cache[doc_idx]
+    dl = doc_lengths[doc_idx]
+    score = 0.0
+    for term in query_terms:
+        if term not in tf:
+            continue
+        tfi = tf[term]
+        df = doc_freqs.get(term, 0)
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        score += idf * tfi * (k1 + 1) / (tfi + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# Prototype: filtered coverage - only show labels above a BM25 threshold
+# Compare label coverage & truncation length vs standard coverage
+n_test = 50
+MAX_CHARS = 30000
+
+for threshold_pct in [0.05, 0.10, 0.15, 0.20]:
+    total_labels_shown = 0
+    total_labels_available = 0
+    correct_label_kept = 0
+    avg_trunc_len = 0
+    
+    for test_idx in range(n_test):
+        query_text = examples[test_idx].get('raw_question', examples[test_idx]['input'])
+        query_tokens = tokenize_set(query_text)
+        true_label = examples[test_idx]['target']
+        
+        scores = [(bm25_score(query_tokens, i), i) for i in range(len(examples)) if i != test_idx]
+        scores.sort(reverse=True)
+        
+        # Per-label best score
+        label_best = {}
+        for score, i in scores:
+            label = examples[i]['target']
+            if label not in label_best or score > label_best[label]:
+                label_best[label] = score
+        
+        if not label_best:
+            continue
+            
+        max_score = max(label_best.values())
+        threshold = max_score * threshold_pct
+        
+        filtered_labels = {label for label, score in label_best.items() if score >= threshold}
+        total_labels_shown += len(filtered_labels)
+        total_labels_available += len(label_best)
+        
+        if true_label in filtered_labels:
+            correct_label_kept += 1
+        
+        # How long can truncation be with filtered labels?
+        if filtered_labels:
+            trunc = MAX_CHARS // len(filtered_labels) - 20  # overhead
+            avg_trunc_len += min(trunc, 2000)
+    
+    avg_labels = total_labels_shown / n_test
+    avg_trunc = avg_trunc_len / n_test
+    print(f'Threshold={threshold_pct:.0%}: avg labels={avg_labels:.0f}/{total_labels_available/n_test:.0f}, correct_kept={correct_label_kept}/{n_test}, avg_trunc_chars={avg_trunc:.0f}')
+
+# Compare with standard coverage (all labels, 300 chars)
+print(f'Standard coverage: ~117 labels, 300-char truncation')
+" 2>/dev/null
+
+description: Prototype filtered coverage approach on LawBench
+timeout: 60000
+
+--- output ---
+Threshold=5%: avg labels=142/142, correct_kept=20/50, avg_trunc_chars=191
+Threshold=10%: avg labels=141/142, correct_kept=20/50, avg_trunc_chars=193
+Threshold=15%: avg labels=137/142, correct_kept=20/50, avg_trunc_chars=199
+Threshold=20%: avg labels=129/142, correct_kept=20/50, avg_trunc_chars=215
+Standard coverage: ~117 labels, 300-char truncation

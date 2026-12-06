@@ -1,0 +1,9 @@
+Bash
+
+command:
+head -100 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/contrastive_pair_memory/openrouter__openai__gpt-oss-120b/log.jsonl' 2>/dev/null | head -5
+
+description: Read contrastive_pair_memory training logs
+
+--- output ---
+(Bash completed with no output)

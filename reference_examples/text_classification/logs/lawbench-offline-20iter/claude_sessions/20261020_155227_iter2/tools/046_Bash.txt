@@ -1,0 +1,123 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import defaultdict
+
+mem = json.load(open('logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = mem['examples']
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+# Test: what if we use MMR with coverage-first then similarity fill?
+# Phase 1: Greedy coverage until each label has 1 example (like original but stop after 1 round)
+# Phase 2: Fill budget with most similar examples from the full pool
+
+def coverage_then_similarity(query_text, examples, budget):
+    query_bi = char_bigrams(query_text)
+    
+    label_to_indices = defaultdict(list)
+    all_labels = set()
+    for i, ex in enumerate(examples):
+        labels = parse_labels(ex['target'])
+        all_labels.update(labels)
+        for label in labels:
+            label_to_indices[label].append(i)
+    
+    def ex_len(ex):
+        q = ex.get('raw_question', ex['input'])
+        return len(f'Q: {q}\nA: {ex[\"target\"]}') + 2
+    
+    # Phase 1: Cover each label once, preferring short examples
+    uncovered = set(all_labels)
+    used = set()
+    selected_phase1 = []
+    total_chars = 0
+    
+    while uncovered:
+        best_idx = None
+        best_cov = 0
+        best_len = float('inf')
+        
+        for idx in range(len(examples)):
+            if idx in used:
+                continue
+            labels = parse_labels(examples[idx]['target'])
+            new_cov = len(labels & uncovered)
+            elen = ex_len(examples[idx])
+            if total_chars + elen > budget * 0.6:  # use 60% for coverage
+                continue
+            if new_cov > best_cov or (new_cov == best_cov and elen < best_len):
+                best_idx = idx
+                best_cov = new_cov
+                best_len = elen
+        
+        if best_idx is None or best_cov == 0:
+            break
+        
+        used.add(best_idx)
+        selected_phase1.append(best_idx)
+        total_chars += ex_len(examples[best_idx])
+        uncovered -= parse_labels(examples[best_idx]['target'])
+    
+    phase1_count = len(selected_phase1)
+    phase1_chars = total_chars
+    
+    # Phase 2: Fill remaining with most similar to query
+    remaining = [(i, ex) for i, ex in enumerate(examples) if i not in used]
+    sims = []
+    for i, ex in remaining:
+        text = ex.get('raw_question', ex['input'])
+        bi = char_bigrams(text)
+        sim = len(query_bi & bi) / len(query_bi | bi) if query_bi and bi else 0.0
+        sims.append((i, sim))
+    
+    sims.sort(key=lambda x: -x[1])
+    selected_phase2 = []
+    
+    for idx, sim in sims:
+        elen = ex_len(examples[idx])
+        if total_chars + elen > budget:
+            continue
+        selected_phase2.append(idx)
+        total_chars += elen
+    
+    all_selected = selected_phase1 + selected_phase2
+    return all_selected, phase1_count, len(selected_phase2), total_chars
+
+# Test
+all_labels = set()
+for ex in examples:
+    all_labels.update(parse_labels(ex['target']))
+catalog_len = len('Known labels:\n' + ', '.join(sorted(all_labels)))
+budget = 30000 - catalog_len - 200
+
+for qi in [0, 5, 20, 50, 100]:
+    query = examples[qi].get('raw_question', examples[qi]['input'])
+    sel, p1, p2, chars = coverage_then_similarity(query, examples, budget)
+    
+    covered = set()
+    for i in sel:
+        covered.update(parse_labels(examples[i]['target']))
+    
+    target_labels = parse_labels(examples[qi]['target'])
+    target_covered = bool(target_labels & covered)
+    
+    print(f'Query {qi}: {p1} coverage + {p2} similar = {len(sel)} total, {len(covered)}/{len(all_labels)} labels, target={target_covered}, {chars} chars')
+"
+
+description: Prototype coverage-then-similarity hybrid with 60/40 budget split
+
+--- output ---
+Query 0: 52 coverage + 29 similar = 81 total, 81/134 labels, target=True, 28370 chars
+Query 5: 52 coverage + 33 similar = 85 total, 83/134 labels, target=True, 28471 chars
+Query 20: 52 coverage + 21 similar = 73 total, 82/134 labels, target=True, 28452 chars
+Query 50: 52 coverage + 28 similar = 80 total, 86/134 labels, target=True, 28405 chars
+Query 100: 52 coverage + 27 similar = 79 total, 85/134 labels, target=True, 28451 chars

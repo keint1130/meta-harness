@@ -1,0 +1,206 @@
+Read: agents\label_grouped.py
+
+
+--- output ---
+1	"""Label Grouped — category-organized prompt architecture.
+2	
+3	Uses the same TF-IDF similarity retrieval as focused_similarity, but
+4	reorganizes the prompt to group selected examples by their label under
+5	explicit category headers. This changes the cognitive task for the LLM
+6	from generalizing across a flat list of Q/A pairs to comparing the input
+7	against organized category exemplars — the LLM reasons "which category
+8	does this belong to" rather than "which example is most similar."
+9	"""
+10	
+11	import json
+12	import math
+13	import re
+14	from collections import Counter, defaultdict
+15	from typing import Any
+16	
+17	from ..llm import LLMCallable
+18	from ..memory_system import MemorySystem, extract_json_field
+19	
+20	PROMPT_TEMPLATE = """Classify the input below into one of the categories shown.
+21	
+22	{categories_section}
+23	
+24	**Input to classify:**
+25	{input}
+26	
+27	**Instructions:**
+28	- Compare the input against the examples in each category above
+29	- Choose the category that best matches the input
+30	- Respond in JSON format
+31	
+32	{{"reasoning": "[compare against relevant categories]", "final_answer": "[your answer]"}}"""
+33	
+34	MAX_CHARS = 30000
+35	MAX_PER_LABEL = 3
+36	
+37	
+38	def _tokenize(text: str) -> set[str]:
+39	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+40	    chinese = re.findall(r"[一-鿿]", text)
+41	    tokens.update(chinese)
+42	    for i in range(len(chinese) - 1):
+43	        tokens.add(chinese[i] + chinese[i + 1])
+44	    return tokens
+45	
+46	
+47	class TFIDFIndex:
+48	    __slots__ = ("doc_freqs", "num_docs")
+49	
+50	    def __init__(self) -> None:
+51	        self.doc_freqs: Counter = Counter()
+52	        self.num_docs: int = 0
+53	
+54	    def add_document(self, tokens: set[str]) -> None:
+55	        self.num_docs += 1
+56	        for t in tokens:
+57	            self.doc_freqs[t] += 1
+58	
+59	    def idf(self, term: str) -> float:
+60	        df = self.doc_freqs.get(term, 0)
+61	        if df == 0:
+62	            return 0.0
+63	        return math.log(1.0 + self.num_docs / df)
+64	
+65	    def tfidf_vector(self, tokens: set[str]) -> dict[str, float]:
+66	        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+67	
+68	    def cosine_similarity(self, vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
+69	        common = vec_a.keys() & vec_b.keys()
+70	        if not common:
+71	            return 0.0
+72	        dot = sum(vec_a[k] * vec_b[k] for k in common)
+73	        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+74	        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+75	        if norm_a == 0.0 or norm_b == 0.0:
+76	            return 0.0
+77	        return dot / (norm_a * norm_b)
+78	
+79	
+80	class LabelGrouped(MemorySystem):
+81	    """Category-organized prompt with TF-IDF retrieval."""
+82	
+83	    def __init__(self, llm: LLMCallable):
+84	        super().__init__(llm)
+85	        self.examples: list[dict[str, str]] = []
+86	        self._token_cache: list[set[str]] = []
+87	        self._tfidf_index = TFIDFIndex()
+88	        self._vec_cache: list[dict[str, float]] = []
+89	
+90	    def _rebuild_vectors(self) -> None:
+91	        self._vec_cache = [
+92	            self._tfidf_index.tfidf_vector(tokens) for tokens in self._token_cache
+93	        ]
+94	
+95	    def _select_examples(self, scored: list[tuple[float, int]]) -> list[tuple[float, int]]:
+96	        if not self.examples:
+97	            return []
+98	
+99	        selected: list[tuple[float, int]] = []
+100	        total_chars = 0
+101	        per_label_count: Counter = Counter()
+102	
+103	        for sim, i in scored:
+104	            ex = self.examples[i]
+105	            label = ex["target"]
+106	            if per_label_count[label] >= MAX_PER_LABEL:
+107	                continue
+108	            raw_q = ex.get("raw_question", ex["input"])
+109	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+110	            if total_chars + part_len > MAX_CHARS:
+111	                continue
+112	            selected.append((sim, i))
+113	            total_chars += part_len
+114	            per_label_count[label] += 1
+115	
+116	        return selected
+117	
+118	    def _format_grouped(self, selected: list[tuple[float, int]]) -> str:
+119	        groups: dict[str, list[tuple[float, int]]] = defaultdict(list)
+120	        group_max_sim: dict[str, float] = {}
+121	        for sim, i in selected:
+122	            label = self.examples[i]["target"]
+123	            groups[label].append((sim, i))
+124	            group_max_sim[label] = max(group_max_sim.get(label, 0.0), sim)
+125	
+126	        sorted_labels = sorted(groups.keys(), key=lambda l: group_max_sim[l])
+127	
+128	        sections = []
+129	        for label in sorted_labels:
+130	            items = groups[label]
+131	            items.sort(key=lambda x: x[0])
+132	            header = f"--- {label} ---"
+133	            example_lines = []
+134	            for _, i in items:
+135	                raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+136	                example_lines.append(f"Q: {raw_q}")
+137	            sections.append(header + "\n" + "\n".join(example_lines))
+138	
+139	        return "\n\n".join(sections)
+140	
+141	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+142	        query_tokens = _tokenize(input_text)
+143	
+144	        if not self.examples:
+145	            prompt = PROMPT_TEMPLATE.format(
+146	                categories_section="(No examples available yet)",
+147	                input=input_text,
+148	            )
+149	            response = self.call_llm(prompt)
+150	            answer = extract_json_field(response, "final_answer")
+151	            return answer, {"full_response": response, "num_selected": 0}
+152	
+153	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+154	        scored = []
+155	        for i in range(len(self.examples)):
+156	            sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+157	            scored.append((sim, i))
+158	        scored.sort(reverse=True)
+159	
+160	        selected = self._select_examples(scored)
+161	        n_groups = len(set(self.examples[i]["target"] for _, i in selected))
+162	        categories_section = self._format_grouped(selected)
+163	
+164	        prompt = PROMPT_TEMPLATE.format(
+165	            categories_section=categories_section,
+166	            input=input_text,
+167	        )
+168	        response = self.call_llm(prompt)
+169	        answer = extract_json_field(response, "final_answer")
+170	        return answer, {
+171	            "full_response": response,
+172	            "num_examples": len(self.examples),
+173	            "num_selected": len(selected),
+174	            "num_categories": n_groups,
+175	        }
+176	
+177	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+178	        for r in batch_results:
+179	            ex = {"input": r["input"], "target": r["ground_truth"]}
+180	            if "raw_question" in r:
+181	                ex["raw_question"] = r["raw_question"]
+182	            self.examples.append(ex)
+183	            raw_q = ex.get("raw_question", ex["input"])
+184	            tokens = _tokenize(raw_q)
+185	            self._token_cache.append(tokens)
+186	            self._tfidf_index.add_document(tokens)
+187	        self._rebuild_vectors()
+188	
+189	    def get_state(self) -> str:
+190	        return json.dumps({"examples": self.examples}, indent=2)
+191	
+192	    def set_state(self, state: str) -> None:
+193	        data = json.loads(state)
+194	        self.examples = data.get("examples", [])
+195	        self._token_cache = [
+196	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+197	        ]
+198	        self._tfidf_index = TFIDFIndex()
+199	        for tokens in self._token_cache:
+200	            self._tfidf_index.add_document(tokens)
+201	        self._rebuild_vectors()
+202	

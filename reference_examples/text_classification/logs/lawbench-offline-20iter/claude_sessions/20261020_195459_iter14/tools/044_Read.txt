@@ -1,0 +1,36 @@
+Read: agents\forced_reasoning_memory.py
+
+offset: 0
+limit: 30
+
+--- output ---
+0	"""Forced reasoning memory: proactively generate reasoning for training examples via batched LLM calls.
+1	
+2	Key insight: in offline mode, cot_exemplar_memory and corrective_cot_memory both capture 0 reasoning
+3	entries because their triggers depend on prediction accuracy (was_correct/prediction fields), which
+4	are always True/ground_truth in offline training. This system generates reasoning proactively from
+5	ground truth labels, ensuring CoT actually populates in the examples shown during prediction.
+6	"""
+7	
+8	import hashlib
+9	import json
+10	import random
+11	from collections import defaultdict
+12	from typing import Any
+13	
+14	from ..llm import LLMCallable
+15	from ..memory_system import MemorySystem, extract_json_field
+16	
+17	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+18	
+19	{label_catalog}
+20	
+21	{examples_section}
+22	
+23	**Problem:**
+24	{input}
+25	
+26	**Instructions:**
+27	- Use the examples above as reference for how to answer
+28	- Pay attention to the reasoning shown in examples — it demonstrates how to analyze cases
+29	- Your answer must use the exact label names shown in the examples

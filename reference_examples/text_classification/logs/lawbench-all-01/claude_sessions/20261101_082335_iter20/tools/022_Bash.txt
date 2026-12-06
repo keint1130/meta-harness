@@ -1,0 +1,47 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load memory state to get label list
+mem = json.load(open('logs/lawbench-all-01/LawBench/top3_selftest_guide/gpt-oss-120b/memory.json', encoding='utf-8'))
+state = json.loads(mem) if isinstance(mem, str) else mem
+labels = state['known_labels']
+print(f'Labels: {len(labels)}')
+# Check label frequency
+from collections import Counter
+label_counts = Counter()
+for ex in state['examples']:
+    for l in ex['target'].split(';'):
+        label_counts[l.strip()] += 1
+# Distribution
+singles = sum(1 for c in label_counts.values() if c == 1)
+doubles = sum(1 for c in label_counts.values() if c == 2)
+triples = sum(1 for c in label_counts.values() if c >= 3)
+print(f'Single-example labels: {singles}, double: {doubles}, 3+: {triples}')
+print(f'Most common: {label_counts.most_common(10)}')
+# Label name lengths
+avg_name = sum(len(l) for l in labels) / len(labels)
+print(f'Avg label name length: {avg_name:.1f} chars')
+# Guide size
+descs = state['label_descriptions']
+guide_lines = [f'{k}: {v}' if v and v != k else k for k, v in sorted(descs.items())]
+guide_text = '\n'.join(guide_lines)
+print(f'Guide: {len(guide_text)} chars, {len(guide_lines)} lines')
+# Average desc length
+desc_lens = [len(v) for v in descs.values() if v and v != '']
+print(f'Avg desc length: {sum(desc_lens)/len(desc_lens):.1f} chars ({min(desc_lens)}-{max(desc_lens)})')
+"
+
+
+description: Analyze label distribution and guide characteristics
+
+--- output ---
+Labels: 134
+Single-example labels: 80, double: 23, 3+: 31
+Most common: [('盗窃', 20), ('故意伤害', 11), ('诈骗', 6), ('受贿', 6), ('合同诈骗', 6), ('信用卡诈骗', 5), ('重大责任事故', 5), ('窝藏、包庇', 5), ('非法吸收公众存款', 5), ('伪造、变造、买卖国家机关公文、证件、印章', 4)]
+Avg label name length: 7.6 chars
+Guide: 5265 chars, 134 lines
+Avg desc length: 28.7 chars (18-51)

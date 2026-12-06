@@ -1,0 +1,8 @@
+Read: logs\lawbench-offline-20iter-02\evolution_summary.jsonl
+
+
+--- output ---
+1	{"iteration": 1, "system": "label_informed_retriever", "avg_val": 38.0, "axis": "exploitation", "hypothesis": "Providing the full label vocabulary + Jaccard similarity retrieval will beat random-sampled fewshot by constraining the model to known labels and surfacing relevant examples", "delta": -8.0, "outcome": "38.0% (-8.0)", "components": ["label_vocabulary", "jaccard_retrieval", "task_specific_prompt"], "timing_s": {"propose": 510.6, "bench": 961.2, "wall": 1488.2}}
+2	{"iteration": 1, "system": "decomposed_charge", "avg_val": 46.0, "axis": "exploration", "hypothesis": "Decomposing compound labels into individual charge components and showing decomposed structure in examples will improve accuracy on compound-label cases (41% of labels)", "delta": 0.0, "outcome": "46.0% (+0.0)", "components": ["charge_decomposition", "component_vocabulary", "jaccard_retrieval"]}
+3	{"iteration": 1, "system": "summary_rules_memory", "avg_val": 40.0, "axis": "exploration", "hypothesis": "LLM-generated classification rules distilled from training examples provide more information-dense context than raw examples alone, improving accuracy within the same token budget", "delta": -6.0, "outcome": "40.0% (-6.0)", "components": ["llm_rule_generation", "label_vocabulary", "jaccard_retrieval", "reflexion_inspired"]}
+4	

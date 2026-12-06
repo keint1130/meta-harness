@@ -1,0 +1,14 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.relevance_ordered_guide import *; print('OK')" && uv run python -c "from text_classification.agents.confusion_cluster_guide import *; print('OK')" && uv run python -c "from text_classification.agents.iterative_refine_guide import *; print('OK')"
+
+description: Validate all 3 candidate imports
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    from text_classification.agents.relevance_ordered_guide import *; print('OK')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'text_classification'

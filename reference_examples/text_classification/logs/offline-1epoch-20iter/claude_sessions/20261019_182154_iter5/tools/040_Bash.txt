@@ -1,0 +1,80 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re
+from collections import Counter, defaultdict
+
+# Prototype 1: Confusion-aware retrieval
+# Test the confusion matrix tracking and disambiguation mechanism
+
+# Simulate training predictions and ground truths
+# Simulate 20 training examples with some confusion patterns
+training_data = [
+    ('pred_A', 'Label_A', True),
+    ('pred_B', 'Label_A', False),  # confused A with B
+    ('pred_C', 'Label_B', False),  # confused B with C
+    ('pred_B', 'Label_C', False),  # confused C with B
+    ('pred_A', 'Label_A', True),
+    ('pred_B', 'Label_A', False),  # confused A with B again
+    ('pred_C', 'Label_C', True),
+    ('pred_B', 'Label_B', True),
+    ('pred_A', 'Label_B', False),  # confused B with A
+    ('pred_C', 'Label_B', False),  # confused B with C again
+]
+
+# Build confusion matrix
+confusion_map = defaultdict(Counter)  # ground_truth -> Counter of predictions
+for pred, gt, correct in training_data:
+    if not correct:
+        confusion_map[gt][pred] += 1
+
+print('Confusion map:')
+for gt, preds in confusion_map.items():
+    print(f'  GT={gt} -> confused with: {dict(preds)}')
+
+# Given a set of candidate labels (from retrieved examples), generate disambiguation hints
+def get_disambiguation_hints(candidate_labels, confusion_map, max_hints=5):
+    hints = []
+    for label in candidate_labels:
+        if label in confusion_map:
+            for confused_label, count in confusion_map[label].most_common(3):
+                if confused_label in candidate_labels:
+                    hints.append((label, confused_label, count))
+    # Deduplicate and sort by frequency
+    seen = set()
+    unique_hints = []
+    for a, b, c in sorted(hints, key=lambda x: -x[2]):
+        pair = tuple(sorted([a, b]))
+        if pair not in seen:
+            seen.add(pair)
+            unique_hints.append((a, b, c))
+    return unique_hints[:max_hints]
+
+candidate_labels = {'Label_A', 'Label_B', 'Label_C'}
+hints = get_disambiguation_hints(candidate_labels, confusion_map)
+print('\nDisambiguation hints:')
+for a, b, count in hints:
+    print(f'  {a} often confused with {b} ({count} times)')
+
+# Format hint section
+hint_lines = []
+for a, b, count in hints:
+    hint_lines.append(f'- {a} is often mistaken for {b}')
+hint_section = '**Common confusions to watch for:**\n' + '\n'.join(hint_lines)
+print('\n' + hint_section)
+"
+
+
+description: Prototype confusion-aware mechanism
+timeout: 15000
+
+--- output ---
+Confusion map:
+  GT=Label_A -> confused with: {'pred_B': 2}
+  GT=Label_B -> confused with: {'pred_C': 2, 'pred_A': 1}
+  GT=Label_C -> confused with: {'pred_B': 1}
+
+Disambiguation hints:
+
+**Common confusions to watch for:**

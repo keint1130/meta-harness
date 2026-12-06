@@ -1,0 +1,49 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load USPTO examples to test n-gram tokenization
+f = 'logs/offline-1epoch-20iter/USPTO/focused_similarity/gpt-oss-120b/memory.json'
+with open(f, encoding='utf-8') as fh:
+    data = json.loads(fh.read())
+examples = data.get('examples', [])
+
+# Show some USPTO input/target to understand SMILES format
+for ex in examples[:5]:
+    inp = ex.get('raw_question', ex['input'])
+    tgt = ex['target']
+    print(f'INPUT:  {inp[:120]}')
+    print(f'TARGET: {tgt[:120]}')
+    print()
+" 2>&1
+
+description: Examine USPTO data format
+
+--- output ---
+INPUT:  Context: The reaction type is Protections.
+Input: COC(=O)[C@@H](NC(=O)OC(C)(C)C)c1ccccc1C
+Answer: 
+TARGET: CC(C)(C)OC(=O)OC(=O)OC(C)(C)C.COC(=O)[C@@H]([NH3+])c1ccccc1C
+
+INPUT:  Context: The reaction type is C-C bond formation.
+Input: Clc1ncncc1C#Cc1ccccc1
+Answer: 
+TARGET: C#Cc1ccccc1.Clc1ncncc1I
+
+INPUT:  Context: The reaction type is Deprotections.
+Input: O=C(NCC(=O)N1CCN(C(=O)c2ccccc2C(F)(F)F)CC1)c1ccc(-c2ccccc2O)cc1
+Answ
+TARGET: O=C(NCC(=O)N1CCN(C(=O)c2ccccc2C(F)(F)F)CC1)c1ccc(-c2ccccc2OCc2ccccc2)cc1
+
+INPUT:  Context: The reaction type is Reductions.
+Input: COc1cc(N)ccc1Oc1ccc(Cl)c(Cl)c1
+Answer: 
+TARGET: COc1cc([N+](=O)[O-])ccc1Oc1ccc(Cl)c(Cl)c1
+
+INPUT:  Context: The reaction type is Reductions.
+Input: Cc1c(-c2ccc(=O)n(Cc3cccc(F)c3F)c2)c2cc(F)ccc2n1CCO
+Answer: 
+TARGET: Cc1c(-c2ccc(=O)n(Cc3cccc(F)c3F)c2)c2cc(F)ccc2n1CC(=O)O

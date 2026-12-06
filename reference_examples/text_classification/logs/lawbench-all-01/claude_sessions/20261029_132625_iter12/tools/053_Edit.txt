@@ -1,0 +1,48 @@
+Edit: agents\confusion_cluster_guide.py
+
+replace_all: False
+old_string:
+        for label in sorted(self._known_labels):
+            texts = self._label_examples.get(label, [])
+
+            if label in clustered_labels:
+                pass
+
+            if len(texts) >= 3:
+
+new_string:
+        for label in sorted(self._known_labels):
+            texts = self._label_examples.get(label, [])
+
+            if label in clustered_labels:
+                if len(texts) >= 3:
+                    summaries = [f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:5])]
+                    prompt = MULTI_EXAMPLE_SYNTHESIS_PROMPT.format(
+                        count=min(len(texts), 5),
+                        label=label,
+                        case_summaries="\n".join(summaries),
+                    )
+                    response = self.call_llm(prompt).strip()
+                    if len(response) < 100:
+                        self._label_descriptions[label] = response
+                    else:
+                        self._label_descriptions[label] = label
+                elif texts:
+                    prompt = SINGLE_EXAMPLE_SYNTHESIS_PROMPT.format(
+                        label=label,
+                        case_text=texts[0][:200],
+                    )
+                    response = self.call_llm(prompt).strip()
+                    if len(response) < 100:
+                        self._label_descriptions[label] = response
+                    else:
+                        self._label_descriptions[label] = label
+                else:
+                    self._label_descriptions[label] = ""
+                continue
+
+            if len(texts) >= 3:
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\confusion_cluster_guide.py has been updated successfully.

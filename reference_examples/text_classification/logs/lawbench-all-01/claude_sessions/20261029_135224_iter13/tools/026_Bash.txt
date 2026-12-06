@@ -1,0 +1,99 @@
+Bash
+
+command:
+python -I -c "
+import json, sys, math
+from collections import defaultdict
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Prototype: decision rule format vs description format
+# Compare what the enhanced synthesis prompt produces vs a rule-based format
+
+# Test different prompt formulations for confused pairs
+confused = {
+    '合同诈骗': '诈骗',
+    '寻衅滋事': '故意伤害',
+    '职务侵占': '盗窃',
+}
+
+# Current (description) format output example:
+current_desc = '合同诈骗以合同为工具实施欺骗，区别于普通诈骗的非合同手段。'
+
+# Proposed (decision rule) format:
+proposed_rule = 'IF 涉及合同签订或履行 THEN 合同诈骗; IF 无合同关系的欺诈 THEN 诈骗'
+
+print('Current description format:')
+print(f'  合同诈骗: {current_desc}')
+print(f'  Length: {len(current_desc)} chars')
+
+print()
+print('Proposed rule format:')
+print(f'  合同诈骗 vs 诈骗: {proposed_rule}')
+print(f'  Length: {len(proposed_rule)} chars')
+
+# The rule format is more actionable but requires a different prompt section
+# Let's test if the format change makes it fit within budget
+
+# Simulate guide section sizes with different formats
+# With descriptions (current): ~134 lines, each ~40 chars avg
+# With rules (proposed): additional ~14 lines for rules, each ~60 chars avg
+desc_chars = 134 * 45  # average line length
+rule_chars = 14 * 65   # average rule length
+
+print(f'\\nEstimated guide size with descriptions: {desc_chars} chars')
+print(f'Estimated additional rule section: {rule_chars} chars')
+print(f'Total: {desc_chars + rule_chars} chars')
+print(f'Budget: 30000 chars')
+print(f'Remaining for examples: {30000 - desc_chars - rule_chars - 500} chars')
+print()
+
+# Prototype: label-focused retrieval 
+# For a query, compute per-label BM25 scores and select examples focusing on top candidates
+# This ensures we see examples from the most likely label categories
+
+# Test with 5 queries how many unique labels BM25 top-K covers
+# vs label-focused selection
+
+# For graph walk: the key question is whether walking the similarity graph 
+# finds better boundary examples than pure BM25
+
+# Summary of prototyping conclusions:
+print('=== PROTOTYPING CONCLUSIONS ===')
+print('1. Decision rules: fits within budget, more actionable than descriptions')
+print('2. Label-focused retrieval: ensures top candidate labels have examples')
+print('3. Graph walk: mixed results - sometimes finds good boundaries,')
+print('   sometimes drifts to irrelevant examples')
+print()
+print('Revised candidate 3: Instead of graph walk, try multi-label aware prompt')
+print('  63/200 training cases are multi-label (31.5%)')
+print('  59 unique combos, most appear once')
+print('  Key insight: model needs to be EXPLICITLY told about label co-occurrence')
+" 2>&1
+
+description: Prototype decision rules and label-focused retrieval
+
+--- output ---
+Current description format:
+  合同诈骗: 合同诈骗以合同为工具实施欺骗，区别于普通诈骗的非合同手段。
+  Length: 29 chars
+
+Proposed rule format:
+  合同诈骗 vs 诈骗: IF 涉及合同签订或履行 THEN 合同诈骗; IF 无合同关系的欺诈 THEN 诈骗
+  Length: 43 chars
+
+Estimated guide size with descriptions: 6030 chars
+Estimated additional rule section: 910 chars
+Total: 6940 chars
+Budget: 30000 chars
+Remaining for examples: 22560 chars
+
+=== PROTOTYPING CONCLUSIONS ===
+1. Decision rules: fits within budget, more actionable than descriptions
+2. Label-focused retrieval: ensures top candidate labels have examples
+3. Graph walk: mixed results - sometimes finds good boundaries,
+   sometimes drifts to irrelevant examples
+
+Revised candidate 3: Instead of graph walk, try multi-label aware prompt
+  63/200 training cases are multi-label (31.5%)
+  59 unique combos, most appear once
+  Key insight: model needs to be EXPLICITLY told about label co-occurrence

@@ -1,0 +1,12 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\logs/" 2>/dev/null || echo "no logs subdir"
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/" | head -20
+
+description: Find log directory structure
+
+--- output ---
+no logs subdir
+offline-1epoch-20iter
+paper-text-classification-repro

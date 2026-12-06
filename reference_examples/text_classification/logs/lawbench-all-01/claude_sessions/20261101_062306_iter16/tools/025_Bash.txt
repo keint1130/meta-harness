@@ -1,0 +1,17 @@
+Bash
+
+command:
+uv run python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl') as f:
+    types = set()
+    for line in f:
+        obj = json.loads(line)
+        types.add(obj.get('type','?'))
+    print(sorted(types))
+" 2>/dev/null
+
+description: List log entry types using uv
+
+--- output ---
+['checkpoint', 'done', 'meta', 'train_batch', 'val_epoch']

@@ -1,0 +1,9 @@
+Bash
+
+command:
+python -I -c "import json; errors=[]; f=open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl'); lines=[l for l in f]; f.close(); [errors.append({'p':json.loads(l).get('prediction','')[:60],'t':json.loads(l).get('ground_truth','')[:60]}) for l in lines if json.loads(l).get('phase')=='val' and not json.loads(l).get('was_correct')]; print(len(errors),'errors'); [print(e) for e in errors[:15]]"
+
+description: Analyze val errors from frontier system
+
+--- output ---
+0 errors

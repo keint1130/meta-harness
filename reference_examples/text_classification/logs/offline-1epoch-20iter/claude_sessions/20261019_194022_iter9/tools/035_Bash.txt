@@ -1,0 +1,83 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I -c "
+import json, math, re, sys
+from collections import Counter, defaultdict
+sys.stdout.reconfigure(encoding='utf-8')
+
+def tokenize(text):
+    tokens = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.extend(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.append(chinese[i] + chinese[i + 1])
+    return tokens
+
+f = 'logs/offline-1epoch-20iter/Symptom2Disease/focused_similarity/gpt-oss-120b/memory.json'
+with open(f, encoding='utf-8') as fh:
+    data = json.loads(fh.read())
+examples = data.get('examples', [])
+
+all_token_sets = [set(tokenize(ex.get('raw_question', ex['input']))) for ex in examples]
+df = Counter()
+N = len(examples)
+for ts in all_token_sets:
+    for t in ts:
+        df[t] += 1
+idf = {t: math.log(1.0 + N / c) for t, c in df.items()}
+
+label_df = defaultdict(set)
+for i, ex in enumerate(examples):
+    for t in all_token_sets[i]:
+        label_df[t].add(ex['target'])
+num_labels = len(set(ex['target'] for ex in examples))
+ilf = {t: math.log(1.0 + num_labels / len(labels)) for t, labels in label_df.items()}
+combined = {t: idf[t] * ilf.get(t, 1.0) for t in idf}
+
+def tfidf_vec(token_set, weight_dict):
+    return {t: weight_dict.get(t, 0) for t in token_set if t in weight_dict}
+def cosine(a, b):
+    common = a.keys() & b.keys()
+    if not common: return 0.0
+    dot = sum(a[k]*b[k] for k in common)
+    na = math.sqrt(sum(v*v for v in a.values()))
+    nb = math.sqrt(sum(v*v for v in b.values()))
+    if na == 0 or nb == 0: return 0.0
+    return dot / (na * nb)
+
+vecs_idf = [tfidf_vec(ts, idf) for ts in all_token_sets]
+vecs_combined = [tfidf_vec(ts, combined) for ts in all_token_sets]
+
+def test_label_recall(vecs, k, name):
+    hits = 0
+    for i in range(len(vecs)):
+        scores = []
+        for j in range(len(vecs)):
+            if i == j: continue
+            scores.append((cosine(vecs[i], vecs[j]), j))
+        scores.sort(reverse=True)
+        target = examples[i]['target']
+        for _, j in scores[:k]:
+            if examples[j]['target'] == target:
+                hits += 1
+                break
+    print(f'{name} top-{k}: {hits}/{len(vecs)} ({100*hits/len(vecs):.1f}%)')
+
+print(f'S2D: {N} examples, {num_labels} labels')
+for k in [5, 10]:
+    test_label_recall(vecs_idf, k, 'IDF')
+    test_label_recall(vecs_combined, k, 'IDF*ILF')
+    print()
+" 2>&1
+
+description: Test ILF weighting on Symptom2Disease
+timeout: 120000
+
+--- output ---
+S2D: 200 examples, 22 labels
+IDF top-5: 175/200 (87.5%)
+IDF*ILF top-5: 183/200 (91.5%)
+
+IDF top-10: 186/200 (93.0%)
+IDF*ILF top-10: 190/200 (95.0%)

@@ -1,0 +1,149 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, sys
+from collections import defaultdict
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.load(f)
+examples = state['examples']
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Build BM25 index
+n = len(examples)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+avgdl = sum(doc_lens) / n
+idf = {}
+for t, freq in df.items():
+    idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        term_tf = tf[t]
+        score += idf.get(t, 0) * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+def bm25_doc_sim(doc_i, doc_j):
+    tokens_i = list(tf_docs[doc_i].keys())
+    return bm25_score(tokens_i, doc_j)
+
+# Test: pick a query and compare top-K vs MMR
+query = examples[50].get('raw_question', examples[50]['input'])
+query_tokens = tokenize(query)
+print(f'Query (first 80 chars): {query[:80]}')
+print(f'Query label: {examples[50][\"target\"]}')
+
+scores = [(i, bm25_score(query_tokens, i)) for i in range(n) if i != 50]
+scores.sort(key=lambda x: -x[1])
+
+# Top-K
+print(f'\\n--- BM25 Top-10 ---')
+top_labels = []
+for idx, sc in scores[:10]:
+    label = examples[idx]['target']
+    top_labels.append(label)
+    print(f'  [{idx}] score={sc:.2f} label={label}')
+
+unique_top = set(top_labels)
+print(f'Unique labels in top-10: {len(unique_top)}')
+
+# MMR
+lam = 0.7
+selected = []
+remaining = list(range(len(scores)))
+bm25_scores = {scores[i][0]: scores[i][1] for i in range(len(scores))}
+max_bm25 = max(bm25_scores.values()) if bm25_scores else 1.0
+
+print(f'\\n--- MMR (lambda=0.7) Top-10 ---')
+mmr_labels = []
+for _ in range(10):
+    best_score = -999
+    best_r = -1
+    for r in remaining:
+        idx = scores[r][0]
+        rel = bm25_scores[idx] / max_bm25 if max_bm25 > 0 else 0
+        if selected:
+            max_sim = max(bm25_doc_sim(idx, s) for s in selected)
+            max_possible_sim = max(bm25_scores.values())
+            div = max_sim / max_possible_sim if max_possible_sim > 0 else 0
+        else:
+            div = 0
+        mmr_val = lam * rel - (1 - lam) * div
+        if mmr_val > best_score:
+            best_score = mmr_val
+            best_r = r
+    if best_r >= 0:
+        idx = scores[best_r][0]
+        selected.append(idx)
+        remaining.remove(best_r)
+        mmr_labels.append(examples[idx]['target'])
+        print(f'  [{idx}] mmr={best_score:.3f} label={examples[idx][\"target\"]}')
+
+unique_mmr = set(mmr_labels)
+print(f'Unique labels in MMR top-10: {len(unique_mmr)}')
+print(f'\\nDifference: MMR has {len(unique_mmr) - len(unique_top)} more unique labels')
+"
+
+
+description: Prototype MMR selection vs BM25 top-K comparison
+timeout: 60000
+
+--- output ---
+Query (first 80 chars): 事实:广元市荣山地区人民检察院指控，2016年5月10日上午9时许，四川省广元监狱二监区A管区服刑罪犯谭某因在2016年5月9日主动要求反省未完成劳动任务一事，
+Query label: 虐待被监管人
+
+--- BM25 Top-10 ---
+  [178] score=249.56 label=重大责任事故
+  [49] score=220.15 label=故意伤害;组织、强迫、引诱、容留、介绍卖淫;强迫卖淫
+  [162] score=217.81 label=故意伤害;非法买卖制毒物品
+  [53] score=203.90 label=诽谤
+  [196] score=169.48 label=虐待被监管人
+  [20] score=165.15 label=盗窃;非法持有毒品
+  [54] score=164.23 label=徇私舞弊不移交刑事案件
+  [179] score=163.93 label=行贿
+  [134] score=163.65 label=非法吸收公众存款
+  [163] score=162.33 label=生产、销售假药
+Unique labels in top-10: 10
+
+--- MMR (lambda=0.7) Top-10 ---
+  [178] mmr=0.700 label=重大责任事故
+  [49] mmr=0.545 label=故意伤害;组织、强迫、引诱、容留、介绍卖淫;强迫卖淫
+  [162] mmr=0.492 label=故意伤害;非法买卖制毒物品
+  [196] mmr=0.374 label=虐待被监管人
+  [179] mmr=0.366 label=行贿
+  [53] mmr=0.350 label=诽谤
+  [163] mmr=0.337 label=生产、销售假药
+  [134] mmr=0.318 label=非法吸收公众存款
+  [59] mmr=0.298 label=容留他人吸毒
+  [54] mmr=0.298 label=徇私舞弊不移交刑事案件
+Unique labels in MMR top-10: 10
+
+Difference: MMR has 0 more unique labels

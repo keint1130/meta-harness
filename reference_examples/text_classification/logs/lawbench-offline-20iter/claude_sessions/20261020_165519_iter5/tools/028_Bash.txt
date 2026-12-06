@@ -1,0 +1,41 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I "C:\Users\keinf\tmp\prototype_v2.py"
+
+description: Run prototype v2 with diversity-similarity and adaptive context
+timeout: 60000
+
+--- output ---
+Adaptive mode distribution over 200 queries:
+  Focused mode: 83
+  Broad mode: 117
+
+Query 0:
+  Diversity-Sim: 66 ex, 82/134 labels, avg_sim=0.1457, top5=0.3535
+  Adaptive (focused): 70 ex, 62/134 labels, avg_sim=0.1540, top5=0.3535
+
+Query 10:
+  Diversity-Sim: 54 ex, 68/134 labels, avg_sim=0.1464, top5=0.3471
+  Adaptive (focused): 57 ex, 51/134 labels, avg_sim=0.1524, top5=0.3471
+
+Query 50:
+  Diversity-Sim: 64 ex, 86/134 labels, avg_sim=0.0732, top5=0.2707
+  Adaptive (broad  ): 82 ex, 87/134 labels, avg_sim=0.0670, top5=0.2732
+
+Query 100:
+  Diversity-Sim: 63 ex, 83/134 labels, avg_sim=0.1202, top5=0.3231
+  Adaptive (focused): 69 ex, 63/134 labels, avg_sim=0.1263, top5=0.3231
+
+Query 150:
+  Diversity-Sim: 70 ex, 85/134 labels, avg_sim=0.1323, top5=0.3426
+  Adaptive (focused): 77 ex, 65/134 labels, avg_sim=0.1393, top5=0.3426
+
+
+Diversity bonus sweep (query 0):
+  bonus=0.00: 70 ex, 62/134 labels, avg_sim=0.1540
+  bonus=0.02: 73 ex, 69/134 labels, avg_sim=0.1502
+  bonus=0.05: 66 ex, 82/134 labels, avg_sim=0.1457
+  bonus=0.08: 66 ex, 85/134 labels, avg_sim=0.1419
+  bonus=0.10: 65 ex, 87/134 labels, avg_sim=0.1384
+  bonus=0.15: 65 ex, 87/134 labels, avg_sim=0.1384

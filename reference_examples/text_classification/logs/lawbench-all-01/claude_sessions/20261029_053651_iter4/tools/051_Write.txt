@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 4,
+  "candidates": [
+    {
+      "name": "capped_label_bm25",
+      "file": "agents/capped_label_bm25.py",
+      "hypothesis": "BM25 ranking with per-label cap of 2 examples will outperform uncapped BM25 top-K by covering 5-7 more unique labels in context (75+ vs 71) while maintaining BM25 relevance quality, improving accuracy by 2-4% over the frontier",
+      "axis": "exploitation",
+      "base_system": "confusion_contrastive",
+      "components": ["bm25_ranking", "per_label_cap", "label_aware_selection", "label_diversity", "label_normalization"]
+    },
+    {
+      "name": "query_label_filter",
+      "file": "agents/query_label_filter.py",
+      "hypothesis": "Showing only the top 40 most BM25-relevant labels (instead of all 134) will reduce decision complexity and improve accuracy by 2-3%, since BM25 label ranking reliably places the correct label in the top 30 on training data",
+      "axis": "exploration",
+      "base_system": "confusion_contrastive",
+      "components": ["bm25_label_ranking", "dynamic_label_filter", "relevance_ordered_labels", "query_adaptive_vocabulary"]
+    },
+    {
+      "name": "offline_confusion_proxy",
+      "file": "agents/offline_confusion_proxy.py",
+      "hypothesis": "A proxy confusion matrix built from BM25 nearest-neighbor label mismatches will activate the contrastive disambiguation mechanism (which is dead in offline mode due to was_correct=True always), improving accuracy by 2-4% on confusable charge pairs",
+      "axis": "exploration",
+      "base_system": "confusion_contrastive",
+      "components": ["proxy_confusion_matrix", "bm25_nearest_neighbor", "contrastive_pair_retrieval", "disambiguation_notes", "offline_compatible_learning"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

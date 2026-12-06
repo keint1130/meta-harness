@@ -1,0 +1,32 @@
+Bash
+
+command:
+python3 -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+# Count eval entries and errors
+eval_entries = []
+for line in lines:
+    d = json.loads(line)
+    if d.get('type') == 'eval':
+        eval_entries.append(d)
+
+print(f'Total eval entries: {len(eval_entries)}')
+correct = sum(1 for e in eval_entries if e.get('was_correct'))
+print(f'Correct: {correct}/{len(eval_entries)} = {correct/len(eval_entries)*100:.1f}%')
+
+# Show some errors
+errors = [e for e in eval_entries if not e.get('was_correct')]
+print(f'\\nErrors: {len(errors)}')
+for e in errors[:10]:
+    print(f'  Predicted: {e.get(\"prediction\",\"?\")[:60]}')
+    print(f'  Actual:    {e.get(\"ground_truth\",\"?\")[:60]}')
+    print()
+" 2>/dev/null || echo "Trying different approach..."
+
+
+description: Analyze validation error patterns from hybrid_retrieval logs
+
+--- output ---
+Trying different approach...

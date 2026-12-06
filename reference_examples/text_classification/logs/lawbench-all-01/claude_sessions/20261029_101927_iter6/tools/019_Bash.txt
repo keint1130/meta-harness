@@ -1,0 +1,44 @@
+Bash
+
+command:
+uv run python -I -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+# Show types
+types = {}
+for line in lines:
+    d = json.loads(line.strip())
+    t = d.get('type', 'NONE')
+    types[t] = types.get(t, 0) + 1
+print(f'Types: {types}')
+# Show a sample entry of each type
+shown = set()
+for line in lines:
+    d = json.loads(line.strip())
+    t = d.get('type', 'NONE')
+    if t not in shown:
+        shown.add(t)
+        print(f'--- type={t} ---')
+        print(json.dumps({k:str(v)[:100] for k,v in d.items()}, ensure_ascii=False))
+        print()
+"
+
+description: Examine log entry types and structure
+
+--- output ---
+Types: {'meta': 1, 'train_batch': 200, 'checkpoint': 2, 'val_epoch': 1, 'done': 1}
+--- type=meta ---
+{"type": "meta", "t": "0.0", "dataset": "LawBench", "memory": "confusion_contrastive", "model": "openrouter/openai/gpt-oss-120b", "seed": "42", "mode": "offline", "num_epochs": "1", "start_time": "2026-10-29T13:54:42.682261"}
+
+--- type=train_batch ---
+{"type": "train_batch", "t": "0.0", "step": "0", "epoch": "0", "batch_size": "1", "train_ms": "0"}
+
+--- type=checkpoint ---
+{"type": "checkpoint", "t": "0.0", "step": "0", "memory_state": "{\"examples\": [{\"input\": \"\\u8bf7\\u4f60\\u6a21\\u62df\\u6cd5\\u5b98\\u4f9d\\u636e\\u4e0b\\u9762\\u4e8b\\u5b9e\\u7"}
+
+--- type=val_epoch ---
+{"type": "val_epoch", "t": "149.08", "epoch": "0", "val_acc": "0.46", "val_correct": "23", "val_total": "50"}
+
+--- type=done ---
+{"type": "done", "t": "168.11", "train_acc": "0.0", "train_correct": "0", "train_total": "200", "val_acc": "0.46", "test_acc": "None", "runtime_seconds": "168.11", "memory_context_chars": "29780", "llm_calls": "100", "llm_input_tokens": "1263464", "llm_output_tokens": "32148"}

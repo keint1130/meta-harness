@@ -1,0 +1,25 @@
+Bash [ERROR]
+
+command:
+python -I -c "
+import json
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\exact_label_coverage\gpt-oss-120b\memory.json', 'r', encoding='utf-8') as f:
+    data = json.loads(json.load(f))
+labels = data.get('known_labels', [])
+print(f'Total labels: {len(labels)}')
+for l in sorted(labels):
+    print(f'  {l}')
+print(f'\nTotal examples: {len(data.get(\"examples\", []))}')
+" 2>&1
+
+description: Extract label vocabulary from memory state
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 4, in <module>
+    data = json.loads(json.load(f))
+  File "C:\Users\keinf\AppData\Roaming\uv\python\cpython-3.13.5-windows-x86_64-none\Lib\json\__init__.py", line 339, in loads
+    raise TypeError(f'the JSON object must be str, bytes or bytearray, '
+                    f'not {s.__class__.__name__}')
+TypeError: the JSON object must be str, bytes or bytearray, not dict

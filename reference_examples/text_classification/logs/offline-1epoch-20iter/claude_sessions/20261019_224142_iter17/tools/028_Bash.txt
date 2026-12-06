@@ -1,0 +1,128 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re, sys, io
+from collections import Counter
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+mem = json.load(open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json','r',encoding='utf-8'))
+examples = mem['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+doc_freqs = Counter()
+doc_tfs = []
+doc_lengths = []
+num_docs = len(examples)
+total_doc_len = 0
+set_caches = []
+
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tf = tokenize_counter(raw_q)
+    doc_tfs.append(tf)
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    total_doc_len += doc_len
+    set_caches.append(tokenize_set(raw_q))
+    for t in tf:
+        doc_freqs[t] += 1
+
+avgdl = total_doc_len / num_docs
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    doc_tf = doc_tfs[doc_idx]
+    dl = doc_lengths[doc_idx]
+    s = 0.0
+    for t in query_terms:
+        if t not in doc_tf: continue
+        tf_val = doc_tf[t]
+        df = doc_freqs.get(t, 0)
+        if df == 0: continue
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        num = tf_val * (k1 + 1)
+        den = tf_val + k1 * (1 - b + b * dl / avgdl)
+        s += idf * num / den
+    return s
+
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), 10)
+
+std_better = 0; exp_better = 0; same = 0
+
+for qi in test_indices:
+    query_ex = examples[qi]
+    query_text = query_ex.get('raw_question', query_ex['input'])
+    true_label = query_ex['target']
+    query_terms = tokenize_set(query_text)
+    
+    scores = [(bm25_score(query_terms, i), i) for i in range(len(examples)) if i != qi]
+    scores.sort(reverse=True)
+    
+    # Query expansion: top-5 feedback
+    expansion_terms = Counter()
+    for j in range(min(5, len(scores))):
+        _, idx = scores[j]
+        raw_q = examples[idx].get('raw_question', examples[idx]['input'])
+        for t in tokenize_set(raw_q):
+            if t not in query_terms:
+                expansion_terms[t] += 1
+    
+    expanded_query = set(query_terms)
+    for t, c in expansion_terms.items():
+        if c >= 2:
+            expanded_query.add(t)
+    
+    exp_scores = [(bm25_score(expanded_query, i), i) for i in range(len(examples)) if i != qi]
+    exp_scores.sort(reverse=True)
+    
+    std_rank = next((j for j, (_, idx) in enumerate(scores) if examples[idx]['target'] == true_label), -1)
+    exp_rank = next((j for j, (_, idx) in enumerate(exp_scores) if examples[idx]['target'] == true_label), -1)
+    
+    if exp_rank < std_rank: exp_better += 1
+    elif std_rank < exp_rank: std_better += 1
+    else: same += 1
+    
+    top5_std = [examples[scores[j][1]]['target'][:15] for j in range(5)]
+    top5_exp = [examples[exp_scores[j][1]]['target'][:15] for j in range(5)]
+    added = len(expanded_query) - len(query_terms)
+    print(f'Q{qi}: true_rank std={std_rank} exp={exp_rank} +{added}terms | std_top={top5_std[:3]} | exp_top={top5_exp[:3]}')
+
+print(f'\\nSummary: exp_better={exp_better}, std_better={std_better}, same={same}')
+" 2>&1
+
+
+description: Prototype query expansion with leave-one-out evaluation
+timeout: 60000
+
+--- output ---
+Q163: true_rank std=44 exp=54 +134terms | std_top=['非法行医', '非法获取公民个人信息', '生产、销售有毒、有害食品'] | exp_top=['生产、销售有毒、有害食品', '非法行医', '非法获取公民个人信息']
+Q28: true_rank std=-1 exp=-1 +309terms | std_top=['金融凭证诈骗', '盗窃;伪造、变造居民身份证', '集资诈骗'] | exp_top=['金融凭证诈骗', '盗窃;伪造、变造居民身份证', '破坏计算机信息系统']
+Q6: true_rank std=19 exp=11 +286terms | std_top=['对非国家工作人员行贿', '单位行贿;利用影响力受贿', '单位行贿'] | exp_top=['单位行贿', '单位行贿;利用影响力受贿', '对非国家工作人员行贿']
+Q189: true_rank std=-1 exp=-1 +298terms | std_top=['敲诈勒索', '重大责任事故;诈骗', '介绍贿赂'] | exp_top=['敲诈勒索', '非法吸收公众存款', '重大责任事故;诈骗']
+Q70: true_rank std=-1 exp=-1 +417terms | std_top=['生产、销售假药', '盗窃;伪造、变造居民身份证', '生产、销售有毒、有害食品'] | exp_top=['盗窃;伪造、变造居民身份证', '生产、销售假药', '生产、销售有毒、有害食品']
+Q62: true_rank std=-1 exp=-1 +205terms | std_top=['盗窃;传授犯罪方法', '组织、强迫、引诱、容留、介绍卖', '挪用公款'] | exp_top=['盗窃;传授犯罪方法', '组织、强迫、引诱、容留、介绍卖', '提供侵入、非法控制计算机信息系']
+Q57: true_rank std=22 exp=34 +252terms | std_top=['挪用资金', '职务侵占;挪用特定款物', '受贿;滥用职权'] | exp_top=['职务侵占;挪用特定款物', '受贿;滥用职权', '受贿']
+Q35: true_rank std=0 exp=0 +221terms | std_top=['重大责任事故', '非法吸收公众存款', '重大责任事故'] | exp_top=['重大责任事故', '非法吸收公众存款', '重大责任事故']
+Q188: true_rank std=2 exp=3 +495terms | std_top=['单位行贿;利用影响力受贿', '受贿', '单位行贿'] | exp_top=['单位行贿;利用影响力受贿', '受贿', '受贿;滥用职权']
+Q26: true_rank std=7 exp=7 +270terms | std_top=['诬告陷害;诈骗', '破坏广播电视设施、公用电信设施', '虚开增值税专用发票、用于骗取出'] | exp_top=['盗窃;伪造、变造居民身份证', '诬告陷害;诈骗', '破坏广播电视设施、公用电信设施']
+
+Summary: exp_better=1, std_better=3, same=6

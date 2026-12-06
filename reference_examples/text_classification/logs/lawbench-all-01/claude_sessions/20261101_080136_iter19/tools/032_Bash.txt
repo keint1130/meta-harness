@@ -1,0 +1,77 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\memory.json') as f:
+    d = json.load(f)
+state = json.loads(d) if isinstance(d, str) else d
+examples = state['examples']
+confused = state['confused_labels']
+descs = state['label_descriptions']
+
+# Build reverse confusion for bidirectional
+reverse_map = {}
+for a, b in confused.items():
+    if b not in reverse_map:
+        reverse_map[b] = []
+    reverse_map[b].append(a)
+
+# Prototype: annotated example format
+print('=== Annotated example format ===')
+for ex in examples[5:12]:
+    labels = [l.strip() for l in ex['target'].split(';')]
+    raw = ex.get('raw_question', ex['input'])[:80]
+    
+    # Check if any label is in confusion map
+    annotations = []
+    for lbl in labels:
+        if lbl in confused:
+            annotations.append(f'注意:{lbl}≠{confused[lbl]}')
+        if lbl in reverse_map:
+            false_sources = reverse_map[lbl][:2]
+            for src in false_sources:
+                annotations.append(f'{src}案件易误判为{lbl}')
+    
+    ann_str = f' ({\";\".join(annotations)})' if annotations else ''
+    example_str = f'Case: {raw}...\\nCharge: {ex[\"target\"]}{ann_str}'
+    print(example_str[:120])
+    print()
+
+# Count: how many examples would get annotations?
+annotated = 0
+for ex in examples:
+    labels = [l.strip() for l in ex['target'].split(';')]
+    has_ann = any(l in confused or l in reverse_map for l in labels)
+    if has_ann:
+        annotated += 1
+print(f'Examples with annotations: {annotated}/{len(examples)} ({100*annotated/len(examples):.0f}%)')
+"
+
+description: Prototype annotated example format
+
+--- output ---
+=== Annotated example format ===
+Case: 事实:公诉机关指控，2013年4月，被告人韩某某在担任西宁某物业管理有限公司副总经理期间，在某小区保障性住房项目改造过程中利用职务之便利，非法收受闫某的行贿款2...
+Charge: 非国家工作人员受贿
+
+Case: 事实:经审理查明，被告人黄某某的父亲黄某甲位于吴川市长岐镇黄址村的一间房屋在茂湛铁路建设征收拆迁范围内。因黄某甲年龄较高，身体不好，便委托黄某某全权负责相关的房...
+Charge: 行贿 (注意:行贿≠受贿;单位行贿案件易误判
+
+Case: 事实:黑龙江省巴彦县人民检察院指控，2012年6月9日，被告人张某某谎称以租车的名义将被害人李某某的轿车骗走后，张某某将骗得的轿车抵押给其朋友焦某某并借款人民币...
+Charge: 诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱
+
+Case: 事实:公诉机关指控称，2013年8月7日18时许，被告人宋某因欠被害人陈某甲钱一事，与陈发生纠纷。后宋某和邓某某、陈某乙、陈某丙、莫某某（后四人均另案处理）先后...
+Charge: 故意伤害;故意毁坏财物 (注意:故意伤害≠妨
+
+Case: 事实:经审理查明，2009年被告人刘某在晋州市新世纪商城成立XXX商贸有限公司并担任总经理，2014年前后，为开展其公司的业务宣传，被告人刘某利用到圆通快递公司...
+Charge: 非法获取公民个人信息
+
+Case: 事实:什邡市人民检察院指控：2013年5月，被告人杨1某在明知自己无固定收入、无偿还能力的情况下，以支付高额手续费的方式，在刘某甲（另案处理）、刘某乙（另案处理...
+Charge: 信用卡诈骗
+
+Case: 事实:经审理查明：2014年12月20日12时许，被告人吴某（爆破员）与安全员杨某等人一起领取了720公斤乳化炸药、30枚电雷管到道翁高速TJ07标段路基四队实...
+Charge: 危险物品肇事
+
+Examples with annotations: 109/200 (54%)

@@ -1,0 +1,65 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "
+import json, re
+from collections import Counter
+
+# Load real examples from Symptom2Disease
+with open('logs/offline-1epoch-20iter/Symptom2Disease/fewshot_all/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+    if isinstance(data, str): data = json.loads(data)
+    examples = data['examples']
+
+print(f'Loaded {len(examples)} examples')
+
+# Prototype: word-level tokenization for similarity
+def tokenize(text):
+    return set(re.findall(r'[a-zA-Z0-9\u4e00-\u9fff]+', text.lower()))
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Take a query-like example and find most similar
+query_text = 'I have been having headaches and nausea for the past week'
+query_tokens = tokenize(query_text)
+
+scored = []
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    sim = jaccard(query_tokens, tokenize(raw_q))
+    scored.append((sim, ex['target'], raw_q[:80]))
+
+scored.sort(reverse=True)
+print(f'\nTop 5 similar to: \"{query_text}\"')
+for sim, label, q in scored[:5]:
+    print(f'  {sim:.3f} [{label}] {q}')
+
+print(f'\nBottom 3:')
+for sim, label, q in scored[-3:]:
+    print(f'  {sim:.3f} [{label}] {q}')
+
+# Check label coverage
+labels = set(ex['target'] for ex in examples)
+print(f'\n{len(labels)} unique labels')
+"
+
+description: Prototype similarity retrieval on real data
+
+--- output ---
+Loaded 200 examples
+
+Top 5 similar to: "I have been having headaches and nausea for the past week"
+  0.294 [hypertension] I've been having headaches, chest discomfort, dizziness, and difficulty concentr
+  0.292 [impetigo] I have been having a fever for a few days and now I have sores near my nose. The
+  0.281 [typhoid] I have been having a stomach ache for the past week. It is not getting better ev
+  0.280 [bronchial asthma] i have been suffering from dry cough and difficulty in breathing for a week now.
+  0.269 [dengue] I've been vomiting for the past few days and I have stomach cramps. I feel dizzy
+
+Bottom 3:
+  0.054 [pneumonia] I'm sweating a lot and can't catch my breath. I feel really sick, my throat is f
+  0.054 [peptic ulcer disease] I have a burning feeling in my stomach that is worse when I lie down. I also hav
+  0.053 [common cold] I'm tired and my neck feels swollen. My eyes are bloodshot and my throat is scra
+
+22 unique labels

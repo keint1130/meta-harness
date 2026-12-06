@@ -1,0 +1,25 @@
+Bash
+
+command:
+python -I -c "
+import json
+lines = open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl').readlines()
+types = set()
+for l in lines:
+    d = json.loads(l)
+    types.add(d.get('type'))
+print('Types:', types)
+# Look at val entries
+val = [json.loads(l) for l in lines if json.loads(l).get('type') == 'val']
+print(f'Val entries: {len(val)}')
+if val:
+    e = val[0]
+    print({k:v for k,v in e.items() if k != 'memory_state' and k != 'full_response'}
+    )
+"
+
+description: Find entry types in log file
+
+--- output ---
+Types: {'checkpoint', 'done', 'val_epoch', 'meta', 'train_batch'}
+Val entries: 0

@@ -1,0 +1,9 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/"
+
+description: List model subdirectory
+
+--- output ---
+gpt-oss-120b

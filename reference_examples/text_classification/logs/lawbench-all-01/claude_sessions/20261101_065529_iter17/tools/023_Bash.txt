@@ -1,0 +1,133 @@
+Bash
+
+command:
+PYTHONIOENCODING=utf-8 python -I -c "
+import json, math, sys
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+mem = json.load(open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json'))
+data = json.loads(mem) if isinstance(mem, str) else mem
+examples = data['examples']
+
+def tokenize(text):
+    return [ch if '\u4e00' <= ch <= '\u9fff' else ch.lower() for ch in text if ('\u4e00' <= ch <= '\u9fff') or ch.isalnum()]
+
+n = len(examples)
+df = defaultdict(int)
+tf_docs = []
+doc_lens = []
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n
+idf = {t: math.log((n-f+0.5)/(f+0.5)+1) for t,f in df.items()}
+
+def bm25(qtokens, didx):
+    tf = tf_docs[didx]
+    dl = doc_lens[didx]
+    k1, b = 1.2, 0.75
+    s = 0.0
+    for t in qtokens:
+        if t not in tf: continue
+        term_tf = tf[t]
+        s += idf[t]*(term_tf*(k1+1))/(term_tf+k1*(1-b+b*dl/avgdl))
+    return s
+
+# Approach: greedy label-coverage-aware selection
+# After BM25 ranking, greedily select to maximize label coverage
+# For each candidate: score = BM25_score * (1 + novelty_bonus if its label is not yet covered)
+
+label_freq = Counter()
+for ex in examples:
+    for l in ex['target'].split(';'):
+        label_freq[l.strip()] += 1
+
+def greedy_coverage_select(qi, max_k=20):
+    qtokens = tokenize(examples[qi].get('raw_question', examples[qi]['input']))
+    scores = [(i, bm25(qtokens, i)) for i in range(n) if i != qi]
+    scores.sort(key=lambda x: -x[1])
+    
+    # Standard: just take top-k
+    standard = [idx for idx, _ in scores[:max_k]]
+    
+    # Greedy coverage: pick from top-50 candidates, bonus for uncovered labels
+    candidates = scores[:50]
+    selected = []
+    covered_labels = set()
+    for _ in range(max_k):
+        best_idx = -1
+        best_score = -1
+        for idx, bm_score in candidates:
+            if idx in [s for s in selected]:
+                continue
+            ex_labels = set(l.strip() for l in examples[idx]['target'].split(';'))
+            new_labels = ex_labels - covered_labels
+            # Bonus for covering new labels
+            bonus = 1.5 if new_labels else 1.0
+            # Also bonus for rare labels
+            if new_labels:
+                rarity = max(1.0 / label_freq.get(l, 1) for l in new_labels)
+                bonus += rarity * 0.5
+            combined = bm_score * bonus
+            if combined > best_score:
+                best_score = combined
+                best_idx = idx
+        if best_idx >= 0:
+            selected.append(best_idx)
+            for l in examples[best_idx]['target'].split(';'):
+                covered_labels.add(l.strip())
+    
+    return standard, selected
+
+# Compare label coverage and hit rate
+std_total_labels = []
+cov_total_labels = []
+std_hits = cov_hits = 0
+for qi in range(n):
+    true_labels = set(l.strip() for l in examples[qi]['target'].split(';'))
+    standard, coverage = greedy_coverage_select(qi, max_k=15)
+    
+    std_labels = set()
+    for idx in standard:
+        for l in examples[idx]['target'].split(';'):
+            std_labels.add(l.strip())
+    
+    cov_labels = set()
+    for idx in coverage:
+        for l in examples[idx]['target'].split(';'):
+            cov_labels.add(l.strip())
+    
+    std_total_labels.append(len(std_labels))
+    cov_total_labels.append(len(cov_labels))
+    
+    if true_labels & std_labels:
+        std_hits += 1
+    if true_labels & cov_labels:
+        cov_hits += 1
+
+print(f'Standard top-15:')
+print(f'  Hit rate: {std_hits}/{n} ({100*std_hits/n:.1f}%)')
+print(f'  Avg unique labels: {sum(std_total_labels)/n:.1f}')
+print(f'Coverage-aware top-15:')
+print(f'  Hit rate: {cov_hits}/{n} ({100*cov_hits/n:.1f}%)')
+print(f'  Avg unique labels: {sum(cov_total_labels)/n:.1f}')
+" 2>&1
+
+description: Prototype coverage-aware example selection
+
+--- output ---
+Standard top-15:
+  Hit rate: 128/200 (64.0%)
+  Avg unique labels: 17.9
+Coverage-aware top-15:
+  Hit rate: 118/200 (59.0%)
+  Avg unique labels: 19.9

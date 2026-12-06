@@ -1,0 +1,34 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json
+# Read confusion_contrastive memory state to analyze confusion pairs
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    mem = json.loads(json.load(f))
+confusion = mem.get('confusion', {})
+print(f'Total known labels: {len(mem.get(\"known_labels\", []))}')
+print(f'Labels with confusion entries: {len(confusion)}')
+print(f'Total confusion pairs:')
+pairs = []
+for truth, preds in confusion.items():
+    for pred, count in preds.items():
+        pairs.append((count, truth, pred))
+pairs.sort(reverse=True)
+for count, truth, pred in pairs[:20]:
+    print(f'  {truth} -> {pred} (x{count})')
+print(f'Total examples stored: {len(mem.get(\"examples\", []))}')
+"
+
+
+description: Analyze confusion matrix from frontier system's memory
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    mem = json.loads(json.load(f))
+  File "C:\Users\keinf\AppData\Roaming\uv\python\cpython-3.13.5-windows-x86_64-none\Lib\json\__init__.py", line 339, in loads
+    raise TypeError(f'the JSON object must be str, bytes or bytearray, '
+                    f'not {s.__class__.__name__}')
+TypeError: the JSON object must be str, bytes or bytearray, not dict

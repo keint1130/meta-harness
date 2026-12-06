@@ -1,0 +1,22 @@
+Bash
+
+command:
+python -c "
+import json
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+types = set(l.get('type') for l in lines)
+print('Types:', types)
+for t in types:
+    print(f'  {t}: {sum(1 for l in lines if l.get(\"type\")==t)}')
+"
+
+description: Check log entry types
+
+--- output ---
+Types: {'checkpoint', 'meta', 'val_epoch', 'train_batch', 'done'}
+  checkpoint: 2
+  meta: 1
+  val_epoch: 1
+  train_batch: 200
+  done: 1

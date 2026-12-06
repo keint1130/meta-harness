@@ -1,0 +1,30 @@
+Bash
+
+command: python -I "C:/tmp/proto_twostage.py"
+description: Run two-stage refinement analysis
+
+--- output ---
+Split 1 label coverage: 32 labels
+Split 2 label coverage: 32 labels
+Union: 61 labels
+Overlap: 3 labels
+Only in split 1: 29 labels
+Only in split 2: 29 labels
+
+=== LLM call budget ===
+Current (top3_selftest_guide):
+  Self-test: 30 LLM calls
+  Synthesis: ~134 calls (one per label)
+  Total learning: ~164 calls
+
+Two-stage refinement:
+  Stage 1 self-test: 30 calls
+  Initial synthesis: ~134 calls
+  Stage 2 self-test: 30 calls (with guide)
+  Re-synthesis: ~20 calls (persistent confusions)
+  Total learning: ~214 calls (+30%)
+
+=== Key mechanism difference ===
+Stage 1: confusions without any guide (natural model confusions)
+Stage 2: confusions WITH guide (residual = guide inadequacies)
+Re-synthesis targets guide failures, not natural model weaknesses

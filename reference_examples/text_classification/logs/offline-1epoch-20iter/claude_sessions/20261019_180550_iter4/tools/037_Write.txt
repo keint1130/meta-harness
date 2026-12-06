@@ -1,0 +1,83 @@
+Write: ..\..\..\..\..\tmp\proto_knn_narrow.py
+
+content:
+"""Prototype: KNN label narrowing for high-cardinality classification."""
+import sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+import json
+import re
+from collections import Counter
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Load LawBench data
+with open("C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/similarity_retrieval/gpt-oss-120b/memory.json") as f:
+    data = json.loads(f.read())
+examples = data["examples"]
+token_cache = [_tokenize(ex.get("raw_question", ex["input"])) for ex in examples]
+
+print(f"Loaded {len(examples)} examples, {len(set(ex['target'] for ex in examples))} labels")
+
+# Simulate leave-one-out: for each example, check if KNN narrowing includes correct label
+results_by_k = {5: [], 10: [], 15: [], 20: [], 30: []}
+results_n = {3: [], 5: [], 8: [], 10: []}
+
+for qi in range(len(examples)):
+    query_tokens = token_cache[qi]
+    correct_label = examples[qi]['target']
+
+    # Score all other examples
+    scored = []
+    for i in range(len(examples)):
+        if i == qi:
+            continue
+        scored.append((jaccard(query_tokens, token_cache[i]), i))
+    scored.sort(reverse=True)
+
+    # For different K values, check label recall
+    for K in results_by_k:
+        top_k_labels = [examples[i]['target'] for _, i in scored[:K]]
+        label_counts = Counter(top_k_labels)
+        results_by_k[K].append(correct_label in label_counts)
+
+    # For different N (top-N labels from KNN), check recall
+    top_20 = [examples[i]['target'] for _, i in scored[:20]]
+    label_counts = Counter(top_20)
+    for N in results_n:
+        candidate_labels = set(l for l, _ in label_counts.most_common(N))
+        results_n[N].append(correct_label in candidate_labels)
+
+print("\n--- Label recall by KNN K (any occurrence in top-K) ---")
+for K in sorted(results_by_k):
+    hit_rate = sum(results_by_k[K]) / len(results_by_k[K])
+    print(f"  K={K:3d}: {hit_rate:.1%} ({sum(results_by_k[K])}/{len(results_by_k[K])})")
+
+print("\n--- Label recall by top-N labels from K=20 neighbors ---")
+for N in sorted(results_n):
+    hit_rate = sum(results_n[N]) / len(results_n[N])
+    print(f"  N={N:3d}: {hit_rate:.1%} ({sum(results_n[N])}/{len(results_n[N])})")
+
+# Compare: standard similarity retrieval (with label diversity) vs KNN-focused
+# Standard: select top-similar with one-per-label coverage, ~35 examples in 30k budget
+# KNN-focused: narrow to top-N labels, then fill budget with examples from those labels
+print("\n--- Examples per label when budget holds ~35 examples ---")
+print(f"  Standard (143 labels, 1/label): ~0.24 examples per label")
+for N in [5, 8, 10]:
+    avg = 35 / N
+    print(f"  KNN-focused (N={N}): ~{avg:.1f} examples per label")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\tmp\proto_knn_narrow.py (file state is current in your context — no need to Read it back)

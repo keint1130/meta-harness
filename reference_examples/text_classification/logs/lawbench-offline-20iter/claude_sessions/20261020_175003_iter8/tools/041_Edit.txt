@@ -1,0 +1,12 @@
+Edit: agents\sim_tiebreak_coverage.py
+
+replace_all: False
+old_string:
+"""Hybrid retrieval: greedy label coverage (60% budget) + similarity backfill (40% budget)."""
+
+new_string:
+"""Similarity-tiebreak coverage: greedy coverage with query-similarity tiebreaker + similarity backfill."""
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\sim_tiebreak_coverage.py has been updated successfully. (file state is current in your context — no need to Read it back)

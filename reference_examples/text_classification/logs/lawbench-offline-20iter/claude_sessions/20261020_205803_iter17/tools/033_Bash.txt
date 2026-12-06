@@ -1,0 +1,105 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open(r'logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+examples = data['examples']
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return frozenset(c.strip() for c in target.split(';') if c.strip())
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Pre-compute unigram sets
+texts = [e.get('raw_question', e['input']) for e in examples]
+unigrams = [set(t) for t in texts]
+labels = [parse_labels(e['target']) for e in examples]
+
+# Build contrastive index: for each example, find most similar different-label
+contrastive_partner = {}
+for i in range(len(examples)):
+    best_j, best_sim = -1, -1
+    for j in range(len(examples)):
+        if i == j or labels[i] == labels[j]: continue
+        sim = jaccard(unigrams[i], unigrams[j])
+        if sim > best_sim:
+            best_sim = sim
+            best_j = j
+    contrastive_partner[i] = (best_j, best_sim)
+
+# Simulate contrastive pair formatting budget
+# Similarity phase gets 40% of 30K = 12K chars
+sim_budget = 12000
+
+# Single format: Q: ...\nA: ...
+def single_cost(i):
+    return len(f'Q: {texts[i]}') + len(f'A: {examples[i][\"target\"]}') + 5
+
+# Pair format: Q: ...\nA: ...\n[Compare] Q: ...\nA: ...
+def pair_cost(i, j):
+    return single_cost(i) + single_cost(j) + 30
+
+# For a sample query, compare how many examples fit
+qi = 25
+qt = texts[qi]
+qu = set(qt)
+scored = [(i, jaccard(qu, unigrams[i])) for i in range(len(examples)) if i != qi]
+scored.sort(key=lambda x: -x[1])
+
+# Single mode: how many fit
+total = 0
+count_single = 0
+for idx, sim in scored:
+    cost = single_cost(idx)
+    if total + cost > sim_budget: continue
+    total += cost
+    count_single += 1
+
+# Pair mode: how many pairs fit (each pair = primary + its contrastive partner)
+total = 0
+count_pairs = 0
+shown = set()
+for idx, sim in scored:
+    j, jsim = contrastive_partner[idx]
+    if j < 0: continue
+    cost = pair_cost(idx, j) if j not in shown else single_cost(idx)
+    if total + cost > sim_budget: continue
+    total += cost
+    shown.add(idx)
+    shown.add(j)
+    count_pairs += 1
+
+print(f'Similarity phase budget: {sim_budget} chars')
+print(f'Single mode: {count_single} examples')
+print(f'Pair mode: {count_pairs} pairs ({len(shown)} unique examples shown)')
+
+# Format sample pair
+i = scored[0][0]
+j, jsim = contrastive_partner[i]
+print(f'\\nSample pair (sim={jsim:.3f}):')
+print(f'  Primary: [{examples[i][\"target\"]}]')
+print(f'  Partner: [{examples[j][\"target\"]}]')
+print(f'  Primary text length: {len(texts[i])} chars')
+print(f'  Partner text length: {len(texts[j])} chars')
+" 2>&1
+
+description: Prototype contrastive pair budget analysis
+timeout: 60000
+
+--- output ---
+Similarity phase budget: 12000 chars
+Single mode: 33 examples
+Pair mode: 20 pairs (28 unique examples shown)
+
+Sample pair (sim=0.398):
+  Primary: [开设赌场]
+  Partner: [放火]
+  Primary text length: 245 chars
+  Partner text length: 238 chars

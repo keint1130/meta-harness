@@ -1,0 +1,128 @@
+Bash
+
+command:
+cat > /tmp/test_bm25_vs_tfidf.py << 'PYEOF'
+"""Compare BM25 vs TF-IDF retrieval quality on S2D and LawBench."""
+import json, math, re
+from collections import Counter
+
+def tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+class BM25Index:
+    def __init__(self, k1=1.5, b=0.75):
+        self.k1, self.b = k1, b
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_dl = 0
+        self.doc_lengths = []
+        self.doc_tfs = []
+    
+    def add(self, tokens):
+        self.num_docs += 1
+        tl = list(tokens)
+        self.doc_lengths.append(len(tl))
+        self.total_dl += len(tl)
+        tf = Counter(tl)
+        self.doc_tfs.append(tf)
+        for t in set(tl):
+            self.doc_freqs[t] += 1
+    
+    def score(self, query_tokens, doc_idx):
+        avgdl = self.total_dl / self.num_docs if self.num_docs else 1
+        dl = self.doc_lengths[doc_idx]
+        tf_doc = self.doc_tfs[doc_idx]
+        s = 0.0
+        for qt in query_tokens:
+            df = self.doc_freqs.get(qt, 0)
+            if df == 0: continue
+            idf = math.log((self.num_docs - df + 0.5) / (df + 0.5) + 1.0)
+            tf = tf_doc.get(qt, 0)
+            s += idf * (tf * (self.k1+1)) / (tf + self.k1 * (1-self.b + self.b*dl/avgdl))
+        return s
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    
+    def vec(self, tokens):
+        return {t: math.log(1.0 + self.num_docs / self.doc_freqs[t])
+                for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na*nb)
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+base = "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+
+for ds in ["Symptom2Disease", "LawBench"]:
+    f = f"{base}/{ds}/focused_similarity/gpt-oss-120b/memory.json"
+    with open(f) as fh:
+        examples = json.loads(fh.read())['examples']
+    
+    # Split: first 80% train, last 20% as queries
+    split = int(len(examples) * 0.8)
+    train, queries = examples[:split], examples[split:]
+    
+    bm25 = BM25Index()
+    tfidf = TFIDFIndex()
+    train_tokens = []
+    for ex in train:
+        t = tokenize(ex.get('raw_question', ex['input']))
+        train_tokens.append(t)
+        bm25.add(t)
+        tfidf.add(t)
+    tfidf_vecs = [tfidf.vec(t) for t in train_tokens]
+    
+    bm25_hits = tfidf_hits = jac_hits = 0
+    for qex in queries:
+        qt = tokenize(qex.get('raw_question', qex['input']))
+        qv = tfidf.vec(qt)
+        
+        bm25_scores = [(bm25.score(qt, i), i) for i in range(len(train))]
+        tfidf_scores = [(tfidf.cosine(qv, tfidf_vecs[i]), i) for i in range(len(train))]
+        jac_scores = [(jaccard(qt, train_tokens[i]), i) for i in range(len(train))]
+        
+        bm25_scores.sort(reverse=True)
+        tfidf_scores.sort(reverse=True)
+        jac_scores.sort(reverse=True)
+        
+        target = qex['target']
+        bm25_top10_labels = set(train[i]['target'] for _, i in bm25_scores[:10])
+        tfidf_top10_labels = set(train[i]['target'] for _, i in tfidf_scores[:10])
+        jac_top10_labels = set(train[i]['target'] for _, i in jac_scores[:10])
+        
+        if target in bm25_top10_labels: bm25_hits += 1
+        if target in tfidf_top10_labels: tfidf_hits += 1
+        if target in jac_top10_labels: jac_hits += 1
+    
+    n = len(queries)
+    print(f"{ds} (n={n}): BM25={bm25_hits}/{n} ({100*bm25_hits/n:.0f}%) | TF-IDF={tfidf_hits}/{n} ({100*tfidf_hits/n:.0f}%) | Jaccard={jac_hits}/{n} ({100*jac_hits/n:.0f}%)")
+PYEOF
+python -I /tmp/test_bm25_vs_tfidf.py
+
+description: Compare retrieval quality: BM25 vs TF-IDF vs Jaccard
+
+--- output ---
+Symptom2Disease (n=40): BM25=38/40 (95%) | TF-IDF=38/40 (95%) | Jaccard=38/40 (95%)
+LawBench (n=40): BM25=12/40 (30%) | TF-IDF=15/40 (38%) | Jaccard=8/40 (20%)

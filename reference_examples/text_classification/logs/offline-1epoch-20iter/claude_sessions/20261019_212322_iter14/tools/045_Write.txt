@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 14,
+  "candidates": [
+    {
+      "name": "relevance_window_coverage",
+      "file": "agents/relevance_window_coverage.py",
+      "hypothesis": "Replacing first-300-chars truncation with a sliding window that selects the 300-char chunk with highest query term overlap will improve sparse-regime accuracy by surfacing discriminative content instead of boilerplate headers, improving LawBench and USPTO where document openings contain procedural text",
+      "axis": "exploitation",
+      "base_system": "coverage_bm25",
+      "components": ["relevance_sliding_window", "query_aware_truncation", "coverage_first_selection", "bm25_scoring", "density_routing"]
+    },
+    {
+      "name": "label_roster_bm25",
+      "file": "agents/label_roster_bm25.py",
+      "hypothesis": "A compact numbered list of ALL known label names (100% coverage in ~4K chars) plus top BM25 full-text examples (~16 full-text anchors) will outperform coverage_bm25's many-truncated-examples approach by giving the LLM both complete label awareness and high-quality detailed examples",
+      "axis": "exploration",
+      "base_system": "coverage_bm25",
+      "components": ["label_roster_prompt", "full_text_anchors", "complete_label_coverage", "bm25_scoring", "density_routing"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

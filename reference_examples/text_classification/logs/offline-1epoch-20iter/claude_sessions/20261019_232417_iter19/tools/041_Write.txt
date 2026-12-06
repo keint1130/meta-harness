@@ -1,0 +1,167 @@
+Write: tmp_proto_fuse.py
+
+content:
+"""Prototype: multiplicative fusion of example-BM25 and label-name BM25."""
+import json
+import math
+import re
+from collections import Counter
+
+def _tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[一-鿿]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _tokenize_counter(text):
+    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+    chinese = re.findall(r"[一-鿿]", text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+BM25_K1 = 1.5
+BM25_B = 0.75
+
+class BM25Index:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_doc_len = 0
+        self.doc_lengths = []
+        self.doc_tfs = []
+
+    @property
+    def avgdl(self):
+        return self.total_doc_len / self.num_docs if self.num_docs > 0 else 1.0
+
+    def add_document(self, tf):
+        self.num_docs += 1
+        doc_len = sum(tf.values())
+        self.total_doc_len += doc_len
+        self.doc_lengths.append(doc_len)
+        self.doc_tfs.append(tf)
+        for term in tf:
+            self.doc_freqs[term] += 1
+
+    def idf(self, term):
+        df = self.doc_freqs.get(term, 0)
+        if df == 0:
+            return 0.0
+        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+
+    def score(self, query_terms, doc_idx):
+        doc_tf = self.doc_tfs[doc_idx]
+        doc_len = self.doc_lengths[doc_idx]
+        avg = self.avgdl
+        score = 0.0
+        for term in query_terms:
+            if term not in doc_tf:
+                continue
+            tf = doc_tf[term]
+            term_idf = self.idf(term)
+            numerator = tf * (BM25_K1 + 1)
+            denominator = tf + BM25_K1 * (1 - BM25_B + BM25_B * doc_len / avg)
+            score += term_idf * numerator / denominator
+        return score
+
+
+with open("logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json") as f:
+    data = json.load(f)
+examples = data["examples"]
+
+bm25_ex = BM25Index()
+for ex in examples:
+    raw_q = ex.get("raw_question", ex["input"])
+    bm25_ex.add_document(_tokenize_counter(raw_q))
+
+labels = sorted(set(ex["target"] for ex in examples))
+bm25_lbl = BM25Index()
+for lbl in labels:
+    bm25_lbl.add_document(_tokenize_counter(lbl))
+label_to_idx = {lbl: i for i, lbl in enumerate(labels)}
+
+n = len(examples)
+
+# Method E: Score examples by example_bm25 * (1 + label_name_bm25)
+# Method F: Score by max_rank (take better rank from either method)
+# Method G: Label-first with label-hint from label-name BM25 top-10
+
+results = {m: {"top1": 0, "top5": 0, "top10": 0} for m in
+           ["A_std", "B_label_first", "E_mult_boost", "F_min_rank"]}
+
+for qi in range(n):
+    qex = examples[qi]
+    raw_q = qex.get("raw_question", qex["input"])
+    query_terms = _tokenize_set(raw_q)
+    target = qex["target"]
+
+    scored_ex = [(bm25_ex.score(query_terms, i), i) for i in range(n) if i != qi]
+    scored_ex.sort(reverse=True)
+
+    scored_lbl = [(bm25_lbl.score(query_terms, label_to_idx[lbl]), lbl) for lbl in labels]
+    scored_lbl.sort(reverse=True)
+    lbl_scores = {lbl: s for s, lbl in scored_lbl}
+
+    # A) Standard coverage
+    std_labels = []
+    seen = set()
+    for _, i in scored_ex:
+        lbl = examples[i]["target"]
+        if lbl not in seen:
+            std_labels.append(lbl)
+            seen.add(lbl)
+
+    # B) Label-first
+    label_first_labels = [lbl for _, lbl in scored_lbl]
+
+    # E) Multiplicative boost: score examples by example_bm25 * (1 + label_bm25)
+    boosted = []
+    for s, i in scored_ex:
+        lbl = examples[i]["target"]
+        ls = lbl_scores.get(lbl, 0)
+        boosted.append((s * (1 + ls), i))
+    boosted.sort(reverse=True)
+
+    e_labels = []
+    seen_e = set()
+    for _, i in boosted:
+        lbl = examples[i]["target"]
+        if lbl not in seen_e:
+            e_labels.append(lbl)
+            seen_e.add(lbl)
+
+    # F) Min-rank fusion: for each label, take better rank from either method
+    ex_label_rank = {lbl: r for r, lbl in enumerate(std_labels)}
+    lbl_name_rank = {lbl: r for r, lbl in enumerate(label_first_labels)}
+
+    min_rank_scores = {}
+    for lbl in set(std_labels) | set(label_first_labels):
+        r_ex = ex_label_rank.get(lbl, n)
+        r_lbl = lbl_name_rank.get(lbl, len(labels))
+        min_rank_scores[lbl] = min(r_ex, r_lbl)  # better (lower) rank wins
+    f_labels = sorted(min_rank_scores, key=lambda x: min_rank_scores[x])
+
+    for method, ranked in [("A_std", std_labels), ("B_label_first", label_first_labels),
+                           ("E_mult_boost", e_labels), ("F_min_rank", f_labels)]:
+        if ranked and ranked[0] == target:
+            results[method]["top1"] += 1
+        if target in ranked[:5]:
+            results[method]["top5"] += 1
+        if target in ranked[:10]:
+            results[method]["top10"] += 1
+
+print(f"=== LawBench ({n} examples, {len(labels)} labels) ===")
+print(f"{'Method':<20} | Top-1       | Top-5       | Top-10")
+for m in results:
+    r = results[m]
+    print(f"{m:<20} | {r['top1']:3d}/{n} ({r['top1']/n:.1%}) | {r['top5']:3d}/{n} ({r['top5']/n:.1%}) | {r['top10']:3d}/{n} ({r['top10']/n:.1%})")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\tmp_proto_fuse.py (file state is current in your context — no need to Read it back)

@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 16,
+  "candidates": [
+    {
+      "name": "classification_guide",
+      "file": "agents/classification_guide.py",
+      "hypothesis": "An LLM-synthesized classification guide (generated once during training from all accumulated examples) prepended to the coverage prompt will improve sparse-regime accuracy by 2-4% by providing synthesized cross-label patterns and distinguishing features that truncated individual examples cannot convey",
+      "axis": "exploitation",
+      "base_system": "coverage_bm25",
+      "components": ["llm_learning", "guide_generation", "meta_knowledge_prompt", "coverage_first_selection", "bm25_scoring"]
+    },
+    {
+      "name": "tiered_context_retrieval",
+      "file": "agents/tiered_context_retrieval.py",
+      "hypothesis": "A three-tier prompt architecture (5 full-text BM25 anchors near query + truncated support examples for broad label coverage + name-only roster for remaining labels) will outperform uniform truncated coverage by providing graduated evidence depth — detailed discrimination for likely candidates plus 100% label awareness",
+      "axis": "exploration",
+      "base_system": "coverage_bm25",
+      "components": ["three_tier_prompt", "anchor_full_text", "support_truncated", "label_roster", "graduated_evidence", "bm25_scoring"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "from text_classification.agents.focused_similarity import *; print('focused_similarity OK')"
+
+description: Validate focused_similarity import
+
+--- output ---
+focused_similarity OK

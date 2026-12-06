@@ -1,0 +1,148 @@
+Write: tmp_proto_prf.py
+
+content:
+"""Prototype: pseudo-relevance feedback for BM25 coverage."""
+import json
+import math
+import re
+from collections import Counter
+
+def _tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[一-鿿]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _tokenize_counter(text):
+    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+    chinese = re.findall(r"[一-鿿]", text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+BM25_K1 = 1.5
+BM25_B = 0.75
+
+class BM25Index:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_doc_len = 0
+        self.doc_lengths = []
+        self.doc_tfs = []
+
+    @property
+    def avgdl(self):
+        return self.total_doc_len / self.num_docs if self.num_docs > 0 else 1.0
+
+    def add_document(self, tf):
+        self.num_docs += 1
+        doc_len = sum(tf.values())
+        self.total_doc_len += doc_len
+        self.doc_lengths.append(doc_len)
+        self.doc_tfs.append(tf)
+        for term in tf:
+            self.doc_freqs[term] += 1
+
+    def idf(self, term):
+        df = self.doc_freqs.get(term, 0)
+        if df == 0:
+            return 0.0
+        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+
+    def score(self, query_terms, doc_idx):
+        doc_tf = self.doc_tfs[doc_idx]
+        doc_len = self.doc_lengths[doc_idx]
+        avg = self.avgdl
+        score = 0.0
+        for term in query_terms:
+            if term not in doc_tf:
+                continue
+            tf = doc_tf[term]
+            term_idf = self.idf(term)
+            numerator = tf * (BM25_K1 + 1)
+            denominator = tf + BM25_K1 * (1 - BM25_B + BM25_B * doc_len / avg)
+            score += term_idf * numerator / denominator
+        return score
+
+    def get_expansion_terms(self, query_terms, top_doc_indices, num_terms=10):
+        """Extract high-IDF terms from top docs that aren't in query."""
+        term_scores = Counter()
+        for idx in top_doc_indices:
+            doc_tf = self.doc_tfs[idx]
+            for term, freq in doc_tf.items():
+                if term not in query_terms:
+                    term_scores[term] += self.idf(term) * freq
+        return set(t for t, _ in term_scores.most_common(num_terms))
+
+
+# Load data
+with open("logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json") as f:
+    data = json.load(f)
+examples = data["examples"]
+
+# Build index
+bm25 = BM25Index()
+for ex in examples:
+    raw_q = ex.get("raw_question", ex["input"])
+    bm25.add_document(_tokenize_counter(raw_q))
+
+# Test on a few queries (use first 10 training examples as proxy queries)
+test_queries = examples[:10]
+
+for qi, qex in enumerate(test_queries):
+    raw_q = qex.get("raw_question", qex["input"])
+    query_terms = _tokenize_set(raw_q)
+    target = qex["target"]
+
+    # Standard BM25 ranking
+    scored = [(bm25.score(query_terms, i), i) for i in range(len(examples))]
+    scored.sort(reverse=True)
+
+    # Coverage selection labels (first occurrence per label)
+    std_labels = []
+    seen = set()
+    for _, i in scored:
+        lbl = examples[i]["target"]
+        if lbl not in seen:
+            std_labels.append(lbl)
+            seen.add(lbl)
+
+    std_rank = std_labels.index(target) if target in std_labels else -1
+
+    # PRF: expand query with top-5 doc terms
+    top5_indices = [i for _, i in scored[:5]]
+    expansion_terms = bm25.get_expansion_terms(query_terms, top5_indices, num_terms=10)
+    expanded_query = query_terms | expansion_terms
+
+    # Re-rank with expanded query
+    scored_exp = [(bm25.score(expanded_query, i), i) for i in range(len(examples))]
+    scored_exp.sort(reverse=True)
+
+    exp_labels = []
+    seen2 = set()
+    for _, i in scored_exp:
+        lbl = examples[i]["target"]
+        if lbl not in seen2:
+            exp_labels.append(lbl)
+            seen2.add(lbl)
+
+    exp_rank = exp_labels.index(target) if target in exp_labels else -1
+
+    print(f"Query {qi}: target='{target[:30]}...' | std_rank={std_rank} | prf_rank={exp_rank} | delta={std_rank - exp_rank}")
+    if std_rank != exp_rank:
+        # Show expansion terms
+        print(f"  Expansion terms: {list(expansion_terms)[:5]}")
+
+print("\n--- Summary ---")
+print("Positive delta = PRF found the target label earlier (improvement)")
+print("Negative delta = PRF ranked the target label later (regression)")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\tmp_proto_prf.py (file state is current in your context — no need to Read it back)

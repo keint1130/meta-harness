@@ -1,0 +1,234 @@
+Read: agents\difficulty_aware.py
+
+
+--- output ---
+1	"""Difficulty-Aware Retrieval — tracks per-example helpfulness during training.
+2	
+3	During training predictions, records which stored examples were in context.
+4	After seeing the result (correct/wrong), updates each example's helpfulness
+5	score: +1 if the prediction was correct, -1 if wrong. At retrieval time,
+6	similarity scores are blended with helpfulness to boost genuinely useful
+7	examples and suppress misleading ones.
+8	
+9	Key difference from tfidf_retrieval: learns WHICH examples help the model
+10	succeed, not just which are textually similar.
+11	"""
+12	
+13	import json
+14	import math
+15	import re
+16	from collections import Counter
+17	from typing import Any
+18	
+19	from ..llm import LLMCallable
+20	from ..memory_system import MemorySystem, extract_json_field
+21	
+22	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+23	
+24	{examples_section}
+25	
+26	**Problem:**
+27	{input}
+28	
+29	**Instructions:**
+30	- Follow the patterns shown in the examples above
+31	- Respond in JSON format
+32	
+33	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+34	
+35	MAX_CHARS = 30000
+36	HELPFULNESS_WEIGHT = 0.3
+37	
+38	
+39	def _tokenize(text: str) -> set[str]:
+40	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+41	    chinese = re.findall(r"[一-鿿]", text)
+42	    tokens.update(chinese)
+43	    for i in range(len(chinese) - 1):
+44	        tokens.add(chinese[i] + chinese[i + 1])
+45	    return tokens
+46	
+47	
+48	class TFIDFIndex:
+49	    __slots__ = ("doc_freqs", "num_docs")
+50	
+51	    def __init__(self) -> None:
+52	        self.doc_freqs: Counter = Counter()
+53	        self.num_docs: int = 0
+54	
+55	    def add_document(self, tokens: set[str]) -> None:
+56	        self.num_docs += 1
+57	        for t in tokens:
+58	            self.doc_freqs[t] += 1
+59	
+60	    def idf(self, term: str) -> float:
+61	        df = self.doc_freqs.get(term, 0)
+62	        if df == 0:
+63	            return 0.0
+64	        return math.log(1.0 + self.num_docs / df)
+65	
+66	    def tfidf_vector(self, tokens: set[str]) -> dict[str, float]:
+67	        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+68	
+69	    def cosine_similarity(self, vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
+70	        common = vec_a.keys() & vec_b.keys()
+71	        if not common:
+72	            return 0.0
+73	        dot = sum(vec_a[k] * vec_b[k] for k in common)
+74	        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+75	        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+76	        if norm_a == 0.0 or norm_b == 0.0:
+77	            return 0.0
+78	        return dot / (norm_a * norm_b)
+79	
+80	
+81	class DifficultyAware(MemorySystem):
+82	    """Few-shot memory that tracks per-example helpfulness to guide retrieval."""
+83	
+84	    def __init__(self, llm: LLMCallable):
+85	        super().__init__(llm)
+86	        self.examples: list[dict[str, str]] = []
+87	        self._token_cache: list[set[str]] = []
+88	        self._tfidf_index = TFIDFIndex()
+89	        self._vec_cache: list[dict[str, float]] = []
+90	        self._helpfulness: list[float] = []
+91	        self._help_counts: list[int] = []
+92	
+93	    def _rebuild_vectors(self) -> None:
+94	        self._vec_cache = [
+95	            self._tfidf_index.tfidf_vector(tokens) for tokens in self._token_cache
+96	        ]
+97	
+98	    def _helpfulness_multiplier(self, idx: int) -> float:
+99	        if self._help_counts[idx] == 0:
+100	            return 1.0
+101	        avg = self._helpfulness[idx] / self._help_counts[idx]
+102	        return 1.0 + HELPFULNESS_WEIGHT * avg
+103	
+104	    def _select_examples(self, query_tokens: set[str]) -> tuple[list[dict[str, str]], list[int]]:
+105	        if not self.examples:
+106	            return [], []
+107	
+108	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+109	
+110	        raw_scored = []
+111	        for i in range(len(self.examples)):
+112	            sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+113	            raw_scored.append((sim, i))
+114	        raw_scored.sort(reverse=True)
+115	
+116	        selected_indices: set[int] = set()
+117	        selected_order: list[int] = []
+118	        total_chars = 0
+119	        all_labels = set(ex["target"] for ex in self.examples)
+120	        uncovered = set(all_labels)
+121	
+122	        # Pass 1: label diversity — pick best example per uncovered label
+123	        # Use helpfulness-adjusted scores for ranking within each label
+124	        for sim, i in raw_scored:
+125	            label = self.examples[i]["target"]
+126	            if label not in uncovered:
+127	                continue
+128	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+129	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+130	            if total_chars + part_len > MAX_CHARS:
+131	                continue
+132	            selected_indices.add(i)
+133	            selected_order.append(i)
+134	            total_chars += part_len
+135	            uncovered.discard(label)
+136	
+137	        # Pass 2: fill remaining budget using helpfulness-adjusted similarity
+138	        adjusted = []
+139	        for sim, i in raw_scored:
+140	            if i in selected_indices:
+141	                continue
+142	            adj_score = sim * self._helpfulness_multiplier(i)
+143	            adjusted.append((adj_score, i))
+144	        adjusted.sort(reverse=True)
+145	
+146	        for adj_score, i in adjusted:
+147	            ex = self.examples[i]
+148	            raw_q = ex.get("raw_question", ex["input"])
+149	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+150	            if total_chars + part_len > MAX_CHARS:
+151	                continue
+152	            selected_indices.add(i)
+153	            selected_order.append(i)
+154	            total_chars += part_len
+155	
+156	        result = []
+157	        for sim, i in raw_scored:
+158	            if i in selected_indices:
+159	                result.append(self.examples[i])
+160	        return result, selected_order
+161	
+162	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+163	        query_tokens = _tokenize(input_text)
+164	        selected, selected_indices = self._select_examples(query_tokens)
+165	
+166	        parts = []
+167	        for ex in selected:
+168	            raw_q = ex.get("raw_question", ex["input"])
+169	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+170	        examples_section = "\n\n".join(parts)
+171	
+172	        prompt = PROMPT_TEMPLATE.format(
+173	            examples_section=examples_section,
+174	            input=input_text,
+175	        )
+176	        response = self.call_llm(prompt)
+177	        answer = extract_json_field(response, "final_answer")
+178	        return answer, {
+179	            "full_response": response,
+180	            "num_examples": len(self.examples),
+181	            "num_selected": len(selected),
+182	            "selected_indices": selected_indices,
+183	        }
+184	
+185	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+186	        for r in batch_results:
+187	            # Update helpfulness for examples that were in context during prediction
+188	            selected_indices = r.get("metadata", {}).get("selected_indices", [])
+189	            signal = 1.0 if r["was_correct"] else -1.0
+190	            for idx in selected_indices:
+191	                if 0 <= idx < len(self._helpfulness):
+192	                    self._helpfulness[idx] += signal
+193	                    self._help_counts[idx] += 1
+194	
+195	            # Store the new training example
+196	            ex = {"input": r["input"], "target": r["ground_truth"]}
+197	            if "raw_question" in r:
+198	                ex["raw_question"] = r["raw_question"]
+199	            self.examples.append(ex)
+200	            raw_q = ex.get("raw_question", ex["input"])
+201	            tokens = _tokenize(raw_q)
+202	            self._token_cache.append(tokens)
+203	            self._tfidf_index.add_document(tokens)
+204	            self._helpfulness.append(0.0)
+205	            self._help_counts.append(0)
+206	        self._rebuild_vectors()
+207	
+208	    def get_state(self) -> str:
+209	        return json.dumps({
+210	            "examples": self.examples,
+211	            "helpfulness": self._helpfulness,
+212	            "help_counts": self._help_counts,
+213	        }, indent=2)
+214	
+215	    def set_state(self, state: str) -> None:
+216	        data = json.loads(state)
+217	        self.examples = data.get("examples", [])
+218	        self._helpfulness = data.get("helpfulness", [0.0] * len(self.examples))
+219	        self._help_counts = data.get("help_counts", [0] * len(self.examples))
+220	        self._token_cache = [
+221	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+222	        ]
+223	        self._tfidf_index = TFIDFIndex()
+224	        for tokens in self._token_cache:
+225	            self._tfidf_index.add_document(tokens)
+226	        self._rebuild_vectors()
+227	        while len(self._helpfulness) < len(self.examples):
+228	            self._helpfulness.append(0.0)
+229	            self._help_counts.append(0)
+230	

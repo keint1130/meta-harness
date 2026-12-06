@@ -1,0 +1,33 @@
+Grep
+
+pattern: LawBench|check_answer|evaluator
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\data\evaluators.py
+
+output_mode: content
+context: 5
+
+--- output ---
+148-        return re.sub(r"[.!?]+$", "", text)
+149-
+150-    return normalize(prediction) == normalize(target)
+151-
+152-
+153:def get_evaluator(task: str) -> Callable:
+154-    if task == "FiNER":
+155-        return lambda pred, target, **kwargs: eval_finer(pred, target)
+156-    if task == "USPTO":
+157-
+158-        def _eval_uspto(pred: str, target: str, **kwargs) -> dict:
+--
+163-            }
+164-
+165-        return _eval_uspto
+166-    if task == "Symptom2Disease":
+167-        return lambda pred, target, **kwargs: eval_symptom2disease(pred, target)
+168:    if task == "LawBench":
+169-
+170-        def _eval_lawbench(pred: str, target: str, **kwargs) -> dict:
+171-            raw = eval_lawbench(pred, target)
+172-            return {
+173-                "was_correct": raw["correct"],

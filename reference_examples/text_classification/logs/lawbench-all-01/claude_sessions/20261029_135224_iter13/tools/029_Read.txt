@@ -1,0 +1,65 @@
+Read: agents\universal_synth_guide.py
+
+limit: 60
+
+--- output ---
+1	"""Universal synthesis guide — synthesize descriptions for ALL labels.
+2	
+3	Builds on error_driven_resynthesize (52%) but addresses its biggest gap:
+4	103/134 labels only have raw 50-char snippets instead of synthesized descriptions.
+5	Those snippets are often uninformative (just the start of case text, sometimes
+6	from a multi-label case where the snippet describes a different charge).
+7	
+8	Key mechanism change: a new single-example synthesis prompt that leverages the
+9	charge name's inherent legal meaning. Chinese charge names encode rich semantics
+10	(e.g., "故意伤害" = intentional injury), so the LLM can generate a meaningful
+11	distinguishing description from just one case + the label name itself.
+12	
+13	Axis F (LLM usage in learning): universal synthesis vs threshold-gated synthesis.
+14	"""
+15	
+16	import json
+17	import math
+18	import random
+19	from collections import defaultdict
+20	from typing import Any
+21	
+22	from ..llm import LLMCallable
+23	from ..memory_system import MemorySystem, extract_json_field
+24	
+25	MAX_CHARS = 30000
+26	TRUNC_CHARS = 300
+27	SENTENCE_ENDS = set("。！？；.!?;\n")
+28	SELF_TEST_SAMPLE = 30
+29	
+30	SELF_TEST_PROMPT = """You are classifying criminal cases.
+31	
+32	**All possible charges:**
+33	{label_list}
+34	
+35	**Case to classify:**
+36	{input}
+37	
+38	Respond in JSON: {{"final_answer": "[charge name]"}}"""
+39	
+40	MULTI_EXAMPLE_SYNTHESIS_PROMPT = """Below are {count} case descriptions that all resulted in the charge "{label}".
+41	
+42	{case_summaries}
+43	
+44	Write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge based on these cases. Focus on what makes this charge DIFFERENT from similar charges.
+45	
+46	Respond with just the sentence, nothing else."""
+47	
+48	SINGLE_EXAMPLE_SYNTHESIS_PROMPT = """The charge name is "{label}".
+49	
+50	Here is one case that resulted in this charge:
+51	{case_text}
+52	
+53	Based on the legal meaning of the charge name AND the case facts, write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge. Focus on what makes it DIFFERENT from charges with similar elements.
+54	
+55	Respond with just the sentence, nothing else."""
+56	
+57	ENHANCED_SYNTHESIS_PROMPT = """The charge "{label}" is frequently confused with {confused_with}.
+58	
+59	**Cases for "{label}":**
+60	{target_cases}

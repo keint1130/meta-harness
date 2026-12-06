@@ -1,0 +1,139 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io, math
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+data = json.load(open('logs/lawbench-offline-20iter/LawBench/knn_label_boost_memory/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = data['examples']
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def parse_labels(target):
+    return {l.strip() for l in target.replace(chr(0xff1b), ';').split(';') if l.strip()}
+
+bigrams = [char_bigrams(ex.get('raw_question', ex['input'])) for ex in examples]
+
+# Prototype: Progressive density - decaying coverage bonus
+# unified selection with decaying new-label bonus
+
+all_labels = set()
+for ex in examples:
+    all_labels.update(parse_labels(ex['target']))
+
+import random
+random.seed(42)
+
+# Compare: standard hybrid vs progressive density
+def hybrid_select(query_idx, budget=27500):
+    query_bg = bigrams[query_idx]
+    coverage_budget = int(budget * 0.6)
+    
+    uncovered = set(all_labels)
+    selected = set()
+    order = []
+    total_chars = 0
+    indices = list(range(len(examples)))
+    
+    rng = random.Random(42)
+    while uncovered:
+        best = None
+        best_cov = 0
+        best_len = float('inf')
+        rng.shuffle(indices)
+        for idx in indices:
+            if idx == query_idx or idx in selected: continue
+            labels = parse_labels(examples[idx]['target'])
+            new_cov = len(labels & uncovered)
+            elen = len(examples[idx].get('raw_question', examples[idx]['input'])) + len(examples[idx]['target']) + 10
+            if total_chars + elen > coverage_budget: continue
+            if new_cov > best_cov or (new_cov == best_cov and elen < best_len):
+                best = idx
+                best_cov = new_cov
+                best_len = elen
+        if best is None or best_cov == 0: break
+        selected.add(best)
+        order.append(best)
+        total_chars += len(examples[best].get('raw_question', examples[best]['input'])) + len(examples[best]['target']) + 10
+        uncovered -= parse_labels(examples[best]['target'])
+    
+    remaining = [(i, bigram_sim(query_bg, bigrams[i])) for i in range(len(examples)) if i not in selected and i != query_idx]
+    remaining.sort(key=lambda x: -x[1])
+    for idx, _ in remaining:
+        elen = len(examples[idx].get('raw_question', examples[idx]['input'])) + len(examples[idx]['target']) + 10
+        if total_chars + elen > budget: continue
+        selected.add(idx)
+        order.append(idx)
+        total_chars += elen
+    
+    return order, total_chars
+
+def progressive_select(query_idx, budget=27500, initial_bonus=5.0, decay=0.97):
+    query_bg = bigrams[query_idx]
+    covered = set()
+    selected = set()
+    order = []
+    total_chars = 0
+    bonus = initial_bonus
+    
+    # Pre-compute all similarities
+    sims = [(i, bigram_sim(query_bg, bigrams[i])) for i in range(len(examples)) if i != query_idx]
+    
+    while True:
+        best = None
+        best_score = -1
+        for idx, sim in sims:
+            if idx in selected: continue
+            elen = len(examples[idx].get('raw_question', examples[idx]['input'])) + len(examples[idx]['target']) + 10
+            if total_chars + elen > budget: continue
+            labels = parse_labels(examples[idx]['target'])
+            new_labels = len(labels - covered)
+            score = sim + bonus * new_labels * 0.01  # Scale down new_label signal
+            if score > best_score:
+                best_score = score
+                best = idx
+        
+        if best is None: break
+        selected.add(best)
+        order.append(best)
+        total_chars += len(examples[best].get('raw_question', examples[best]['input'])) + len(examples[best]['target']) + 10
+        covered.update(parse_labels(examples[best]['target']))
+        bonus *= decay  # Decay the coverage bonus
+    
+    return order, total_chars, len(covered)
+
+# Test on a few examples
+for qi in [0, 10, 50, 100, 150]:
+    h_order, h_chars = hybrid_select(qi)
+    p_order, p_chars, p_covered = progressive_select(qi)
+    
+    h_labels = set()
+    for idx in h_order:
+        h_labels.update(parse_labels(examples[idx]['target']))
+    
+    true_labels = parse_labels(examples[qi]['target'])
+    h_hit = bool(true_labels & h_labels)
+    
+    p_labels = set()
+    for idx in p_order:
+        p_labels.update(parse_labels(examples[idx]['target']))
+    p_hit = bool(true_labels & p_labels)
+    
+    print(f'Query {qi}: hybrid={len(h_order)} ex, {len(h_labels)} labels, hit={h_hit} | progressive={len(p_order)} ex, {len(p_labels)} labels, hit={p_hit}')
+"
+
+
+description: Prototype progressive density selection
+timeout: 120000
+
+--- output ---
+Query 0: hybrid=78 ex, 80 labels, hit=True | progressive=69 ex, 64 labels, hit=True
+Query 10: hybrid=76 ex, 80 labels, hit=True | progressive=54 ex, 54 labels, hit=True
+Query 50: hybrid=77 ex, 84 labels, hit=True | progressive=67 ex, 76 labels, hit=True
+Query 100: hybrid=76 ex, 82 labels, hit=True | progressive=66 ex, 62 labels, hit=True
+Query 150: hybrid=82 ex, 81 labels, hit=False | progressive=73 ex, 64 labels, hit=False

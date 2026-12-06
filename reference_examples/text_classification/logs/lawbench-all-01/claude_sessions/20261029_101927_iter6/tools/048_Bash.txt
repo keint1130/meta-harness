@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "from text_classification.agents.structured_legal_cot import *; print('structured_legal_cot OK')" && uv run python -c "from text_classification.agents.knn_label_prior import *; print('knn_label_prior OK')"
+
+description: Validate remaining imports
+
+--- output ---
+structured_legal_cot OK
+knn_label_prior OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

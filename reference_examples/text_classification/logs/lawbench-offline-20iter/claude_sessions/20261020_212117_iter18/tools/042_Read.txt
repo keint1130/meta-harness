@@ -1,0 +1,86 @@
+Read: agents\contrastive_pair_memory.py
+
+offset: 55
+limit: 80
+
+--- output ---
+55	class ContrastivePairMemory(MemorySystem):
+56	    def __init__(self, llm: LLMCallable):
+57	        super().__init__(llm)
+58	        self.examples: list[dict[str, str]] = []
+59	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+60	        self._all_labels: set[str] = set()
+61	        self._bigram_cache: list[set] = []
+62	        self._contrastive_partners: dict[int, int] = {}
+63	
+64	    def _rebuild_index(self):
+65	        self._label_to_indices = defaultdict(list)
+66	        self._all_labels = set()
+67	        self._bigram_cache = []
+68	        for i, ex in enumerate(self.examples):
+69	            labels = _parse_labels(ex["target"])
+70	            self._all_labels.update(labels)
+71	            for label in labels:
+72	                self._label_to_indices[label].append(i)
+73	            text = ex.get("raw_question", ex["input"])
+74	            self._bigram_cache.append(_char_bigrams(text))
+75	
+76	    def _build_contrastive_pairs(self):
+77	        """For each example, find the most similar example with a completely different label set."""
+78	        self._contrastive_partners = {}
+79	        for i in range(len(self.examples)):
+80	            labels_i = _parse_labels(self.examples[i]["target"])
+81	            best_idx = None
+82	            best_sim = -1.0
+83	            for j in range(len(self.examples)):
+84	                if j == i:
+85	                    continue
+86	                labels_j = _parse_labels(self.examples[j]["target"])
+87	                if labels_i & labels_j:
+88	                    continue
+89	                sim = _bigram_similarity(self._bigram_cache[i], self._bigram_cache[j])
+90	                if sim > best_sim:
+91	                    best_sim = sim
+92	                    best_idx = j
+93	            if best_idx is not None:
+94	                self._contrastive_partners[i] = best_idx
+95	
+96	    def _build_label_catalog(self) -> str:
+97	        if not self._all_labels:
+98	            return ""
+99	        labels_str = ", ".join(sorted(self._all_labels))
+100	        return CATALOG_PREFIX + labels_str
+101	
+102	    @staticmethod
+103	    def _ex_text_len(ex: dict) -> int:
+104	        q = ex.get("raw_question", ex["input"])
+105	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+106	
+107	    def _pair_text_len(self, anchor_idx: int, partner_idx: int) -> int:
+108	        a = self.examples[anchor_idx]
+109	        p = self.examples[partner_idx]
+110	        qa = a.get("raw_question", a["input"])
+111	        qp = p.get("raw_question", p["input"])
+112	        return len(f"[Similar case A]\nQ: {qa}\nA: {a['target']}\n"
+113	                    f"[Similar case B — different charge]\nQ: {qp}\nA: {p['target']}") + 4
+114	
+115	    def _three_phase_select(self, query_text: str, seed: int, budget: int):
+116	        """Three-phase selection: coverage, contrastive pairs, remaining similarity."""
+117	        if not self.examples:
+118	            return [], [], []
+119	
+120	        rng = random.Random(seed)
+121	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+122	        contrastive_budget = int(budget * CONTRASTIVE_BUDGET_RATIO)
+123	
+124	        uncovered = set(self._all_labels)
+125	        selected_idx = set()
+126	        coverage_order = []
+127	        total_chars = 0
+128	        indices = list(range(len(self.examples)))
+129	
+130	        while uncovered:
+131	            best_idx = None
+132	            best_coverage = 0
+133	            best_len = float("inf")
+134	

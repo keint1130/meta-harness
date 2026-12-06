@@ -1,0 +1,46 @@
+Read: agents\tfidf_retrieval.py
+
+offset: 89
+limit: 40
+
+--- output ---
+89	        if not self._all_labels:
+90	            return ""
+91	        labels_str = ", ".join(sorted(self._all_labels))
+92	        return CATALOG_PREFIX + labels_str
+93	
+94	    @staticmethod
+95	    def _ex_text_len(ex: dict) -> int:
+96	        q = ex.get("raw_question", ex["input"])
+97	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+98	
+99	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+100	        if not self.examples:
+101	            return []
+102	
+103	        rng = random.Random(seed)
+104	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+105	
+106	        uncovered = set(self._all_labels)
+107	        selected_idx: set[int] = set()
+108	        selected_order: list[int] = []
+109	        total_chars = 0
+110	        indices = list(range(len(self.examples)))
+111	
+112	        while uncovered:
+113	            best_idx = None
+114	            best_coverage = 0
+115	            best_len = float("inf")
+116	
+117	            rng.shuffle(indices)
+118	            for idx in indices:
+119	                if idx in selected_idx:
+120	                    continue
+121	                ex = self.examples[idx]
+122	                labels = _parse_labels(ex["target"])
+123	                new_cov = len(labels & uncovered)
+124	                elen = self._ex_text_len(ex)
+125	
+126	                if total_chars + elen > coverage_budget:
+127	                    continue
+128	

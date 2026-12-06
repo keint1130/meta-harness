@@ -1,0 +1,110 @@
+Bash
+
+command:
+cat > /tmp/proto_knn2.py << 'PYEOF'
+import json, re, sys, io
+from collections import Counter, defaultdict
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def knn_vote(examples, query_tokens, token_cache, k=20):
+    scored = [(
+        _jaccard(query_tokens, token_cache[i]), i
+    ) for i in range(len(examples))]
+    scored.sort(reverse=True)
+    top_k = scored[:k]
+    label_scores = defaultdict(float)
+    for sim, i in top_k:
+        label_scores[examples[i]["target"]] += sim
+    ranked = sorted(label_scores.items(), key=lambda x: x[1], reverse=True)
+    return ranked
+
+def select_focused(examples, token_cache, query_tokens, candidate_labels, max_chars=28000):
+    scored = []
+    for i, ex in enumerate(examples):
+        if ex["target"] not in candidate_labels:
+            continue
+        sim = _jaccard(query_tokens, token_cache[i])
+        scored.append((sim, i))
+    scored.sort(reverse=True)
+    total_chars = 0
+    count = 0
+    for sim, i in scored:
+        rq = examples[i].get("raw_question", examples[i]["input"])
+        part_len = len(f"Q: {rq}\nA: {examples[i]['target']}") + 2
+        if total_chars + part_len > max_chars:
+            continue
+        count += 1
+        total_chars += part_len
+    return count, total_chars
+
+for ds_name in ["LawBench", "Symptom2Disease", "USPTO"]:
+    f = f"C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds_name}/similarity_retrieval/gpt-oss-120b/memory.json"
+    d = json.load(open(f))
+    examples = d["examples"]
+    token_cache = [_tokenize(e.get("raw_question", e["input"])) for e in examples]
+    all_labels = set(e["target"] for e in examples)
+    
+    print(f"\n=== {ds_name} ({len(all_labels)} labels, {len(examples)} examples) ===")
+    
+    # Test recall@5 and recall@10 over multiple queries
+    hits5, hits10, total = 0, 0, 0
+    for qi in range(min(50, len(examples))):
+        query = examples[qi].get("raw_question", examples[qi]["input"])
+        true_label = examples[qi]["target"]
+        query_tokens = _tokenize(query)
+        ranked = knn_vote(examples, query_tokens, token_cache, k=20)
+        candidates5 = set(l for l, s in ranked[:5])
+        candidates10 = set(l for l, s in ranked[:10])
+        if true_label in candidates5: hits5 += 1
+        if true_label in candidates10: hits10 += 1
+        total += 1
+    
+    print(f"  kNN Recall@5: {hits5}/{total} = {hits5/total:.1%}")
+    print(f"  kNN Recall@10: {hits10}/{total} = {hits10/total:.1%}")
+    
+    # Show context budget for focused selection
+    qi = 0
+    query = examples[qi].get("raw_question", examples[qi]["input"])
+    query_tokens = _tokenize(query)
+    ranked = knn_vote(examples, query_tokens, token_cache, k=20)
+    cands5 = set(l for l, s in ranked[:5])
+    cands10 = set(l for l, s in ranked[:10])
+    n5, c5 = select_focused(examples, token_cache, query_tokens, cands5)
+    n10, c10 = select_focused(examples, token_cache, query_tokens, cands10)
+    print(f"  Focused@5: {n5} examples, {c5} chars")
+    print(f"  Focused@10: {n10} examples, {c10} chars")
+PYEOF
+python -I /tmp/proto_knn2.py
+
+description: Prototype kNN voting with UTF-8 output
+
+--- output ---
+=== LawBench (143 labels, 200 examples) ===
+  kNN Recall@5: 50/50 = 100.0%
+  kNN Recall@10: 50/50 = 100.0%
+  Focused@5: 15 examples, 4899 chars
+  Focused@10: 21 examples, 6679 chars
+
+=== Symptom2Disease (22 labels, 200 examples) ===
+  kNN Recall@5: 50/50 = 100.0%
+  kNN Recall@10: 50/50 = 100.0%
+  Focused@5: 44 examples, 7778 chars
+  Focused@10: 90 examples, 14682 chars
+
+=== USPTO (50 labels, 50 examples) ===
+  kNN Recall@5: 50/50 = 100.0%
+  kNN Recall@10: 50/50 = 100.0%
+  Focused@5: 5 examples, 793 chars
+  Focused@10: 10 examples, 1635 chars

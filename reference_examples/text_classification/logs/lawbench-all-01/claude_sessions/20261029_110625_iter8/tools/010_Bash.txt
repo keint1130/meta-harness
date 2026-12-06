@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+cat "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\llm_distilled_guide\openrouter-openai-gpt-oss-120b\val.json" 2>/dev/null
+
+description: Read val results for frontier system
+
+--- output ---
+Exit code 1

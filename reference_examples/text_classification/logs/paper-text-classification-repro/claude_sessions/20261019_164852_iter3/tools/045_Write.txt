@@ -1,0 +1,29 @@
+Write: logs\paper-text-classification-repro\pending_eval.json
+
+content:
+{
+  "iteration": 3,
+  "candidates": [
+    {
+      "name": "catalog_bm25_memory",
+      "file": "agents/catalog_bm25_memory.py",
+      "hypothesis": "Combining BM25 retrieval with label catalog will beat both individual systems by improving LawBench +5-8% (label vocabulary) while maintaining Symptom2Disease +6% and USPTO +6% (relevant example selection), achieving ~48% avg",
+      "axis": "exploitation",
+      "base_system": "knn_retrieval_memory + label_catalog_memory",
+      "components": ["bm25_scoring", "idf_weighting", "relevance_ranked_retrieval", "label_catalog_prompt_section", "cjk_tokenization", "mechanism_combination"]
+    },
+    {
+      "name": "fuzzy_label_memory",
+      "file": "agents/fuzzy_label_memory.py",
+      "hypothesis": "Post-prediction fuzzy label normalization using suffix stripping and containment matching will improve LawBench by +3-5% by correcting systematic near-miss errors without extra LLM calls, while not affecting datasets where predictions already match labels exactly",
+      "axis": "exploration",
+      "base_system": "knn_retrieval_memory",
+      "components": ["bm25_scoring", "idf_weighting", "post_prediction_normalization", "suffix_stripping", "containment_matching", "label_set_tracking"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\pending_eval.json (file state is current in your context — no need to Read it back)

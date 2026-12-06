@@ -1,0 +1,11 @@
+Glob
+
+pattern: logs/offline-1epoch-20iter/*/min_rank_fuse/*/log.jsonl
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+logs\offline-1epoch-20iter\Symptom2Disease\min_rank_fuse\gpt-oss-120b\log.jsonl
+logs\offline-1epoch-20iter\LawBench\min_rank_fuse\gpt-oss-120b\log.jsonl
+logs\offline-1epoch-20iter\USPTO\min_rank_fuse\gpt-oss-120b\log.jsonl

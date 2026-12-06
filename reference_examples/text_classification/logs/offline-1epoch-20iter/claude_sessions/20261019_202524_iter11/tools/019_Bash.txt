@@ -1,0 +1,58 @@
+Bash
+
+command:
+# Check val.json for detailed predictions
+for ds in USPTO LawBench; do
+  echo "=== $ds ==="
+  f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/metric_router/gpt-oss-120b/val.json"
+  python -I -c "
+import json
+d = json.load(open(r'$f'))
+print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k,v in d.items()}, indent=2)[:500])
+if 'predictions' in d:
+    for p in d['predictions'][:3]:
+        print(json.dumps(p, indent=2, ensure_ascii=False)[:300])
+"
+done
+
+description: Check val.json structure for predictions
+
+--- output ---
+=== USPTO ===
+{
+  "accuracy": 0.23333333333333334,
+  "correct": 7,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/metric_router.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T05:04:05.828669",
+  "runtime_seconds": 1.88,
+  "memory_context_chars": 9609,
+  "llm_calls": 60,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}
+=== LawBench ===
+{
+  "accuracy": 0.4,
+  "correct": 20,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/metric_router.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T05:04:18.018060",
+  "runtime_seconds": 14.08,
+  "memory_context_chars": 30527,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0,
+  "llm_total_tokens": 0
+}

@@ -1,0 +1,134 @@
+Read: agents\label_stratified.py
+
+
+--- output ---
+1	"""Label-Stratified Memory — examples organized and presented by label.
+2	
+3	Instead of randomly sampling from a flat pool, organizes examples by their
+4	ground truth label. At prediction time, selects representatives from every
+5	known label to ensure full taxonomy coverage. Examples are presented grouped
+6	by label with explicit headers, making the classification structure visible.
+7	"""
+8	
+9	import hashlib
+10	import json
+11	import random
+12	from collections import defaultdict
+13	from typing import Any
+14	
+15	from ..llm import LLMCallable
+16	from ..memory_system import MemorySystem, extract_json_field
+17	
+18	PREDICT_TEMPLATE = """Solve the classification problem below. The known categories and examples for each are listed.
+19	
+20	{grouped_examples}
+21	
+22	**Problem:**
+23	{input}
+24	
+25	**Instructions:**
+26	- Review the categories and their example patterns above
+27	- Determine which category best fits the problem
+28	- Respond in JSON format
+29	
+30	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+31	
+32	MAX_CHARS = 30000
+33	
+34	
+35	def _seed_for_input(text: str) -> int:
+36	    return int.from_bytes(hashlib.sha256(text.encode()).digest()[:8], "big")
+37	
+38	
+39	class LabelStratified(MemorySystem):
+40	    """Few-shot memory that organizes examples by label for full taxonomy coverage."""
+41	
+42	    def __init__(self, llm: LLMCallable):
+43	        super().__init__(llm)
+44	        self.examples_by_label: dict[str, list[dict[str, str]]] = defaultdict(list)
+45	        self._all_examples: list[dict[str, str]] = []
+46	
+47	    def _format_grouped_examples(self, seed: int | None = None) -> str:
+48	        if not self.examples_by_label:
+49	            return ""
+50	
+51	        labels = sorted(self.examples_by_label.keys())
+52	        n_labels = len(labels)
+53	        if n_labels == 0:
+54	            return ""
+55	
+56	        total_budget = MAX_CHARS
+57	        per_label_budget = total_budget // n_labels
+58	
+59	        if seed is not None:
+60	            rng = random.Random(seed)
+61	        else:
+62	            rng = None
+63	
+64	        parts = []
+65	        total_chars = 0
+66	        for label in labels:
+67	            exs = list(self.examples_by_label[label])
+68	            if rng and len(exs) > 1:
+69	                rng.shuffle(exs)
+70	
+71	            label_header = f"### Category: {label}"
+72	            label_chars = len(label_header) + 1
+73	            example_parts = []
+74	
+75	            for ex in exs:
+76	                question = ex.get("raw_question", ex["input"])
+77	                part = f"Q: {question}\nA: {label}"
+78	                if label_chars + len(part) > per_label_budget:
+79	                    break
+80	                if total_chars + label_chars + len(part) > total_budget:
+81	                    break
+82	                example_parts.append(part)
+83	                label_chars += len(part) + 2
+84	
+85	            if example_parts:
+86	                section = label_header + "\n" + "\n\n".join(example_parts)
+87	                parts.append(section)
+88	                total_chars += len(section) + 2
+89	
+90	        return "\n\n".join(parts)
+91	
+92	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+93	        seed = _seed_for_input(input)
+94	        grouped_examples = self._format_grouped_examples(seed=seed)
+95	        prompt = PREDICT_TEMPLATE.format(
+96	            grouped_examples=grouped_examples,
+97	            input=input,
+98	        )
+99	        response = self.call_llm(prompt)
+100	        answer = extract_json_field(response, "final_answer")
+101	        return answer, {
+102	            "full_response": response,
+103	            "num_labels": len(self.examples_by_label),
+104	            "num_examples": len(self._all_examples),
+105	        }
+106	
+107	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+108	        for r in batch_results:
+109	            ex = {"input": r["input"], "target": r["ground_truth"]}
+110	            if "raw_question" in r:
+111	                ex["raw_question"] = r["raw_question"]
+112	            self.examples_by_label[r["ground_truth"]].append(ex)
+113	            self._all_examples.append(ex)
+114	
+115	    def get_state(self) -> str:
+116	        return json.dumps(
+117	            {
+118	                "examples_by_label": dict(self.examples_by_label),
+119	                "all_examples": self._all_examples,
+120	            },
+121	            indent=2,
+122	        )
+123	
+124	    def set_state(self, state: str) -> None:
+125	        data = json.loads(state)
+126	        self.examples_by_label = defaultdict(
+127	            list, data.get("examples_by_label", {})
+128	        )
+129	        self._all_examples = data.get("all_examples", [])
+130	

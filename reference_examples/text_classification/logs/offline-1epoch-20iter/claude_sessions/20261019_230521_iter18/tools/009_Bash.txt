@@ -1,0 +1,11 @@
+Bash
+
+command:
+find "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs" -name "log.jsonl" -path "*/coverage_bm25/*" 2>/dev/null | head -5
+
+description: Find training logs for coverage_bm25
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/offline-1epoch-20iter/Symptom2Disease/coverage_bm25/gpt-oss-120b/log.jsonl
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs/offline-1epoch-20iter/USPTO/coverage_bm25/gpt-oss-120b/log.jsonl

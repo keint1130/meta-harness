@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f /tmp/proto_bm25.py /tmp/proto_bm25v2.py /tmp/proto_rrf.py /tmp/proto_label_match.py /tmp/proto_label_boost.py /tmp/proto_label_hint.py /tmp/proto_dual.py /tmp/proto_grouped.py /tmp/proto_centroid.py
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

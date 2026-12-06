@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/confusion_contrastive.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/self_verify_contrastive.py"
+
+description: Copy base for self_verify_contrastive
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,38 @@
+Bash
+
+command:
+cd 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification' && uv run python proto_test_catalog.py
+
+description: Run label catalog prototype test
+
+--- output ---
+Catalog:
+**Known answer categories (use exact names):**
+- assault
+- forgery
+- fraud
+- theft
+
+
+Selected 8 examples:
+  Q: case about assault 1
+A: assault
+  Q: case about theft 1
+A: theft
+  Q: case about fraud 1
+A: fraud
+  Q: case about forgery 3
+A: forgery
+  Q: case about forgery 2
+A: forgery
+  Q: case about assault 2
+A: assault
+  Q: case about theft 2
+A: theft
+  Q: case about forgery 1
+A: forgery
+
+Labels in first 4: {'forgery', 'fraud', 'theft', 'assault'}
+All labels covered: True
+
+Prototype OK

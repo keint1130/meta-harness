@@ -1,0 +1,13 @@
+Glob
+
+pattern: logs/lawbench-all-01/LawBench/*/gpt-oss-120b/val.json
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+logs\lawbench-all-01\LawBench\no_memory\gpt-oss-120b\val.json
+logs\lawbench-all-01\LawBench\fewshot_all\gpt-oss-120b\val.json
+logs\lawbench-all-01\LawBench\bm25_coverage\gpt-oss-120b\val.json
+logs\lawbench-all-01\LawBench\exact_label_coverage\gpt-oss-120b\val.json
+logs\lawbench-all-01\LawBench\dual_score_coverage\gpt-oss-120b\val.json

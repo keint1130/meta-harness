@@ -1,0 +1,209 @@
+Read: agents\mmr_retrieval.py
+
+
+--- output ---
+1	"""Hybrid retrieval: greedy label coverage (60% budget) + similarity backfill (40% budget)."""
+2	
+3	import hashlib
+4	import json
+5	import random
+6	from collections import defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+13	
+14	{label_catalog}
+15	
+16	{examples_section}
+17	
+18	**Problem:**
+19	{input}
+20	
+21	**Instructions:**
+22	- Use the examples above as reference for how to answer
+23	- Your answer must use the exact label names shown in the examples
+24	- Respond in JSON format
+25	
+26	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+27	
+28	MAX_CHARS = 30000
+29	CATALOG_PREFIX = "Known labels:\n"
+30	COVERAGE_BUDGET_RATIO = 0.6
+31	
+32	
+33	def _seed_for_input(input_text: str) -> int:
+34	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+35	
+36	
+37	def _parse_labels(target: str) -> set[str]:
+38	    target = target.replace("；", ";")
+39	    return {c.strip() for c in target.split(";") if c.strip()}
+40	
+41	
+42	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+43	    return set(zip(text, text[1:]))
+44	
+45	
+46	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+47	    if not a_bigrams or not b_bigrams:
+48	        return 0.0
+49	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+50	
+51	
+52	class HybridRetrieval(MemorySystem):
+53	    def __init__(self, llm: LLMCallable):
+54	        super().__init__(llm)
+55	        self.examples: list[dict[str, str]] = []
+56	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+57	        self._all_labels: set[str] = set()
+58	        self._bigram_cache: list[set] = []
+59	
+60	    def _rebuild_index(self):
+61	        self._label_to_indices = defaultdict(list)
+62	        self._all_labels = set()
+63	        self._bigram_cache = []
+64	        for i, ex in enumerate(self.examples):
+65	            labels = _parse_labels(ex["target"])
+66	            self._all_labels.update(labels)
+67	            for label in labels:
+68	                self._label_to_indices[label].append(i)
+69	            text = ex.get("raw_question", ex["input"])
+70	            self._bigram_cache.append(_char_bigrams(text))
+71	
+72	    def _build_label_catalog(self) -> str:
+73	        if not self._all_labels:
+74	            return ""
+75	        labels_str = ", ".join(sorted(self._all_labels))
+76	        return CATALOG_PREFIX + labels_str
+77	
+78	    @staticmethod
+79	    def _ex_text_len(ex: dict) -> int:
+80	        q = ex.get("raw_question", ex["input"])
+81	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+82	
+83	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+84	        if not self.examples:
+85	            return []
+86	
+87	        rng = random.Random(seed)
+88	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+89	
+90	        # Phase 1: Greedy coverage within 60% of budget
+91	        uncovered = set(self._all_labels)
+92	        selected_idx = set()
+93	        selected_order = []
+94	        total_chars = 0
+95	        indices = list(range(len(self.examples)))
+96	
+97	        while uncovered:
+98	            best_idx = None
+99	            best_coverage = 0
+100	            best_len = float("inf")
+101	
+102	            rng.shuffle(indices)
+103	            for idx in indices:
+104	                if idx in selected_idx:
+105	                    continue
+106	                ex = self.examples[idx]
+107	                labels = _parse_labels(ex["target"])
+108	                new_cov = len(labels & uncovered)
+109	                elen = self._ex_text_len(ex)
+110	
+111	                if total_chars + elen > coverage_budget:
+112	                    continue
+113	
+114	                if new_cov > best_coverage or (
+115	                    new_cov == best_coverage and elen < best_len
+116	                ):
+117	                    best_idx = idx
+118	                    best_coverage = new_cov
+119	                    best_len = elen
+120	
+121	            if best_idx is None or best_coverage == 0:
+122	                break
+123	
+124	            selected_idx.add(best_idx)
+125	            selected_order.append(best_idx)
+126	            total_chars += self._ex_text_len(self.examples[best_idx])
+127	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+128	
+129	        # Phase 2: Fill remaining budget with examples most similar to query
+130	        query_bigrams = _char_bigrams(query_text)
+131	        remaining = []
+132	        for i in range(len(self.examples)):
+133	            if i in selected_idx:
+134	                continue
+135	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+136	            remaining.append((i, sim))
+137	
+138	        remaining.sort(key=lambda x: -x[1])
+139	
+140	        for idx, _sim in remaining:
+141	            elen = self._ex_text_len(self.examples[idx])
+142	            if total_chars + elen > budget:
+143	                continue
+144	            selected_idx.add(idx)
+145	            selected_order.append(idx)
+146	            total_chars += elen
+147	
+148	        return [self.examples[i] for i in selected_order]
+149	
+150	    def _format_examples_section(self, input_text: str, seed: int):
+151	        catalog = self._build_label_catalog()
+152	        example_budget = MAX_CHARS - len(catalog) - 100
+153	
+154	        selected = self._hybrid_select(input_text, seed, example_budget)
+155	
+156	        parts = []
+157	        for ex in selected:
+158	            q = ex.get("raw_question", ex["input"])
+159	            parts.append(f"Q: {q}\nA: {ex['target']}")
+160	
+161	        return catalog, "\n\n".join(parts)
+162	
+163	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+164	        seed = _seed_for_input(input)
+165	        label_catalog, examples_section = self._format_examples_section(input, seed)
+166	        prompt = PROMPT_TEMPLATE.format(
+167	            label_catalog=label_catalog,
+168	            examples_section=examples_section,
+169	            input=input,
+170	        )
+171	
+172	        response = self.call_llm(prompt)
+173	        answer = extract_json_field(response, "final_answer")
+174	
+175	        return answer, {
+176	            "full_response": response,
+177	            "num_examples": len(self.examples),
+178	        }
+179	
+180	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+181	        for r in batch_results:
+182	            ex = {"input": r["input"], "target": r["ground_truth"]}
+183	            if "raw_question" in r:
+184	                ex["raw_question"] = r["raw_question"]
+185	            self.examples.append(ex)
+186	        self._rebuild_index()
+187	
+188	    def get_context_length(self) -> int:
+189	        catalog = self._build_label_catalog()
+190	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+191	        selected = self._hybrid_select(dummy_query, 42, MAX_CHARS - len(catalog) - 100)
+192	        total = len(catalog)
+193	        for ex in selected:
+194	            q = ex.get("raw_question", ex["input"])
+195	            total += len(f"Q: {q}\nA: {ex['target']}") + 2
+196	        return total
+197	
+198	    def get_state(self) -> str:
+199	        return json.dumps({"examples": self.examples}, indent=2)
+200	
+201	    def set_state(self, state: str) -> None:
+202	        data = json.loads(state)
+203	        self.examples = data.get("examples", [])
+204	        self._rebuild_index()
+205	

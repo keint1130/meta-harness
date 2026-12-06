@@ -1,0 +1,123 @@
+Bash [ERROR]
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+cat > /tmp/proto_discrim.py << 'PYEOF'
+import json, math, re
+from collections import Counter, defaultdict
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+# Load LawBench data
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.loads(f.read())
+examples = data['examples']
+
+# Build per-label term frequencies
+label_terms = defaultdict(Counter)  # label -> {term: count}
+global_terms = Counter()
+label_doc_count = Counter()
+
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tokens = tokenize_set(raw_q)
+    label = ex['target']
+    label_doc_count[label] += 1
+    for t in tokens:
+        label_terms[label][t] += 1
+        global_terms[t] += 1
+
+# For each label, find discriminative terms (high in this label, low in others)
+def get_discriminative_terms(label, top_k=5):
+    if label not in label_terms:
+        return []
+    my_terms = label_terms[label]
+    n_my_docs = label_doc_count[label]
+    scored = []
+    for term, count in my_terms.items():
+        # TF-IDF style: term frequency in label * inverse global frequency
+        tf_in_label = count / n_my_docs
+        # How many OTHER labels have this term?
+        other_labels_with_term = sum(1 for l, tc in label_terms.items() if l != label and term in tc)
+        total_labels = len(label_terms)
+        # Discriminative score: concentrated in this label vs spread across labels
+        if other_labels_with_term == 0:
+            discriminative = tf_in_label * 3.0  # unique to this label
+        else:
+            discriminative = tf_in_label * math.log(total_labels / (1 + other_labels_with_term))
+        scored.append((discriminative, term))
+    scored.sort(reverse=True)
+    return [t for _, t in scored[:top_k]]
+
+# Show examples for a few labels
+print("=== Discriminative terms per label (sample) ===")
+sample_labels = sorted(label_doc_count.keys())[:5]
+for label in sample_labels:
+    terms = get_discriminative_terms(label, 8)
+    print(f"Label: {label[:50]}...")
+    print(f"  Top terms: {terms}")
+    print()
+
+# Now simulate: for val queries, extract candidate labels from neighbors,
+# build a discriminative feature section
+print("=== Example discriminative features section ===")
+import random
+random.seed(42)
+qi = random.choice(range(len(examples)))
+query_tokens = tokenize_set(examples[qi].get('raw_question', examples[qi]['input']))
+
+# Simple BM25-like scoring (Jaccard for simplicity here)
+scored = []
+for i in range(len(examples)):
+    if i == qi: continue
+    sim = len(query_tokens & tokenize_set(examples[i].get('raw_question', examples[i]['input']))) / max(len(query_tokens | tokenize_set(examples[i].get('raw_question', examples[i]['input']))), 1)
+    scored.append((sim, i))
+scored.sort(reverse=True)
+
+# Get top-20 neighbor labels
+neighbor_labels = Counter()
+for _, i in scored[:20]:
+    neighbor_labels[examples[i]['target']] += 1
+
+# Build features section for top candidate labels
+lines = ["**Key features of likely categories:**"]
+for label, count in neighbor_labels.most_common(5):
+    terms = get_discriminative_terms(label, 5)
+    if terms:
+        lines.append(f"- {label[:40]}: key terms={', '.join(terms[:5])}")
+feature_section = '\n'.join(lines)
+print(feature_section)
+print(f"\nTrue label: {examples[qi]['target'][:60]}")
+print(f"Feature section length: {len(feature_section)} chars")
+
+# Check: how often is the discriminative features section useful?
+# Count how often the true label's key terms overlap with the query
+overlap_rates = []
+for qi in range(min(50, len(examples))):
+    true_label = examples[qi]['target']
+    query_tokens = tokenize_set(examples[qi].get('raw_question', examples[qi]['input']))
+    disc_terms = set(get_discriminative_terms(true_label, 10))
+    if disc_terms:
+        overlap = len(query_tokens & disc_terms) / len(disc_terms)
+        overlap_rates.append(overlap)
+
+print(f"\nAvg overlap of query tokens with true label's discriminative terms: {sum(overlap_rates)/len(overlap_rates)*100:.1f}%")
+PYEOF
+uv run python -I /tmp/proto_discrim.py 2>&1
+
+description: Prototype discriminative features on LawBench
+
+--- output ---
+Exit code 1
+=== Discriminative terms per label (sample) ===
+Traceback (most recent call last):
+  File "C:\Users\keinf\AppData\Local\Temp\proto_discrim.py", line 58, in <module>
+    print(f"Label: {label[:50]}...")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u7ecd' in position 8: illegal multibyte sequence

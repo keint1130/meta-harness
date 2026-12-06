@@ -1,0 +1,30 @@
+Bash
+
+command:
+python -I -c "
+import json, os
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+
+# Get all unique log entry types
+for ds in ['USPTO', 'LawBench']:
+    f = os.path.join(base, ds, 'tfidf_retrieval', 'gpt-oss-120b', 'log.jsonl')
+    types = set()
+    for line in open(f):
+        d = json.loads(line)
+        types.add(d.get('type', '?'))
+    print(f'{ds} log types: {types}')
+    # Find eval entries
+    for line in open(f):
+        d = json.loads(line)
+        if d.get('type') in ('eval', 'predict', 'val', 'val_step', 'eval_step', 'eval_batch'):
+            print(f'  {d.get(\"type\")}: keys={list(d.keys())}')
+            break
+"
+
+
+description: Find eval entries in log files
+
+--- output ---
+USPTO log types: {'val_epoch', 'done', 'checkpoint', 'train_batch', 'meta'}
+LawBench log types: {'val_epoch', 'done', 'checkpoint', 'train_batch', 'meta'}

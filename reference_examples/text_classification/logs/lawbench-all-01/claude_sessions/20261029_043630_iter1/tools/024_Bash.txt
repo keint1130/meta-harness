@@ -1,0 +1,28 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Count types in the log
+counts = {}
+with open('logs/lawbench-all-01/LawBench/fewshot_all/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        t = d.get('type', 'unknown')
+        counts[t] = counts.get(t, 0) + 1
+print('Type counts:', counts)
+
+# Find val steps
+with open('logs/lawbench-all-01/LawBench/fewshot_all/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'val_step':
+            print(f'val_step: step={d.get(\"step\")}, ok={d.get(\"ok\")}, pred={d.get(\"pred\",\"\")[:60]}, tgt={d.get(\"tgt\",\"\")[:60]}')
+"
+
+
+description: Analyze log structure for fewshot_all baseline
+timeout: 30000
+
+--- output ---
+Type counts: {'meta': 1, 'train_batch': 200, 'checkpoint': 2, 'val_epoch': 1, 'done': 1}

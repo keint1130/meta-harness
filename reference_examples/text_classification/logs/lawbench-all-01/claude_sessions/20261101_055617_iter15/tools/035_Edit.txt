@@ -1,0 +1,170 @@
+Edit: agents\stratified_label_retrieval.py
+
+replace_all: False
+old_string:
+    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+        self._distill_labels()
+        self._rebuild_index()
+
+        guide_section = self._build_guide_section()
+
+        if not self.examples:
+            prompt = PROMPT_TEMPLATE.format(
+                guide_section=guide_section,
+                examples_section="",
+                input=input,
+            )
+            response = self.call_llm(prompt)
+            answer = extract_json_field(response, "final_answer")
+            answer = _normalize_answer(answer, self._known_labels)
+            return answer, {"full_response": response, "num_examples": 0}
+
+        query_tokens = _tokenize(input)
+        scores = [
+            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+        ]
+        scores.sort(key=lambda x: -x[1])
+
+        overhead = len(guide_section) + 500
+        example_budget = MAX_CHARS - overhead
+
+        parts = []
+        total = 0
+        for idx, _ in scores:
+            ex = self.examples[idx]
+            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+            part = f"Case: {question}\nCharge: {ex['target']}"
+            if total + len(part) > example_budget:
+                break
+            parts.append(part)
+            total += len(part) + 2
+
+        if parts:
+            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+        else:
+            examples_section = ""
+
+        prompt = PROMPT_TEMPLATE.format(
+            guide_section=guide_section,
+            examples_section=examples_section,
+            input=input,
+        )
+        response = self.call_llm(prompt)
+        answer = extract_json_field(response, "final_answer")
+        answer = _normalize_answer(answer, self._known_labels)
+        return answer, {
+            "full_response": response,
+            "num_examples": len(parts),
+            "guide_size": len(guide_section),
+            "confused_labels": len(self._confused_labels),
+        }
+
+new_string:
+    def _stratified_select(
+        self, scores: list[tuple[int, float]], budget: int
+    ) -> list[int]:
+        """Label-stratified selection: guarantee coverage of top candidate labels."""
+        label_buckets: dict[str, list[tuple[int, float]]] = defaultdict(list)
+        for idx, sc in scores:
+            label = self.examples[idx]["target"]
+            label_buckets[label].append((idx, sc))
+
+        label_best_score = {
+            lbl: max(sc for _, sc in exs) for lbl, exs in label_buckets.items()
+        }
+        top_labels = sorted(label_best_score, key=lambda l: -label_best_score[l])[
+            :TOP_CANDIDATE_LABELS
+        ]
+
+        selected_indices: list[int] = []
+        selected_set: set[int] = set()
+        total_chars = 0
+
+        def _try_add(idx: int) -> bool:
+            nonlocal total_chars
+            if idx in selected_set:
+                return True
+            ex = self.examples[idx]
+            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+            part_len = len(f"Case: {question}\nCharge: {ex['target']}") + 2
+            if total_chars + part_len > budget:
+                return False
+            selected_indices.append(idx)
+            selected_set.add(idx)
+            total_chars += part_len
+            return True
+
+        for lbl in top_labels:
+            bucket = label_buckets[lbl]
+            if bucket:
+                _try_add(bucket[0][0])
+            if len(bucket) > 1:
+                mid = len(bucket) // 2
+                _try_add(bucket[mid][0])
+
+        for idx, _ in scores:
+            if not _try_add(idx):
+                break
+
+        return selected_indices
+
+    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+        self._distill_labels()
+        self._rebuild_index()
+
+        guide_section = self._build_guide_section()
+
+        if not self.examples:
+            prompt = PROMPT_TEMPLATE.format(
+                guide_section=guide_section,
+                examples_section="",
+                input=input,
+            )
+            response = self.call_llm(prompt)
+            answer = extract_json_field(response, "final_answer")
+            answer = _normalize_answer(answer, self._known_labels)
+            return answer, {"full_response": response, "num_examples": 0}
+
+        query_tokens = _tokenize(input)
+        scores = [
+            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+        ]
+        scores.sort(key=lambda x: -x[1])
+
+        overhead = len(guide_section) + 500
+        example_budget = MAX_CHARS - overhead
+
+        selected = self._stratified_select(scores, example_budget)
+
+        parts = []
+        for idx in selected:
+            ex = self.examples[idx]
+            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+            parts.append(f"Case: {question}\nCharge: {ex['target']}")
+
+        if parts:
+            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+        else:
+            examples_section = ""
+
+        unique_labels = len(set(self.examples[i]["target"] for i in selected))
+
+        prompt = PROMPT_TEMPLATE.format(
+            guide_section=guide_section,
+            examples_section=examples_section,
+            input=input,
+        )
+        response = self.call_llm(prompt)
+        answer = extract_json_field(response, "final_answer")
+        answer = _normalize_answer(answer, self._known_labels)
+        return answer, {
+            "full_response": response,
+            "num_examples": len(parts),
+            "unique_labels_in_examples": unique_labels,
+            "guide_size": len(guide_section),
+            "confused_labels": len(self._confused_labels),
+        }
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\stratified_label_retrieval.py has been updated successfully. (file state is current in your context — no need to Read it back)

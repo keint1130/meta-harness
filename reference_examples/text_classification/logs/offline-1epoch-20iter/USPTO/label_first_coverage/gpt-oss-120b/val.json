@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.16666666666666666,
+  "correct": 5,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/label_first_coverage.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T08:27:19.929758",
+  "runtime_seconds": 155.45,
+  "memory_context_chars": 9661,
+  "llm_calls": 60,
+  "llm_input_tokens": 155268,
+  "llm_output_tokens": 56458,
+  "llm_total_tokens": 211726
+}

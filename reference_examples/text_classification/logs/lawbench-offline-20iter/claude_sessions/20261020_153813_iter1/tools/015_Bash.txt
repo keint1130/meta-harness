@@ -1,0 +1,32 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Check what types exist in the log
+with open('logs/lawbench-offline-20iter/LawBench/fewshot_all/gpt-oss-120b/log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+types = set(l.get('type') for l in lines)
+print(f'Types found: {types}')
+print(f'Total lines: {len(lines)}')
+# Show some prediction entries
+preds = [l for l in lines if l.get('type') in ('predict', 'prediction', 'val_predict', 'val')]
+print(f'Prediction entries: {len(preds)}')
+# Show lines with 'correct' or 'accuracy'
+acc = [l for l in lines if 'accuracy' in str(l) or 'correct' in str(l) or 'was_correct' in str(l)]
+print(f'Lines with accuracy/correct: {len(acc)}')
+for a in acc[:3]:
+    print(json.dumps(a, ensure_ascii=False)[:300])
+"
+
+
+description: Check log entry types
+timeout: 30000
+
+--- output ---
+Types found: {'val_epoch', 'checkpoint', 'train_batch', 'done', 'meta'}
+Total lines: 205
+Prediction entries: 0
+Lines with accuracy/correct: 2
+{"type": "val_epoch", "t": 0.89, "epoch": 0, "val_acc": 0.28, "val_correct": 14, "val_total": 50}
+{"type": "done", "t": 1.18, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.28, "test_acc": null, "runtime_seconds": 1.17, "memory_context_chars": 29106, "llm_calls": 100, "llm_input_tokens": 0, "llm_output_tokens": 0}

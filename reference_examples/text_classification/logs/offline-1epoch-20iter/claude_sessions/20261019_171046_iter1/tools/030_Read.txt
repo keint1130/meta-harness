@@ -1,0 +1,453 @@
+Read: llm.py
+
+
+--- output ---
+1	"""LLM abstraction for memory systems.
+2	
+3	Thin wrapper around litellm.completion with GPT-OSS harmony parsing.
+4	"""
+5	
+6	import hashlib
+7	import json
+8	import logging
+9	import os
+10	import threading
+11	from concurrent.futures import ThreadPoolExecutor, as_completed
+12	from pathlib import Path
+13	from typing import Any, Protocol
+14	
+15	from litellm import completion as litellm_completion
+16	from litellm import completion_cost, token_counter
+17	from openai_harmony import HarmonyEncodingName, Role, load_harmony_encoding
+18	from tenacity import (
+19	    retry,
+20	    retry_if_exception,
+21	    stop_after_attempt,
+22	    wait_exponential,
+23	    wait_random,
+24	)
+25	
+26	logger = logging.getLogger(__name__)
+27	
+28	CACHE_DIR = Path(
+29	    os.path.expanduser(
+30	        os.environ.get(
+31	            "TEXT_CLASSIFICATION_LLM_CACHE_DIR",
+32	            "~/.cache/text-classification/litellm",
+33	        )
+34	    )
+35	)
+36	CACHE_VERSION = 1
+37	KNOWN_PROVIDER_PREFIXES = (
+38	    "anthropic/",
+39	    "azure/",
+40	    "bedrock/",
+41	    "cohere/",
+42	    "gemini/",
+43	    "groq/",
+44	    "ollama/",
+45	    "openai/",
+46	    "openrouter/",
+47	    "together_ai/",
+48	    "togethercomputer/",
+49	    "vertex_ai/",
+50	    "xai/",
+51	)
+52	
+53	MAX_PROMPT_CHARS = 224_000
+54	
+55	_HARMONY_ENC = None
+56	
+57	
+58	def _get_harmony_enc():
+59	    """Lazy-load harmony encoder to avoid import overhead when not using GPT-OSS."""
+60	    global _HARMONY_ENC
+61	    if _HARMONY_ENC is None:
+62	        _HARMONY_ENC = load_harmony_encoding(HarmonyEncodingName.HARMONY_GPT_OSS)
+63	    return _HARMONY_ENC
+64	
+65	
+66	def parse_harmony_response(raw_content: str) -> str:
+67	    """Parse GPT-OSS harmony format, extracting final channel content.
+68	
+69	    Returns the 'final' channel content, or raw content if parsing fails.
+70	    """
+71	    enc = _get_harmony_enc()
+72	    try:
+73	        tokens = enc.encode(raw_content, allowed_special="all")
+74	        parsed = enc.parse_messages_from_completion_tokens(
+75	            tokens, role=Role.ASSISTANT, strict=False
+76	        )
+77	
+78	        for msg in parsed:
+79	            if msg.channel == "final":
+80	                return "".join(c.text for c in msg.content if hasattr(c, "text"))
+81	
+82	        if parsed:
+83	            return "".join(c.text for c in parsed[-1].content if hasattr(c, "text"))
+84	    except Exception:
+85	        pass
+86	
+87	    return raw_content
+88	
+89	
+90	def _is_retryable(exc: Exception) -> bool:
+91	    status = (
+92	        getattr(exc, "status_code", None)
+93	        or getattr(exc, "code", None)
+94	        or getattr(exc, "status", None)
+95	    )
+96	    if status == 429:
+97	        return True
+98	    text = str(exc).lower()
+99	    return any(
+100	        token in text
+101	        for token in (
+102	            "429",
+103	            "rate limit",
+104	            "too many requests",
+105	            "retry in",
+106	            "timed out",
+107	            "timeout",
+108	        )
+109	    )
+110	
+111	
+112	def _extract_content(response: Any) -> str:
+113	    message = response.choices[0].message
+114	    content = getattr(message, "content", None)
+115	    if isinstance(content, str):
+116	        return content
+117	    if isinstance(content, list):
+118	        parts = []
+119	        for item in content:
+120	            if isinstance(item, dict) and "text" in item:
+121	                parts.append(item["text"])
+122	            elif hasattr(item, "text"):
+123	                parts.append(item.text)
+124	        return "".join(parts)
+125	    return ""
+126	
+127	
+128	class LLMCallable(Protocol):
+129	    """Protocol for LLM call functions."""
+130	
+131	    def __call__(self, prompt: str) -> str: ...
+132	
+133	
+134	class ProviderLLM:
+135	    """Thin shim that provides the old provider interface on top of litellm."""
+136	
+137	    def __init__(
+138	        self,
+139	        model: str,
+140	        max_concurrent: int = 4,
+141	        api_key: str | None = None,
+142	        api_base: str | None = None,
+143	    ):
+144	        self.model = model
+145	        self.api_key = api_key
+146	        self.api_base = api_base
+147	        self.total_input_tokens = 0
+148	        self.total_output_tokens = 0
+149	        self.total_cost = 0.0
+150	        self._usage_lock = threading.Lock()
+151	        self._cache_lock = threading.Lock()
+152	        self._executor = ThreadPoolExecutor(max_workers=max_concurrent)
+153	        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+154	
+155	    def __exit__(self, *exc):
+156	        self._executor.shutdown(wait=True)
+157	        return False
+158	
+159	    def _normalized_model(self) -> str:
+160	        if self.api_base and not self.model.startswith(KNOWN_PROVIDER_PREFIXES):
+161	            return f"openai/{self.model}"
+162	        return self.model
+163	
+164	    def _cache_path(
+165	        self, prompt: str, system_prompt: str | None, kwargs: dict[str, Any]
+166	    ) -> Path:
+167	        payload = {
+168	            "version": CACHE_VERSION,
+169	            "model": self._normalized_model(),
+170	            "api_base": self.api_base,
+171	            "system_prompt": system_prompt,
+172	            "prompt": prompt,
+173	            "kwargs": kwargs,
+174	        }
+175	        digest = hashlib.sha256(
+176	            json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
+177	        ).hexdigest()
+178	        return CACHE_DIR / f"{digest}.json"
+179	
+180	    def _load_cache(self, path: Path) -> dict[str, Any] | None:
+181	        if not path.exists():
+182	            return None
+183	        try:
+184	            return json.loads(path.read_text())
+185	        except (OSError, json.JSONDecodeError):
+186	            return None
+187	
+188	    def _save_cache(self, path: Path, payload: dict[str, Any]) -> None:
+189	        tmp = path.with_suffix(".tmp")
+190	        try:
+191	            with self._cache_lock:
+192	                tmp.write_text(json.dumps(payload))
+193	                tmp.replace(path)
+194	        except OSError:
+195	            pass
+196	
+197	    @retry(
+198	        retry=retry_if_exception(_is_retryable),
+199	        wait=wait_exponential(multiplier=2, min=2, max=32) + wait_random(1, 5),
+200	        stop=stop_after_attempt(6),
+201	        reraise=True,
+202	    )
+203	    def _call_completion(
+204	        self, prompt: str, system_prompt: str | None, kwargs: dict[str, Any]
+205	    ) -> dict[str, Any]:
+206	        messages = []
+207	        if system_prompt:
+208	            messages.append({"role": "system", "content": system_prompt})
+209	        messages.append({"role": "user", "content": prompt})
+210	
+211	        call_kwargs = dict(kwargs)
+212	        call_kwargs["timeout"] = 600.0
+213	        if self.api_base:
+214	            call_kwargs["base_url"] = self.api_base
+215	            call_kwargs.setdefault("api_key", self.api_key or "local")
+216	        elif self.api_key is not None:
+217	            call_kwargs["api_key"] = self.api_key
+218	
+219	        model = self._normalized_model()
+220	        response = litellm_completion(model=model, messages=messages, **call_kwargs)
+221	        content = _extract_content(response)
+222	
+223	        usage = getattr(response, "usage", None)
+224	        input_tokens = getattr(usage, "prompt_tokens", None)
+225	        output_tokens = getattr(usage, "completion_tokens", None)
+226	        if input_tokens is None:
+227	            try:
+228	                input_tokens = token_counter(model=model, messages=messages)
+229	            except Exception:
+230	                input_tokens = 0
+231	        if output_tokens is None:
+232	            try:
+233	                output_tokens = token_counter(model=model, text=content)
+234	            except Exception:
+235	                output_tokens = 0
+236	
+237	        if self.api_base:
+238	            cost = 0.0
+239	        else:
+240	            try:
+241	                cost = float(completion_cost(completion_response=response) or 0.0)
+242	            except Exception:
+243	                cost = 0.0
+244	
+245	        return {
+246	            "content": content,
+247	            "input_tokens": int(input_tokens or 0),
+248	            "output_tokens": int(output_tokens or 0),
+249	            "cost": cost,
+250	        }
+251	
+252	    def _generate_one(
+253	        self, prompt: str, system_prompt: str | None, kwargs: dict[str, Any]
+254	    ) -> str:
+255	        cache_path = self._cache_path(prompt, system_prompt, kwargs)
+256	        cached = self._load_cache(cache_path)
+257	        if cached is not None:
+258	            return cached["content"]
+259	
+260	        result = self._call_completion(prompt, system_prompt, kwargs)
+261	        self._save_cache(cache_path, result)
+262	
+263	        with self._usage_lock:
+264	            self.total_input_tokens += result["input_tokens"]
+265	            self.total_output_tokens += result["output_tokens"]
+266	            self.total_cost += result["cost"]
+267	
+268	        return result["content"]
+269	
+270	    def generate(self, prompts, system_prompt: str | None = None, **kwargs):
+271	        if isinstance(prompts, str):
+272	            return [[self._generate_one(prompts, system_prompt, kwargs)]]
+273	
+274	        prompts = list(prompts)
+275	        if not prompts:
+276	            return []
+277	
+278	        results = [None] * len(prompts)
+279	        futures = {
+280	            self._executor.submit(
+281	                self._generate_one, prompt, system_prompt, kwargs
+282	            ): idx
+283	            for idx, prompt in enumerate(prompts)
+284	        }
+285	        for future in as_completed(futures):
+286	            idx = futures[future]
+287	            results[idx] = future.result()
+288	        return [[content] for content in results]
+289	
+290	
+291	class LLM:
+292	    """LLM caller backed by litellm. Handles caching, batching, retries."""
+293	
+294	    def __init__(
+295	        self,
+296	        model: str = "openrouter/openai/gpt-oss-120b",
+297	        api_key: str | None = None,
+298	        api_base: str | None = None,
+299	        temperature: float | None = None,
+300	        max_tokens: int = 16384,
+301	        max_workers: int = 32,
+302	    ):
+303	        self.model = model
+304	        self.is_gpt_oss = "gpt-oss" in model.lower()
+305	
+306	        if temperature is not None:
+307	            self.temperature = temperature
+308	        elif "gpt-5" in model or self.is_gpt_oss:
+309	            self.temperature = 1.0
+310	        else:
+311	            self.temperature = 0.0
+312	
+313	        if api_base is not None and not self.is_gpt_oss and max_tokens > 4096:
+314	            max_tokens = 4096
+315	        self.max_tokens = max_tokens
+316	
+317	        self._model_kwargs: dict[str, Any] = {
+318	            "temperature": self.temperature,
+319	            "max_tokens": self.max_tokens,
+320	        }
+321	
+322	        self._system_prompt = "Reasoning: medium" if self.is_gpt_oss else None
+323	
+324	        if api_base is None and max_workers > 4:
+325	            max_workers = 4
+326	        self._provider = ProviderLLM(
+327	            model=model,
+328	            max_concurrent=max_workers,
+329	            api_key=api_key,
+330	            api_base=api_base,
+331	        )
+332	
+333	        self._usage_lock = threading.Lock()
+334	        self.total_calls = 0
+335	
+336	    def __enter__(self):
+337	        return self
+338	
+339	    def __exit__(self, *exc):
+340	        if hasattr(self._provider, "__exit__"):
+341	            self._provider.__exit__(*exc)
+342	        return False
+343	
+344	    @property
+345	    def total_input_tokens(self):
+346	        return self._provider.total_input_tokens
+347	
+348	    @property
+349	    def total_output_tokens(self):
+350	        return self._provider.total_output_tokens
+351	
+352	    @property
+353	    def total_cost(self):
+354	        return self._provider.total_cost
+355	
+356	    def _truncate(self, prompt: str) -> str:
+357	        if len(prompt) > MAX_PROMPT_CHARS:
+358	            original_len = len(prompt)
+359	            half = MAX_PROMPT_CHARS // 2
+360	            prompt = prompt[:half] + "\n\n... [TRUNCATED] ...\n\n" + prompt[-half:]
+361	            logger.warning(
+362	                "Prompt truncated: %d -> %d chars (limit %d)",
+363	                original_len,
+364	                len(prompt),
+365	                MAX_PROMPT_CHARS,
+366	            )
+367	        return prompt
+368	
+369	    def __call__(self, prompt: str) -> str:
+370	        """Single prompt call."""
+371	        prompt = self._truncate(prompt)
+372	
+373	        results = self._provider.generate(
+374	            prompt, system_prompt=self._system_prompt, **self._model_kwargs
+375	        )
+376	        content = results[0][0]
+377	
+378	        with self._usage_lock:
+379	            self.total_calls += 1
+380	
+381	        if self.is_gpt_oss:
+382	            content = parse_harmony_response(content)
+383	        return content
+384	
+385	    def get_usage(self) -> dict[str, Any]:
+386	        """Return token usage stats and estimated cost."""
+387	        with self._usage_lock:
+388	            calls = self.total_calls
+389	        return {
+390	            "model": self.model,
+391	            "calls": calls,
+392	            "input_tokens": self.total_input_tokens,
+393	            "output_tokens": self.total_output_tokens,
+394	            "total_tokens": self.total_input_tokens + self.total_output_tokens,
+395	            "estimated_cost_usd": round(self.total_cost, 4),
+396	        }
+397	
+398	    def reset_usage(self):
+399	        """Reset token counters."""
+400	        with self._usage_lock:
+401	            self.total_calls = 0
+402	        self._provider.total_input_tokens = 0
+403	        self._provider.total_output_tokens = 0
+404	        self._provider.total_cost = 0.0
+405	
+406	    def batch(self, prompts: list[str]) -> list[str]:
+407	        """Parallel batch call. Returns results in same order as prompts."""
+408	        if not prompts:
+409	            return []
+410	
+411	        prompts = [self._truncate(p) for p in prompts]
+412	        results = self._provider.generate(
+413	            prompts, system_prompt=self._system_prompt, **self._model_kwargs
+414	        )
+415	        contents = [r[0] for r in results]
+416	
+417	        with self._usage_lock:
+418	            self.total_calls += len(prompts)
+419	
+420	        if self.is_gpt_oss:
+421	            contents = [parse_harmony_response(c) for c in contents]
+422	        return contents
+423	
+424	
+425	def make_local_llm(
+426	    model: str = "gpt-oss-120b",
+427	    host: str = os.environ.get("LOCAL_LLM_HOST", "localhost"),
+428	    port: int = int(os.environ.get("LOCAL_LLM_PORT", "30000")),
+429	    max_tokens: int = 4096,
+430	    max_workers: int = 16,
+431	) -> LLM:
+432	    """Create a local LLM caller against an OpenAI-compatible server.
+433	
+434	    Usage:
+435	        llm = make_local_llm()
+436	        response = llm("Hello!")
+437	    """
+438	    return LLM(
+439	        model=model,
+440	        api_base=f"http://{host}:{port}/v1",
+441	        max_tokens=max_tokens,
+442	        max_workers=max_workers,
+443	    )
+444	
+445	
+446	def make_stub_llm(response: str = '{"reasoning": "stub", "final_answer": "stub"}'):
+447	    """Create a stub LLM caller for testing."""
+448	    return lambda prompt: response
+449	

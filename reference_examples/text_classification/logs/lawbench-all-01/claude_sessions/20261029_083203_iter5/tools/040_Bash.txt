@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && ls *.toml *.cfg setup.* 2>/dev/null; ls __init__.py 2>/dev/null; ls ../*.toml 2>/dev/null; pwd
+
+description: Find project setup and package structure
+
+--- output ---
+pyproject.toml
+__init__.py
+/c/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification

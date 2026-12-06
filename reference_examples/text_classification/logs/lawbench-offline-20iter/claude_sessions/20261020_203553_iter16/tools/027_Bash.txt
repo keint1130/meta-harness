@@ -1,0 +1,9 @@
+Bash
+
+command:
+find "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" -name "coverage_bm25.py" 2>/dev/null
+
+description: Find coverage_bm25 implementation
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/logs/offline-1epoch-20iter/agents_snapshot_offline_20261021/coverage_bm25.py

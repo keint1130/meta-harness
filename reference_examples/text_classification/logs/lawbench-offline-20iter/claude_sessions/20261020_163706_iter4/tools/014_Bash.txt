@@ -1,0 +1,19 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents/" 2>/dev/null
+
+description: List all agent files
+
+--- output ---
+__init__.py
+__pycache__
+confusion_contrastive.py
+dense_sparse_memory.py
+fewshot_all.py
+fewshot_memory.py
+greedy_coverage.py
+hybrid_retrieval.py
+label_organized.py
+no_memory.py
+two_pass_classify.py

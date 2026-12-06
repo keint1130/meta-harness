@@ -1,0 +1,86 @@
+Write: ..\..\..\..\..\..\..\tmp\prototype_confusion.py
+
+content:
+"""Prototype: confusion_aware_retrieval — test confusion matrix tracking and contrast examples.
+
+Hypothesis: Tracking which labels the model confuses and explicitly showing contrastive
+pairs for confusable labels will help disambiguate similar charges.
+"""
+import json
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Simulate training with some errors
+# In real scenario, learn_from_batch receives was_correct, prediction, ground_truth
+
+# Simulate confusion pairs from likely LawBench errors
+simulated_confusions = [
+    ("盗窃", "抢夺"),  # theft vs robbery
+    ("诈骗", "合同诈骗"),  # fraud vs contract fraud
+    ("故意伤害", "故意杀人"),  # intentional injury vs intentional homicide
+    ("受贿", "行贿"),  # accepting bribes vs offering bribes
+    ("信用卡诈骗", "诈骗"),  # credit card fraud vs generic fraud
+    ("窝藏、包庇", "掩饰、隐瞒犯罪所得、犯罪所得收益"),  # harboring vs concealing
+    ("非法吸收公众存款", "集资诈骗"),  # illegal deposits vs fundraising fraud
+    ("诈骗", "合同诈骗"),  # repeated confusion
+    ("诈骗", "信用卡诈骗"),
+]
+
+# Build confusion matrix
+from collections import defaultdict
+confusion = defaultdict(lambda: defaultdict(int))
+for pred, truth in simulated_confusions:
+    confusion[truth][pred] += 1
+
+print("Confusion matrix (truth -> predicted_wrongly):")
+for truth, preds in sorted(confusion.items()):
+    for pred, count in sorted(preds.items(), key=lambda x: -x[1]):
+        print(f"  {truth} -> {pred} ({count}x)")
+
+# At prediction time: after getting BM25 top candidates,
+# check if any of their labels are commonly confused with another label.
+# If so, add contrast examples for the confusable pair.
+
+# Mechanism: After BM25 retrieval, get the label distribution of top-K examples.
+# For each top label, check if it has confusion partners.
+# If so, ensure examples of BOTH labels are in the prompt, with explicit contrast.
+
+def get_confusable_labels(top_labels, confusion_matrix, threshold=1):
+    """Find labels commonly confused with the top candidate labels."""
+    confusables = set()
+    for label in top_labels:
+        if label in confusion_matrix:
+            for confused_with, count in confusion_matrix[label].items():
+                if count >= threshold:
+                    confusables.add((label, confused_with))
+        # Also check reverse: labels that get misclassified AS this label
+        for truth, preds in confusion_matrix.items():
+            if label in preds and preds[label] >= threshold:
+                confusables.add((truth, label))
+    return confusables
+
+top_labels = {"诈骗", "盗窃", "故意伤害"}
+pairs = get_confusable_labels(top_labels, confusion)
+print(f"\nConfusable pairs for {top_labels}:")
+for a, b in pairs:
+    print(f"  {a} <-> {b}")
+
+# Prompt section for contrast
+print("\n--- Contrast section example ---")
+for truth, wrong in list(pairs)[:2]:
+    print(f"\n⚠ Note: '{truth}' and '{wrong}' are commonly confused.")
+    print(f"  {truth}: [example case snippet]")
+    print(f"  {wrong}: [example case snippet]")
+
+# Key insight: the confusion matrix is built from actual errors during training.
+# We don't need simulated data — we track real errors in learn_from_batch.
+print("\n--- Mechanism summary ---")
+print("1. learn_from_batch: track (predicted, ground_truth) for incorrect predictions")
+print("2. predict: after BM25 retrieval, check confusion pairs for top candidate labels")
+print("3. Add contrast examples to prompt for confusable label pairs")
+print("4. Total confusion tracking overhead: ~zero (just dict updates)")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/prototype_confusion.py (file state is current in your context — no need to Read it back)

@@ -1,0 +1,13 @@
+Bash
+
+command:
+tail -5 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\anchor_expand_retrieval\gpt-oss-120b\log.jsonl" 2>/dev/null | python -I -c "import sys,json; [print(json.dumps({k:v for k,v in json.loads(l).items() if k in ['input','prediction','ground_truth','was_correct']}, ensure_ascii=False)[:300]) for l in sys.stdin]"
+
+description: Check anchor_expand val predictions
+
+--- output ---
+{}
+{}
+{}
+{}
+{}

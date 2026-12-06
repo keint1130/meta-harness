@@ -1,0 +1,18 @@
+Bash
+
+command:
+python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\top3_selftest_guide\gpt-oss-120b\log.jsonl') as f:
+    for i, line in enumerate(f):
+        d = json.loads(line)
+        if d.get('type') == 'train_batch':
+            print(json.dumps(list(d.keys())))
+            break
+"
+
+description: Check train_batch entry keys
+
+--- output ---
+["type", "t", "step", "epoch", "batch_size", "train_ms"]

@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 20,
+  "candidates": [
+    {
+      "name": "label_priority_retrieval",
+      "file": "agents/label_priority_retrieval.py",
+      "hypothesis": "Three-phase selection (focused→coverage→similarity) that gives kNN-predicted top-3 labels a dedicated 25% priority pool before coverage runs will improve accuracy by 2%+ over knn_label_boost_memory's boosted two-phase approach, because concentrated evidence for likely labels (all examples of those labels shown together) provides stronger classification signal than merely boosting similarity scores within the existing phases",
+      "axis": "exploitation",
+      "base_system": "knn_label_boost_memory",
+      "components": ["three_phase_selection", "focused_priority_pool", "knn_label_voting", "concentrated_label_evidence"]
+    },
+    {
+      "name": "negative_label_memory",
+      "file": "agents/negative_label_memory.py",
+      "hypothesis": "Annotating each example's answer with the most label-name-similar but different charge as a NOT hint (e.g. '盗窃 (NOT 抢夺)') will improve accuracy by 2%+ over hybrid_retrieval, because explicit negative classification signal teaches the model which confusable charges to reject — addressing the systematic confusion between semantically similar Chinese legal charges",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["negative_label_annotation", "label_name_similarity", "confusable_map_learning", "disambiguation_formatting"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

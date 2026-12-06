@@ -1,0 +1,11 @@
+Read: agents\min_rank_fuse.py
+
+offset: 0
+limit: 5
+
+--- output ---
+0	"""Coverage BM25 — maximize label coverage via truncation in sparse regime.
+1	
+2	In the sparse regime, switches from the standard approach (full-text examples,
+3	per-label cap of 3) to a coverage-first strategy: take only 1 example per
+4	label, truncate to ~300 chars at sentence boundaries, and fit 2-3x more

@@ -1,0 +1,27 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -c "
+import importlib.util, sys, os
+spec = importlib.util.spec_from_file_location(
+    'text_classification', 
+    os.path.join(os.getcwd(), '__init__.py'),
+    submodule_search_locations=[os.getcwd()]
+)
+mod = importlib.util.module_from_spec(spec)
+sys.modules['text_classification'] = mod
+spec.loader.exec_module(mod)
+from text_classification.agents.self_verify_contrastive import SelfVerifyContrastive
+print('self_verify_contrastive OK')
+from text_classification.agents.llm_distilled_guide import LlmDistilledGuide
+print('llm_distilled_guide OK')
+from text_classification.agents.predict_then_verify import PredictThenVerify
+print('predict_then_verify OK')
+"
+
+description: Validate all three agent imports
+
+--- output ---
+self_verify_contrastive OK
+llm_distilled_guide OK
+predict_then_verify OK

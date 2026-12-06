@@ -1,0 +1,10 @@
+Read: agents\compressed_exemplars_guide.py
+
+limit: 5
+
+--- output ---
+1	"""LLM-distilled classification guide.
+2	
+3	After accumulating training examples, uses the LLM to synthesize per-label
+4	distinguishing descriptions from multiple examples. Unlike label_anchor_compact
+5	(which takes a snippet from the first example), this system synthesizes across

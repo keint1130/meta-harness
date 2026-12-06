@@ -1,0 +1,14 @@
+Bash
+
+command:
+# Check the training log traces for BM25 on LawBench to understand error patterns
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/bm25_retrieval/openrouter__openai__gpt-oss-120b/log.jsonl"
+if [ -f "$f" ]; then
+  # Get the last 20 val prediction entries
+  tail -50 "$f" | head -50
+fi
+
+description: Check BM25 LawBench training log
+
+--- output ---
+(Bash completed with no output)

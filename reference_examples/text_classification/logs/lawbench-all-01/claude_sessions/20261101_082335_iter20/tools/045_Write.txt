@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 20,
+  "candidates": [
+    {
+      "name": "chinese_prompt_guide",
+      "file": "agents/chinese_prompt_guide.py",
+      "hypothesis": "Chinese-language prompts (all instructions, self-test, synthesis, and prediction prompts in Chinese) will improve accuracy by 2-4% by eliminating language-switching overhead between English instructions and Chinese case text, allowing the model to reason about Chinese legal concepts natively",
+      "axis": "exploitation",
+      "base_system": "top3_selftest_guide",
+      "components": ["chinese_language_prompts", "native_instruction_framing", "top3_confusion", "universal_label_synthesis", "bm25_ranking"]
+    },
+    {
+      "name": "parametric_legal_guide",
+      "file": "agents/parametric_legal_guide.py",
+      "hypothesis": "LLM parametric knowledge of Chinese criminal law (legal element descriptions generated from charge names alone) merged with case-derived observations will produce more legally precise guide descriptions than case-only synthesis, especially for 80 single-example labels where case snippets are unreliable",
+      "axis": "exploration",
+      "base_system": "top3_selftest_guide",
+      "components": ["parametric_legal_knowledge", "batch_knowledge_extraction", "merged_description_synthesis", "top3_confusion", "bm25_ranking"]
+    },
+    {
+      "name": "synthetic_augment_guide",
+      "file": "agents/synthetic_augment_guide.py",
+      "hypothesis": "LLM-generated synthetic case descriptions for rare labels (80 single-example + 23 double-example labels) will double BM25 index coverage for underrepresented charges, improving retrieval recall for rare labels by 15-25% and overall accuracy by 2-3%",
+      "axis": "exploration",
+      "base_system": "top3_selftest_guide",
+      "components": ["synthetic_data_augmentation", "rare_label_targeting", "llm_case_generation", "top3_confusion", "universal_label_synthesis", "bm25_ranking"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

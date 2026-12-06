@@ -1,0 +1,27 @@
+Bash
+
+command:
+python -I -c "
+import json
+lines = open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl').readlines()
+types = set()
+for l in lines:
+    d = json.loads(l)
+    types.add(d.get('type'))
+print('Types found:', types)
+print('Total lines:', len(lines))
+# Show some val entries
+for l in lines[-30:]:
+    d = json.loads(l)
+    if d.get('type') not in ('train_batch', 'checkpoint'):
+        print(json.dumps(d, ensure_ascii=False)[:200])
+"
+
+
+description: Check log types available
+
+--- output ---
+Types found: {'val_epoch', 'meta', 'checkpoint', 'train_batch', 'done'}
+Total lines: 205
+{"type": "val_epoch", "t": 105.25, "epoch": 0, "val_acc": 0.46, "val_correct": 23, "val_total": 50}
+{"type": "done", "t": 107.0, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.46, "test_acc": null, "runtime_seconds": 107.0, "memory_context_chars": 30162, "llm_calls": 100, "ll

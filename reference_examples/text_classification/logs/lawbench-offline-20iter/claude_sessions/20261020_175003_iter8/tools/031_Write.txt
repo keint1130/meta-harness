@@ -1,0 +1,214 @@
+Write: ..\..\..\..\..\..\..\tmp\prototype_qfc_v2.py
+
+content:
+"""Prototype v2: Refined query-focused coverage variants."""
+import json
+import sys
+import io
+import random
+from collections import defaultdict
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def _parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+def _ex_text_len(ex):
+    q = ex.get('raw_question', ex['input'])
+    return len(f"Q: {q}\nA: {ex['target']}") + 2
+
+# Load data
+log_path = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl'
+last_checkpoint = None
+with open(log_path, encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'checkpoint':
+            last_checkpoint = d
+
+state = json.loads(last_checkpoint['memory_state'])
+examples = state['examples']
+
+label_to_indices = defaultdict(list)
+all_labels = set()
+bigram_cache = []
+for i, ex in enumerate(examples):
+    labels = _parse_labels(ex['target'])
+    all_labels.update(labels)
+    for label in labels:
+        label_to_indices[label].append(i)
+    text = ex.get('raw_question', ex['input'])
+    bigram_cache.append(_char_bigrams(text))
+
+# Variant A: Label-priority ordering - cover labels in order of query relevance
+def variant_a_coverage(examples, all_labels, query_text, budget, seed, bigram_cache, label_to_indices):
+    """Cover labels in order of query-to-label-name relevance."""
+    rng = random.Random(seed)
+    query_bigrams = _char_bigrams(query_text)
+
+    # Sort labels by relevance to query
+    label_sims = []
+    for label in all_labels:
+        label_bigrams = _char_bigrams(label)
+        sim = _bigram_similarity(query_bigrams, label_bigrams)
+        label_sims.append((label, sim))
+    label_sims.sort(key=lambda x: -x[1])
+
+    selected_idx = set()
+    selected_order = []
+    total = 0
+
+    # First pass: cover labels in priority order
+    for label, _sim in label_sims:
+        if total >= budget:
+            break
+        candidates = label_to_indices.get(label, [])
+        candidates = [idx for idx in candidates if idx not in selected_idx]
+        if not candidates:
+            continue
+
+        # Pick the most query-similar example for this label
+        best_idx = max(candidates, key=lambda idx: _bigram_similarity(query_bigrams, bigram_cache[idx]))
+        elen = _ex_text_len(examples[best_idx])
+        if total + elen > budget:
+            continue
+
+        selected_idx.add(best_idx)
+        selected_order.append(best_idx)
+        total += elen
+
+    return selected_order, total
+
+# Variant B: Standard coverage with query-similarity tiebreaker
+def variant_b_coverage(examples, all_labels, query_text, budget, seed, bigram_cache):
+    """Standard greedy coverage, but break ties using query similarity instead of length."""
+    rng = random.Random(seed)
+    query_bigrams = _char_bigrams(query_text)
+    uncovered = set(all_labels)
+    selected_idx = set()
+    selected_order = []
+    total = 0
+    indices = list(range(len(examples)))
+
+    while uncovered:
+        best_idx = None
+        best_cov = 0
+        best_sim = -1
+
+        rng.shuffle(indices)
+        for idx in indices:
+            if idx in selected_idx:
+                continue
+            ex = examples[idx]
+            labels = _parse_labels(ex['target'])
+            new_cov = len(labels & uncovered)
+            elen = _ex_text_len(ex)
+
+            if total + elen > budget:
+                continue
+
+            ex_sim = _bigram_similarity(query_bigrams, bigram_cache[idx])
+            if new_cov > best_cov or (new_cov == best_cov and ex_sim > best_sim):
+                best_idx = idx
+                best_cov = new_cov
+                best_sim = ex_sim
+
+        if best_idx is None or best_cov == 0:
+            break
+
+        selected_idx.add(best_idx)
+        selected_order.append(best_idx)
+        total += _ex_text_len(examples[best_idx])
+        uncovered -= _parse_labels(examples[best_idx]['target'])
+
+    return selected_order, total
+
+# Standard coverage (baseline)
+def standard_coverage(examples, all_labels, budget, seed):
+    rng = random.Random(seed)
+    uncovered = set(all_labels)
+    selected_idx = set()
+    selected_order = []
+    total = 0
+    indices = list(range(len(examples)))
+
+    while uncovered:
+        best_idx = None
+        best_cov = 0
+        best_len = float('inf')
+
+        rng.shuffle(indices)
+        for idx in indices:
+            if idx in selected_idx:
+                continue
+            ex = examples[idx]
+            labels = _parse_labels(ex['target'])
+            new_cov = len(labels & uncovered)
+            elen = _ex_text_len(ex)
+
+            if total + elen > budget:
+                continue
+            if new_cov > best_cov or (new_cov == best_cov and elen < best_len):
+                best_idx = idx
+                best_cov = new_cov
+                best_len = elen
+
+        if best_idx is None or best_cov == 0:
+            break
+
+        selected_idx.add(best_idx)
+        selected_order.append(best_idx)
+        total += _ex_text_len(examples[best_idx])
+        uncovered -= _parse_labels(examples[best_idx]['target'])
+
+    return selected_order, total
+
+# Compare: for each of the first 50 examples, check if the true label is covered
+print("Testing coverage of true labels across 50 queries:")
+print(f"{'Variant':<20} {'Covers True':<15} {'Avg Labels':<15} {'Avg Examples':<15}")
+
+results = {'standard': [], 'var_a': [], 'var_b': []}
+budget = 18000  # 60% of 30K
+
+for i in range(50):
+    q = examples[i].get('raw_question', examples[i]['input'])
+    true_labels = _parse_labels(examples[i]['target'])
+
+    std_sel, _ = standard_coverage(examples, all_labels, budget, 42)
+    std_covered = set()
+    for idx in std_sel:
+        std_covered.update(_parse_labels(examples[idx]['target']))
+
+    va_sel, _ = variant_a_coverage(examples, all_labels, q, budget, 42, bigram_cache, label_to_indices)
+    va_covered = set()
+    for idx in va_sel:
+        va_covered.update(_parse_labels(examples[idx]['target']))
+
+    vb_sel, _ = variant_b_coverage(examples, all_labels, q, budget, 42, bigram_cache)
+    vb_covered = set()
+    for idx in vb_sel:
+        vb_covered.update(_parse_labels(examples[idx]['target']))
+
+    results['standard'].append((any(tl in std_covered for tl in true_labels), len(std_covered), len(std_sel)))
+    results['var_a'].append((any(tl in va_covered for tl in true_labels), len(va_covered), len(va_sel)))
+    results['var_b'].append((any(tl in vb_covered for tl in true_labels), len(vb_covered), len(vb_sel)))
+
+for name, res in results.items():
+    covers = sum(1 for r in res if r[0])
+    avg_labels = sum(r[1] for r in res) / len(res)
+    avg_examples = sum(r[2] for r in res) / len(res)
+    print(f"{name:<20} {covers}/50 = {covers/50:.0%}{'':>3} {avg_labels:.1f}{'':>10} {avg_examples:.1f}")
+
+
+
+--- output ---
+File created successfully at: C:\tmp\prototype_qfc_v2.py (file state is current in your context — no need to Read it back)

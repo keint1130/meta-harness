@@ -1,0 +1,56 @@
+Read: agents\dense_sparse_memory.py
+
+offset: 88
+limit: 50
+
+--- output ---
+88	            self._label_representative[label] = best_idx
+89	
+90	    def _build_dense_layer(self) -> str:
+91	        """Build compact reference: one short excerpt per label."""
+92	        if not self._all_labels:
+93	            return ""
+94	
+95	        entries = []
+96	        for label in sorted(self._all_labels):
+97	            idx = self._label_representative.get(label)
+98	            if idx is None:
+99	                entries.append(f"{label}: (no example)")
+100	                continue
+101	            ex = self.examples[idx]
+102	            q = ex.get("raw_question", ex["input"])
+103	            excerpt = q[:DENSE_EXCERPT_LEN].rstrip()
+104	            entries.append(f"{label}: {excerpt}...")
+105	
+106	        return "\n".join(entries)
+107	
+108	    def _build_sparse_layer(self, query_text: str, seed: int, budget: int) -> tuple[str, int]:
+109	        """Select full examples by similarity, respecting budget."""
+110	        if not self.examples:
+111	            return "", 0
+112	
+113	        query_bigrams = _char_bigrams(query_text)
+114	        rep_indices = set(self._label_representative.values())
+115	
+116	        scored = []
+117	        for i in range(len(self.examples)):
+118	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+119	            is_rep = 1 if i in rep_indices else 0
+120	            scored.append((i, sim, is_rep))
+121	
+122	        scored.sort(key=lambda x: (-x[1], -x[2]))
+123	
+124	        selected = []
+125	        total_chars = 0
+126	        labels_covered = set()
+127	
+128	        for idx, _sim, _is_rep in scored:
+129	            ex = self.examples[idx]
+130	            q = ex.get("raw_question", ex["input"])
+131	            entry = f"Q: {q}\nA: {ex['target']}"
+132	            elen = len(entry) + 2
+133	
+134	            if total_chars + elen > budget:
+135	                continue
+136	
+137	            selected.append(entry)

@@ -1,0 +1,32 @@
+Bash
+
+command:
+# Check log structure - what fields are actually in the log entries
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json
+f = '$base/LawBench/coverage_bm25/gpt-oss-120b/log.jsonl'
+with open(f) as fp:
+    first = json.loads(fp.readline())
+    print('Keys:', list(first.keys()))
+    for k,v in first.items():
+        if isinstance(v, str) and len(v) > 100:
+            print(f'{k}: {v[:100]}...')
+        else:
+            print(f'{k}: {v}')
+"
+
+
+description: Check log entry structure
+
+--- output ---
+Keys: ['type', 't', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'start_time']
+type: meta
+t: 0.0
+dataset: LawBench
+memory: coverage_bm25
+model: openrouter/openai/gpt-oss-120b
+seed: 42
+mode: offline
+num_epochs: 1
+start_time: 2026-10-20T06:10:57.503112

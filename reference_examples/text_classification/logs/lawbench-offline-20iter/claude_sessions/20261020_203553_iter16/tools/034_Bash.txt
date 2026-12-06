@@ -1,0 +1,25 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I C:/tmp/proto_trunc.py 2>&1
+
+description: Run truncation coverage prototype
+
+--- output ---
+Total unique labels: 143
+Total examples: 200
+
+Budget: 30000 chars
+Full text, 1/label: 80740 chars (143 labels)
+Truncated 300, 1/label: 36052 chars (143 labels)
+Truncated 200, 1/label: 26064 chars (143 labels)
+Truncated 150, 1/label: 20353 chars (143 labels)
+
+Fitting in 28000 char budget:
+  Full text: 65/143 labels (45%)
+  Trunc 300: 110/143 labels (77%)
+  Trunc 200: 143/143 labels (100%)
+
+Avg raw question length: 508 chars
+Min: 30
+Max: 9784

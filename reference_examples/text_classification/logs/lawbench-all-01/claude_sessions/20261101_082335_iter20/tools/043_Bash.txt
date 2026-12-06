@@ -1,0 +1,12 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import sys; sys.path.insert(0, '..')
+from text_classification.agents.chinese_prompt_guide import *; print('chinese_prompt_guide OK')
+"
+
+description: Validate import with parent path
+
+--- output ---
+chinese_prompt_guide OK

@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\universal_synth_guide.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\multi_perspective_voter.py"
+
+description: Copy base system for voter candidate
+
+--- output ---
+(Bash completed with no output)

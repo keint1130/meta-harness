@@ -1,0 +1,10 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\reports/" 2>/dev/null || echo "No reports yet"
+
+description: List existing reports
+
+--- output ---
+iteration_1.md
+iteration_2.md

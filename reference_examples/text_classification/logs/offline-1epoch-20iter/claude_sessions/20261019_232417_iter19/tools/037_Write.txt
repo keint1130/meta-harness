@@ -1,0 +1,205 @@
+Write: tmp_proto_label.py
+
+content:
+"""Prototype: label-anchored retrieval + RRF fusion."""
+import json
+import math
+import re
+from collections import Counter
+
+def _tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[一-鿿]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _tokenize_counter(text):
+    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+    chinese = re.findall(r"[一-鿿]", text)
+    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+BM25_K1 = 1.5
+BM25_B = 0.75
+
+class BM25Index:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_doc_len = 0
+        self.doc_lengths = []
+        self.doc_tfs = []
+
+    @property
+    def avgdl(self):
+        return self.total_doc_len / self.num_docs if self.num_docs > 0 else 1.0
+
+    def add_document(self, tf):
+        self.num_docs += 1
+        doc_len = sum(tf.values())
+        self.total_doc_len += doc_len
+        self.doc_lengths.append(doc_len)
+        self.doc_tfs.append(tf)
+        for term in tf:
+            self.doc_freqs[term] += 1
+
+    def idf(self, term):
+        df = self.doc_freqs.get(term, 0)
+        if df == 0:
+            return 0.0
+        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+
+    def score(self, query_terms, doc_idx):
+        doc_tf = self.doc_tfs[doc_idx]
+        doc_len = self.doc_lengths[doc_idx]
+        avg = self.avgdl
+        score = 0.0
+        for term in query_terms:
+            if term not in doc_tf:
+                continue
+            tf = doc_tf[term]
+            term_idf = self.idf(term)
+            numerator = tf * (BM25_K1 + 1)
+            denominator = tf + BM25_K1 * (1 - BM25_B + BM25_B * doc_len / avg)
+            score += term_idf * numerator / denominator
+        return score
+
+
+with open("logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json") as f:
+    data = json.load(f)
+examples = data["examples"]
+
+# Build example-level BM25 index
+bm25_ex = BM25Index()
+for ex in examples:
+    raw_q = ex.get("raw_question", ex["input"])
+    bm25_ex.add_document(_tokenize_counter(raw_q))
+
+# Build label-level BM25 index
+labels = sorted(set(ex["target"] for ex in examples))
+bm25_lbl = BM25Index()
+for lbl in labels:
+    bm25_lbl.add_document(_tokenize_counter(lbl))
+
+# Build label -> best example index
+label_to_indices = {}
+for i, ex in enumerate(examples):
+    label_to_indices.setdefault(ex["target"], []).append(i)
+
+# Leave-one-out evaluation comparing:
+# A) Standard BM25 on examples (current approach)
+# B) Label-anchored: BM25 on label names -> rank labels -> pick best example per label
+# C) RRF fusion of example-BM25 rank and label-BM25 rank
+# D) Hybrid: label-BM25 score as tiebreaker for example-BM25 coverage selection
+
+RRF_K = 60  # standard RRF constant
+
+std_top1 = 0
+lbl_top1 = 0
+rrf_top1 = 0
+hybrid_top1 = 0
+
+std_top5 = 0
+lbl_top5 = 0
+rrf_top5 = 0
+hybrid_top5 = 0
+
+for qi in range(len(examples)):
+    qex = examples[qi]
+    raw_q = qex.get("raw_question", qex["input"])
+    query_terms = _tokenize_set(raw_q)
+    target = qex["target"]
+
+    # A) Standard: BM25 on examples, coverage selection
+    scored_ex = [(bm25_ex.score(query_terms, i), i) for i in range(len(examples)) if i != qi]
+    scored_ex.sort(reverse=True)
+
+    std_labels = []
+    seen = set()
+    for _, i in scored_ex:
+        lbl = examples[i]["target"]
+        if lbl not in seen:
+            std_labels.append(lbl)
+            seen.add(lbl)
+
+    if std_labels and std_labels[0] == target:
+        std_top1 += 1
+    if target in std_labels[:5]:
+        std_top5 += 1
+
+    # B) Label-anchored: BM25 on label names
+    scored_lbl = [(bm25_lbl.score(query_terms, li), labels[li]) for li in range(len(labels))]
+    scored_lbl.sort(reverse=True)
+    lbl_ranked = [lbl for _, lbl in scored_lbl]
+
+    if lbl_ranked and lbl_ranked[0] == target:
+        lbl_top1 += 1
+    if target in lbl_ranked[:5]:
+        lbl_top5 += 1
+
+    # C) RRF fusion: combine example-based label rank and label-name rank
+    # First get example-based label ranking
+    ex_label_rank = {lbl: rank for rank, lbl in enumerate(std_labels)}
+    lbl_name_rank = {lbl: rank for rank, lbl in enumerate(lbl_ranked)}
+
+    all_labels_set = set(std_labels) | set(lbl_ranked)
+    rrf_scores = {}
+    for lbl in all_labels_set:
+        r_ex = ex_label_rank.get(lbl, len(std_labels))
+        r_lbl = lbl_name_rank.get(lbl, len(lbl_ranked))
+        rrf_scores[lbl] = 1.0 / (RRF_K + r_ex) + 1.0 / (RRF_K + r_lbl)
+
+    rrf_ranked = sorted(rrf_scores.keys(), key=lambda x: rrf_scores[x], reverse=True)
+
+    if rrf_ranked and rrf_ranked[0] == target:
+        rrf_top1 += 1
+    if target in rrf_ranked[:5]:
+        rrf_top5 += 1
+
+    # D) Hybrid: use label score as secondary signal in coverage selection
+    # Score each example by: alpha * norm_bm25_score + (1-alpha) * norm_label_score
+    label_scores = {lbl: score for score, lbl in scored_lbl}
+    max_lbl_score = max(label_scores.values()) if label_scores else 1.0
+    max_ex_score = scored_ex[0][0] if scored_ex else 1.0
+
+    hybrid_scored = []
+    for score, i in scored_ex:
+        lbl = examples[i]["target"]
+        lbl_s = label_scores.get(lbl, 0)
+        norm_ex = score / max_ex_score if max_ex_score > 0 else 0
+        norm_lbl = lbl_s / max_lbl_score if max_lbl_score > 0 else 0
+        hybrid_score = 0.7 * norm_ex + 0.3 * norm_lbl
+        hybrid_scored.append((hybrid_score, i))
+    hybrid_scored.sort(reverse=True)
+
+    hybrid_labels = []
+    seen_h = set()
+    for _, i in hybrid_scored:
+        lbl = examples[i]["target"]
+        if lbl not in seen_h:
+            hybrid_labels.append(lbl)
+            seen_h.add(lbl)
+
+    if hybrid_labels and hybrid_labels[0] == target:
+        hybrid_top1 += 1
+    if target in hybrid_labels[:5]:
+        hybrid_top5 += 1
+
+n = len(examples)
+print(f"Leave-one-out label ranking accuracy on {n} LawBench examples:")
+print(f"")
+print(f"Method           | Top-1  | Top-5  ")
+print(f"Standard BM25    | {std_top1:3d}/{n} ({std_top1/n:.1%}) | {std_top5:3d}/{n} ({std_top5/n:.1%})")
+print(f"Label-name BM25  | {lbl_top1:3d}/{n} ({lbl_top1/n:.1%}) | {lbl_top5:3d}/{n} ({lbl_top5/n:.1%})")
+print(f"RRF fusion       | {rrf_top1:3d}/{n} ({rrf_top1/n:.1%}) | {rrf_top5:3d}/{n} ({rrf_top5/n:.1%})")
+print(f"Hybrid 70/30     | {hybrid_top1:3d}/{n} ({hybrid_top1/n:.1%}) | {hybrid_top5:3d}/{n} ({hybrid_top5/n:.1%})")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\tmp_proto_label.py (file state is current in your context — no need to Read it back)

@@ -1,0 +1,21 @@
+Edit: agents\contrastive_pair_memory.py
+
+replace_all: False
+old_string:
+    def get_context_length(self) -> int:
+        catalog = self._build_label_catalog()
+        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+        cov, pairs, indiv = self._three_phase_select(
+            dummy_query, 42, MAX_CHARS - len(catalog) - 200)
+
+new_string:
+    def get_context_length(self) -> int:
+        self._ensure_contrastive_pairs()
+        catalog = self._build_label_catalog()
+        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+        cov, pairs, indiv = self._three_phase_select(
+            dummy_query, 42, MAX_CHARS - len(catalog) - 200)
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\contrastive_pair_memory.py has been updated successfully.

@@ -1,0 +1,71 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+if isinstance(data, str):
+    data = json.loads(data)
+descs = data.get('label_descriptions', {})
+confused = data.get('confused_labels', {})
+labels = data.get('known_labels', [])
+print(f'Total labels: {len(labels)}')
+print(f'Descriptions: {len(descs)}')
+print(f'Confused label pairs: {len(confused)}')
+print()
+print('=== CONFUSED PAIRS ===')
+for k, v in confused.items():
+    print(f'  {k} -> {v}')
+print()
+synth_count = sum(1 for d in descs.values() if len(d) > 20)
+short_count = sum(1 for d in descs.values() if 0 < len(d) <= 20)
+empty_count = sum(1 for d in descs.values() if len(d) == 0)
+print(f'Synthesized (>20 chars): {synth_count}')
+print(f'Short (<=20 chars): {short_count}')
+print(f'Empty: {empty_count}')
+print()
+print('=== SAMPLE DESCRIPTIONS ===')
+for i, (label, desc) in enumerate(sorted(descs.items())[:10]):
+    print(f'  {label}: {desc[:60]}')
+" 2>&1
+
+description: Analyze memory state with utf-8
+
+--- output ---
+Total labels: 134
+Descriptions: 134
+Confused label pairs: 14
+
+=== CONFUSED PAIRS ===
+  生产、销售假药 -> 非法生产、买卖、运输、邮寄、储存枪支、弹药、爆炸物
+  提供侵入、非法控制计算机信息系统程序、工具 -> 买卖国家机关公文、证件、印章
+  合同诈骗 -> 诈骗
+  编造、故意传播虚假恐怖信息 -> 故意伤害、编造、故意传播虚假恐怖信息
+  故意伤害 -> 故意伤害、编造、故意传播虚假恐怖信息
+  非法猎捕、杀害珍贵、濒危野生动物 -> 非法捕捞水产品
+  违法发放贷款 -> 贷款诈骗
+  非法携带枪支、弹药、管制刀具、危险物品危及公共安全 -> 故意伤害
+  寻衅滋事 -> 故意伤害
+  伪造公司、企业、事业单位、人民团体印章 -> 诈骗
+  职务侵占 -> 盗窃
+  破坏交通工具 -> 故意毁坏财物
+  虐待被监管人 -> 故意伤害
+  失火 -> 过失以危险方法危害公共安全
+
+Synthesized (>20 chars): 123
+Short (<=20 chars): 11
+Empty: 0
+
+=== SAMPLE DESCRIPTIONS ===
+  介绍贿赂: 介绍贿赂指中介撮合行贿受贿，未直接收送贿赂。
+  传授犯罪方法: 传授犯罪方法罪在于向他人传授实施犯罪的技术手段，而非直接实施犯罪。
+  传播性病: 明知携带梅毒仍与他人发生性行为，构成传播性病。
+  伪造、变造、买卖国家机关公文、证件、印章: 专指伪造、变造或买卖国家机关公文、证件、印章，区别于一般诈骗。
+  伪造、变造居民身份证: 伪造、变造居民身份证指非法制作或改动身份证以冒用身份，区别于仅涉及盗窃、诈骗的行为。
+  伪造公司、企业、事业单位、人民团体印章: 伪造印章指制造假章，属于伪造行为；诈骗是以欺骗手段骗取财物。
+  侮辱: 侮辱罪是对受害人进行人格贬损的行为，区别于强奸等性侵罪。
+  侵占: 受托占有后以挂失补领手段非法取走全部存款。
+  侵犯著作权: 以营利为目的，未经授权复制、销售他人受版权保护的作品。
+  保险诈骗: 通过伪造事故等手段骗取保险金，专针对保险公司。

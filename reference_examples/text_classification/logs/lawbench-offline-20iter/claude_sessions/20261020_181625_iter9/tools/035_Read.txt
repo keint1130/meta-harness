@@ -1,0 +1,86 @@
+Read: agents\error_boosted_retrieval.py
+
+offset: 52
+limit: 80
+
+--- output ---
+52	
+53	class ErrorBoostedRetrieval(MemorySystem):
+54	    def __init__(self, llm: LLMCallable):
+55	        super().__init__(llm)
+56	        self.examples: list[dict[str, str]] = []
+57	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+58	        self._all_labels: set[str] = set()
+59	        self._bigram_cache: list[set] = []
+60	        self._hard_indices: set[int] = set()
+61	
+62	    def _rebuild_index(self):
+63	        self._label_to_indices = defaultdict(list)
+64	        self._all_labels = set()
+65	        self._bigram_cache = []
+66	        for i, ex in enumerate(self.examples):
+67	            labels = _parse_labels(ex["target"])
+68	            self._all_labels.update(labels)
+69	            for label in labels:
+70	                self._label_to_indices[label].append(i)
+71	            text = ex.get("raw_question", ex["input"])
+72	            self._bigram_cache.append(_char_bigrams(text))
+73	
+74	    def _build_label_catalog(self) -> str:
+75	        if not self._all_labels:
+76	            return ""
+77	        labels_str = ", ".join(sorted(self._all_labels))
+78	        return CATALOG_PREFIX + labels_str
+79	
+80	    @staticmethod
+81	    def _ex_text_len(ex: dict) -> int:
+82	        q = ex.get("raw_question", ex["input"])
+83	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+84	
+85	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+86	        if not self.examples:
+87	            return []
+88	
+89	        rng = random.Random(seed)
+90	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+91	
+92	        uncovered = set(self._all_labels)
+93	        selected_idx = set()
+94	        selected_order = []
+95	        total_chars = 0
+96	        indices = list(range(len(self.examples)))
+97	
+98	        while uncovered:
+99	            best_idx = None
+100	            best_coverage = 0
+101	            best_len = float("inf")
+102	            best_is_hard = False
+103	
+104	            rng.shuffle(indices)
+105	            for idx in indices:
+106	                if idx in selected_idx:
+107	                    continue
+108	                ex = self.examples[idx]
+109	                labels = _parse_labels(ex["target"])
+110	                new_cov = len(labels & uncovered)
+111	                elen = self._ex_text_len(ex)
+112	
+113	                if total_chars + elen > coverage_budget:
+114	                    continue
+115	
+116	                is_hard = idx in self._hard_indices
+117	                if new_cov > best_coverage or (
+118	                    new_cov == best_coverage and is_hard and not best_is_hard
+119	                ) or (
+120	                    new_cov == best_coverage and is_hard == best_is_hard and elen < best_len
+121	                ):
+122	                    best_idx = idx
+123	                    best_coverage = new_cov
+124	                    best_len = elen
+125	                    best_is_hard = is_hard
+126	
+127	            if best_idx is None or best_coverage == 0:
+128	                break
+129	
+130	            selected_idx.add(best_idx)
+131	            selected_order.append(best_idx)

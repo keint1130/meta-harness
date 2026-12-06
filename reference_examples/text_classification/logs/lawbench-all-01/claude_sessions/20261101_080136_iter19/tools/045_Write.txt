@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 19,
+  "candidates": [
+    {
+      "name": "bidirectional_confusion_guide",
+      "file": "agents/bidirectional_confusion_guide.py",
+      "hypothesis": "Synthesizing enhanced descriptions for BOTH sides of confusion pairs (forward: labels that get misclassified + reverse: labels that are false-positive targets) will improve accuracy by 2-4%, expanding enhanced synthesis coverage from 32 to 47 labels and specifically addressing 15 high-value false-positive targets like 盗窃 (targeted by 4 different labels) and 挪用公款 (targeted by 3)",
+      "axis": "exploitation",
+      "base_system": "top3_selftest_guide",
+      "components": ["bidirectional_confusion_detection", "false_positive_defense_synthesis", "reverse_confusion_map", "top3_selftest", "universal_label_synthesis"]
+    },
+    {
+      "name": "inline_contrastive_guide",
+      "file": "agents/inline_contrastive_guide.py",
+      "hypothesis": "Merging contrastive disambiguation directly INTO guide entries (format: 'Label: desc | ≠Confuser: key diff') instead of separate guide and confusion sections will improve accuracy by 2-3% by eliminating cross-referencing overhead — the model sees disambiguation at the point of label matching, not in a distant separate section",
+      "axis": "exploitation",
+      "base_system": "exclusion_aware_guide",
+      "components": ["inline_disambiguation_markers", "merged_guide_format", "compact_diff_synthesis", "top3_selftest", "universal_label_synthesis"]
+    },
+    {
+      "name": "confusion_augmented_examples",
+      "file": "agents/confusion_augmented_examples.py",
+      "hypothesis": "Annotating retrieved EXAMPLES with per-label disambiguation notes (format: 'Charge: 诈骗 (≠盗窃: uses deception)') will improve accuracy by 2-4% because disambiguation at the example level is more effective than at the guide level — the model encounters warnings precisely when comparing the query to similar reference cases, not in a distant abstract section",
+      "axis": "exploration",
+      "base_system": "top3_selftest_guide",
+      "components": ["example_level_annotation", "per_label_disambiguation_notes", "bidirectional_annotation_synthesis", "top3_selftest", "universal_label_synthesis"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

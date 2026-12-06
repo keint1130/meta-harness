@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f "C:/Users/keinf/AppData/Local/Temp/proto_anchor_expand.py" "C:/Users/keinf/AppData/Local/Temp/proto_anchor_variants.py" "C:/Users/keinf/AppData/Local/Temp/proto_analytical_prompt.py"
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

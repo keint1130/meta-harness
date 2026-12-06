@@ -1,0 +1,12 @@
+Edit: agents\decision_rule_guide.py
+
+replace_all: False
+old_string:
+                    if len(response) < 200 and "IF" in response.upper() or "→" in response:
+
+new_string:
+                    if len(response) < 200 and ("IF" in response.upper() or "→" in response):
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\decision_rule_guide.py has been updated successfully.

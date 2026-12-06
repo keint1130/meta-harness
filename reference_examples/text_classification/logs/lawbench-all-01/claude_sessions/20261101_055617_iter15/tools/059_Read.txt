@@ -1,0 +1,106 @@
+Read: agents\stratified_label_retrieval.py
+
+offset: 295
+limit: 100
+
+--- output ---
+295	        for label in sorted(self._label_descriptions):
+296	            desc = self._label_descriptions[label]
+297	            if desc and desc != label:
+298	                lines.append(f"{label}: {desc}")
+299	            else:
+300	                lines.append(label)
+301	        return "\n".join(lines)
+302	
+303	    def _stratified_select(
+304	        self, scores: list[tuple[int, float]], budget: int
+305	    ) -> list[int]:
+306	        """Label-stratified selection: guarantee coverage of top candidate labels."""
+307	        label_buckets: dict[str, list[tuple[int, float]]] = defaultdict(list)
+308	        for idx, sc in scores:
+309	            label = self.examples[idx]["target"]
+310	            label_buckets[label].append((idx, sc))
+311	
+312	        label_best_score = {
+313	            lbl: max(sc for _, sc in exs) for lbl, exs in label_buckets.items()
+314	        }
+315	        top_labels = sorted(label_best_score, key=lambda l: -label_best_score[l])[
+316	            :TOP_CANDIDATE_LABELS
+317	        ]
+318	
+319	        selected_indices: list[int] = []
+320	        selected_set: set[int] = set()
+321	        total_chars = 0
+322	
+323	        def _try_add(idx: int) -> bool:
+324	            nonlocal total_chars
+325	            if idx in selected_set:
+326	                return True
+327	            ex = self.examples[idx]
+328	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+329	            part_len = len(f"Case: {question}\nCharge: {ex['target']}") + 2
+330	            if total_chars + part_len > budget:
+331	                return False
+332	            selected_indices.append(idx)
+333	            selected_set.add(idx)
+334	            total_chars += part_len
+335	            return True
+336	
+337	        for lbl in top_labels:
+338	            bucket = label_buckets[lbl]
+339	            if bucket:
+340	                _try_add(bucket[0][0])
+341	            if len(bucket) > 1:
+342	                mid = len(bucket) // 2
+343	                _try_add(bucket[mid][0])
+344	
+345	        for idx, _ in scores:
+346	            if not _try_add(idx):
+347	                break
+348	
+349	        return selected_indices
+350	
+351	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+352	        self._distill_labels()
+353	        self._rebuild_index()
+354	
+355	        guide_section = self._build_guide_section()
+356	
+357	        if not self.examples:
+358	            prompt = PROMPT_TEMPLATE.format(
+359	                guide_section=guide_section,
+360	                examples_section="",
+361	                input=input,
+362	            )
+363	            response = self.call_llm(prompt)
+364	            answer = extract_json_field(response, "final_answer")
+365	            answer = _normalize_answer(answer, self._known_labels)
+366	            return answer, {"full_response": response, "num_examples": 0}
+367	
+368	        query_tokens = _tokenize(input)
+369	        scores = [
+370	            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+371	        ]
+372	        scores.sort(key=lambda x: -x[1])
+373	
+374	        overhead = len(guide_section) + 500
+375	        example_budget = MAX_CHARS - overhead
+376	
+377	        selected = self._stratified_select(scores, example_budget)
+378	
+379	        parts = []
+380	        for idx in selected:
+381	            ex = self.examples[idx]
+382	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+383	            parts.append(f"Case: {question}\nCharge: {ex['target']}")
+384	
+385	        if parts:
+386	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+387	        else:
+388	            examples_section = ""
+389	
+390	        unique_labels = len(set(self.examples[i]["target"] for i in selected))
+391	
+392	        prompt = PROMPT_TEMPLATE.format(
+393	            guide_section=guide_section,
+394	            examples_section=examples_section,

@@ -1,0 +1,28 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -I "C:/tmp/proto_label_roster.py"
+
+description: Run label roster budget estimation
+
+--- output ---
+Coverage BM25: 36,270 chars for 117 truncated examples
+Label roster: 4,290 chars for 143 label names
+Remaining for full-text examples: 25,510 chars
+Can fit ~16 full-text examples
+  vs coverage_bm25's 117 truncated examples
+
+--- USPTO scenario ---
+Label roster: 750 chars for 30 labels
+Remaining: 9,050 chars
+Can fit ~11 full-text examples
+
+--- S2D scenario (dense, unchanged) ---
+Would use Jaccard+diversity as before (88% accuracy)
+
+--- Context efficiency comparison ---
+Coverage BM25: 117 labels covered, 36,270 chars
+Label roster: 143 labels covered, 4,290 chars for names
+  + 16 full-text examples for 16 labels
+  = 143 unique labels known + 16 detailed
+  Coverage gain: 26 more labels known (143 vs 117)

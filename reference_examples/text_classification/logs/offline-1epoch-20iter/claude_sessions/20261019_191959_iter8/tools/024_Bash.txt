@@ -1,0 +1,146 @@
+Bash
+
+command:
+cat > /tmp/proto_bm25.py << 'PYEOF'
+import json, math, re, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import Counter
+
+def tokenize_ngrams(text, n=3):
+    text_lower = text.lower()
+    tokens = Counter()
+    for w in re.findall(r"[a-zA-Z0-9]+", text_lower):
+        tokens[w] += 1
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    for c in chinese:
+        tokens[c] += 1
+    for i in range(len(chinese) - 1):
+        tokens[chinese[i] + chinese[i+1]] += 1
+    clean = re.sub(r'\s+', ' ', text_lower)
+    for i in range(len(clean) - n + 1):
+        ng = clean[i:i+n]
+        if ng.strip():
+            tokens[ng] += 1
+    return tokens
+
+class BM25Index:
+    def __init__(self, k1=1.2, b=0.75):
+        self.k1, self.b = k1, b
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+        self.total_doc_len = 0
+        self.doc_lengths = []
+        self.doc_term_freqs = []
+    
+    def add_document(self, term_freqs):
+        self.num_docs += 1
+        doc_len = sum(term_freqs.values())
+        self.doc_lengths.append(doc_len)
+        self.total_doc_len += doc_len
+        self.doc_term_freqs.append(term_freqs)
+        for t in term_freqs:
+            self.doc_freqs[t] += 1
+    
+    @property
+    def avgdl(self):
+        return self.total_doc_len / max(self.num_docs, 1)
+    
+    def idf(self, term):
+        df = self.doc_freqs.get(term, 0)
+        if df == 0: return 0.0
+        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+    
+    def score(self, query_terms, doc_idx):
+        doc_tf = self.doc_term_freqs[doc_idx]
+        doc_len = self.doc_lengths[doc_idx]
+        avgdl = self.avgdl
+        s = 0.0
+        for term in query_terms:
+            if term not in doc_tf: continue
+            tf = doc_tf[term]
+            s += self.idf(term) * (tf * (self.k1 + 1)) / (tf + self.k1 * (1 - self.b + self.b * doc_len / avgdl))
+        return s
+
+# Test on all 3 datasets
+for ds in ['LawBench', 'Symptom2Disease', 'USPTO']:
+    f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        data = json.load(fh)
+    examples = data['examples']
+    
+    idx = BM25Index()
+    all_tf = []
+    for ex in examples:
+        text = ex.get('raw_question', ex['input'])
+        tf = tokenize_ngrams(text)
+        all_tf.append(tf)
+        idx.add_document(tf)
+    
+    # TF-IDF baseline (word-level, like current systems)
+    word_df = Counter()
+    word_tokens_list = []
+    for ex in examples:
+        text = ex.get('raw_question', ex['input'])
+        toks = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+        chinese = re.findall(r"[\u4e00-\u9fff]", text)
+        toks.update(chinese)
+        for i in range(len(chinese)-1):
+            toks.add(chinese[i]+chinese[i+1])
+        word_tokens_list.append(toks)
+        for t in toks:
+            word_df[t] += 1
+    
+    def word_idf(t):
+        df = word_df.get(t, 0)
+        if df == 0: return 0.0
+        return math.log(1.0 + len(examples) / df)
+    
+    def tfidf_cosine(q_toks, d_toks):
+        vq = {t: word_idf(t) for t in q_toks if word_idf(t) > 0}
+        vd = {t: word_idf(t) for t in d_toks if word_idf(t) > 0}
+        common = vq.keys() & vd.keys()
+        if not common: return 0.0
+        dot = sum(vq[k]*vd[k] for k in common)
+        nq = math.sqrt(sum(v*v for v in vq.values()))
+        nd = math.sqrt(sum(v*v for v in vd.values()))
+        if nq == 0 or nd == 0: return 0.0
+        return dot / (nq * nd)
+    
+    # Leave-one-out evaluation
+    bm25_correct = 0
+    tfidf_correct = 0
+    total = len(examples)
+    
+    for qi in range(total):
+        query_label = examples[qi]['target']
+        query_terms = set(all_tf[qi].keys())
+        query_word_toks = word_tokens_list[qi]
+        
+        bm25_scores = []
+        tfidf_scores = []
+        for di in range(total):
+            if di == qi: continue
+            bm25_scores.append((idx.score(query_terms, di), di))
+            tfidf_scores.append((tfidf_cosine(query_word_toks, word_tokens_list[di]), di))
+        
+        bm25_scores.sort(reverse=True)
+        tfidf_scores.sort(reverse=True)
+        
+        # Top-1 neighbor label match
+        if bm25_scores and examples[bm25_scores[0][1]]['target'] == query_label:
+            bm25_correct += 1
+        if tfidf_scores and examples[tfidf_scores[0][1]]['target'] == query_label:
+            tfidf_correct += 1
+    
+    print(f"{ds}: BM25-ngram top-1 accuracy: {bm25_correct}/{total} ({100*bm25_correct/total:.1f}%), TF-IDF word top-1: {tfidf_correct}/{total} ({100*tfidf_correct/total:.1f}%)")
+
+PYEOF
+python -I /tmp/proto_bm25.py 2>&1
+
+description: Compare BM25 n-gram vs TF-IDF word retrieval accuracy
+timeout: 120000
+
+--- output ---
+LawBench: BM25-ngram top-1 accuracy: 35/200 (17.5%), TF-IDF word top-1: 40/200 (20.0%)
+Symptom2Disease: BM25-ngram top-1 accuracy: 158/200 (79.0%), TF-IDF word top-1: 149/200 (74.5%)
+USPTO: BM25-ngram top-1 accuracy: 0/50 (0.0%), TF-IDF word top-1: 0/50 (0.0%)

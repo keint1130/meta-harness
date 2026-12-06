@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 19,
+  "candidates": [
+    {
+      "name": "label_first_coverage",
+      "file": "agents/label_first_coverage.py",
+      "hypothesis": "Ranking labels by label-name BM25 (matching query terms against label text) instead of deriving label order from example-level BM25 will improve sparse-regime accuracy by 2-4% on high-cardinality tasks, because label names contain discriminative keywords that directly appear in queries (prototype shows 37.5% vs 18.0% top-1 label accuracy on LawBench)",
+      "axis": "exploitation",
+      "base_system": "coverage_bm25",
+      "components": ["label_name_bm25", "label_level_retrieval", "two_index_architecture", "coverage_first_selection", "density_routing"]
+    },
+    {
+      "name": "min_rank_fuse",
+      "file": "agents/min_rank_fuse.py",
+      "hypothesis": "Min-rank fusion of label-name BM25 and example-level BM25 rankings (each label gets its better rank from either method) will outperform pure label-first by providing robustness when one signal fails — prototype shows 71% top-10 coverage vs 65.5% for label-first and 31.5% for standard BM25",
+      "axis": "exploration",
+      "base_system": "coverage_bm25",
+      "components": ["min_rank_fusion", "dual_ranking", "label_name_bm25", "example_bm25_fallback", "coverage_first_selection", "density_routing"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

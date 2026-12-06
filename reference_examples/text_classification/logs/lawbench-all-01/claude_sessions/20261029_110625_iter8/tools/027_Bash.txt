@@ -1,0 +1,31 @@
+Bash
+
+command:
+python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    mem = json.load(f)
+state = json.loads(mem) if isinstance(mem, str) else mem
+descs = state.get('label_descriptions', {})
+print(f'Label descriptions: {len(descs)}')
+synth = sum(1 for v in descs.values() if len(v)>60)
+print(f'Synthesized (>60 chars): {synth}')
+for k,v in list(descs.items())[:3]:
+    print(f'  {k}: {v[:80]}')
+print(f'Distilled: {state.get(\"distilled\")}')
+print(f'Total examples: {len(state.get(\"examples\",[]))}')
+"
+
+description: Check memory state details of frontier system
+
+--- output ---
+Label descriptions: 134
+Synthesized (>60 chars): 0
+  介绍贿赂: 莱西市人民检察院指控：
+1、2013年8月份的一天，被告人房秀某以其在莱西市公安局有关系，能帮助涉…
+  传授犯罪方法: 上海市浦东新区人民检察院指控：
+2016年8月底9月初，被告人倪某在获知金米袋的第三方支付平台存在…
+  传播性病: 杭州市上城区人民检察院指控被告人查某明知自己患有梅毒，于2008年6月13日凌晨在杭州市中山大酒店8…
+Distilled: True
+Total examples: 200

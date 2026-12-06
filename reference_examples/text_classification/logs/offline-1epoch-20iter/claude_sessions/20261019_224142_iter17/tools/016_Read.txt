@@ -1,0 +1,22 @@
+Read: logs\offline-1epoch-20iter\LawBench\tiered_context_retrieval\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.42,
+3	  "correct": 21,
+4	  "total": 50,
+5	  "dataset": "LawBench",
+6	  "memory": "agents/tiered_context_retrieval.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "offline",
+10	  "num_epochs": 1,
+11	  "timestamp": "2026-10-20T07:15:59.668699",
+12	  "runtime_seconds": 78.97,
+13	  "memory_context_chars": 26718,
+14	  "llm_calls": 100,
+15	  "llm_input_tokens": 1130721,
+16	  "llm_output_tokens": 31109,
+17	  "llm_total_tokens": 1161830
+18	}

@@ -1,0 +1,9 @@
+Bash
+
+command:
+grep '"type": "eval' "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl" 2>/dev/null | head -5
+
+description: Check for eval entries
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,7 @@
+Bash
+
+command: rm C:/tmp/proto_self_verify.py C:/tmp/proto_cot_exemplar.py
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,66 @@
+Bash
+
+command:
+python -I -c "
+import json, re, math, sys
+sys.stdout.reconfigure(encoding='utf-8')
+from collections import Counter
+
+# Test on USPTO
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\USPTO\coverage_bm25\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+if isinstance(data, str):
+    data = json.loads(data)
+examples = data['examples']
+
+CHUNK_SIZE = 300
+CHUNK_OVERLAP = 100
+
+chunks = []
+for idx, ex in enumerate(examples):
+    text = ex.get('raw_question', ex['input'])
+    if len(text) <= CHUNK_SIZE:
+        chunks.append({'text': text, 'label': ex['target'], 'src_idx': idx})
+    else:
+        start = 0
+        while start < len(text):
+            end = min(start + CHUNK_SIZE, len(text))
+            chunks.append({'text': text[start:end], 'label': ex['target'], 'src_idx': idx})
+            start += CHUNK_SIZE - CHUNK_OVERLAP
+
+labels = set(e['target'] for e in examples)
+print(f'USPTO: {len(examples)} examples, {len(labels)} labels, {len(chunks)} chunks')
+print(f'Expansion: {len(chunks)/len(examples):.1f}x')
+
+# Check density
+density = len(examples) / len(labels)
+print(f'Density: {density:.1f} (threshold=3.0, regime={\"dense\" if density >= 3 else \"sparse\"})') 
+
+# S2D
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\Symptom2Disease\coverage_bm25\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+if isinstance(data, str):
+    data = json.loads(data)
+s2d_examples = data['examples']
+s2d_labels = set(e['target'] for e in s2d_examples)
+s2d_density = len(s2d_examples) / len(s2d_labels)
+print(f'\nS2D: {len(s2d_examples)} examples, {len(s2d_labels)} labels, density={s2d_density:.1f} (dense)')
+
+# USPTO text lengths
+lens = [len(e.get('raw_question', e['input'])) for e in examples]
+print(f'\nUSPTO text lengths: min={min(lens)}, max={max(lens)}, avg={sum(lens)/len(lens):.0f}')
+multi_chunk = sum(1 for l in lens if l > CHUNK_SIZE)
+print(f'Multi-chunk examples: {multi_chunk}/{len(examples)} ({multi_chunk/len(examples)*100:.0f}%)')
+" 2>&1
+
+description: Test chunking on USPTO and S2D datasets
+
+--- output ---
+USPTO: 50 examples, 50 labels, 50 chunks
+Expansion: 1.0x
+Density: 1.0 (threshold=3.0, regime=sparse)
+
+S2D: 200 examples, 22 labels, density=9.1 (dense)
+
+USPTO text lengths: min=77, max=173, avg=113
+Multi-chunk examples: 0/50 (0%)

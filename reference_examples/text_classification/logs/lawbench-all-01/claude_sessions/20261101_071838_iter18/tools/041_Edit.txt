@@ -1,0 +1,33 @@
+Edit: agents\reasoning_enriched_synthesis.py
+
+replace_all: False
+old_string:
+"""Top-3 self-test guide — richer confusion matrix from runner-up predictions.
+
+Builds on universal_synth_guide (52%) with a novel learning mechanism:
+instead of asking for a single top-1 prediction during self-test, asks the LLM
+for its top-3 most likely charges. Even correctly classified examples contribute
+confusion data through their 2nd and 3rd choices. This produces 2.2x more
+confusion pairs from the same 30 samples (validated in prototyping), enabling
+more targeted contrastive synthesis without additional LLM calls.
+
+Axis E (Learning trigger): top-3 confusion extraction vs. top-1 extraction.
+"""
+
+new_string:
+"""Reasoning-enriched synthesis — uses model reasoning to improve guide quality.
+
+Builds on top3_selftest_guide (52%) with a novel learning mechanism:
+during self-test, extracts the model's REASONING alongside top-3 predictions.
+The reasoning reveals WHY confusions happen (e.g., "both involve violence" or
+"similar financial scheme"). This reasoning is fed into synthesis prompts,
+enabling the LLM to produce descriptions that directly address the confusion
+cause rather than generically describing the charge.
+
+Axis E+F (Learning trigger + LLM usage): reasoning-aware self-test feeds
+feature-level confusion causes into targeted synthesis prompts.
+"""
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\reasoning_enriched_synthesis.py has been updated successfully. (file state is current in your context — no need to Read it back)

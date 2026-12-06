@@ -1,0 +1,84 @@
+Edit: agents\reasoning_enriched_synthesis.py
+
+replace_all: False
+old_string:
+    def _distill_labels(self) -> None:
+        if self._distilled:
+            return
+
+        self._confused_labels = self._self_test()
+
+        for label in sorted(self._known_labels):
+            texts = self._label_examples.get(label, [])
+
+            if label in self._confused_labels and texts:
+                confused_with = self._confused_labels[label]
+                confused_texts = self._label_examples.get(confused_with, [])
+
+                if confused_texts:
+                    target_cases = "\n".join(
+                        f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:4])
+                    )
+                    confused_cases = "\n".join(
+                        f"{i+1}. {t[:150]}" for i, t in enumerate(confused_texts[:3])
+                    )
+                    prompt = ENHANCED_SYNTHESIS_PROMPT.format(
+                        label=label,
+                        confused_with=f'"{confused_with}"',
+                        target_cases=target_cases,
+                        confused_label=confused_with,
+                        confused_cases=confused_cases,
+                    )
+                    response = self.call_llm(prompt).strip()
+                    if len(response) < 120:
+                        self._label_descriptions[label] = response
+                        continue
+
+new_string:
+    def _distill_labels(self) -> None:
+        if self._distilled:
+            return
+
+        self._confused_labels, self._confusion_reasons = self._self_test_with_reasoning()
+
+        for label in sorted(self._known_labels):
+            texts = self._label_examples.get(label, [])
+
+            if label in self._confused_labels and texts:
+                confused_with = self._confused_labels[label]
+                confused_texts = self._label_examples.get(confused_with, [])
+
+                if confused_texts:
+                    target_cases = "\n".join(
+                        f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:4])
+                    )
+                    confused_cases = "\n".join(
+                        f"{i+1}. {t[:150]}" for i, t in enumerate(confused_texts[:3])
+                    )
+
+                    reason = self._confusion_reasons.get(label, "")
+                    if reason:
+                        prompt = REASONING_ENHANCED_SYNTHESIS_PROMPT.format(
+                            label=label,
+                            confused_with=f'"{confused_with}"',
+                            confusion_reason=reason,
+                            target_cases=target_cases,
+                            confused_label=confused_with,
+                            confused_cases=confused_cases,
+                        )
+                    else:
+                        prompt = FALLBACK_SYNTHESIS_PROMPT.format(
+                            label=label,
+                            confused_with=f'"{confused_with}"',
+                            target_cases=target_cases,
+                            confused_label=confused_with,
+                            confused_cases=confused_cases,
+                        )
+                    response = self.call_llm(prompt).strip()
+                    if len(response) < 120:
+                        self._label_descriptions[label] = response
+                        continue
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\reasoning_enriched_synthesis.py has been updated successfully. (file state is current in your context — no need to Read it back)

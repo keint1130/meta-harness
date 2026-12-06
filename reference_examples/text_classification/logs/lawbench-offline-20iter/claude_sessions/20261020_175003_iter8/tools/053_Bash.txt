@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "from text_classification.agents.sim_tiebreak_coverage import *; print('OK')" && uv run python -c "from text_classification.agents.label_graph_retrieval import *; print('OK')"
+
+description: Validate both candidates import cleanly
+
+--- output ---
+OK
+OK

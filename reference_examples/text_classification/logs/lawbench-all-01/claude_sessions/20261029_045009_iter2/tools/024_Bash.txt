@@ -1,0 +1,13 @@
+Bash
+
+command:
+tail -10 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\exact_label_coverage\gpt-oss-120b\log.jsonl" | head -5
+
+description: Read last entries in log file
+
+--- output ---
+{"type": "train_batch", "t": 0.38, "step": 193, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.38, "step": 194, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.39, "step": 195, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.39, "step": 196, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.4, "step": 197, "epoch": 0, "batch_size": 1, "train_ms": 0}

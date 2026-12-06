@@ -1,0 +1,17 @@
+Bash
+
+command:
+ls 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents'
+
+description: List current agents
+
+--- output ---
+__init__.py
+__pycache__
+decomposed_charge.py
+fewshot_all.py
+fewshot_memory.py
+label_informed_retriever.py
+no_memory.py
+summary_rules_memory.py
+two_stage_classifier.py

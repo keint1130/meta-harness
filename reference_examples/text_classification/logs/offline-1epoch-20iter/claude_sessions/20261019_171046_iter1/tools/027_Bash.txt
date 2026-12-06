@@ -1,0 +1,18 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && head -c 500 logs/offline-1epoch-20iter/USPTO/fewshot_all/gpt-oss-120b/log.jsonl | python -c "import sys; [print(l[:200]) for l in sys.stdin]" 2>/dev/null; echo "---"; tail -c 500 logs/offline-1epoch-20iter/USPTO/fewshot_all/gpt-oss-120b/log.jsonl | python -c "import sys; [print(l[:200]) for l in sys.stdin]" 2>/dev/null
+
+description: Check first and last entries of USPTO log
+
+--- output ---
+{"type": "meta", "t": 0.0, "dataset": "USPTO", "memory": "fewshot_all", "model": "openrouter/openai/gpt-oss-120b", "seed": 42, "mode": "offline", "num_epochs": 1, "start_time": "2026-10-20T02:06:20.81
+{"type": "train_batch", "t": 0.0, "step": 0, "epoch": 0, "batch_size": 1, "train_ms": 0}
+
+{"type": "checkpoint", "t": 0.0, "step": 0, "memory_state": "{\n  \"examples\": [\n    {\n      \"input\": \"You are an expert organic chemist specializing in retrosynthesis analysis.\\n\\nRetrosynthe
+---
+n      \"raw_question\": \"Context: The reaction type is Protections.\\nInput: COc1cccc(F)c1C1CCN(c2cnn(C(=O)OC(C)(C)C)c(=O)c2Br)CC1\\nAnswer: \"\n    }\n  ]\n}"}
+
+{"type": "val_epoch", "t": 0.51, "epoch": 0, "val_acc": 0.2, "val_correct": 6, "val_total": 30}
+
+{"type": "done", "t": 0.78, "train_acc": 0.0, "train_correct": 0, "train_total": 50, "val_acc": 0.2, "test_acc": null, "runtime_seconds": 0.78, "memory_context_chars": 8897, "llm_calls": 60, "llm_inpu

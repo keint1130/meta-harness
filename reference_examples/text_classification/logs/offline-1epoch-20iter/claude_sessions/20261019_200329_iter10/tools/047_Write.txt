@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 10,
+  "candidates": [
+    {
+      "name": "metric_router",
+      "file": "agents/metric_router.py",
+      "hypothesis": "Routing between Jaccard+diversity (for dense label distributions with examples_per_label >= 3) and TF-IDF+cap+hints (for sparse distributions) will achieve the per-dataset bests simultaneously (88% S2D + 40% LawBench + 23.3% USPTO = 50.4% avg), breaking the 49.1% plateau",
+      "axis": "exploitation",
+      "base_system": "similarity_retrieval + focused_similarity",
+      "components": ["adaptive_routing", "jaccard_similarity", "tfidf_similarity", "label_diversity_pass", "per_label_cap", "reverse_ordering", "label_hint", "dual_strategy"]
+    },
+    {
+      "name": "ensemble_predict",
+      "file": "agents/ensemble_predict.py",
+      "hypothesis": "Making two independent LLM predictions with different retrieval strategies (Jaccard+diversity and TF-IDF+cap) and resolving disagreements via combined nearest-neighbor voting will outperform either single-strategy system by reducing single-call errors",
+      "axis": "exploration",
+      "base_system": "similarity_retrieval + focused_similarity",
+      "components": ["multi_call_ensemble", "strategy_disagreement_resolution", "neighbor_voting", "jaccard_retrieval", "tfidf_retrieval", "agreement_detection"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

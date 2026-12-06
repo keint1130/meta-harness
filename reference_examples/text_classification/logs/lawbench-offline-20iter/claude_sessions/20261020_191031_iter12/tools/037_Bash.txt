@@ -1,0 +1,71 @@
+Bash
+
+command:
+uv run python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+if isinstance(mem, str):
+    mem = json.loads(mem)
+examples = mem['examples']
+
+from collections import defaultdict
+all_labels = set()
+for ex in examples:
+    target = ex['target'].replace(chr(0xff1b), ';')
+    for label in target.split(';'):
+        label = label.strip()
+        if label:
+            all_labels.add(label)
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+labels = sorted(all_labels)
+label_bigrams = {l: char_bigrams(l) for l in labels}
+
+# Try different thresholds
+for threshold in [0.05, 0.08, 0.10, 0.12, 0.15]:
+    clusters = [[l] for l in labels]
+    merged = True
+    while merged:
+        merged = False
+        best_sim = 0
+        best_i, best_j = -1, -1
+        for i in range(len(clusters)):
+            for j in range(i+1, len(clusters)):
+                total_sim = 0
+                count = 0
+                for li in clusters[i]:
+                    for lj in clusters[j]:
+                        total_sim += jaccard(label_bigrams[li], label_bigrams[lj])
+                        count += 1
+                avg_sim = total_sim / count if count else 0
+                if avg_sim > best_sim:
+                    best_sim = avg_sim
+                    best_i, best_j = i, j
+        if best_sim >= threshold:
+            clusters[best_i].extend(clusters[best_j])
+            del clusters[best_j]
+            merged = True
+    
+    multi = [c for c in clusters if len(c) >= 2]
+    print(f'Threshold {threshold}: {len(clusters)} clusters ({len(multi)} multi-member)')
+"
+
+
+description: Test different clustering thresholds
+
+--- output ---
+Threshold 0.05: 64 clusters (29 multi-member)
+Threshold 0.08: 74 clusters (28 multi-member)
+Threshold 0.1: 82 clusters (31 multi-member)
+Threshold 0.12: 89 clusters (29 multi-member)
+Threshold 0.15: 99 clusters (25 multi-member)

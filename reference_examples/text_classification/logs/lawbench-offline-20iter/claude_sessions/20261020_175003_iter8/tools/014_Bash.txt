@@ -1,0 +1,31 @@
+Bash [ERROR]
+
+command:
+python3 -c "
+import json
+correct = 0
+wrong = 0
+errors = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'val_result':
+            if d.get('was_correct'):
+                correct += 1
+            else:
+                wrong += 1
+                errors.append({'pred': d.get('prediction','')[:80], 'truth': d.get('ground_truth','')[:80], 'input': d.get('input','')[:60]})
+
+print(f'Correct: {correct}, Wrong: {wrong}')
+print()
+print('Sample errors (first 15):')
+for e in errors[:15]:
+    print(f'  PRED: {e[\"pred\"]}')
+    print(f'  TRUE: {e[\"truth\"]}')
+    print()
+" 2>/dev/null
+
+description: Analyze error patterns in hybrid_retrieval val results
+
+--- output ---
+Exit code 49

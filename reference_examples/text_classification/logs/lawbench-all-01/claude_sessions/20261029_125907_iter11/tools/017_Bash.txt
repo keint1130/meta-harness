@@ -1,0 +1,42 @@
+Bash
+
+command:
+python -c "
+import json
+# Check val.json for detailed results
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/error_driven_resynthesize/gpt-oss-120b/val.json') as f:
+    data = json.load(f)
+print(json.dumps({k:v for k,v in data.items() if k != 'results'}, indent=2))
+print(f'num results: {len(data.get(\"results\",[]))}')
+# Show first few errors
+for r in data.get('results',[]):
+    if not r.get('was_correct'):
+        print(f'  PRED: {r.get(\"prediction\",\"\")}')
+        print(f'  TRUE: {r.get(\"ground_truth\",\"\")}')
+        print()
+    if sum(1 for x in data['results'] if not x.get('was_correct')) > 0 and len([x for x in data['results'] if not x.get('was_correct')]) > 15:
+        break
+"
+
+description: Read val.json results for the frontier system
+
+--- output ---
+{
+  "accuracy": 0.52,
+  "correct": 26,
+  "total": 50,
+  "dataset": "LawBench",
+  "memory": "agents/error_driven_resynthesize.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-29T21:38:55.430256",
+  "runtime_seconds": 231.36,
+  "memory_context_chars": 29845,
+  "llm_calls": 2276,
+  "llm_input_tokens": 2910908,
+  "llm_output_tokens": 235203,
+  "llm_total_tokens": 3146111
+}
+num results: 0

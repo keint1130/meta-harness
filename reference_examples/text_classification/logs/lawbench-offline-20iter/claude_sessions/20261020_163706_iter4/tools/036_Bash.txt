@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.tfidf_retrieval import *; print('tfidf_retrieval OK')" && uv run python -c "from text_classification.agents.error_rule_learner import *; print('error_rule_learner OK')"
+
+description: Validate both new agents import correctly
+timeout: 30000
+
+--- output ---
+tfidf_retrieval OK
+error_rule_learner OK

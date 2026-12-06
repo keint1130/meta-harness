@@ -1,0 +1,22 @@
+Starting iteration 13. Let me read the state files first.Now let me check existing reports and read the top-performing systems' code.Let me check per-dataset val results for the top systems and look at training logs for error analysis.Let me look at LawBench training logs to understand error patterns, and check what exploits have been tried along each axis.The training logs don't show prediction-level details. Let me look at the val evaluation traces to see errors.Let me check the memory state to understand label distributions and also read the base memory system.Now I have a clear picture of the data. Let me write the missing iteration 12 report and then analyze to design candidates.
+
+**Key stats:**
+- S2D: 22 labels, 9.1 per label (dense), 88% acc
+- LawBench: 143 labels, 1.4 per label (sparse), 44% acc 
+- USPTO: 50 labels, exactly 1 each (ultra-sparse), 23.3% acc
+
+Step 0: Writing the missing iteration 12 report.Now prototyping. The key observation: with 143 labels and 107 singletons on LawBench, the model often must produce labels it hasn't seen in context. Two hypotheses to test:
+
+1. **Label grounding**: The model outputs near-miss labels (close but not exact) — grounding predictions to nearest known label could fix these
+2. **Error-aware retrieval**: Showing prior mistakes alongside examples teaches label boundaries
+
+Let me prototype the label grounding mechanism first.Good — label grounding recovers 80% of truncated labels and handles case normalization. Now let me prototype the error-aware mechanism.Excellent data. 200-char truncation with 1-per-label fits ALL 143 labels (100% coverage) vs 58 labels at full length. Let me read compact_retrieval to understand why it regressed despite truncation.Key insight: compact_retrieval used Jaccard (not BM25), no density routing, no label hints. My coverage approach will fix all these issues. Let me test one more prototype variant — label grounding with different thresholds.Now I have solid prototyping data. Let me implement both candidates.
+
+**Candidate 1 (exploitation): `label_grounding_bm25`** — After BM25 prediction, ground the answer to the nearest known label via case normalization + character n-gram matching. This catches near-miss predictions without changing retrieval.
+
+**Candidate 2 (exploration): `coverage_bm25`** — In sparse regime, take only 1 example per label with 300-char truncation to maximize label coverage (82% vs 41% in current system). Coverage-first selection is a fundamentally different tradeoff than similarity-first.Now implementing both candidates. Starting with label_grounding_bm25.Now I'll implement label_grounding_bm25 — adding post-prediction label grounding.Now rename the class and add the grounding step to predict methods.Now add grounding to the dense predict method's return:Now update learn_from_batch to maintain the label_lower_map:Update set_state to rebuild label_lower_map:Now validate the import:Good. Now implementing candidate 2: `coverage_bm25`.Now I'll rewrite coverage_bm25 with the new sparse-regime mechanism — coverage-first selection with truncation.Both imports pass. Self-critique time — let me re-read both files and verify they implement genuinely novel mechanisms, not just parameter variants.Both systems pass self-critique — genuinely novel mechanisms, not parameter variants. Now writing pending_eval.json.CANDIDATES: label_grounding_bm25, coverage_bm25
+
+**Summary:**
+- **Iteration 12 report** written (both candidates regressed; prompt decoration and budget tuning don't work)
+- **label_grounding_bm25** (exploitation): Adds post-prediction grounding — after the LLM answers, matches output to nearest known label via case normalization + character 2-gram Jaccard (threshold 0.4). Zero-risk to retrieval; catches near-miss phrasings. Built on bm25_retrieval.
+- **coverage_bm25** (exploration): In sparse regime, takes only 1 example per label with 300-char sentence-boundary truncation. Prototype shows 82% label coverage (117/143 labels) vs 41% (58/143) with full text on LawBench. Dense regime unchanged. Different from compact_retrieval (iter 4, -0.7%) because it uses BM25 scoring, density routing, and coverage-first selection rather than similarity-first + uniform truncation.

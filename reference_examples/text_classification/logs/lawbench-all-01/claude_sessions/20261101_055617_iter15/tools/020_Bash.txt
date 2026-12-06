@@ -1,0 +1,23 @@
+Bash
+
+command:
+python -I -c "
+import json
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\universal_synth_guide\gpt-oss-120b\log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        obj = json.loads(line)
+        if obj.get('type') == 'val_epoch':
+            # Look at individual results
+            results = obj.get('results', [])
+            correct = sum(1 for r in results if r.get('correct'))
+            wrong = [r for r in results if not r.get('correct')]
+            print(f'Correct: {correct}, Wrong: {len(wrong)}')
+            for i, w in enumerate(wrong[:8]):
+                print(f'ERR {i+1}: pred={w.get(\"prediction\",\"?\")[:60]}  true={w.get(\"ground_truth\",\"?\")[:60]}')
+            break
+" 2>&1
+
+description: Analyze val epoch errors
+
+--- output ---
+Correct: 0, Wrong: 0

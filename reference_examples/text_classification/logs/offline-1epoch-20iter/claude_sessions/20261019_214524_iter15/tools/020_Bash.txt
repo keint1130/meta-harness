@@ -1,0 +1,36 @@
+Bash
+
+command:
+python -I -c "
+import json
+
+# Check for per-prediction details
+f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/val.json'
+d = json.load(open(f))
+# Check all keys
+print('Keys:', list(d.keys()))
+# Check if there are per-prediction records
+if 'predictions' in d:
+    print(f'Predictions: {len(d[\"predictions\"])}')
+if 'results' in d:
+    print(f'Results: {len(d[\"results\"])}')
+if 'details' in d:
+    print(f'Details: {len(d[\"details\"])}')
+# Check memory state for label info
+import os
+mem_f = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json'
+if os.path.exists(mem_f):
+    mem = json.load(open(mem_f))
+    if 'examples' in mem:
+        labels = set(e['target'] for e in mem['examples'])
+        print(f'LawBench labels: {len(labels)}')
+        print(f'Examples: {len(mem[\"examples\"])}')
+"
+
+
+description: Check val.json structure and memory state
+
+--- output ---
+Keys: ['accuracy', 'correct', 'total', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'timestamp', 'runtime_seconds', 'memory_context_chars', 'llm_calls', 'llm_input_tokens', 'llm_output_tokens', 'llm_total_tokens']
+LawBench labels: 143
+Examples: 200

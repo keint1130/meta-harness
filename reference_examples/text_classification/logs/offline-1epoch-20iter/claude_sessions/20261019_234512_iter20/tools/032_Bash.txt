@@ -1,0 +1,36 @@
+Bash
+
+command:
+python -c "
+import json
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+if isinstance(data, str):
+    data = json.loads(data)
+examples = data['examples']
+print(f'Total examples: {len(examples)}')
+labels = set(e['target'] for e in examples)
+print(f'Unique labels: {len(labels)}')
+print(f'Avg examples per label: {len(examples)/len(labels):.1f}')
+from collections import Counter
+label_counts = Counter(e['target'] for e in examples)
+for count, freq in sorted(Counter(label_counts.values()).items()):
+    print(f'  {freq} labels have {count} example(s)')
+# Show some text lengths
+lens = [len(e.get('raw_question', e['input'])) for e in examples]
+print(f'\nText lengths: min={min(lens)}, max={max(lens)}, avg={sum(lens)/len(lens):.0f}')
+"
+
+description: Analyze LawBench memory state
+
+--- output ---
+Total examples: 200
+Unique labels: 143
+Avg examples per label: 1.4
+  107 labels have 1 example(s)
+  23 labels have 2 example(s)
+  6 labels have 3 example(s)
+  6 labels have 4 example(s)
+  1 labels have 5 example(s)
+
+Text lengths: min=30, max=9784, avg=508

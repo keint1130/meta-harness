@@ -1,0 +1,50 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+mem = json.load(open('logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = mem.get('examples', [])
+print(f'Total examples: {len(examples)}')
+
+from collections import Counter
+label_counts = Counter()
+for ex in examples:
+    target = ex['target'].replace('\uff1b', ';')
+    labels = [c.strip() for c in target.split(';') if c.strip()]
+    for l in labels:
+        label_counts[l] += 1
+
+print(f'Unique labels: {len(label_counts)}')
+print(f'Labels with 1 example: {sum(1 for c in label_counts.values() if c == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for c in label_counts.values() if c >= 2)}')
+print(f'Labels with 5+ examples: {sum(1 for c in label_counts.values() if c >= 5)}')
+
+multi_label = sum(1 for ex in examples if ';' in ex['target'] or '\uff1b' in ex['target'])
+print(f'Multi-label examples: {multi_label}/{len(examples)}')
+
+# Show sample raw_question length stats
+q_lens = [len(ex.get('raw_question', ex['input'])) for ex in examples]
+print(f'Question length: min={min(q_lens)}, max={max(q_lens)}, median={sorted(q_lens)[len(q_lens)//2]}, avg={sum(q_lens)/len(q_lens):.0f}')
+
+# Show first example decoded
+ex0 = examples[0]
+print(f'\\nSample input (first 200 chars): {ex0.get(\"raw_question\", ex0[\"input\"])[:200]}')
+print(f'Sample target: {ex0[\"target\"]}')
+"
+
+description: Analyze LawBench dataset statistics
+
+--- output ---
+Total examples: 200
+Unique labels: 134
+Labels with 1 example: 80
+Labels with 2+ examples: 54
+Labels with 5+ examples: 9
+Multi-label examples: 63/200
+Question length: min=30, max=9784, median=361, avg=508
+
+Sample input (first 200 chars): 事实:龙口市人民检察院起诉书指控，2012年至2014年间，被告人林某为筹措资金，陆续从马某某处借款73万元用于经营，并于2012年间，将登记在其儿子刘某名下的位于龙口市东莱街道福海苑小区的房子的房产证，抵押给马某某。2013年7、8月份的一天，被告人林某为办理该处房产的土地证，将房产证从马某某手中借回，因缺少经营资金，其又将该处房产抵押给银行贷款，并伪造了假的房产证交还给马某某。马某某于2015
+Sample target: 伪造、变造、买卖国家机关公文、证件、印章

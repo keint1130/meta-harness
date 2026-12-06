@@ -1,0 +1,31 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+from collections import Counter
+# LawBench memory
+path = 'logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/memory.json'
+with open(path) as f:
+    data = json.load(f)
+examples = data.get('examples', [])
+labels = [e['target'] for e in examples]
+c = Counter(labels)
+print(f'LawBench: {len(examples)} examples, {len(c)} labels')
+print(f'examples_per_label: {len(examples)/len(c):.1f}')
+print(f'Label distribution: {c.most_common(10)}')
+print(f'Labels with 1 example: {sum(1 for v in c.values() if v==1)}')
+"
+
+
+description: Analyze LawBench label distribution
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 13, in <module>
+    print(f'Label distribution: {c.most_common(10)}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 25: illegal multibyte sequence
+LawBench: 200 examples, 143 labels
+examples_per_label: 1.4

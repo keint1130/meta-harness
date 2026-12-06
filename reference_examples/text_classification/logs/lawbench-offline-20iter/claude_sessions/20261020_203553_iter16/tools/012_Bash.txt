@@ -1,0 +1,11 @@
+Bash
+
+command:
+tail -3 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\anchor_expand_retrieval\gpt-oss-120b\log.jsonl" 2>/dev/null | python -I -c "import sys,json; [print(list(json.loads(l).keys())) for l in sys.stdin]"
+
+description: Check log entry keys
+
+--- output ---
+['type', 't', 'step', 'memory_state']
+['type', 't', 'epoch', 'val_acc', 'val_correct', 'val_total']
+['type', 't', 'train_acc', 'train_correct', 'train_total', 'val_acc', 'test_acc', 'runtime_seconds', 'memory_context_chars', 'llm_calls', 'llm_input_tokens', 'llm_output_tokens']

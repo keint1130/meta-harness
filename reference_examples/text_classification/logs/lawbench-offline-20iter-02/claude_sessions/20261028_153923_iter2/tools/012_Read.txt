@@ -1,0 +1,152 @@
+Read: agents\label_informed_retriever.py
+
+
+--- output ---
+1	"""Label-informed retrieval: full label vocabulary + Jaccard similarity retrieval."""
+2	
+3	import hashlib
+4	import json
+5	import re
+6	from typing import Any
+7	
+8	from ..llm import LLMCallable
+9	from ..memory_system import MemorySystem, extract_json_field
+10	
+11	PROMPT_TEMPLATE = """You are classifying criminal charges based on case facts.
+12	
+13	**Known charge labels (you MUST choose from this list):**
+14	{label_list}
+15	
+16	{examples_section}
+17	
+18	**Case to classify:**
+19	{input}
+20	
+21	**Instructions:**
+22	- Identify ALL applicable charges from the label list above
+23	- If multiple charges apply, separate them with ";" exactly as shown in the label list
+24	- Your answer MUST exactly match one of the labels listed above
+25	- Respond in JSON format
+26	
+27	{{"reasoning": "[your reasoning]", "final_answer": "[exact label from the list]"}}"""
+28	
+29	PROMPT_NO_LABELS = """Solve the problem below based on the examples provided.
+30	
+31	{examples_section}
+32	
+33	**Problem:**
+34	{input}
+35	
+36	**Instructions:**
+37	- Follow the patterns shown in the examples above
+38	- Respond in JSON format
+39	
+40	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+41	
+42	MAX_CHARS = 30000
+43	
+44	
+45	def _tokenize(text: str) -> set[str]:
+46	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+47	    chinese = re.findall(r"[一-鿿]", text)
+48	    tokens.update(chinese)
+49	    for i in range(len(chinese) - 1):
+50	        tokens.add(chinese[i] + chinese[i + 1])
+51	    return tokens
+52	
+53	
+54	def _jaccard(a: set[str], b: set[str]) -> float:
+55	    if not a or not b:
+56	        return 0.0
+57	    return len(a & b) / len(a | b)
+58	
+59	
+60	class LabelInformedRetriever(MemorySystem):
+61	    """Combines full label vocabulary with similarity-based example retrieval."""
+62	
+63	    def __init__(self, llm: LLMCallable):
+64	        super().__init__(llm)
+65	        self.examples: list[dict[str, str]] = []
+66	        self._token_cache: dict[int, set[str]] = {}
+67	
+68	    def _get_tokens(self, idx: int, text: str) -> set[str]:
+69	        if idx not in self._token_cache:
+70	            self._token_cache[idx] = _tokenize(text)
+71	        return self._token_cache[idx]
+72	
+73	    def _build_label_list(self) -> str:
+74	        labels = sorted(set(ex["target"] for ex in self.examples))
+75	        if not labels:
+76	            return ""
+77	        return "\n".join(f"- {label}" for label in labels)
+78	
+79	    def _retrieve_examples(self, input_text: str, char_budget: int) -> str:
+80	        if not self.examples:
+81	            return ""
+82	
+83	        query_tokens = _tokenize(input_text)
+84	        scored = []
+85	        for i, ex in enumerate(self.examples):
+86	            raw_q = ex.get("raw_question", ex["input"])
+87	            sim = _jaccard(query_tokens, self._get_tokens(i, raw_q))
+88	            scored.append((sim, i))
+89	        scored.sort(reverse=True)
+90	
+91	        parts = []
+92	        total_chars = 0
+93	        seen_labels = set()
+94	        for _, i in scored:
+95	            ex = self.examples[i]
+96	            raw_q = ex.get("raw_question", ex["input"])
+97	            part = f"Q: {raw_q}\nA: {ex['target']}"
+98	            if total_chars + len(part) + 2 > char_budget:
+99	                continue
+100	            parts.append(part)
+101	            total_chars += len(part) + 2
+102	            seen_labels.add(ex["target"])
+103	
+104	        if not parts:
+105	            return ""
+106	        return "**Examples (most relevant first):**\n\n" + "\n\n".join(parts)
+107	
+108	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+109	        label_list = self._build_label_list()
+110	
+111	        if label_list:
+112	            example_budget = MAX_CHARS - len(label_list) - 500
+113	            examples_section = self._retrieve_examples(input_text, max(example_budget, 5000))
+114	            prompt = PROMPT_TEMPLATE.format(
+115	                label_list=label_list,
+116	                examples_section=examples_section,
+117	                input=input_text,
+118	            )
+119	        else:
+120	            examples_section = self._retrieve_examples(input_text, MAX_CHARS)
+121	            prompt = PROMPT_NO_LABELS.format(
+122	                examples_section=examples_section,
+123	                input=input_text,
+124	            )
+125	
+126	        response = self.call_llm(prompt)
+127	        answer = extract_json_field(response, "final_answer")
+128	
+129	        return answer, {
+130	            "full_response": response,
+131	            "num_examples": len(self.examples),
+132	        }
+133	
+134	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+135	        for r in batch_results:
+136	            ex = {"input": r["input"], "target": r["ground_truth"]}
+137	            if "raw_question" in r:
+138	                ex["raw_question"] = r["raw_question"]
+139	            self.examples.append(ex)
+140	
+141	    def get_state(self) -> str:
+142	        return json.dumps({"examples": self.examples}, indent=2)
+143	
+144	    def set_state(self, state: str) -> None:
+145	        data = json.loads(state)
+146	        self.examples = data.get("examples", [])
+147	        self._token_cache.clear()
+148	

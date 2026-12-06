@@ -1,0 +1,66 @@
+Read: benchmark.py
+
+offset: 35
+limit: 60
+
+--- output ---
+35	DEFAULT_SEED = 42
+36	_SKIP_MEMORY_FILES = {"__init__", "fewshot_memory"}
+37	
+38	
+39	def discover_all_memory_systems() -> list[tuple[str, str]]:
+40	    """Auto-discover all memory system .py files on disk."""
+41	    base = Path(__file__).parent
+42	    systems = []
+43	    for f in sorted((base / "agents").glob("*.py")):
+44	        name = f.stem
+45	        if name in _SKIP_MEMORY_FILES:
+46	            continue
+47	        systems.append((name, f"agents/{name}.py"))
+48	    return systems
+49	
+50	
+51	def get_dataset_sizes(dataset: str) -> tuple[int, int, int]:
+52	    """Return (num_train, num_val, num_test) for a dataset, applying overrides."""
+53	    o = _DS_OVERRIDES.get(dataset, {})
+54	    return (
+55	        o.get("num_train", _DS_DEFAULTS["num_train"]),
+56	        o.get("num_val", _DS_DEFAULTS["num_val"]),
+57	        o.get("num_test", _DS_DEFAULTS["num_test"]),
+58	    )
+59	
+60	
+61	def _sanitize_filename(desc: str) -> str:
+62	    return re.sub(r"[^\w\-.]", "_", desc)
+63	
+64	
+65	def _worker_env() -> dict[str, str]:
+66	    """Return the inherited environment with the package root on PYTHONPATH."""
+67	    env = os.environ.copy()
+68	    package_root = str(Path(__file__).resolve().parent.parent)
+69	    existing = env.get("PYTHONPATH")
+70	    env["PYTHONPATH"] = (
+71	        package_root + os.pathsep + existing if existing else package_root
+72	    )
+73	    return env
+74	
+75	
+76	def _print_failure(desc: str, log_path: Path) -> None:
+77	    print(f"\nFAILED: {desc}")
+78	    print(f"Log: {log_path}")
+79	    try:
+80	        lines = log_path.read_text().strip().split("\n")
+81	    except OSError:
+82	        return
+83	    for line in lines[-8:]:
+84	        print(f"  {line[:120]}")
+85	
+86	
+87	async def _run_with_retries(
+88	    cmd: list[str],
+89	    log_path: Path,
+90	    max_retries: int = 2,
+91	    timeout: float = 7200,
+92	) -> bool:
+93	    cmd_str = " ".join(cmd)
+94	    log_path.write_text(f"command: {cmd_str}\n\n", encoding="utf-8")

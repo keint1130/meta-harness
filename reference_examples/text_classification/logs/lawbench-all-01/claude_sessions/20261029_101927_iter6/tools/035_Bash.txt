@@ -1,0 +1,20 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -I "C:/tmp/proto_extract.py"
+
+description: Run extractive sentence prototype
+timeout: 30000
+
+--- output ---
+Exit code 1
+Examples needing truncation: 117
+Total IDF of preserved tokens:
+  Positional: 22861.9
+  Extractive: 23687.0
+  Improvement: 3.6%
+Traceback (most recent call last):
+  File "C:\tmp\proto_extract.py", line 112, in <module>
+    print(f"\n--- Example {i} (label: {examples[i]['target']}) ---")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u5361' in position 27: illegal multibyte sequence

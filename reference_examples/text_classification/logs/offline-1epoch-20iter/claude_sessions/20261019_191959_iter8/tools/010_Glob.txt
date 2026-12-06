@@ -1,0 +1,11 @@
+Glob
+
+pattern: logs/offline-1epoch-20iter/**/focused_similarity/**/val.json
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+logs\offline-1epoch-20iter\Symptom2Disease\focused_similarity\gpt-oss-120b\val.json
+logs\offline-1epoch-20iter\LawBench\focused_similarity\gpt-oss-120b\val.json
+logs\offline-1epoch-20iter\USPTO\focused_similarity\gpt-oss-120b\val.json

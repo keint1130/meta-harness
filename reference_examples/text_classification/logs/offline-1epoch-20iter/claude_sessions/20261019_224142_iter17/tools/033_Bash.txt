@@ -1,0 +1,185 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re, sys, io
+from collections import Counter
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+mem = json.load(open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json','r',encoding='utf-8'))
+examples = mem['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+doc_freqs = Counter()
+doc_tfs = []
+doc_lengths = []
+num_docs = len(examples)
+total_doc_len = 0
+set_caches = []
+
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tf = tokenize_counter(raw_q)
+    doc_tfs.append(tf)
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    total_doc_len += doc_len
+    set_caches.append(tokenize_set(raw_q))
+    for t in tf:
+        doc_freqs[t] += 1
+
+avgdl = total_doc_len / num_docs
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    doc_tf = doc_tfs[doc_idx]
+    dl = doc_lengths[doc_idx]
+    s = 0.0
+    for t in query_terms:
+        if t not in doc_tf: continue
+        tf_val = doc_tf[t]
+        df = doc_freqs.get(t, 0)
+        if df == 0: continue
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        num = tf_val * (k1 + 1)
+        den = tf_val + k1 * (1 - b + b * dl / avgdl)
+        s += idf * num / den
+    return s
+
+def overlap_coeff(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / min(len(a), len(b))
+
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), 30)
+
+# PROTOTYPE 1: Stratified truncation
+# Simulate coverage-first with adaptive truncation
+print('=== PROTOTYPE 1: Stratified Truncation ===')
+qi = test_indices[0]
+query_text = examples[qi].get('raw_question', examples[qi]['input'])
+query_terms = tokenize_set(query_text)
+
+scores = [(bm25_score(query_terms, i), i) for i in range(len(examples)) if i != qi]
+scores.sort(reverse=True)
+
+# Coverage-first with adaptive truncation
+MAX_CHARS = 30000
+MIN_TRUNC = 150
+MAX_TRUNC = 600
+BASE_TRUNC = 300
+
+seen_labels = set()
+selected_fixed = []  # fixed 300 truncation
+selected_adaptive = []  # adaptive truncation
+
+# Compute BM25 score range for normalization
+bm25_max = max(s for s, _ in scores)
+bm25_min = min(s for s, _ in scores[:len(set(e['target'] for e in examples))])
+
+# Fixed truncation simulation
+total_fixed = 0
+for s, i in scores:
+    label = examples[i]['target']
+    if label in seen_labels: continue
+    raw_q = examples[i].get('raw_question', examples[i]['input'])
+    trunc_len = BASE_TRUNC
+    display = raw_q[:trunc_len] if len(raw_q) > trunc_len else raw_q
+    part_len = len(f'Q: {display}\nA: {label}') + 2
+    if total_fixed + part_len > MAX_CHARS: continue
+    selected_fixed.append((s, i, trunc_len, len(display)))
+    total_fixed += part_len
+    seen_labels.add(label)
+
+# Adaptive truncation simulation
+seen_labels2 = set()
+total_adaptive = 0
+for s, i in scores:
+    label = examples[i]['target']
+    if label in seen_labels2: continue
+    raw_q = examples[i].get('raw_question', examples[i]['input'])
+    # Adaptive: higher BM25 score -> longer truncation
+    norm_score = (s / bm25_max) if bm25_max > 0 else 0
+    trunc_len = int(MIN_TRUNC + norm_score * (MAX_TRUNC - MIN_TRUNC))
+    display = raw_q[:trunc_len] if len(raw_q) > trunc_len else raw_q
+    part_len = len(f'Q: {display}\nA: {label}') + 2
+    if total_adaptive + part_len > MAX_CHARS: continue
+    selected_adaptive.append((s, i, trunc_len, len(display)))
+    total_adaptive += part_len
+    seen_labels2.add(label)
+
+print(f'Fixed 300: {len(selected_fixed)} labels, {total_fixed} chars')
+print(f'Adaptive:  {len(selected_adaptive)} labels, {total_adaptive} chars')
+print(f'Adaptive trunc range: {min(t for _,_,t,_ in selected_adaptive)}-{max(t for _,_,t,_ in selected_adaptive)} chars')
+print(f'Top 5 adaptive: {[(s, t) for s,_,t,_ in selected_adaptive[:5]]}')
+print(f'Bottom 5 adaptive: {[(round(s,1), t) for s,_,t,_ in selected_adaptive[-5:]]}')
+
+# PROTOTYPE 2: Overlap coefficient for label hints
+print()
+print('=== PROTOTYPE 2: Overlap Coefficient vs BM25 for Label Hints ===')
+
+bm25_hint_correct = 0
+overlap_hint_correct = 0
+
+for qi in test_indices:
+    query_text = examples[qi].get('raw_question', examples[qi]['input'])
+    true_label = examples[qi]['target']
+    query_terms = tokenize_set(query_text)
+    
+    # BM25 top-20 neighbor label hint
+    bm25_scores_q = [(bm25_score(query_terms, i), i) for i in range(len(examples)) if i != qi]
+    bm25_scores_q.sort(reverse=True)
+    bm25_label_votes = Counter()
+    for _, idx in bm25_scores_q[:20]:
+        bm25_label_votes[examples[idx]['target']] += 1
+    bm25_top10 = [l for l, _ in bm25_label_votes.most_common(10)]
+    
+    # Overlap coefficient top-30 neighbor label hint
+    overlap_scores = [(overlap_coeff(query_terms, set_caches[i]), i) for i in range(len(examples)) if i != qi]
+    overlap_scores.sort(reverse=True)
+    overlap_label_votes = Counter()
+    for _, idx in overlap_scores[:30]:
+        overlap_label_votes[examples[idx]['target']] += 1
+    overlap_top15 = [l for l, _ in overlap_label_votes.most_common(15)]
+    
+    if true_label in bm25_top10: bm25_hint_correct += 1
+    if true_label in overlap_top15: overlap_hint_correct += 1
+
+print(f'True label in hint (30 leave-one-out queries):')
+print(f'  BM25 top-20 -> hint top-10: {bm25_hint_correct}/30')
+print(f'  Overlap top-30 -> hint top-15: {overlap_hint_correct}/30')
+" 2>&1
+
+
+description: Prototype adaptive truncation and overlap-coefficient label hints
+timeout: 120000
+
+--- output ---
+=== PROTOTYPE 1: Stratified Truncation ===
+Fixed 300: 98 labels, 29947 chars
+Adaptive:  76 labels, 29999 chars
+Adaptive trunc range: 330-600 chars
+Top 5 adaptive: [(251.25776066827163, 600), (223.44711104517378, 550), (222.46046918742974, 548), (216.49978934429748, 537), (209.71505480624222, 525)]
+Bottom 5 adaptive: [(102.5, 333), (102.2, 333), (101.1, 331), (100.9, 330), (100.8, 330)]
+
+=== PROTOTYPE 2: Overlap Coefficient vs BM25 for Label Hints ===
+True label in hint (30 leave-one-out queries):
+  BM25 top-20 -> hint top-10: 7/30
+  Overlap top-30 -> hint top-15: 3/30

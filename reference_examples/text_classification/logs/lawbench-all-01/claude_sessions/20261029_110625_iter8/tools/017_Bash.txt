@@ -1,0 +1,20 @@
+Bash
+
+command:
+tail -30 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl" 2>/dev/null | python3 -c "
+import sys, json
+for line in sys.stdin:
+    try:
+        r = json.loads(line.strip())
+        if r.get('phase') == 'val':
+            correct = '✓' if r.get('was_correct') else '✗'
+            pred = r.get('prediction','')[:40]
+            truth = r.get('ground_truth','')[:40]
+            print(f'{correct} pred={pred} | truth={truth}')
+    except: pass
+" 2>/dev/null | head -20
+
+description: Read validation results for frontier system
+
+--- output ---
+(Bash completed with no output)

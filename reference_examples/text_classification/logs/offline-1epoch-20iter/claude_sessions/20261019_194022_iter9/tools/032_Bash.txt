@@ -1,0 +1,119 @@
+Bash [ERROR]
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I -c "
+import json, math, re, sys
+from collections import Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+def tokenize_words(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def tokenize_ngrams(text, ns=(3, 4)):
+    # Word tokens + Chinese trigrams and 4-grams  
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for n in range(2, 5):
+        for i in range(len(chinese) - n + 1):
+            tokens.add(''.join(chinese[i:i+n]))
+    # Also add SMILES-style n-grams for non-Chinese
+    ascii_parts = re.findall(r'[a-zA-Z0-9()=\[\]@#+\-./\\\\]{4,}', text)
+    for part in ascii_parts:
+        p = part.lower()
+        for n in ns:
+            for i in range(len(p) - n + 1):
+                tokens.add(f'c{n}_{p[i:i+n]}')
+    return tokens
+
+# Test on LawBench - compare retrieval label recall
+f = 'logs/offline-1epoch-20iter/LawBench/focused_similarity/gpt-oss-120b/memory.json'
+with open(f, encoding='utf-8') as fh:
+    data = json.loads(fh.read())
+examples = data.get('examples', [])
+
+def build_idf(token_sets):
+    df = Counter()
+    n = len(token_sets)
+    for ts in token_sets:
+        for t in ts:
+            df[t] += 1
+    return {t: math.log(1.0 + n / c) for t, c in df.items()}, n
+
+def tfidf_vec(tokens, idf_dict):
+    return {t: idf_dict.get(t, 0) for t in tokens if t in idf_dict}
+
+def cosine(a, b):
+    common = a.keys() & b.keys()
+    if not common: return 0.0
+    dot = sum(a[k]*b[k] for k in common)
+    na = math.sqrt(sum(v*v for v in a.values()))
+    nb = math.sqrt(sum(v*v for v in b.values()))
+    if na == 0 or nb == 0: return 0.0
+    return dot / (na * nb)
+
+# Build indices
+word_tokens = [tokenize_words(ex.get('raw_question', ex['input'])) for ex in examples]
+idf_w, _ = build_idf(word_tokens)
+vecs_w = [tfidf_vec(ts, idf_w) for ts in word_tokens]
+
+ngram_tokens = [tokenize_ngrams(ex.get('raw_question', ex['input'])) for ex in examples]
+idf_n, _ = build_idf(ngram_tokens)
+vecs_n = [tfidf_vec(ts, idf_n) for ts in ngram_tokens]
+
+# Leave-one-out: check if correct label appears in top-K retrievals
+def test_label_recall(vecs, k, name):
+    hits = 0
+    for i in range(len(vecs)):
+        scores = []
+        for j in range(len(vecs)):
+            if i == j: continue
+            scores.append((cosine(vecs[i], vecs[j]), j))
+        scores.sort(reverse=True)
+        target = examples[i]['target']
+        for _, j in scores[:k]:
+            if examples[j]['target'] == target:
+                hits += 1
+                break
+    print(f'{name} top-{k} label recall: {hits}/{len(vecs)} ({100*hits/len(vecs):.1f}%)')
+
+for k in [5, 10, 20]:
+    test_label_recall(vecs_w, k, 'Word')
+    test_label_recall(vecs_n, k, 'N-gram')
+    print()
+" 2>&1
+
+description: Compare word vs n-gram retrieval on LawBench
+timeout: 120000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 62, in <module>
+    ngram_tokens = [tokenize_ngrams(ex.get('raw_question', ex['input'])) for ex in examples]
+                    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<string>", line 23, in tokenize_ngrams
+    ascii_parts = re.findall(r'[a-zA-Z0-9()=\[\]@#+\-./\]{4,}', text)
+  File "C:\Users\keinf\AppData\Roaming\uv\python\cpython-3.13.5-windows-x86_64-none\Lib\re\__init__.py", line 278, in findall
+    return _compile(pattern, flags).findall(string)
+           ~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\keinf\AppData\Roaming\uv\python\cpython-3.13.5-windows-x86_64-none\Lib\re\__init__.py", line 350, in _compile
+    p = _compiler.compile(pattern, flags)
+  File "C:\Users\keinf\AppData\Roaming\uv\python\cpython-3.13.5-windows-x86_64-none\Lib\re\_compiler.py", line 748, in compile
+    p = _parser.parse(p, flags)
+  File "C:\Users\keinf\AppData\Roaming\uv\python\cpython-3.13.5-windows-x86_64-none\Lib\re\_parser.py", line 980, in parse
+    p = _parse_sub(source, state, flags & SRE_FLAG_VERBOSE, 0)
+  File "C:\Users\keinf\AppData\Roaming\uv\python\cpython-3.13.5-windows-x86_64-none\Lib\re\_parser.py", line 459, in _parse_sub
+    itemsappend(_parse(source, state, verbose, nested + 1,
+                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       not nested and not items))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\keinf\AppData\Roaming\uv\python\cpython-3.13.5-windows-x86_64-none\Lib\re\_parser.py", line 567, in _parse
+    raise source.error("unterminated character set",
+                       source.tell() - here)
+re.PatternError: unterminated character set at position 0

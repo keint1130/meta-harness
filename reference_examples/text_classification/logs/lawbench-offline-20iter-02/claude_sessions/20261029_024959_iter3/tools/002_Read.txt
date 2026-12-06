@@ -1,0 +1,28 @@
+Read: logs\lawbench-offline-20iter-02\frontier_val.json
+
+
+--- output ---
+1	{
+2	  "LawBench": {
+3	    "best_system": "mmr_diversity_retriever",
+4	    "accuracy": 48.0,
+5	    "ctx_len": 29799.0
+6	  },
+7	  "_pareto": [
+8	    {
+9	      "system": "mmr_diversity_retriever",
+10	      "val_accuracy": 48.0,
+11	      "ctx_len": 29799
+12	    },
+13	    {
+14	      "system": "contrastive_error_memory",
+15	      "val_accuracy": 40.0,
+16	      "ctx_len": 23016
+17	    },
+18	    {
+19	      "system": "no_memory",
+20	      "val_accuracy": 4.0,
+21	      "ctx_len": 191
+22	    }
+23	  ]
+24	}

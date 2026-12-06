@@ -1,0 +1,188 @@
+Write: proto_test_1.py
+
+content:
+"""Prototype: corrective_cot_memory - test the core mechanism."""
+import json
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load real training data
+with open('logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data['examples']
+
+# Simulate the corrective CoT mechanism
+# Key question: how does batching errors and attaching reasoning affect context budget?
+
+def parse_labels(target):
+    target = target.replace('；', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Simulate: some training predictions are wrong
+# In reality, almost all cold-start predictions are wrong
+import random
+rng = random.Random(42)
+
+# Variant A: Generate reasoning for ALL errors (expensive but complete)
+# Variant B: Generate reasoning for RECENT errors only (batched)
+# Variant C: Generate reasoning for SIMILAR-PHASE errors only (targeted)
+
+# Test context budget impact of corrective reasoning
+# Simulated reasoning: ~80 chars each (typical LLM-generated reasoning)
+SIMULATED_REASONING_LEN = 80
+
+MAX_CHARS = 30000
+CATALOG_PREFIX = "Known labels:\n"
+
+# Build label catalog
+all_labels = set()
+for ex in examples:
+    all_labels.update(parse_labels(ex['target']))
+catalog = CATALOG_PREFIX + ", ".join(sorted(all_labels))
+print(f"Catalog length: {len(catalog)} chars")
+
+# Compute example lengths
+def ex_text_len(ex, with_reasoning=False):
+    q = ex.get('raw_question', ex['input'])
+    base = len(f"Q: {q}\nA: {ex['target']}") + 2
+    if with_reasoning:
+        base += len(f"\nReasoning: ") + SIMULATED_REASONING_LEN
+    return base
+
+# Simulate hybrid selection with varying reasoning counts
+example_budget = MAX_CHARS - len(catalog) - 100
+
+# Phase 1: Coverage (60% budget, no reasoning)
+coverage_budget = int(example_budget * 0.6)
+similarity_budget = example_budget - coverage_budget
+
+# Count how many examples fit in similarity phase with/without reasoning
+total_cov = 0
+cov_count = 0
+uncovered = set(all_labels)
+selected = set()
+indices = list(range(len(examples)))
+rng.shuffle(indices)
+
+for idx in indices:
+    ex = examples[idx]
+    labels = parse_labels(ex['target'])
+    new_cov = len(labels & uncovered)
+    if new_cov == 0:
+        continue
+    elen = ex_text_len(ex, with_reasoning=False)
+    if total_cov + elen > coverage_budget:
+        continue
+    total_cov += elen
+    cov_count += 1
+    uncovered -= labels
+    selected.add(idx)
+
+print(f"\nCoverage phase: {cov_count} examples, {total_cov} chars, {len(all_labels)-len(uncovered)}/{len(all_labels)} labels covered")
+print(f"Remaining budget for similarity: {example_budget - total_cov} chars")
+
+# Simulate similarity phase
+remaining_budget = example_budget - total_cov
+remaining_idx = [i for i in range(len(examples)) if i not in selected]
+
+# Variant A: ALL similarity examples get reasoning
+sim_with_cot = 0
+sim_chars_cot = 0
+for idx in remaining_idx[:100]:
+    elen = ex_text_len(examples[idx], with_reasoning=True)
+    if sim_chars_cot + elen > remaining_budget:
+        elen_no = ex_text_len(examples[idx], with_reasoning=False)
+        if sim_chars_cot + elen_no <= remaining_budget:
+            sim_with_cot += 1
+            sim_chars_cot += elen_no
+        continue
+    sim_with_cot += 1
+    sim_chars_cot += elen
+
+# Variant B: NO reasoning
+sim_no_cot = 0
+sim_chars_no = 0
+for idx in remaining_idx[:100]:
+    elen = ex_text_len(examples[idx], with_reasoning=False)
+    if sim_chars_no + elen > remaining_budget:
+        continue
+    sim_no_cot += 1
+    sim_chars_no += elen
+
+print(f"\nVariant A (all CoT): {sim_with_cot} similarity examples ({sim_chars_cot} chars)")
+print(f"Variant B (no CoT): {sim_no_cot} similarity examples ({sim_chars_no} chars)")
+print(f"Delta: {sim_no_cot - sim_with_cot} fewer examples with CoT")
+
+# Variant C: Only top-50% most similar get reasoning
+sim_half_cot = 0
+sim_chars_half = 0
+half_thresh = sim_no_cot // 2
+count = 0
+for idx in remaining_idx[:100]:
+    count += 1
+    has_cot = count <= half_thresh
+    elen = ex_text_len(examples[idx], with_reasoning=has_cot)
+    if sim_chars_half + elen > remaining_budget:
+        elen_no = ex_text_len(examples[idx], with_reasoning=False)
+        if sim_chars_half + elen_no <= remaining_budget:
+            sim_half_cot += 1
+            sim_chars_half += elen_no
+        continue
+    sim_half_cot += 1
+    sim_chars_half += elen
+
+print(f"Variant C (top-half CoT): {sim_half_cot} similarity examples ({sim_chars_half} chars)")
+
+# Test: how many errors would have corrective reasoning generated?
+# In offline mode, ~95%+ of training predictions are wrong
+# With batching every 50 steps, collecting 5 errors each batch:
+# Batches at steps 50, 100, 150 = 3 batches × 5 errors = 15 corrective reasonings
+# But we only want to use the LLM efficiently
+BATCH_INTERVAL = 50
+ERRORS_PER_BATCH = 5
+START_AFTER = 50  # Don't generate reasoning until enough examples seen
+
+batches = (200 - START_AFTER) // BATCH_INTERVAL
+total_corrections = batches * ERRORS_PER_BATCH
+print(f"\nCorrective CoT generation:")
+print(f"  Batches: {batches} (every {BATCH_INTERVAL} steps after step {START_AFTER})")
+print(f"  Errors per batch: {ERRORS_PER_BATCH}")
+print(f"  Total corrections: {total_corrections}")
+print(f"  Extra LLM calls: {batches}")
+
+# Verify the corrective reasoning format
+print(f"\nSample corrective reasoning prompt format:")
+sample_prompt = """For each case below, the model predicted the wrong charge.
+Provide a brief corrective reasoning (1-2 sentences) explaining why the correct
+charge applies and what distinguishes it from the incorrect prediction.
+
+{cases}
+
+Respond in JSON: {{"reasonings": ["reasoning1", "reasoning2", ...]}}"""
+
+case_parts = []
+for i, idx in enumerate(remaining_idx[:3]):
+    ex = examples[idx]
+    q = ex.get('raw_question', ex['input'])[:200]
+    case_parts.append(f"Case {i+1}:\nFacts: {q}\nPredicted: [wrong label]\nCorrect: {ex['target']}")
+
+prompt = sample_prompt.format(cases="\n\n".join(case_parts))
+print(f"  Prompt length: {len(prompt)} chars")
+print(f"  Expected response: ~{ERRORS_PER_BATCH * 100} chars")
+
+print("\n=== DECISION ===")
+print("Best variant: Generate corrective reasoning for errors, attach to examples in similarity phase.")
+print("Use batching (every 50 steps, 5 errors) to limit LLM calls to ~3 extra per training run.")
+print("Examples with reasoning get priority in similarity phase but fall back to no-reasoning when budget tight.")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_test_1.py (file state is current in your context — no need to Read it back)

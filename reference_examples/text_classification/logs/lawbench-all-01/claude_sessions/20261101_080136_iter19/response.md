@@ -1,0 +1,15 @@
+Starting iteration 19. Let me read all the state files first.Let me check existing reports and read training logs from top performers.Need to write the iteration 18 report, then analyze top-performer logs. Let me read the best systems' logs and the frontier system.Now let me read the top-performing systems' source code to understand what mechanisms work.Let me also check the memory_system base class and read the last iteration's report.Now let me write the missing iteration 18 report, then analyze and design candidates.Now let me analyze the training data structure and prototype my candidates.Good data analysis. 80/134 labels are singletons, 31.5% multi-label examples. Guide is ~5K chars. Let me prototype 3 candidate mechanisms.Key insight: ALL 32 confusion pairs are unidirectional. 15 labels are frequent false positives but get NO enhanced synthesis. Let me prototype a bidirectional approach.Good prototyping results. Now let me implement the 3 candidates. Let me do a deeper prototype first to validate the annotated examples mechanism.Prototype looks good — 54% of examples get annotations, compact format. Now implementing all 3 candidates.Now let me validate all 3 imports.All 3 candidates import successfully. Now let me do the self-critique — verifying each candidate introduces a genuinely novel mechanism.Self-critique passed — all 3 candidates have genuinely novel mechanisms:
+1. **bidirectional_confusion_guide**: New `_self_test()` returns bidirectional confusion + novel `FALSE_POSITIVE_DEFENSE_PROMPT` for reverse synthesis
+2. **inline_contrastive_guide**: New `_synthesize_inline_diffs()` + merged guide format, eliminating separate sections
+3. **confusion_augmented_examples**: New `_format_example()` that annotates examples with `_label_annotations` from `_synthesize_annotations()`
+
+Now writing pending_eval.json.CANDIDATES: bidirectional_confusion_guide, inline_contrastive_guide, confusion_augmented_examples
+
+**Iteration 19 summary:**
+
+- **Wrote** iteration 18 report (all 3 candidates regressed; synthesis complexity hurts)
+- **Key insight from analysis:** All 32 confusion pairs are unidirectional — 15 labels are frequent false-positive targets (e.g., 盗窃 targeted by 4 labels, 挪用公款 by 3) but get NO enhanced synthesis
+- **3 candidates designed:**
+  1. **bidirectional_confusion_guide** (exploitation, B+E) — Synthesizes "false positive defense" descriptions for the 15 reverse-confused labels, expanding enhanced coverage from 32→47 labels
+  2. **inline_contrastive_guide** (exploitation, A) — Merges disambiguation directly into guide entries (`Label: desc | ≠Confuser: diff`) instead of separate sections, reducing cross-referencing overhead
+  3. **confusion_augmented_examples** (exploration, B) — First system to annotate individual *examples* with confusion-aware notes at the point of case matching

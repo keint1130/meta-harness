@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/coverage_bm25.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/stepwise_coverage.py"
+
+description: Copy coverage_bm25 as base for stepwise_coverage
+
+--- output ---
+(Bash completed with no output)

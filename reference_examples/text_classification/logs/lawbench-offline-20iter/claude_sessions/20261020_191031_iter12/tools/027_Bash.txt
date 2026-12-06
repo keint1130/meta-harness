@@ -1,0 +1,28 @@
+Bash [ERROR]
+
+command:
+uv run python -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+examples = json.loads(mem)['examples']
+with_reasoning = [e for e in examples if e.get('reasoning')]
+print(f'Total examples: {len(examples)}')
+print(f'With reasoning: {len(with_reasoning)}')
+print(f'Avg reasoning len: {sum(len(e[\"reasoning\"]) for e in with_reasoning)/max(1,len(with_reasoning)):.0f}')
+if with_reasoning:
+    print(f'\nSample reasoning (first 300 chars): {with_reasoning[0][\"reasoning\"][:300]}')
+"
+
+description: Analyze CoT memory state with uv
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    examples = json.loads(mem)['examples']
+               ~~~~~~~~~~^^^^^
+  File "C:\Users\keinf\AppData\Roaming\uv\python\cpython-3.13.5-windows-x86_64-none\Lib\json\__init__.py", line 339, in loads
+    raise TypeError(f'the JSON object must be str, bytes or bytearray, '
+                    f'not {s.__class__.__name__}')
+TypeError: the JSON object must be str, bytes or bytearray, not dict

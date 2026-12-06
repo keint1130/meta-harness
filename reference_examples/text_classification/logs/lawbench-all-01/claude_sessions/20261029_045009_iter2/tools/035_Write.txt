@@ -1,0 +1,151 @@
+Write: ..\..\..\..\..\..\..\tmp\prototype_label_vocab.py
+
+content:
+"""Prototype: label_vocab_bm25 — test the label vocabulary prompt structure.
+
+Hypothesis: Including the full label vocabulary as a separate section + BM25 top-K
+(not coverage-first) will outperform coverage-first by ensuring the model sees all
+possible labels, not just labels that fit within example budget.
+"""
+import json
+import math
+from collections import defaultdict
+
+# Load real memory state
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\exact_label_coverage\gpt-oss-120b\memory.json', 'r', encoding='utf-8') as f:
+    raw = json.load(f)
+if isinstance(raw, str):
+    data = json.loads(raw)
+else:
+    data = raw
+
+examples = data['examples']
+known_labels = sorted(data['known_labels'])
+
+print(f"Labels: {len(known_labels)}, Examples: {len(examples)}")
+
+# Build label vocabulary section
+label_vocab_text = "**Known charges (罪名):**\n" + "、".join(known_labels)
+print(f"\nLabel vocab section length: {len(label_vocab_text)} chars")
+
+# Simulate BM25 retrieval for a query
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if "一" <= ch <= "\u9fff":
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Build BM25 index
+n = len(examples)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+for ex in examples:
+    text = ex.get("raw_question", ex["input"])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n
+idf = {}
+for t, freq in df.items():
+    idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        term_tf = tf[t]
+        score += idf.get(t, 0) * (term_tf * (k1 + 1)) / (
+            term_tf + k1 * (1 - b + b * dl / avgdl)
+        )
+    return score
+
+# Test with first example's question as query
+query = examples[5].get("raw_question", examples[5]["input"])
+query_tokens = tokenize(query)
+scores = [(i, bm25_score(query_tokens, i)) for i in range(n)]
+scores.sort(key=lambda x: -x[1])
+
+# Variant A: Pure BM25 top-K (no coverage)
+MAX_CHARS = 30000
+TRUNC = 300
+
+def truncate(text, limit=TRUNC):
+    if len(text) <= limit:
+        return text
+    return text[:limit]
+
+# Budget after label vocab
+budget = MAX_CHARS - len(label_vocab_text) - 500  # overhead
+
+parts_a = []
+total = 0
+for idx, sc in scores:
+    ex = examples[idx]
+    question = truncate(ex.get("raw_question", ex["input"]))
+    part = f"Case: {question}\nLabel: {ex['target']}"
+    if total + len(part) > budget:
+        break
+    parts_a.append(part)
+    total += len(part) + 2
+
+print(f"\nVariant A (BM25 top-K + label vocab): {len(parts_a)} examples in {total} chars")
+print(f"  Budget for examples: {budget}, label vocab: {len(label_vocab_text)}")
+print(f"  Labels covered: {len(set(ex['target'] for idx, _ in scores[:len(parts_a)] for ex in [examples[idx]]))}")
+
+# Variant B: Coverage-first (existing approach, for comparison)
+label_best = {}
+for i, ex in enumerate(examples):
+    sc = scores[i][1] if i < len(scores) else 0
+    # find score for this index
+    score_map = {idx: s for idx, s in scores}
+    s = score_map.get(i, 0)
+    for label in ex["target"].split(";"):
+        label = label.strip()
+        if label not in label_best or s > label_best[label][1]:
+            label_best[label] = (i, s)
+
+selected = []
+selected_set = set()
+for label in sorted(label_best, key=lambda l: -label_best[l][1]):
+    idx = label_best[label][0]
+    if idx not in selected_set:
+        selected.append(idx)
+        selected_set.add(idx)
+
+parts_b = []
+total_b = 0
+for idx in selected:
+    ex = examples[idx]
+    question = truncate(ex.get("raw_question", ex["input"]))
+    part = f"Case: {question}\nLabel: {ex['target']}"
+    if total_b + len(part) > MAX_CHARS:
+        break
+    parts_b.append(part)
+    total_b += len(part) + 2
+
+print(f"\nVariant B (coverage-first, no label vocab): {len(parts_b)} examples in {total_b} chars")
+labels_in_b = set()
+for idx in selected[:len(parts_b)]:
+    for l in examples[idx]["target"].split(";"):
+        labels_in_b.add(l.strip())
+print(f"  Labels covered by examples: {len(labels_in_b)} of {len(known_labels)}")
+print(f"  Labels NOT covered: {len(known_labels) - len(labels_in_b)}")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/prototype_label_vocab.py (file state is current in your context — no need to Read it back)

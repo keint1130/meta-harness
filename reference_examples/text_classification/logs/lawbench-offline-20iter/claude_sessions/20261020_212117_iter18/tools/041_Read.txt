@@ -1,0 +1,76 @@
+Read: agents\knn_label_boost_memory.py
+
+offset: 60
+limit: 70
+
+--- output ---
+60	    def __init__(self, llm: LLMCallable):
+61	        super().__init__(llm)
+62	        self.examples: list[dict[str, str]] = []
+63	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+64	        self._all_labels: set[str] = set()
+65	        self._bigram_cache: list[set] = []
+66	
+67	    def _rebuild_index(self):
+68	        self._label_to_indices = defaultdict(list)
+69	        self._all_labels = set()
+70	        self._bigram_cache = []
+71	        for i, ex in enumerate(self.examples):
+72	            labels = _parse_labels(ex["target"])
+73	            self._all_labels.update(labels)
+74	            for label in labels:
+75	                self._label_to_indices[label].append(i)
+76	            text = ex.get("raw_question", ex["input"])
+77	            self._bigram_cache.append(_char_bigrams(text))
+78	
+79	    def _build_label_catalog(self) -> str:
+80	        if not self._all_labels:
+81	            return ""
+82	        labels_str = ", ".join(sorted(self._all_labels))
+83	        return CATALOG_PREFIX + labels_str
+84	
+85	    @staticmethod
+86	    def _ex_text_len(ex: dict) -> int:
+87	        q = ex.get("raw_question", ex["input"])
+88	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+89	
+90	    def _knn_label_votes(self, query_bigrams: set) -> list[tuple[str, float]]:
+91	        """Compute kNN label voting: find K nearest examples, vote by their labels weighted by similarity."""
+92	        sims = []
+93	        for i in range(len(self.examples)):
+94	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+95	            sims.append((i, sim))
+96	        sims.sort(key=lambda x: -x[1])
+97	
+98	        label_votes: dict[str, float] = defaultdict(float)
+99	        for idx, sim in sims[:KNN_K]:
+100	            for label in _parse_labels(self.examples[idx]["target"]):
+101	                label_votes[label] += sim
+102	
+103	        ranked = sorted(label_votes.items(), key=lambda x: -x[1])
+104	        return ranked
+105	
+106	    def _build_label_prior(self, ranked_labels: list[tuple[str, float]]) -> str:
+107	        """Build a label prior section from kNN voting results."""
+108	        if not ranked_labels:
+109	            return ""
+110	        top = ranked_labels[:KNN_TOP_LABELS]
+111	        parts = [f"{label} ({vote:.3f})" for label, vote in top]
+112	        return "Suggested charges (by similarity to known cases): " + ", ".join(parts)
+113	
+114	    def _boosted_select(self, query_text: str, seed: int, budget: int,
+115	                        boosted_labels: set[str], mid_labels: set[str]) -> list[int]:
+116	        """Two-phase selection with kNN label boosting in Phase 2."""
+117	        if not self.examples:
+118	            return []
+119	
+120	        rng = random.Random(seed)
+121	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+122	
+123	        uncovered = set(self._all_labels)
+124	        selected_idx = set()
+125	        selected_order = []
+126	        total_chars = 0
+127	        indices = list(range(len(self.examples)))
+128	
+129	        while uncovered:

@@ -1,0 +1,25 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+lines = open('logs/lawbench-all-01/LawBench/top3_selftest_guide/gpt-oss-120b/log.jsonl', encoding='utf-8').readlines()
+for l in lines:
+    d = json.loads(l)
+    if d.get('type') == 'val_epoch':
+        print(json.dumps(d, indent=2, ensure_ascii=False)[:2000])
+        break
+"
+
+
+description: Check val_epoch entry structure
+
+--- output ---
+{
+  "type": "val_epoch",
+  "t": 202.29,
+  "epoch": 0,
+  "val_acc": 0.52,
+  "val_correct": 26,
+  "val_total": 50
+}

@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && ls *.toml 2>/dev/null; ls setup.* 2>/dev/null; ls pyproject.toml 2>/dev/null
+
+description: Check project structure
+
+--- output ---
+pyproject.toml
+pyproject.toml

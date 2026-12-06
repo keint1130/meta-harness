@@ -1,0 +1,56 @@
+Read: agents\sim_tiebreak_coverage.py
+
+offset: 83
+limit: 50
+
+--- output ---
+83	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+84	        if not self.examples:
+85	            return []
+86	
+87	        rng = random.Random(seed)
+88	        query_bigrams = _char_bigrams(query_text)
+89	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+90	
+91	        # Phase 1: Greedy coverage with query-similarity tiebreaker
+92	        uncovered = set(self._all_labels)
+93	        selected_idx = set()
+94	        selected_order = []
+95	        total_chars = 0
+96	        indices = list(range(len(self.examples)))
+97	
+98	        while uncovered:
+99	            best_idx = None
+100	            best_coverage = 0
+101	            best_sim = -1.0
+102	
+103	            rng.shuffle(indices)
+104	            for idx in indices:
+105	                if idx in selected_idx:
+106	                    continue
+107	                ex = self.examples[idx]
+108	                labels = _parse_labels(ex["target"])
+109	                new_cov = len(labels & uncovered)
+110	                elen = self._ex_text_len(ex)
+111	
+112	                if total_chars + elen > coverage_budget:
+113	                    continue
+114	
+115	                if new_cov > best_coverage or (
+116	                    new_cov == best_coverage
+117	                    and _bigram_similarity(query_bigrams, self._bigram_cache[idx]) > best_sim
+118	                ):
+119	                    best_idx = idx
+120	                    best_coverage = new_cov
+121	                    best_sim = _bigram_similarity(query_bigrams, self._bigram_cache[idx])
+122	
+123	            if best_idx is None or best_coverage == 0:
+124	                break
+125	
+126	            selected_idx.add(best_idx)
+127	            selected_order.append(best_idx)
+128	            total_chars += self._ex_text_len(self.examples[best_idx])
+129	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+130	
+131	        # Phase 2: Fill remaining budget with examples most similar to query
+132	        remaining = []

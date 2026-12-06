@@ -1,0 +1,33 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+
+# Count labels and examples per dataset for coverage_bm25
+for ds in ['LawBench', 'USPTO', 'Symptom2Disease']:
+    mem = json.load(open(f'logs/offline-1epoch-20iter/{ds}/coverage_bm25/gpt-oss-120b/memory.json','r',encoding='utf-8'))
+    examples = mem.get('examples', [])
+    labels = set(e['target'] for e in examples)
+    from collections import Counter
+    lc = Counter(e['target'] for e in examples)
+    print(f'{ds}: {len(examples)} examples, {len(labels)} labels, density={len(examples)/len(labels):.1f}')
+    print(f'  Label freq range: min={min(lc.values())}, max={max(lc.values())}, median={sorted(lc.values())[len(lc)//2]}')
+    # avg example length
+    avg_len = sum(len(e.get('raw_question', e['input'])) for e in examples) / len(examples)
+    print(f'  Avg example length: {avg_len:.0f} chars')
+"
+
+
+description: Analyze label distribution and example lengths per dataset
+
+--- output ---
+LawBench: 200 examples, 143 labels, density=1.4
+  Label freq range: min=1, max=5, median=1
+  Avg example length: 508 chars
+USPTO: 50 examples, 50 labels, density=1.0
+  Label freq range: min=1, max=1, median=1
+  Avg example length: 113 chars
+Symptom2Disease: 200 examples, 22 labels, density=9.1
+  Label freq range: min=7, max=10, median=9
+  Avg example length: 150 chars

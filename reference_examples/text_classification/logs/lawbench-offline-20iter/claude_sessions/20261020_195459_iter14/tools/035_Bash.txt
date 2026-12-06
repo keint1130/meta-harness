@@ -1,0 +1,20 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I "C:/tmp/proto_label_match.py" 2>&1
+
+description: Run label-name match prototype
+timeout: 120000
+
+--- output ---
+Total unique labels: 134
+Label-name match K= 5: avg_recall=55.9%, full_recall=48.5%
+Label-name match K=10: avg_recall=63.5%, full_recall=56.5%
+Label-name match K=15: avg_recall=67.5%, full_recall=61.0%
+Label-name match K=20: avg_recall=69.0%, full_recall=63.0%
+
+Sample query 0:
+True: 伪造、变造、买卖国家机关公文、证件、印章
+Top 5 label matches by name: [('伪造、变造、买卖国家机关公文、证件、印章', '0.019'), ('伪造公司、企业、事业单位、人民团体印章', '0.007'), ('贷款诈骗', '0.004'), ('挪用资金', '0.004'), ('非法经营', '0.004')]
+
+Combined (knn=10 + name=10): avg_recall=75.3%, full_recall=68.5%, avg_size=20

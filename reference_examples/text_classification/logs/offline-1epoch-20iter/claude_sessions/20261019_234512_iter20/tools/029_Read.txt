@@ -1,0 +1,428 @@
+Read: agents\predict_verify_coverage.py
+
+
+--- output ---
+1	"""Predict-Verify Coverage — two-phase prediction in sparse regime.
+2	
+3	Phase 1: Standard coverage_bm25 classification (broad label coverage via
+4	truncated examples). Phase 2: Focused N-way verification with FULL-TEXT
+5	examples from top-5 candidate labels, asking the LLM to confirm or correct.
+6	
+7	The two phases provide qualitatively different information:
+8	- Phase 1: broad coverage (100+ truncated labels) for initial classification
+9	- Phase 2: deep evidence (5 full-text examples) for focused discrimination
+10	
+11	Dense regime uses single-call Jaccard+diversity (unchanged).
+12	"""
+13	
+14	import json
+15	import math
+16	import re
+17	from collections import Counter
+18	from typing import Any
+19	
+20	from ..llm import LLMCallable
+21	from ..memory_system import MemorySystem, extract_json_field
+22	
+23	PROMPT_SIMPLE = """Solve the problem below based on the examples provided.
+24	
+25	{examples_section}
+26	
+27	**Problem:**
+28	{input}
+29	
+30	**Instructions:**
+31	- Follow the patterns shown in the examples above
+32	- Respond in JSON format
+33	
+34	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+35	
+36	PROMPT_COVERAGE = """Solve the problem below based on the examples provided.
+37	
+38	{label_hint}{examples_section}
+39	
+40	**Problem:**
+41	{input}
+42	
+43	**Instructions:**
+44	- Follow the patterns shown in the examples above
+45	- The label distribution hint above shows likely categories for similar inputs
+46	- Choose from the labels shown in the examples when possible
+47	- Respond in JSON format
+48	
+49	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+50	
+51	PROMPT_VERIFY = """You previously classified the input below as "{initial_prediction}".
+52	Now verify this classification by comparing it against these detailed examples from the most likely categories.
+53	
+54	{verify_examples}
+55	
+56	**Input to classify:**
+57	{input}
+58	
+59	**Candidate labels:** {candidate_list}
+60	
+61	**Instructions:**
+62	- Compare the input against the detailed examples above
+63	- Choose the single best label from the candidate list
+64	- You may confirm "{initial_prediction}" or choose a different candidate
+65	- Respond in JSON format
+66	
+67	{{"reasoning": "[compare input against each candidate's example]", "final_answer": "[your answer]"}}"""
+68	
+69	MAX_CHARS = 30000
+70	TRUNC_CHARS = 300
+71	LABEL_HINT_K = 20
+72	DENSITY_THRESHOLD = 3.0
+73	BM25_K1 = 1.5
+74	BM25_B = 0.75
+75	VERIFY_CANDIDATES = 5
+76	VERIFY_MAX_CHARS = 15000
+77	
+78	
+79	def _tokenize_set(text: str) -> set[str]:
+80	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+81	    chinese = re.findall(r"[一-鿿]", text)
+82	    tokens.update(chinese)
+83	    for i in range(len(chinese) - 1):
+84	        tokens.add(chinese[i] + chinese[i + 1])
+85	    return tokens
+86	
+87	
+88	def _tokenize_counter(text: str) -> Counter:
+89	    words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+90	    chinese = re.findall(r"[一-鿿]", text)
+91	    bigrams = [chinese[i] + chinese[i + 1] for i in range(len(chinese) - 1)]
+92	    tf: Counter = Counter(words)
+93	    tf.update(chinese)
+94	    tf.update(bigrams)
+95	    return tf
+96	
+97	
+98	def _jaccard(a: set[str], b: set[str]) -> float:
+99	    if not a or not b:
+100	        return 0.0
+101	    return len(a & b) / len(a | b)
+102	
+103	
+104	def _truncate(text: str, max_len: int) -> str:
+105	    if len(text) <= max_len:
+106	        return text
+107	    cut = text[:max_len]
+108	    for sep in ("\n", "。", ".", "；", "，", ",", " "):
+109	        last = cut.rfind(sep)
+110	        if last > max_len * 0.5:
+111	            return cut[: last + 1].rstrip()
+112	    return cut
+113	
+114	
+115	class BM25Index:
+116	
+117	    def __init__(self, k1: float = BM25_K1, b: float = BM25_B) -> None:
+118	        self.k1 = k1
+119	        self.b = b
+120	        self.doc_freqs: Counter = Counter()
+121	        self.num_docs: int = 0
+122	        self.total_doc_len: int = 0
+123	        self.doc_lengths: list[int] = []
+124	        self.doc_tfs: list[Counter] = []
+125	
+126	    @property
+127	    def avgdl(self) -> float:
+128	        return self.total_doc_len / self.num_docs if self.num_docs > 0 else 1.0
+129	
+130	    def add_document(self, tf: Counter) -> None:
+131	        self.num_docs += 1
+132	        doc_len = sum(tf.values())
+133	        self.total_doc_len += doc_len
+134	        self.doc_lengths.append(doc_len)
+135	        self.doc_tfs.append(tf)
+136	        for term in tf:
+137	            self.doc_freqs[term] += 1
+138	
+139	    def idf(self, term: str) -> float:
+140	        df = self.doc_freqs.get(term, 0)
+141	        if df == 0:
+142	            return 0.0
+143	        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+144	
+145	    def score(self, query_terms: set[str], doc_idx: int) -> float:
+146	        doc_tf = self.doc_tfs[doc_idx]
+147	        doc_len = self.doc_lengths[doc_idx]
+148	        avg = self.avgdl
+149	
+150	        score = 0.0
+151	        for term in query_terms:
+152	            if term not in doc_tf:
+153	                continue
+154	            tf = doc_tf[term]
+155	            term_idf = self.idf(term)
+156	            numerator = tf * (self.k1 + 1)
+157	            denominator = tf + self.k1 * (1 - self.b + self.b * doc_len / avg)
+158	            score += term_idf * numerator / denominator
+159	        return score
+160	
+161	
+162	class PredictVerifyCoverage(MemorySystem):
+163	    """Two-phase prediction: broad coverage then focused verification."""
+164	
+165	    def __init__(self, llm: LLMCallable):
+166	        super().__init__(llm)
+167	        self.examples: list[dict[str, str]] = []
+168	        self._set_cache: list[set[str]] = []
+169	        self._bm25_index = BM25Index()
+170	        self._label_set: set[str] = set()
+171	
+172	    def _is_dense(self) -> bool:
+173	        if not self._label_set:
+174	            return False
+175	        return len(self.examples) / len(self._label_set) >= DENSITY_THRESHOLD
+176	
+177	    def _predict_dense(self, input_text: str, query_tokens: set[str]) -> tuple[str, dict[str, Any]]:
+178	        scored = []
+179	        for i in range(len(self.examples)):
+180	            sim = _jaccard(query_tokens, self._set_cache[i])
+181	            scored.append((sim, i))
+182	        scored.sort(reverse=True)
+183	
+184	        all_labels = set(self._label_set)
+185	        uncovered = set(all_labels)
+186	        selected_indices: set[int] = set()
+187	        total_chars = 0
+188	
+189	        for sim, i in scored:
+190	            label = self.examples[i]["target"]
+191	            if label not in uncovered:
+192	                continue
+193	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+194	            part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+195	            if total_chars + part_len > MAX_CHARS:
+196	                continue
+197	            selected_indices.add(i)
+198	            total_chars += part_len
+199	            uncovered.discard(label)
+200	
+201	        for sim, i in scored:
+202	            if i in selected_indices:
+203	                continue
+204	            ex = self.examples[i]
+205	            raw_q = ex.get("raw_question", ex["input"])
+206	            part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+207	            if total_chars + part_len > MAX_CHARS:
+208	                continue
+209	            selected_indices.add(i)
+210	            total_chars += part_len
+211	
+212	        result = []
+213	        for sim, i in scored:
+214	            if i in selected_indices:
+215	                result.append(self.examples[i])
+216	
+217	        parts = []
+218	        for ex in result:
+219	            raw_q = ex.get("raw_question", ex["input"])
+220	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+221	        examples_section = "\n\n".join(parts)
+222	
+223	        prompt = PROMPT_SIMPLE.format(
+224	            examples_section=examples_section,
+225	            input=input_text,
+226	        )
+227	        response = self.call_llm(prompt)
+228	        answer = extract_json_field(response, "final_answer")
+229	        return answer, {
+230	            "full_response": response,
+231	            "num_selected": len(result),
+232	            "strategy": "dense_jaccard_diversity",
+233	        }
+234	
+235	    def _build_label_hint(self, scored: list[tuple[float, int]]) -> str:
+236	        k = min(LABEL_HINT_K, len(scored))
+237	        if k == 0:
+238	            return ""
+239	        label_votes = Counter()
+240	        for _, i in scored[:k]:
+241	            label_votes[self.examples[i]["target"]] += 1
+242	        if not label_votes:
+243	            return ""
+244	        lines = ["**Labels most frequently seen for similar inputs:**"]
+245	        for label, count in label_votes.most_common(10):
+246	            lines.append(f"- {label} ({count}x)")
+247	        return "\n".join(lines) + "\n\n"
+248	
+249	    def _get_candidate_labels(self, initial_prediction: str,
+250	                              scored: list[tuple[float, int]]) -> list[str]:
+251	        """Assemble candidate labels for verification from multiple sources."""
+252	        candidates: list[str] = []
+253	        seen: set[str] = set()
+254	
+255	        if initial_prediction:
+256	            candidates.append(initial_prediction)
+257	            seen.add(initial_prediction)
+258	
+259	        label_best_score: dict[str, float] = {}
+260	        for score, i in scored:
+261	            label = self.examples[i]["target"]
+262	            if label not in label_best_score or score > label_best_score[label]:
+263	                label_best_score[label] = score
+264	
+265	        for label, _ in sorted(label_best_score.items(), key=lambda x: x[1], reverse=True):
+266	            if label not in seen:
+267	                candidates.append(label)
+268	                seen.add(label)
+269	            if len(candidates) >= VERIFY_CANDIDATES:
+270	                break
+271	
+272	        return candidates
+273	
+274	    def _build_verify_prompt(self, input_text: str, initial_prediction: str,
+275	                             candidates: list[str],
+276	                             scored: list[tuple[float, int]]) -> str:
+277	        """Build verification prompt with full-text examples from candidate labels."""
+278	        label_to_best_idx: dict[str, int] = {}
+279	        for _, i in scored:
+280	            label = self.examples[i]["target"]
+281	            if label in candidates and label not in label_to_best_idx:
+282	                label_to_best_idx[label] = i
+283	
+284	        parts = []
+285	        total_chars = 0
+286	        for label in candidates:
+287	            if label not in label_to_best_idx:
+288	                continue
+289	            i = label_to_best_idx[label]
+290	            raw_q = self.examples[i].get("raw_question", self.examples[i]["input"])
+291	            display = _truncate(raw_q, VERIFY_MAX_CHARS // max(len(candidates), 1))
+292	            part = f"**Category: {label}**\nExample: {display}"
+293	            if total_chars + len(part) > VERIFY_MAX_CHARS:
+294	                continue
+295	            parts.append(part)
+296	            total_chars += len(part)
+297	
+298	        verify_examples = "\n\n".join(parts)
+299	        candidate_list = ", ".join(f'"{c}"' for c in candidates)
+300	
+301	        return PROMPT_VERIFY.format(
+302	            initial_prediction=initial_prediction,
+303	            verify_examples=verify_examples,
+304	            input=input_text,
+305	            candidate_list=candidate_list,
+306	        )
+307	
+308	    def _predict_sparse(self, input_text: str, query_terms: set[str]) -> tuple[str, dict[str, Any]]:
+309	        scored = []
+310	        for i in range(len(self.examples)):
+311	            sim = self._bm25_index.score(query_terms, i)
+312	            scored.append((sim, i))
+313	        scored.sort(reverse=True)
+314	
+315	        label_hint = self._build_label_hint(scored)
+316	
+317	        seen_labels: set[str] = set()
+318	        selected: list[tuple[float, int]] = []
+319	        total_chars = 0
+320	
+321	        for sim, i in scored:
+322	            ex = self.examples[i]
+323	            label = ex["target"]
+324	            if label in seen_labels:
+325	                continue
+326	            raw_q = ex.get("raw_question", ex["input"])
+327	            display_q = _truncate(raw_q, TRUNC_CHARS)
+328	            part_len = len(f"Q: {display_q}\nA: {label}") + 2
+329	            if total_chars + part_len > MAX_CHARS:
+330	                continue
+331	            selected.append((sim, i))
+332	            total_chars += part_len
+333	            seen_labels.add(label)
+334	
+335	        selected.reverse()
+336	
+337	        parts = []
+338	        for _, i in selected:
+339	            ex = self.examples[i]
+340	            raw_q = ex.get("raw_question", ex["input"])
+341	            display_q = _truncate(raw_q, TRUNC_CHARS)
+342	            parts.append(f"Q: {display_q}\nA: {ex['target']}")
+343	        examples_section = "\n\n".join(parts)
+344	
+345	        prompt = PROMPT_COVERAGE.format(
+346	            label_hint=label_hint,
+347	            examples_section=examples_section,
+348	            input=input_text,
+349	        )
+350	
+351	        # Phase 1: broad coverage classification
+352	        response1 = self.call_llm(prompt)
+353	        initial_answer = extract_json_field(response1, "final_answer")
+354	
+355	        # Phase 2: focused verification with full-text candidate examples
+356	        candidates = self._get_candidate_labels(initial_answer, scored)
+357	
+358	        if len(candidates) <= 1:
+359	            return initial_answer, {
+360	                "full_response": response1,
+361	                "num_selected": len(selected),
+362	                "num_labels_covered": len(seen_labels),
+363	                "strategy": "sparse_coverage_no_verify",
+364	            }
+365	
+366	        verify_prompt = self._build_verify_prompt(
+367	            input_text, initial_answer, candidates, scored
+368	        )
+369	        response2 = self.call_llm(verify_prompt)
+370	        final_answer = extract_json_field(response2, "final_answer")
+371	
+372	        return final_answer, {
+373	            "full_response": response2,
+374	            "num_selected": len(selected),
+375	            "num_labels_covered": len(seen_labels),
+376	            "strategy": "sparse_predict_verify",
+377	            "initial_prediction": initial_answer,
+378	            "final_prediction": final_answer,
+379	            "candidates": candidates,
+380	            "changed": initial_answer != final_answer,
+381	        }
+382	
+383	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+384	        if not self.examples:
+385	            prompt = PROMPT_SIMPLE.format(
+386	                examples_section="", input=input_text
+387	            )
+388	            response = self.call_llm(prompt)
+389	            answer = extract_json_field(response, "final_answer")
+390	            return answer, {"full_response": response, "num_selected": 0}
+391	
+392	        query_tokens = _tokenize_set(input_text)
+393	
+394	        if self._is_dense():
+395	            return self._predict_dense(input_text, query_tokens)
+396	        else:
+397	            return self._predict_sparse(input_text, query_tokens)
+398	
+399	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+400	        for r in batch_results:
+401	            ex = {"input": r["input"], "target": r["ground_truth"]}
+402	            if "raw_question" in r:
+403	                ex["raw_question"] = r["raw_question"]
+404	            self.examples.append(ex)
+405	            self._label_set.add(ex["target"])
+406	            raw_q = ex.get("raw_question", ex["input"])
+407	            self._set_cache.append(_tokenize_set(raw_q))
+408	            self._bm25_index.add_document(_tokenize_counter(raw_q))
+409	
+410	    def get_state(self) -> str:
+411	        return json.dumps({"examples": self.examples}, indent=2)
+412	
+413	    def set_state(self, state: str) -> None:
+414	        data = json.loads(state)
+415	        self.examples = data.get("examples", [])
+416	        self._set_cache = [
+417	            _tokenize_set(ex.get("raw_question", ex["input"])) for ex in self.examples
+418	        ]
+419	        self._label_set = set(ex["target"] for ex in self.examples)
+420	        self._bm25_index = BM25Index()
+421	        for ex in self.examples:
+422	            raw_q = ex.get("raw_question", ex["input"])
+423	            self._bm25_index.add_document(_tokenize_counter(raw_q))
+424	

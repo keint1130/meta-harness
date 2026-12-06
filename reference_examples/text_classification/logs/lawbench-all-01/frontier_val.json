@@ -1,0 +1,39 @@
+{
+  "LawBench": {
+    "best_system": "top3_selftest_guide",
+    "accuracy": 52.0,
+    "ctx_len": 29822.0
+  },
+  "_pareto": [
+    {
+      "system": "top3_selftest_guide",
+      "val_accuracy": 52.0,
+      "ctx_len": 29822
+    },
+    {
+      "system": "multi_perspective_voter",
+      "val_accuracy": 50.0,
+      "ctx_len": 25751
+    },
+    {
+      "system": "selective_reverify",
+      "val_accuracy": 48.0,
+      "ctx_len": 22834
+    },
+    {
+      "system": "compressed_exemplars_guide",
+      "val_accuracy": 46.0,
+      "ctx_len": 19564
+    },
+    {
+      "system": "predict_then_verify",
+      "val_accuracy": 44.0,
+      "ctx_len": 4376
+    },
+    {
+      "system": "no_memory",
+      "val_accuracy": 4.0,
+      "ctx_len": 191
+    }
+  ]
+}

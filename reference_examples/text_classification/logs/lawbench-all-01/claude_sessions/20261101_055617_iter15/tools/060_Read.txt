@@ -1,0 +1,86 @@
+Read: agents\bm25_difficulty_guide.py
+
+offset: 100
+limit: 80
+
+--- output ---
+100	            continue
+101	        for prefix in ["[罪名]", "[答案]"]:
+102	            if segment.startswith(prefix):
+103	                segment = segment[len(prefix):]
+104	        for suffix in ["<eoa>", "</eoa>"]:
+105	            if segment.endswith(suffix):
+106	                segment = segment[: -len(suffix)]
+107	        segment = segment.strip()
+108	        if not segment:
+109	            continue
+110	        if segment in known_labels:
+111	            parts.append(segment)
+112	            continue
+113	        if segment.endswith("罪") and segment[:-1] in known_labels:
+114	            parts.append(segment[:-1])
+115	            continue
+116	        parts.append(segment)
+117	    return ";".join(parts)
+118	
+119	
+120	class Bm25DifficultyGuide(MemorySystem):
+121	
+122	    def __init__(self, llm: LLMCallable):
+123	        super().__init__(llm)
+124	        self.examples: list[dict[str, str]] = []
+125	        self._known_labels: set[str] = set()
+126	        self._label_descriptions: dict[str, str] = {}
+127	        self._label_examples: dict[str, list[str]] = defaultdict(list)
+128	        self._confused_labels: dict[str, str] = {}
+129	        self._distilled = False
+130	        self._index_dirty = True
+131	        self._tf_docs: list[dict[str, int]] = []
+132	        self._doc_lens: list[int] = []
+133	        self._idf: dict[str, float] = {}
+134	        self._avgdl: float = 1.0
+135	
+136	    def _rebuild_index(self) -> None:
+137	        if not self._index_dirty:
+138	            return
+139	        n = len(self.examples)
+140	        self._tf_docs = []
+141	        self._doc_lens = []
+142	        df: dict[str, int] = defaultdict(int)
+143	
+144	        for ex in self.examples:
+145	            text = ex.get("raw_question", ex["input"])
+146	            tokens = _tokenize(text)
+147	            self._doc_lens.append(len(tokens))
+148	            tf: dict[str, int] = {}
+149	            for t in tokens:
+150	                tf[t] = tf.get(t, 0) + 1
+151	            self._tf_docs.append(tf)
+152	            for t in set(tokens):
+153	                df[t] += 1
+154	
+155	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+156	        self._idf = {}
+157	        for t, freq in df.items():
+158	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+159	        self._index_dirty = False
+160	
+161	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+162	        tf = self._tf_docs[doc_idx]
+163	        dl = self._doc_lens[doc_idx]
+164	        k1, b = 1.2, 0.75
+165	        score = 0.0
+166	        for t in query_tokens:
+167	            if t not in tf:
+168	                continue
+169	            idf = self._idf.get(t, 0)
+170	            term_tf = tf[t]
+171	            score += idf * (term_tf * (k1 + 1)) / (
+172	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+173	            )
+174	        return score
+175	
+176	    def _bm25_difficulty_test(self) -> dict[str, str]:
+177	        """BM25 leave-one-out confusion detection — zero LLM cost."""
+178	        if not self.examples:
+179	            return {}

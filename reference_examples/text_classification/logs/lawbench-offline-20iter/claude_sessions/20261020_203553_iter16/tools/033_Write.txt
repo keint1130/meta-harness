@@ -1,0 +1,125 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_trunc.py
+
+content:
+"""Prototype: Coverage with truncation — how many labels fit?"""
+import json, sys, io
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+mp = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json'
+with open(mp, encoding='utf-8') as f:
+    state = json.load(f)
+if isinstance(state, str):
+    state = json.loads(state)
+examples = state.get('examples', [])
+
+def truncate(text, max_len):
+    if len(text) <= max_len:
+        return text
+    cut = text[:max_len]
+    for sep in ("\n", "。", ".", "；", "，", ",", " "):
+        last = cut.rfind(sep)
+        if last > max_len * 0.5:
+            return cut[:last + 1].rstrip()
+    return cut
+
+# Get all unique labels
+labels = set()
+label_to_examples = {}
+for i, ex in enumerate(examples):
+    target = ex['target']
+    labels.add(target)
+    if target not in label_to_examples:
+        label_to_examples[target] = []
+    label_to_examples[target].append(i)
+
+print(f"Total unique labels: {len(labels)}")
+print(f"Total examples: {len(examples)}")
+
+# Approach 1: Full text, 1 per label
+total_full = 0
+for label in labels:
+    idx = label_to_examples[label][0]
+    raw = examples[idx].get('raw_question', examples[idx]['input'])
+    total_full += len(f"Q: {raw}\nA: {label}") + 2
+
+# Approach 2: Truncated to 300 chars, 1 per label
+total_trunc300 = 0
+for label in labels:
+    idx = label_to_examples[label][0]
+    raw = examples[idx].get('raw_question', examples[idx]['input'])
+    raw_trunc = truncate(raw, 300)
+    total_trunc300 += len(f"Q: {raw_trunc}\nA: {label}") + 2
+
+# Approach 3: Truncated to 200 chars, 1 per label
+total_trunc200 = 0
+for label in labels:
+    idx = label_to_examples[label][0]
+    raw = examples[idx].get('raw_question', examples[idx]['input'])
+    raw_trunc = truncate(raw, 200)
+    total_trunc200 += len(f"Q: {raw_trunc}\nA: {label}") + 2
+
+# Approach 4: Truncated to 150 chars, 1 per label
+total_trunc150 = 0
+for label in labels:
+    idx = label_to_examples[label][0]
+    raw = examples[idx].get('raw_question', examples[idx]['input'])
+    raw_trunc = truncate(raw, 150)
+    total_trunc150 += len(f"Q: {raw_trunc}\nA: {label}") + 2
+
+print(f"\nBudget: 30000 chars")
+print(f"Full text, 1/label: {total_full} chars ({len(labels)} labels)")
+print(f"Truncated 300, 1/label: {total_trunc300} chars ({len(labels)} labels)")
+print(f"Truncated 200, 1/label: {total_trunc200} chars ({len(labels)} labels)")
+print(f"Truncated 150, 1/label: {total_trunc150} chars ({len(labels)} labels)")
+
+# How many fit in 30000 budget with full text?
+budget = 28000  # leave room for catalog + prompt
+sorted_labels = sorted(labels)
+chars = 0
+fit_full = 0
+for label in sorted_labels:
+    idx = label_to_examples[label][0]
+    raw = examples[idx].get('raw_question', examples[idx]['input'])
+    c = len(f"Q: {raw}\nA: {label}") + 2
+    if chars + c <= budget:
+        chars += c
+        fit_full += 1
+
+chars = 0
+fit_300 = 0
+for label in sorted_labels:
+    idx = label_to_examples[label][0]
+    raw = examples[idx].get('raw_question', examples[idx]['input'])
+    raw_trunc = truncate(raw, 300)
+    c = len(f"Q: {raw_trunc}\nA: {label}") + 2
+    if chars + c <= budget:
+        chars += c
+        fit_300 += 1
+
+chars = 0
+fit_200 = 0
+for label in sorted_labels:
+    idx = label_to_examples[label][0]
+    raw = examples[idx].get('raw_question', examples[idx]['input'])
+    raw_trunc = truncate(raw, 200)
+    c = len(f"Q: {raw_trunc}\nA: {label}") + 2
+    if chars + c <= budget:
+        chars += c
+        fit_200 += 1
+
+print(f"\nFitting in {budget} char budget:")
+print(f"  Full text: {fit_full}/{len(labels)} labels ({100*fit_full/len(labels):.0f}%)")
+print(f"  Trunc 300: {fit_300}/{len(labels)} labels ({100*fit_300/len(labels):.0f}%)")
+print(f"  Trunc 200: {fit_200}/{len(labels)} labels ({100*fit_200/len(labels):.0f}%)")
+
+# Average raw question length
+avg_len = sum(len(ex.get('raw_question', ex['input'])) for ex in examples) / len(examples)
+print(f"\nAvg raw question length: {avg_len:.0f} chars")
+print(f"Min: {min(len(ex.get('raw_question', ex['input'])) for ex in examples)}")
+print(f"Max: {max(len(ex.get('raw_question', ex['input'])) for ex in examples)}")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_trunc.py (file state is current in your context — no need to Read it back)

@@ -1,0 +1,31 @@
+Bash
+
+command:
+python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+mp = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\cot_exemplar_memory\gpt-oss-120b\memory.json'
+with open(mp, encoding='utf-8') as f:
+    state = json.load(f)
+if isinstance(state, str):
+    state = json.loads(state)
+for k,v in state.items():
+    if isinstance(v, list):
+        print(k, 'len:', len(v))
+        if v and isinstance(v[0], dict):
+            print('  keys:', list(v[0].keys()))
+            # check for cot
+            cot_count = sum(1 for x in v if x.get('reasoning'))
+            print('  examples with reasoning:', cot_count)
+    elif isinstance(v, dict):
+        print(k, 'len:', len(v))
+    else:
+        print(k, str(v)[:100])
+" 2>&1 | head -20
+
+description: Inspect CoT memory state
+
+--- output ---
+examples len: 200
+  keys: ['input', 'target', 'raw_question']
+  examples with reasoning: 0

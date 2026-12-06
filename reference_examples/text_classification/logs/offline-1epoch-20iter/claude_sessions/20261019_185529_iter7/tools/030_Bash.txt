@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/tfidf_retrieval.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/knn_discriminative.py"
+
+description: Copy tfidf_retrieval as base for knn_discriminative
+
+--- output ---
+(Bash completed with no output)

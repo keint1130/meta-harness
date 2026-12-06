@@ -1,0 +1,42 @@
+Bash
+
+command:
+python -I -c "
+import json
+# Check what types of records exist
+types = set()
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        types.add(d.get('type'))
+print('Record types:', types)
+
+# Count train predictions
+correct = 0
+wrong = 0
+errors = []
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'predict':
+            if d.get('was_correct'):
+                correct += 1
+            else:
+                wrong += 1
+                errors.append({'pred': d.get('prediction','')[:80], 'gt': d.get('ground_truth','')[:80]})
+print(f'Correct: {correct}, Wrong: {wrong}')
+if correct + wrong > 0:
+    print(f'Train accuracy: {correct/(correct+wrong)*100:.1f}%')
+    print()
+    print('Sample errors (first 15):')
+    for e in errors[:15]:
+        print(f'  Pred: {e[\"pred\"]}')
+        print(f'  GT:   {e[\"gt\"]}')
+        print()
+"
+
+description: Analyze training errors for hybrid_retrieval
+
+--- output ---
+Record types: {'done', 'val_epoch', 'meta', 'train_batch', 'checkpoint'}
+Correct: 0, Wrong: 0

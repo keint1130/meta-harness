@@ -1,0 +1,238 @@
+Read: agents\centroid_retrieval.py
+
+
+--- output ---
+1	"""Centroid Retrieval — label-level prototype matching for example selection.
+2	
+3	Instead of ranking individual examples by similarity, computes a centroid
+4	(average TF-IDF vector) for each label and ranks LABELS by centroid-to-query
+5	similarity. Then selects the most similar examples from the top-ranked labels.
+6	This changes the retrieval unit from examples to labels, improving label recall
+7	especially on high-cardinality tasks where many labels compete for context.
+8	"""
+9	
+10	import json
+11	import math
+12	import re
+13	from collections import Counter, defaultdict
+14	from typing import Any
+15	
+16	from ..llm import LLMCallable
+17	from ..memory_system import MemorySystem, extract_json_field
+18	
+19	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+20	
+21	{label_hint}{examples_section}
+22	
+23	**Problem:**
+24	{input}
+25	
+26	**Instructions:**
+27	- Follow the patterns shown in the examples above
+28	- The candidate categories above show the most likely labels for this input
+29	- Respond in JSON format
+30	
+31	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+32	
+33	MAX_CHARS = 30000
+34	MAX_PER_LABEL = 3
+35	TOP_LABELS_HINT = 10
+36	
+37	
+38	def _tokenize(text: str) -> set[str]:
+39	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+40	    chinese = re.findall(r"[一-鿿]", text)
+41	    tokens.update(chinese)
+42	    for i in range(len(chinese) - 1):
+43	        tokens.add(chinese[i] + chinese[i + 1])
+44	    return tokens
+45	
+46	
+47	def _avg_vectors(vecs: list[dict[str, float]]) -> dict[str, float]:
+48	    result: dict[str, float] = {}
+49	    n = len(vecs)
+50	    if n == 0:
+51	        return result
+52	    for v in vecs:
+53	        for k, val in v.items():
+54	            result[k] = result.get(k, 0.0) + val
+55	    return {k: v / n for k, v in result.items()}
+56	
+57	
+58	class TFIDFIndex:
+59	    __slots__ = ("doc_freqs", "num_docs")
+60	
+61	    def __init__(self) -> None:
+62	        self.doc_freqs: Counter = Counter()
+63	        self.num_docs: int = 0
+64	
+65	    def add_document(self, tokens: set[str]) -> None:
+66	        self.num_docs += 1
+67	        for t in tokens:
+68	            self.doc_freqs[t] += 1
+69	
+70	    def idf(self, term: str) -> float:
+71	        df = self.doc_freqs.get(term, 0)
+72	        if df == 0:
+73	            return 0.0
+74	        return math.log(1.0 + self.num_docs / df)
+75	
+76	    def tfidf_vector(self, tokens: set[str]) -> dict[str, float]:
+77	        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+78	
+79	    def cosine_similarity(self, vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
+80	        common = vec_a.keys() & vec_b.keys()
+81	        if not common:
+82	            return 0.0
+83	        dot = sum(vec_a[k] * vec_b[k] for k in common)
+84	        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+85	        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+86	        if norm_a == 0.0 or norm_b == 0.0:
+87	            return 0.0
+88	        return dot / (norm_a * norm_b)
+89	
+90	
+91	class CentroidRetrieval(MemorySystem):
+92	    """Label-level centroid matching for example selection."""
+93	
+94	    def __init__(self, llm: LLMCallable):
+95	        super().__init__(llm)
+96	        self.examples: list[dict[str, str]] = []
+97	        self._token_cache: list[set[str]] = []
+98	        self._tfidf_index = TFIDFIndex()
+99	        self._vec_cache: list[dict[str, float]] = []
+100	        self._label_indices: dict[str, list[int]] = defaultdict(list)
+101	        self._centroids: dict[str, dict[str, float]] = {}
+102	
+103	    def _rebuild_vectors(self) -> None:
+104	        self._vec_cache = [
+105	            self._tfidf_index.tfidf_vector(tokens) for tokens in self._token_cache
+106	        ]
+107	        self._rebuild_centroids()
+108	
+109	    def _rebuild_centroids(self) -> None:
+110	        self._centroids = {}
+111	        for label, indices in self._label_indices.items():
+112	            vecs = [self._vec_cache[i] for i in indices]
+113	            self._centroids[label] = _avg_vectors(vecs)
+114	
+115	    def _rank_labels(self, query_vec: dict[str, float]) -> list[tuple[float, str]]:
+116	        scored = []
+117	        for label, centroid in self._centroids.items():
+118	            sim = self._tfidf_index.cosine_similarity(query_vec, centroid)
+119	            scored.append((sim, label))
+120	        scored.sort(reverse=True)
+121	        return scored
+122	
+123	    def _build_label_hint(self, ranked_labels: list[tuple[float, str]]) -> str:
+124	        k = min(TOP_LABELS_HINT, len(ranked_labels))
+125	        if k == 0:
+126	            return ""
+127	        lines = ["**Candidate categories (by relevance):**"]
+128	        for sim, label in ranked_labels[:k]:
+129	            n = len(self._label_indices[label])
+130	            lines.append(f"- {label} ({n} example{'s' if n > 1 else ''})")
+131	        return "\n".join(lines) + "\n\n"
+132	
+133	    def _select_from_ranked_labels(
+134	        self, ranked_labels: list[tuple[float, str]], query_vec: dict[str, float]
+135	    ) -> list[dict[str, str]]:
+136	        if not self.examples:
+137	            return []
+138	
+139	        selected: list[dict[str, str]] = []
+140	        total_chars = 0
+141	
+142	        for _, label in ranked_labels:
+143	            indices = self._label_indices[label]
+144	            ex_scored = []
+145	            for i in indices:
+146	                sim = self._tfidf_index.cosine_similarity(query_vec, self._vec_cache[i])
+147	                ex_scored.append((sim, i))
+148	            ex_scored.sort(reverse=True)
+149	
+150	            count = 0
+151	            for sim, i in ex_scored:
+152	                if count >= MAX_PER_LABEL:
+153	                    break
+154	                ex = self.examples[i]
+155	                raw_q = ex.get("raw_question", ex["input"])
+156	                part_len = len(f"Q: {raw_q}\nA: {label}") + 2
+157	                if total_chars + part_len > MAX_CHARS:
+158	                    continue
+159	                selected.append(ex)
+160	                total_chars += part_len
+161	                count += 1
+162	
+163	        return selected
+164	
+165	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+166	        query_tokens = _tokenize(input_text)
+167	
+168	        if not self.examples:
+169	            prompt = PROMPT_TEMPLATE.format(
+170	                label_hint="", examples_section="", input=input_text
+171	            )
+172	            response = self.call_llm(prompt)
+173	            answer = extract_json_field(response, "final_answer")
+174	            return answer, {"full_response": response, "num_selected": 0}
+175	
+176	        query_vec = self._tfidf_index.tfidf_vector(query_tokens)
+177	        ranked_labels = self._rank_labels(query_vec)
+178	
+179	        label_hint = self._build_label_hint(ranked_labels)
+180	        selected = self._select_from_ranked_labels(ranked_labels, query_vec)
+181	
+182	        selected.reverse()
+183	
+184	        parts = []
+185	        for ex in selected:
+186	            raw_q = ex.get("raw_question", ex["input"])
+187	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+188	        examples_section = "\n\n".join(parts)
+189	
+190	        prompt = PROMPT_TEMPLATE.format(
+191	            label_hint=label_hint,
+192	            examples_section=examples_section,
+193	            input=input_text,
+194	        )
+195	        response = self.call_llm(prompt)
+196	        answer = extract_json_field(response, "final_answer")
+197	        return answer, {
+198	            "full_response": response,
+199	            "num_examples": len(self.examples),
+200	            "num_selected": len(selected),
+201	            "num_labels_ranked": len(ranked_labels),
+202	        }
+203	
+204	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+205	        for r in batch_results:
+206	            ex = {"input": r["input"], "target": r["ground_truth"]}
+207	            if "raw_question" in r:
+208	                ex["raw_question"] = r["raw_question"]
+209	            idx = len(self.examples)
+210	            self.examples.append(ex)
+211	            raw_q = ex.get("raw_question", ex["input"])
+212	            tokens = _tokenize(raw_q)
+213	            self._token_cache.append(tokens)
+214	            self._tfidf_index.add_document(tokens)
+215	            self._label_indices[ex["target"]].append(idx)
+216	        self._rebuild_vectors()
+217	
+218	    def get_state(self) -> str:
+219	        return json.dumps({"examples": self.examples}, indent=2)
+220	
+221	    def set_state(self, state: str) -> None:
+222	        data = json.loads(state)
+223	        self.examples = data.get("examples", [])
+224	        self._token_cache = [
+225	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+226	        ]
+227	        self._tfidf_index = TFIDFIndex()
+228	        self._label_indices = defaultdict(list)
+229	        for i, ex in enumerate(self.examples):
+230	            tokens = self._token_cache[i]
+231	            self._tfidf_index.add_document(tokens)
+232	            self._label_indices[ex["target"]].append(i)
+233	        self._rebuild_vectors()
+234	

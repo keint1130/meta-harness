@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+head -50 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\openrouter__openai__gpt-oss-120b\log.jsonl" 2>/dev/null
+
+description: Read first training log entries for hybrid_retrieval
+
+--- output ---
+Exit code 1

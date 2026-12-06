@@ -1,0 +1,153 @@
+Bash
+
+command:
+cat > /tmp/proto_label_match.py << 'PYEOF'
+import json, math, re, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import Counter
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def idf(self, t):
+        df = self.doc_freqs.get(t, 0)
+        if df == 0: return 0.0
+        return math.log(1.0 + self.num_docs / df)
+    def vector(self, tokens):
+        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na * nb)
+
+for ds in ['LawBench', 'Symptom2Disease']:
+    f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        examples = json.load(fh)['examples']
+    
+    # Get unique labels and their examples
+    label_examples = {}
+    for ex in examples:
+        label_examples.setdefault(ex['target'], []).append(ex)
+    
+    labels = list(label_examples.keys())
+    
+    # Build TF-IDF index from ALL texts (examples + label names)
+    tfidf = TFIDFIndex()
+    all_tokens = []
+    for ex in examples:
+        text = ex.get('raw_question', ex['input'])
+        tokens = tokenize_set(text)
+        all_tokens.append(tokens)
+        tfidf.add(tokens)
+    
+    # Also index label names
+    label_tokens = {}
+    for label in labels:
+        lt = tokenize_set(label)
+        label_tokens[label] = lt
+        # Don't add to index — labels are query targets, not documents
+    
+    all_vecs = [tfidf.vector(t) for t in all_tokens]
+    
+    # Method 1: Standard TF-IDF example retrieval (baseline)
+    # Method 2: Label-text matching — score query against label text directly
+    # Method 3: Combined — TF-IDF example retrieval + label-text bonus
+    
+    total = len(examples)
+    results = {'tfidf_ex': 0, 'label_match': 0, 'combined': 0}
+    
+    for qi in range(total):
+        query_label = examples[qi]['target']
+        qvec = all_vecs[qi]
+        qtoks = all_tokens[qi]
+        
+        # Method 1: TF-IDF example retrieval
+        ex_scores = []
+        for di in range(total):
+            if di == qi: continue
+            sim = tfidf.cosine(qvec, all_vecs[di])
+            ex_scores.append((sim, di))
+        ex_scores.sort(reverse=True)
+        
+        # Vote: top-10 neighbor labels
+        top_labels_ex = Counter()
+        for _, di in ex_scores[:10]:
+            top_labels_ex[examples[di]['target']] += 1
+        predicted_ex = top_labels_ex.most_common(1)[0][0] if top_labels_ex else ""
+        if predicted_ex == query_label:
+            results['tfidf_ex'] += 1
+        
+        # Method 2: Label-text matching
+        # Score query tokens against each label's tokens using overlap
+        label_scores = []
+        for label in labels:
+            lt = label_tokens[label]
+            if not lt: continue
+            overlap = len(qtoks & lt)
+            if overlap > 0:
+                # Weight by IDF of matching tokens
+                weighted_overlap = sum(tfidf.idf(t) for t in qtoks & lt)
+                label_scores.append((weighted_overlap, label))
+        label_scores.sort(reverse=True)
+        predicted_lm = label_scores[0][1] if label_scores else ""
+        if predicted_lm == query_label:
+            results['label_match'] += 1
+        
+        # Method 3: Combined scoring
+        # For each label, combine example-similarity score + label-text match score
+        label_ex_score = Counter()
+        for _, di in ex_scores[:20]:
+            l = examples[di]['target']
+            label_ex_score[l] += 1  # vote
+        
+        combined_scores = {}
+        for label in labels:
+            ex_vote = label_ex_score.get(label, 0) / 20  # normalize to [0,1]
+            lt = label_tokens[label]
+            lm_score = sum(tfidf.idf(t) for t in qtoks & lt) if lt else 0
+            max_possible = sum(tfidf.idf(t) for t in lt) if lt else 1
+            lm_norm = lm_score / max_possible if max_possible > 0 else 0
+            combined_scores[label] = ex_vote + 0.5 * lm_norm
+        
+        predicted_comb = max(combined_scores.items(), key=lambda x: x[1])[0]
+        if predicted_comb == query_label:
+            results['combined'] += 1
+    
+    print(f"\n{ds} ({total} examples, {len(labels)} labels):")
+    for name, correct in results.items():
+        print(f"  {name}: {correct}/{total} ({100*correct/total:.1f}%)")
+
+PYEOF
+python -I /tmp/proto_label_match.py 2>&1
+
+description: Prototype label-text matching retrieval approach
+timeout: 120000
+
+--- output ---
+LawBench (200 examples, 143 labels):
+  tfidf_ex: 37/200 (18.5%)
+  label_match: 58/200 (29.0%)
+  combined: 78/200 (39.0%)
+
+Symptom2Disease (200 examples, 22 labels):
+  tfidf_ex: 134/200 (67.0%)
+  label_match: 9/200 (4.5%)
+  combined: 119/200 (59.5%)

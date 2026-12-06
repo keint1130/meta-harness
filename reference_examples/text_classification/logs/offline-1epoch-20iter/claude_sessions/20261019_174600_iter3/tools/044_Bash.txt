@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "from text_classification.agents.taxonomy_similarity import *; print('taxonomy_similarity OK')"
+
+description: Validate taxonomy_similarity import
+
+--- output ---
+taxonomy_similarity OK

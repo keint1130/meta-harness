@@ -1,0 +1,131 @@
+Edit: agents\bm25_difficulty_guide.py
+
+replace_all: False
+old_string:
+"""Universal synthesis guide — synthesize descriptions for ALL labels.
+
+Builds on error_driven_resynthesize (52%) but addresses its biggest gap:
+103/134 labels only have raw 50-char snippets instead of synthesized descriptions.
+Those snippets are often uninformative (just the start of case text, sometimes
+from a multi-label case where the snippet describes a different charge).
+
+Key mechanism change: a new single-example synthesis prompt that leverages the
+charge name's inherent legal meaning. Chinese charge names encode rich semantics
+(e.g., "故意伤害" = intentional injury), so the LLM can generate a meaningful
+distinguishing description from just one case + the label name itself.
+
+Axis F (LLM usage in learning): universal synthesis vs threshold-gated synthesis.
+"""
+
+import json
+import math
+import random
+from collections import defaultdict
+from typing import Any
+
+from ..llm import LLMCallable
+from ..memory_system import MemorySystem, extract_json_field
+
+MAX_CHARS = 30000
+TRUNC_CHARS = 300
+SENTENCE_ENDS = set("。！？；.!?;\n")
+SELF_TEST_SAMPLE = 30
+
+SELF_TEST_PROMPT = """You are classifying criminal cases.
+
+**All possible charges:**
+{label_list}
+
+**Case to classify:**
+{input}
+
+Respond in JSON: {{"final_answer": "[charge name]"}}"""
+
+MULTI_EXAMPLE_SYNTHESIS_PROMPT = """Below are {count} case descriptions that all resulted in the charge "{label}".
+
+{case_summaries}
+
+Write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge based on these cases. Focus on what makes this charge DIFFERENT from similar charges.
+
+Respond with just the sentence, nothing else."""
+
+SINGLE_EXAMPLE_SYNTHESIS_PROMPT = """The charge name is "{label}".
+
+Here is one case that resulted in this charge:
+{case_text}
+
+Based on the legal meaning of the charge name AND the case facts, write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge. Focus on what makes it DIFFERENT from charges with similar elements.
+
+Respond with just the sentence, nothing else."""
+
+ENHANCED_SYNTHESIS_PROMPT = """The charge "{label}" is frequently confused with {confused_with}.
+
+**Cases for "{label}":**
+{target_cases}
+
+**Cases for commonly confused "{confused_label}":**
+{confused_cases}
+
+Write ONE sentence (under 80 characters, in Chinese) that clearly distinguishes "{label}" from "{confused_label}". Focus on the KEY difference a classifier should look for.
+
+Respond with just the sentence, nothing else."""
+
+new_string:
+"""BM25 difficulty guide — retrieval-based confusion detection.
+
+Builds on universal_synth_guide (52%) but replaces the 30-sample LLM self-test
+with a zero-cost BM25-based difficulty estimation that covers ALL 200 training
+examples. For each example, finds the top-1 BM25 match (leave-one-out) and
+checks if the match has the same label. Cross-label top matches indicate
+confusion pairs.
+
+This produces a much denser confusion matrix (200 data points vs 30) at zero
+LLM cost, enabling enhanced contrastive synthesis for more label pairs.
+
+Axis E (learning trigger): BM25 leave-one-out confusion vs LLM self-test.
+"""
+
+import json
+import math
+from collections import defaultdict
+from typing import Any
+
+from ..llm import LLMCallable
+from ..memory_system import MemorySystem, extract_json_field
+
+MAX_CHARS = 30000
+TRUNC_CHARS = 300
+SENTENCE_ENDS = set("。！？；.!?;\n")
+
+MULTI_EXAMPLE_SYNTHESIS_PROMPT = """Below are {count} case descriptions that all resulted in the charge "{label}".
+
+{case_summaries}
+
+Write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge based on these cases. Focus on what makes this charge DIFFERENT from similar charges.
+
+Respond with just the sentence, nothing else."""
+
+SINGLE_EXAMPLE_SYNTHESIS_PROMPT = """The charge name is "{label}".
+
+Here is one case that resulted in this charge:
+{case_text}
+
+Based on the legal meaning of the charge name AND the case facts, write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge. Focus on what makes it DIFFERENT from charges with similar elements.
+
+Respond with just the sentence, nothing else."""
+
+ENHANCED_SYNTHESIS_PROMPT = """The charge "{label}" is frequently confused with {confused_with}.
+
+**Cases for "{label}":**
+{target_cases}
+
+**Cases for commonly confused "{confused_label}":**
+{confused_cases}
+
+Write ONE sentence (under 80 characters, in Chinese) that clearly distinguishes "{label}" from "{confused_label}". Focus on the KEY difference a classifier should look for.
+
+Respond with just the sentence, nothing else."""
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\bm25_difficulty_guide.py has been updated successfully. (file state is current in your context — no need to Read it back)

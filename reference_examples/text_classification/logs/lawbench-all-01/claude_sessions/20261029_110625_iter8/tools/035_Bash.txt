@@ -1,0 +1,43 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I "logs/lawbench-all-01/proto_test.py"
+
+description: Run prototype tests for iteration 8 mechanisms
+timeout: 60000
+
+--- output ---
+Total examples: 200
+Total labels: 134
+Labels with descriptions: 134
+
+=== Prototype 1: Guide + Contrastive Fusion ===
+Guide section: 7320 chars (134 labels)
+Remaining for contrastive + examples: 22180 chars
+Label pairs with >30% vocab overlap: 8000
+  诈骗 <-> 聚众扰乱公共场所秩序、交通秩序: 1.00
+  诈骗 <-> 妨害信用卡管理: 1.00
+  组织、强迫、引诱、容留、介绍卖淫 <-> 引诱、容留、介绍卖淫: 1.00
+  组织、强迫、引诱、容留、介绍卖淫 <-> 强迫卖淫: 1.00
+  组织、强迫、引诱、容留、介绍卖淫 <-> 协助组织卖淫: 1.00
+Budget: guide=7320, contrastive=3000, examples=19180
+
+=== Prototype 2: Progressive Distillation ===
+  threshold=1: 134/134 labels synthesizable
+  threshold=2: 54/134 labels synthesizable
+  threshold=3: 31/134 labels synthesizable
+LLM calls for full synthesis: 134
+Max re-synthesis calls: 200 (upper bound)
+Labels with exactly 1 example: 80
+
+=== Prototype 3: Dense Label Exemplar ===
+Exemplars selected: 134/134
+Total exemplar chars: 17493
+Remaining for guide: 12007
+Combined guide + exemplars: 25313 chars (budget=30000)
+Remaining for BM25 examples: 4687
+
+=== Summary ===
+P1 guide_contrastive_fusion: guide + confusion tracking. Budget feasible.
+P2 progressive_distillation: synth all 134 labels. ~134 extra LLM calls.
+P3 dense_label_exemplar: 134 exemplars + guide = 25313 chars. Fits in budget.

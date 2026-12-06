@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples" && uv run python -c "from text_classification.agents.inline_contrastive_guide import *; print('OK')" && uv run python -c "from text_classification.agents.confusion_augmented_examples import *; print('OK')"
+
+description: Validate remaining imports
+
+--- output ---
+OK
+OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

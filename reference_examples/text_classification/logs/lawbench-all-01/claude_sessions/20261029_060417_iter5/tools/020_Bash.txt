@@ -1,0 +1,28 @@
+Bash
+
+command:
+python -c "
+import json
+lines = open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\gpt-oss-120b\log.jsonl').readlines()
+# Check for eval lines  
+evals = [json.loads(l) for l in lines if '\"eval\"' in l or '\"val\"' in l or '\"predict\"' in l]
+print(f'Found {len(evals)} eval/val/predict lines')
+# Get all types
+types = set()
+for line in lines:
+    d = json.loads(line)
+    types.add(d.get('type',''))
+print(f'Types: {types}')
+# Look at eval lines
+for l in lines:
+    d = json.loads(l)
+    if d.get('type') in ('eval', 'val', 'predict', 'val_predict'):
+        print(json.dumps({k: str(v)[:60] for k,v in d.items()}, ensure_ascii=False))
+        break
+" 2>/dev/null
+
+description: Find eval entries in log
+
+--- output ---
+Found 0 eval/val/predict lines
+Types: {'done', 'train_batch', 'val_epoch', 'meta', 'checkpoint'}

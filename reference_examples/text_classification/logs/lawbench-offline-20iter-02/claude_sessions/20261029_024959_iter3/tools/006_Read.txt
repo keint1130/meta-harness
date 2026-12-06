@@ -1,0 +1,27 @@
+Read: logs\lawbench-offline-20iter-02\reports\iteration_1.md
+
+
+--- output ---
+1	# Iteration 1 Report
+2	
+3	## Systems tested
+4	- **label_informed_retriever** (38%, -8.0): Full label vocabulary + Jaccard retrieval
+5	- **decomposed_charge** (46%, +0.0): Compound label decomposition + Jaccard retrieval
+6	- **summary_rules_memory** (40%, -6.0): LLM-generated classification rules + examples
+7	
+8	## Key findings
+9	- LawBench has 143 unique labels across 200 training examples (107 singletons). Extremely high cardinality.
+10	- 59/143 labels are compound (multiple charges separated by ";"). 134 individual charges.
+11	- decomposed_charge tied the frontier (46%) by decomposing compounds and showing individual charge vocabulary.
+12	- label_informed_retriever hurt accuracy (38%) — the full label list consumed too many tokens, crowding out examples.
+13	- summary_rules_memory (40%) — LLM-generated rules added noise; rule generation used an extra LLM call but rules were too generic to help with 143 labels.
+14	
+15	## Why decomposed_charge worked best
+16	It provides structure: individual charge vocabulary + known compound patterns + Jaccard-ranked examples. The decomposition helps the model reason about which individual charges apply.
+17	
+18	## Takeaways for iteration 2
+19	- Label list is too large to show fully — need selective or compressed representation.
+20	- Jaccard on character bigrams is crude for Chinese legal text — better retrieval could help.
+21	- With 107 singleton labels, diversity in retrieved examples matters more than pure similarity.
+22	- Error-driven learning (focusing on mistakes) is untested — could help with confusable charges.
+23	

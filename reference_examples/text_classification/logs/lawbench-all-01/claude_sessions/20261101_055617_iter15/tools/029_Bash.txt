@@ -1,0 +1,101 @@
+Bash
+
+command:
+cat > /tmp/proto_bm25_difficulty.py << 'PYEOF'
+"""Prototype: BM25-based difficulty estimation for confusion detection."""
+import math, json, sys
+from collections import defaultdict
+
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Simulate training data with labels
+training = [
+    {"text": "stole money from bank", "label": "theft"},
+    {"text": "stole car from parking", "label": "theft"},
+    {"text": "robbed money at gunpoint", "label": "robbery"},
+    {"text": "robbed store with weapon", "label": "robbery"},
+    {"text": "embezzled company funds", "label": "embezzlement"},
+    {"text": "defrauded investor with fake scheme", "label": "fraud"},
+    {"text": "stole goods from store", "label": "theft"},
+    {"text": "took money from company account", "label": "embezzlement"},
+    {"text": "robbed bank at gunpoint", "label": "robbery"},
+    {"text": "stole money from employer", "label": "theft"},  # could confuse with embezzlement
+]
+
+def simple_tokenize(text):
+    return text.lower().split()
+
+def compute_bm25(query_tokens, doc_tokens_list, doc_idx):
+    """Simple BM25."""
+    n = len(doc_tokens_list)
+    avgdl = sum(len(d) for d in doc_tokens_list) / n
+    k1, b = 1.2, 0.75
+    
+    df = defaultdict(int)
+    for tokens in doc_tokens_list:
+        for t in set(tokens):
+            df[t] += 1
+    
+    tf = {}
+    for t in doc_tokens_list[doc_idx]:
+        tf[t] = tf.get(t, 0) + 1
+    
+    dl = len(doc_tokens_list[doc_idx])
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        idf = math.log((n - df[t] + 0.5) / (df[t] + 0.5) + 1)
+        term_tf = tf[t]
+        score += idf * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# Tokenize all docs
+all_tokens = [simple_tokenize(ex["text"]) for ex in training]
+
+# For each example, find top-1 BM25 match (excluding self)
+confusion = defaultdict(lambda: defaultdict(int))
+easy_count = 0
+hard_count = 0
+
+for i, ex in enumerate(training):
+    query = simple_tokenize(ex["text"])
+    best_score = -1
+    best_idx = -1
+    for j in range(len(training)):
+        if j == i:
+            continue
+        score = compute_bm25(query, all_tokens, j)
+        if score > best_score:
+            best_score = score
+            best_idx = j
+    
+    match_label = training[best_idx]["label"]
+    true_label = ex["label"]
+    
+    if match_label == true_label:
+        easy_count += 1
+    else:
+        hard_count += 1
+        confusion[true_label][match_label] += 1
+        print(f"  HARD: '{ex['text']}' ({true_label}) -> top match is ({match_label})")
+
+print(f"\nEasy: {easy_count}, Hard: {hard_count}")
+print(f"\nConfusion pairs detected:")
+for true_l, preds in confusion.items():
+    for pred_l, count in preds.items():
+        print(f"  {true_l} -> {pred_l}: {count} times")
+PYEOF
+python -I /tmp/proto_bm25_difficulty.py
+
+description: Prototype BM25 difficulty estimation
+
+--- output ---
+  HARD: 'robbed store with weapon' (robbery) -> top match is (theft)
+  HARD: 'defrauded investor with fake scheme' (fraud) -> top match is (robbery)
+
+Easy: 8, Hard: 2
+
+Confusion pairs detected:
+  robbery -> theft: 1 times
+  fraud -> robbery: 1 times

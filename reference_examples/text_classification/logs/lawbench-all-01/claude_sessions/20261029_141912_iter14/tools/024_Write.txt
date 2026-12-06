@@ -1,0 +1,105 @@
+Write: ..\..\..\..\..\AppData\Local\Temp\proto_interleaved.py
+
+content:
+"""Prototype: interleaved label evidence prompt construction."""
+import json
+import math
+from collections import defaultdict
+
+# Simulate the interleaved prompt building
+# Instead of separate guide + examples, merge them for top labels
+
+def build_interleaved_prompt(
+    label_descriptions: dict,
+    examples: list,
+    query: str,
+    bm25_scores: list,
+    max_chars: int = 30000,
+):
+    """Build prompt with interleaved guide+evidence for top labels."""
+    # Step 1: Score labels by max BM25 score of their examples
+    label_best_score = defaultdict(float)
+    label_best_idx = {}
+    for idx, score in bm25_scores:
+        label = examples[idx]["target"]
+        for l in label.split(";"):
+            l = l.strip()
+            if score > label_best_score[l]:
+                label_best_score[l] = score
+                label_best_idx[l] = idx
+
+    # Top 15 labels by BM25 relevance
+    top_labels = sorted(label_best_score.keys(), key=lambda l: -label_best_score[l])[:15]
+    remaining_labels = [l for l in sorted(label_descriptions.keys()) if l not in top_labels]
+
+    # Step 2: Build interleaved section for top labels
+    interleaved_parts = []
+    interleaved_chars = 0
+    used_indices = set()
+
+    for label in top_labels:
+        desc = label_descriptions.get(label, "")
+        entry = f"**{label}**: {desc}" if desc else f"**{label}**"
+
+        if label in label_best_idx:
+            idx = label_best_idx[label]
+            ex = examples[idx]
+            case_text = ex.get("raw_question", ex["input"])[:200]
+            entry += f"\n  Example: {case_text} → {ex['target']}"
+            used_indices.add(idx)
+
+        interleaved_parts.append(entry)
+        interleaved_chars += len(entry)
+
+    # Step 3: Compact guide for remaining labels
+    guide_lines = []
+    for label in remaining_labels:
+        desc = label_descriptions.get(label, "")
+        if desc and desc != label:
+            guide_lines.append(f"{label}: {desc}")
+        else:
+            guide_lines.append(label)
+    remaining_guide = "\n".join(guide_lines)
+
+    # Step 4: Additional examples from remaining budget
+    overhead = interleaved_chars + len(remaining_guide) + 500
+    example_budget = max_chars - overhead
+
+    extra_parts = []
+    total = 0
+    for idx, score in bm25_scores:
+        if idx in used_indices:
+            continue
+        ex = examples[idx]
+        case_text = ex.get("raw_question", ex["input"])[:300]
+        part = f"Case: {case_text}\nCharge: {ex['target']}"
+        if total + len(part) > example_budget:
+            break
+        extra_parts.append(part)
+        total += len(part)
+
+    print(f"Interleaved section: {len(interleaved_parts)} labels, {interleaved_chars} chars")
+    print(f"Remaining guide: {len(remaining_labels)} labels, {len(remaining_guide)} chars")
+    print(f"Extra examples: {len(extra_parts)}, {total} chars")
+    print(f"Total: {interleaved_chars + len(remaining_guide) + total + 500} chars")
+
+    return {
+        "interleaved": "\n\n".join(interleaved_parts),
+        "remaining_guide": remaining_guide,
+        "extra_examples": "\n\n".join(extra_parts),
+    }
+
+
+# Test with mock data
+labels = {f"label_{i}": f"desc for label {i}" for i in range(134)}
+examples = [{"input": f"case text {i}", "raw_question": f"case text {i} " * 20, "target": f"label_{i % 134}"} for i in range(200)]
+bm25_scores = [(i, 10.0 - i * 0.05) for i in range(200)]
+
+result = build_interleaved_prompt(labels, examples, "query text", bm25_scores)
+print(f"\nInterleaved section length: {len(result['interleaved'])}")
+print(f"Works: prompt structure is fundamentally different from separate sections")
+
+
+
+--- output ---
+File created successfully at: C:/Users/keinf/AppData/Local/Temp/proto_interleaved.py (file state is current in your context — no need to Read it back)

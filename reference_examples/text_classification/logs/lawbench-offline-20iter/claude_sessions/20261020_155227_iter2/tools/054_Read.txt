@@ -1,0 +1,56 @@
+Read: agents\two_pass_classify.py
+
+offset: 70
+limit: 50
+
+--- output ---
+70	    def _rebuild_index(self):
+71	        self._label_to_examples = defaultdict(list)
+72	        self._all_labels = set()
+73	        seen_per_label: dict[str, set] = defaultdict(set)
+74	        for ex in self.examples:
+75	            labels = self._parse_labels(ex["target"])
+76	            self._all_labels.update(labels)
+77	            for label in labels:
+78	                q = ex.get("raw_question", ex["input"])
+79	                ex_hash = hash(q)
+80	                if ex_hash not in seen_per_label[label]:
+81	                    seen_per_label[label].add(ex_hash)
+82	                    self._label_to_examples[label].append(ex)
+83	
+84	    @staticmethod
+85	    def _parse_labels(target: str) -> set[str]:
+86	        target = target.replace("；", ";")
+87	        return {c.strip() for c in target.split(";") if c.strip()}
+88	
+89	    def _extract_candidates(self, response: str) -> list[str]:
+90	        try:
+91	            data = json.loads(response)
+92	            if isinstance(data, dict) and "candidates" in data:
+93	                return [str(c) for c in data["candidates"]]
+94	        except json.JSONDecodeError:
+95	            pass
+96	
+97	        for match in re.finditer(r"```(?:json)?\s*([\s\S]*?)\s*```", response):
+98	            try:
+99	                data = json.loads(match.group(1))
+100	                if isinstance(data, dict) and "candidates" in data:
+101	                    return [str(c) for c in data["candidates"]]
+102	            except json.JSONDecodeError:
+103	                pass
+104	
+105	        match = re.search(r'"candidates"\s*:\s*\[(.*?)\]', response, re.DOTALL)
+106	        if match:
+107	            items = re.findall(r'"([^"]+)"', match.group(1))
+108	            if items:
+109	                return items
+110	
+111	        return []
+112	
+113	    def _build_focused_examples(self, candidate_labels: list[str]) -> str:
+114	        parts = []
+115	        total_chars = 0
+116	        budget = MAX_CHARS - 1000
+117	
+118	        for label in candidate_labels:
+119	            exs = self._label_to_examples.get(label, [])

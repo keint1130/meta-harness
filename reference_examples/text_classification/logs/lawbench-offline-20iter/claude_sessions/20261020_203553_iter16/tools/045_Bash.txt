@@ -1,0 +1,7 @@
+Bash
+
+command: rm -f C:/tmp/proto_bm25.py C:/tmp/proto_trunc.py
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

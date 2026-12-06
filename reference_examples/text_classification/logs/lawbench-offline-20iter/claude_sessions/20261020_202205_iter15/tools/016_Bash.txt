@@ -1,0 +1,24 @@
+Bash [ERROR]
+
+command:
+tail -60 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\cot_exemplar_memory\gpt-oss-120b\log.jsonl" 2>/dev/null | python3 -c "
+import sys, json
+lines = [json.loads(l) for l in sys.stdin if l.strip()]
+preds = [l for l in lines if l.get('type') == 'val_prediction']
+correct = sum(1 for p in preds if p.get('was_correct'))
+wrong = [p for p in preds if not p.get('was_correct')]
+print(f'Total val: {len(preds)}, Correct: {correct}, Wrong: {len(wrong)}')
+print()
+for w in wrong[:15]:
+    pred = w.get('prediction','')[:60]
+    gt = w.get('ground_truth','')[:60]
+    print(f'  Pred: {pred}')
+    print(f'  GT:   {gt}')
+    print()
+"
+
+description: Analyze val prediction errors
+
+--- output ---
+Exit code 49
+Python

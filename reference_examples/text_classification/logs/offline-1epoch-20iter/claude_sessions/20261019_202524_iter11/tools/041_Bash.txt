@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\metric_router.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\bm25_retrieval.py"
+
+description: Copy metric_router as base for bm25_retrieval
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,99 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+# Prototype: character bigram similarity for Chinese legal text
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard_sim(a, b):
+    a_bi = char_bigrams(a)
+    b_bi = char_bigrams(b)
+    if not a_bi or not b_bi:
+        return 0.0
+    return len(a_bi & b_bi) / len(a_bi | b_bi)
+
+mem = json.load(open('logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = mem['examples']
+
+# Test: for example 5, find most similar examples
+query_idx = 5
+query = examples[query_idx].get('raw_question', examples[query_idx]['input'])
+query_target = examples[query_idx]['target']
+print(f'Query target: {query_target}')
+print(f'Query (first 100): {query[:100]}')
+print()
+
+sims = []
+for i, ex in enumerate(examples):
+    if i == query_idx:
+        continue
+    text = ex.get('raw_question', ex['input'])
+    sim = jaccard_sim(query, text)
+    sims.append((i, sim, ex['target']))
+
+sims.sort(key=lambda x: -x[1])
+print('Top 10 most similar:')
+for i, sim, target in sims[:10]:
+    print(f'  sim={sim:.3f} target={target}')
+
+print()
+print('Bottom 5 least similar:')
+for i, sim, target in sims[-5:]:
+    print(f'  sim={sim:.3f} target={target}')
+
+# Test another query
+query_idx = 50
+query = examples[query_idx].get('raw_question', examples[query_idx]['input'])
+query_target = examples[query_idx]['target']
+print(f'\\nQuery 2 target: {query_target}')
+sims2 = []
+for i, ex in enumerate(examples):
+    if i == query_idx:
+        continue
+    text = ex.get('raw_question', ex['input'])
+    sim = jaccard_sim(query, text)
+    sims2.append((i, sim, ex['target']))
+sims2.sort(key=lambda x: -x[1])
+print('Top 5 most similar:')
+for i, sim, target in sims2[:5]:
+    matching_target = target == query_target
+    print(f'  sim={sim:.3f} target={target} {\"MATCH\" if matching_target else \"\"}')
+"
+
+description: Prototype character bigram similarity for Chinese text retrieval
+
+--- output ---
+Query target: 非国家工作人员受贿
+Query (first 100): 事实:公诉机关指控，2013年4月，被告人韩某某在担任西宁某物业管理有限公司副总经理期间，在某小区保障性住房项目改造过程中利用职务之便利，非法收受闫某的行贿款200，000元人民币。
+针对上述指控事
+
+Top 10 most similar:
+  sim=0.228 target=非国家工作人员受贿
+  sim=0.191 target=贪污
+  sim=0.185 target=挪用资金
+  sim=0.180 target=过失致人死亡;破坏生产经营
+  sim=0.178 target=伪造、变造、买卖国家机关公文、证件、印章
+  sim=0.175 target=滥伐林木
+  sim=0.171 target=非法拘禁
+  sim=0.169 target=诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫
+  sim=0.168 target=非法吸收公众存款
+  sim=0.165 target=贪污
+
+Bottom 5 least similar:
+  sim=0.034 target=走私普通货物、物品;盗窃
+  sim=0.032 target=贪污
+  sim=0.021 target=盗窃;非法收购、运输、加工、出售国家重点保护植物、国家重点保护植物制品
+  sim=0.019 target=诽谤
+  sim=0.012 target=盗窃;非法处置查封、扣押、冻结的财产
+
+Query 2 target: 虐待被监管人
+Top 5 most similar:
+  sim=0.107 target=故意伤害;组织、强迫、引诱、容留、介绍卖淫;强迫卖淫 
+  sim=0.090 target=重大责任事故 
+  sim=0.089 target=合同诈骗 
+  sim=0.080 target=故意伤害 
+  sim=0.079 target=虐待被监管人 MATCH

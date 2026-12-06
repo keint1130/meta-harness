@@ -1,0 +1,112 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+# Load examples
+with open('logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    state = json.load(f)
+if isinstance(state, str):
+    state = json.loads(state)
+examples = state.get('examples', [])
+
+from collections import defaultdict
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+label_examples = defaultdict(list)
+for ex in examples:
+    for label in parse_labels(ex['target']):
+        label_examples[label].append(ex)
+
+# Test dense format variant: label + first sentence of the shortest example
+print('=== Dense layer format testing ===')
+print()
+
+# Format A: label + truncated question
+entries_a = []
+for label in sorted(label_examples.keys()):
+    exs = label_examples[label]
+    shortest = min(exs, key=lambda e: len(e.get('raw_question', e['input'])))
+    q = shortest.get('raw_question', shortest['input'])
+    # Get first sentence (up to 。or ，or 80 chars)
+    trunc = q[:80]
+    for delim in ['。', '，', '；', '\\r\\n']:
+        idx = q.find(delim)
+        if 20 < idx < 100:
+            trunc = q[:idx+1]
+            break
+    entries_a.append(f'- {label}: {trunc}')
+
+total_a = sum(len(e) + 1 for e in entries_a)
+print(f'Format A (label: first sentence): {total_a} chars')
+
+# Format B: label + just the answer of the shortest example  
+entries_b = []
+for label in sorted(label_examples.keys()):
+    exs = label_examples[label]
+    shortest = min(exs, key=lambda e: len(e.get('raw_question', e['input'])))
+    q = shortest.get('raw_question', shortest['input'])[:60]
+    entries_b.append(f'Q: {q}... -> {label}')
+
+total_b = sum(len(e) + 1 for e in entries_b)
+print(f'Format B (short Q -> label): {total_b} chars')
+
+# Format C: Even more compact - just pair the label with key excerpt
+entries_c = []  
+for label in sorted(label_examples.keys()):
+    exs = label_examples[label]
+    shortest = min(exs, key=lambda e: len(e.get('raw_question', e['input'])))
+    q = shortest.get('raw_question', shortest['input'])
+    # Extract just a key sentence
+    excerpt = q[:50].rstrip()
+    entries_c.append(f'{label}: {excerpt}...')
+
+total_c = sum(len(e) + 1 for e in entries_c)
+print(f'Format C (label: 50-char excerpt): {total_c} chars')
+
+print()
+print(f'Budget remaining with A: {30000 - total_a - 200} chars')
+print(f'Budget remaining with B: {30000 - total_b - 200} chars')
+print(f'Budget remaining with C: {30000 - total_c - 200} chars')
+
+avg_full = sum(len(ex.get('raw_question', ex['input'])) + len(ex['target']) + 10 for ex in examples) / len(examples)
+print(f'Full examples fitting with B: {(30000 - total_b - 200) / avg_full:.0f}')
+print(f'Full examples fitting with C: {(30000 - total_c - 200) / avg_full:.0f}')
+
+# Show some format B entries
+print()
+print('Sample Format B entries:')
+for e in entries_b[:5]:
+    print(f'  {e[:100]}')
+"
+
+
+description: Test dense layer format variants for sizing
+
+--- output ---
+=== Dense layer format testing ===
+
+Format A (label: first sentence): 10378 chars
+Format B (short Q -> label): 10475 chars
+Format C (label: 50-char excerpt): 8483 chars
+
+Budget remaining with A: 19422 chars
+Budget remaining with B: 19325 chars
+Budget remaining with C: 21317 chars
+Full examples fitting with B: 37
+Full examples fitting with C: 40
+
+Sample Format B entries:
+  Q: 事实:莱西市人民检察院指控：
+1、2013年8月份的一天，被告人房秀某以其在莱西市公安局有关系，能帮助涉嫌强奸犯罪的在... -> 介绍贿赂
+  Q: 事实:上海市浦东新区人民检察院指控：
+2016年8月底9月初，被告人倪某在获知金米袋的第三方支付平台存在漏洞，可利用f... -> 传授犯罪方法
+  Q: 事实:杭州市上城区人民检察院指控被告人查某明知自己患有梅毒，于2008年6月13日凌晨在杭州市中山大酒店8129房间与姜... -> 传播性病
+  Q: 事实:经审理查明，2014年10月9日下午，被告人黄某在珠海市香洲区汽车总站水晶堡附近路边，以人民币20元的价格，将一本... -> 伪造、变造、买卖国家机关公文、证件、印章
+  Q: 事实:经审理查明，（一）盗窃部分
+1、2015年10月14日凌晨2时许，被告人俞某预谋实施盗窃后，窜至本区成洲工业区9... -> 伪造、变造居民身份证

@@ -1,0 +1,40 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-offline-20iter-02/LawBench/decomposed_charge/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    data = json.load(f)
+
+# Count label distribution
+from collections import Counter
+labels = Counter(ex['target'] for ex in data['examples'])
+print(f'Total examples: {len(data[\"examples\"])}')
+print(f'Unique labels: {len(labels)}')
+print(f'Individual charges: {len(data.get(\"individual_charges\", []))}')
+print()
+print('Label distribution (top 20):')
+for label, count in labels.most_common(20):
+    print(f'  {count:3d}x {label}')
+print()
+# Count compound labels
+compound = [l for l in labels if ';' in l or '；' in l]
+print(f'Compound labels: {len(compound)} out of {len(labels)}')
+"
+
+
+description: Analyze label distribution from memory state
+timeout: 30000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 15, in <module>
+    print(f'  {count:3d}x {label}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bc8' in position 9: illegal multibyte sequence
+Total examples: 200
+Unique labels: 143
+Individual charges: 134
+
+Label distribution (top 20):

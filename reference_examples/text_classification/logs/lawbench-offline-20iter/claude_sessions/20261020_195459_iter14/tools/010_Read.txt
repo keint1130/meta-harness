@@ -1,0 +1,290 @@
+Read: agents\label_summary_memory.py
+
+
+--- output ---
+1	"""Label summary memory: LLM-generated per-label descriptions enrich the label catalog."""
+2	
+3	import hashlib
+4	import json
+5	import random
+6	from collections import Counter, defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+13	
+14	{label_catalog}
+15	
+16	{examples_section}
+17	
+18	**Problem:**
+19	{input}
+20	
+21	**Instructions:**
+22	- Use the label descriptions above to understand what each charge means
+23	- Use the examples as reference for how to answer
+24	- Your answer must use the exact label names shown
+25	- Respond in JSON format
+26	
+27	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+28	
+29	SUMMARY_PROMPT = """For each label below, write a one-sentence description (under 50 characters)
+30	of what key facts characterize cases with this charge. Focus on the distinguishing
+31	legal elements, not generic descriptions.
+32	
+33	{label_cases}
+34	
+35	Respond in JSON: {{"descriptions": {{"label_name": "brief description", ...}}}}"""
+36	
+37	MAX_CHARS = 30000
+38	COVERAGE_BUDGET_RATIO = 0.6
+39	SUMMARY_MIN_EXAMPLES = 3
+40	SUMMARY_BATCH_SIZE = 15
+41	SUMMARY_TRIGGER = 150
+42	
+43	
+44	def _seed_for_input(input_text: str) -> int:
+45	    return int.from_bytes(hashlib.sha256(input_text.encode()).digest()[:8], "big")
+46	
+47	
+48	def _parse_labels(target: str) -> set[str]:
+49	    target = target.replace("；", ";")
+50	    return {c.strip() for c in target.split(";") if c.strip()}
+51	
+52	
+53	def _char_bigrams(text: str) -> set[tuple[str, str]]:
+54	    return set(zip(text, text[1:]))
+55	
+56	
+57	def _bigram_similarity(a_bigrams: set, b_bigrams: set) -> float:
+58	    if not a_bigrams or not b_bigrams:
+59	        return 0.0
+60	    return len(a_bigrams & b_bigrams) / len(a_bigrams | b_bigrams)
+61	
+62	
+63	class LabelSummaryMemory(MemorySystem):
+64	    def __init__(self, llm: LLMCallable):
+65	        super().__init__(llm)
+66	        self.examples: list[dict[str, str]] = []
+67	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+68	        self._all_labels: set[str] = set()
+69	        self._bigram_cache: list[set] = []
+70	        self._label_counts: dict[str, int] = Counter()
+71	        self._label_descriptions: dict[str, str] = {}
+72	        self._total_seen: int = 0
+73	        self._summaries_generated: bool = False
+74	
+75	    def _rebuild_index(self):
+76	        self._label_to_indices = defaultdict(list)
+77	        self._all_labels = set()
+78	        self._bigram_cache = []
+79	        self._label_counts = Counter()
+80	        for i, ex in enumerate(self.examples):
+81	            labels = _parse_labels(ex["target"])
+82	            self._all_labels.update(labels)
+83	            for label in labels:
+84	                self._label_to_indices[label].append(i)
+85	                self._label_counts[label] += 1
+86	            text = ex.get("raw_question", ex["input"])
+87	            self._bigram_cache.append(_char_bigrams(text))
+88	
+89	    def _build_label_catalog(self) -> str:
+90	        if not self._all_labels:
+91	            return ""
+92	        lines = []
+93	        for label in sorted(self._all_labels):
+94	            desc = self._label_descriptions.get(label)
+95	            if desc:
+96	                lines.append(f"{label}: {desc}")
+97	            else:
+98	                lines.append(label)
+99	        return "Known labels:\n" + "\n".join(lines)
+100	
+101	    @staticmethod
+102	    def _ex_text_len(ex: dict) -> int:
+103	        q = ex.get("raw_question", ex["input"])
+104	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+105	
+106	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+107	        if not self.examples:
+108	            return []
+109	
+110	        rng = random.Random(seed)
+111	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+112	
+113	        uncovered = set(self._all_labels)
+114	        selected_idx = set()
+115	        selected_order = []
+116	        total_chars = 0
+117	        indices = list(range(len(self.examples)))
+118	
+119	        while uncovered:
+120	            best_idx = None
+121	            best_coverage = 0
+122	            best_len = float("inf")
+123	
+124	            rng.shuffle(indices)
+125	            for idx in indices:
+126	                if idx in selected_idx:
+127	                    continue
+128	                ex = self.examples[idx]
+129	                labels = _parse_labels(ex["target"])
+130	                new_cov = len(labels & uncovered)
+131	                elen = self._ex_text_len(ex)
+132	
+133	                if total_chars + elen > coverage_budget:
+134	                    continue
+135	
+136	                if new_cov > best_coverage or (
+137	                    new_cov == best_coverage and elen < best_len
+138	                ):
+139	                    best_idx = idx
+140	                    best_coverage = new_cov
+141	                    best_len = elen
+142	
+143	            if best_idx is None or best_coverage == 0:
+144	                break
+145	
+146	            selected_idx.add(best_idx)
+147	            selected_order.append(best_idx)
+148	            total_chars += self._ex_text_len(self.examples[best_idx])
+149	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+150	
+151	        query_bigrams = _char_bigrams(query_text)
+152	        remaining = []
+153	        for i in range(len(self.examples)):
+154	            if i in selected_idx:
+155	                continue
+156	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+157	            remaining.append((i, sim))
+158	
+159	        remaining.sort(key=lambda x: -x[1])
+160	
+161	        for idx, _sim in remaining:
+162	            elen = self._ex_text_len(self.examples[idx])
+163	            if total_chars + elen > budget:
+164	                continue
+165	            selected_idx.add(idx)
+166	            selected_order.append(idx)
+167	            total_chars += elen
+168	
+169	        return [self.examples[i] for i in selected_order]
+170	
+171	    def _format_examples_section(self, input_text: str, seed: int):
+172	        catalog = self._build_label_catalog()
+173	        example_budget = MAX_CHARS - len(catalog) - 100
+174	
+175	        selected = self._hybrid_select(input_text, seed, example_budget)
+176	
+177	        parts = []
+178	        for ex in selected:
+179	            q = ex.get("raw_question", ex["input"])
+180	            parts.append(f"Q: {q}\nA: {ex['target']}")
+181	
+182	        return catalog, "\n\n".join(parts)
+183	
+184	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+185	        seed = _seed_for_input(input)
+186	        label_catalog, examples_section = self._format_examples_section(input, seed)
+187	        prompt = PROMPT_TEMPLATE.format(
+188	            label_catalog=label_catalog,
+189	            examples_section=examples_section,
+190	            input=input,
+191	        )
+192	
+193	        response = self.call_llm(prompt)
+194	        answer = extract_json_field(response, "final_answer")
+195	
+196	        return answer, {
+197	            "full_response": response,
+198	            "num_examples": len(self.examples),
+199	            "num_descriptions": len(self._label_descriptions),
+200	        }
+201	
+202	    def _generate_label_summaries(self):
+203	        labels_to_summarize = [
+204	            l for l in sorted(self._all_labels)
+205	            if self._label_counts[l] >= SUMMARY_MIN_EXAMPLES
+206	            and l not in self._label_descriptions
+207	        ]
+208	        if not labels_to_summarize:
+209	            return
+210	
+211	        for batch_start in range(0, len(labels_to_summarize), SUMMARY_BATCH_SIZE):
+212	            batch_labels = labels_to_summarize[batch_start:batch_start + SUMMARY_BATCH_SIZE]
+213	            label_case_parts = []
+214	
+215	            for label in batch_labels:
+216	                indices = self._label_to_indices.get(label, [])
+217	                case_texts = []
+218	                for idx in indices[:3]:
+219	                    ex = self.examples[idx]
+220	                    q = ex.get("raw_question", ex["input"])[:200]
+221	                    case_texts.append(f"  - {q}")
+222	                label_case_parts.append(
+223	                    f"Label: {label}\nExamples:\n" + "\n".join(case_texts)
+224	                )
+225	
+226	            prompt = SUMMARY_PROMPT.format(
+227	                label_cases="\n\n".join(label_case_parts)
+228	            )
+229	            response = self.call_llm(prompt)
+230	
+231	            try:
+232	                data = json.loads(response)
+233	                if isinstance(data, dict) and "descriptions" in data:
+234	                    descs = data["descriptions"]
+235	                    if isinstance(descs, dict):
+236	                        for label, desc in descs.items():
+237	                            desc_str = str(desc).strip()
+238	                            if desc_str and label in self._all_labels:
+239	                                self._label_descriptions[label] = desc_str[:80]
+240	            except (json.JSONDecodeError, TypeError):
+241	                pass
+242	
+243	        self._summaries_generated = True
+244	
+245	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+246	        for r in batch_results:
+247	            ex = {"input": r["input"], "target": r["ground_truth"]}
+248	            if "raw_question" in r:
+249	                ex["raw_question"] = r["raw_question"]
+250	            self.examples.append(ex)
+251	            self._total_seen += 1
+252	
+253	        self._rebuild_index()
+254	
+255	        if (
+256	            not self._summaries_generated
+257	            and self._total_seen >= SUMMARY_TRIGGER
+258	        ):
+259	            self._generate_label_summaries()
+260	
+261	    def get_context_length(self) -> int:
+262	        catalog = self._build_label_catalog()
+263	        dummy_query = self.examples[0].get("raw_question", self.examples[0]["input"]) if self.examples else ""
+264	        selected = self._hybrid_select(dummy_query, 42, MAX_CHARS - len(catalog) - 100)
+265	        total = len(catalog)
+266	        for ex in selected:
+267	            q = ex.get("raw_question", ex["input"])
+268	            total += len(f"Q: {q}\nA: {ex['target']}") + 2
+269	        return total
+270	
+271	    def get_state(self) -> str:
+272	        return json.dumps({
+273	            "examples": self.examples,
+274	            "label_descriptions": self._label_descriptions,
+275	            "total_seen": self._total_seen,
+276	            "summaries_generated": self._summaries_generated,
+277	        }, indent=2)
+278	
+279	    def set_state(self, state: str) -> None:
+280	        data = json.loads(state)
+281	        self.examples = data.get("examples", [])
+282	        self._label_descriptions = data.get("label_descriptions", {})
+283	        self._total_seen = data.get("total_seen", 0)
+284	        self._summaries_generated = data.get("summaries_generated", False)
+285	        self._rebuild_index()
+286	

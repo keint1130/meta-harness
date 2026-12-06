@@ -1,0 +1,66 @@
+Read: agents\anchor_expand_retrieval.py
+
+offset: 130
+limit: 60
+
+--- output ---
+130	            total_chars += self._ex_text_len(self.examples[best_idx])
+131	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+132	
+133	        # Phase 2: Anchor-expand retrieval
+134	        query_bigrams = _char_bigrams(query_text)
+135	        remaining = []
+136	        for i in range(len(self.examples)):
+137	            if i in selected_idx:
+138	                continue
+139	            sim = _bigram_similarity(query_bigrams, self._bigram_cache[i])
+140	            remaining.append((i, sim))
+141	        remaining.sort(key=lambda x: -x[1])
+142	
+143	        # Step 1: Identify anchor labels from top-K similar
+144	        anchor_labels = set()
+145	        anchor_indices = []
+146	        for idx, sim in remaining[:ANCHOR_K]:
+147	            anchor_labels.update(_parse_labels(self.examples[idx]["target"]))
+148	            anchor_indices.append(idx)
+149	
+150	        # Step 2: Add anchors first
+151	        for idx in anchor_indices:
+152	            elen = self._ex_text_len(self.examples[idx])
+153	            if total_chars + elen > budget:
+154	                continue
+155	            selected_idx.add(idx)
+156	            selected_order.append(idx)
+157	            total_chars += elen
+158	
+159	        # Step 3: Build same-label and other-similarity candidate lists
+160	        same_label_queue = []
+161	        other_sim_queue = []
+162	        for idx, sim in remaining:
+163	            if idx in selected_idx:
+164	                continue
+165	            labels = _parse_labels(self.examples[idx]["target"])
+166	            if labels & anchor_labels:
+167	                same_label_queue.append((idx, len(labels & anchor_labels), sim))
+168	            else:
+169	                other_sim_queue.append((idx, sim))
+170	
+171	        same_label_queue.sort(key=lambda x: (-x[1], -x[2]))
+172	        # other_sim_queue is already sorted by sim (inherited from remaining)
+173	
+174	        # Step 4: Interleave — alternate same-label and similarity
+175	        sl_pos = 0
+176	        os_pos = 0
+177	        use_same_label = True
+178	
+179	        def _try_add_from(queue, pos):
+180	            while pos < len(queue):
+181	                idx = queue[pos][0]
+182	                pos += 1
+183	                if idx in selected_idx:
+184	                    continue
+185	                elen = self._ex_text_len(self.examples[idx])
+186	                if total_chars + elen <= budget:
+187	                    return idx, pos, elen
+188	                # Too large — skip and try next
+189	            return None, pos, 0

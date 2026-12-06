@@ -1,0 +1,66 @@
+Read: agents\corrective_cot_memory.py
+
+offset: 170
+limit: 60
+
+--- output ---
+170	                total_chars += elen_no_cot
+171	            else:
+172	                selected_idx.add(idx)
+173	                similarity_order.append(idx)
+174	                total_chars += elen
+175	
+176	        return coverage_order, similarity_order
+177	
+178	    def _format_examples_section(self, input_text: str, seed: int):
+179	        catalog = self._build_label_catalog()
+180	        example_budget = MAX_CHARS - len(catalog) - 100
+181	
+182	        coverage_indices, sim_indices = self._hybrid_select(input_text, seed, example_budget)
+183	
+184	        parts = []
+185	        for idx in coverage_indices:
+186	            parts.append(self._format_example(self.examples[idx], with_reasoning=False))
+187	
+188	        for idx in sim_indices:
+189	            parts.append(self._format_example(self.examples[idx], with_reasoning=True))
+190	
+191	        return catalog, "\n\n".join(parts)
+192	
+193	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+194	        seed = _seed_for_input(input)
+195	        label_catalog, examples_section = self._format_examples_section(input, seed)
+196	        prompt = PROMPT_TEMPLATE.format(
+197	            label_catalog=label_catalog,
+198	            examples_section=examples_section,
+199	            input=input,
+200	        )
+201	
+202	        response = self.call_llm(prompt)
+203	        answer = extract_json_field(response, "final_answer")
+204	
+205	        return answer, {
+206	            "full_response": response,
+207	            "num_examples": len(self.examples),
+208	            "num_with_reasoning": sum(1 for ex in self.examples if ex.get("reasoning")),
+209	        }
+210	
+211	    def _generate_corrective_reasoning(self):
+212	        if not self._pending_errors:
+213	            return
+214	        errors_to_process = self._pending_errors[-ERRORS_PER_BATCH:]
+215	
+216	        case_parts = []
+217	        error_indices = []
+218	        for i, err in enumerate(errors_to_process):
+219	            case_text = err.get("raw_question", err["input"])[:300]
+220	            case_parts.append(
+221	                f"Case {i+1}:\nFacts: {case_text}\n"
+222	                f"Wrong prediction: {err['prediction']}\n"
+223	                f"Correct charge: {err['ground_truth']}"
+224	            )
+225	            error_indices.append(err["example_idx"])
+226	
+227	        prompt = CORRECTION_PROMPT.format(cases="\n\n".join(case_parts))
+228	        response = self.call_llm(prompt)
+229	

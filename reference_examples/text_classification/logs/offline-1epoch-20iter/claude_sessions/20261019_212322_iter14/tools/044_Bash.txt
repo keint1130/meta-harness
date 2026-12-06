@@ -1,0 +1,7 @@
+Bash
+
+command: rm -f C:/tmp/proto_relevance_window.py C:/tmp/proto_label_roster.py
+description: Clean up prototype files
+
+--- output ---
+(Bash completed with no output)

@@ -1,0 +1,23 @@
+Glob
+
+pattern: *.md
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\reports
+
+
+--- output ---
+logs\offline-1epoch-20iter\reports\iter1_report.md
+logs\offline-1epoch-20iter\reports\iter2_report.md
+logs\offline-1epoch-20iter\reports\iter3_report.md
+logs\offline-1epoch-20iter\reports\iter4_report.md
+logs\offline-1epoch-20iter\reports\iter5_report.md
+logs\offline-1epoch-20iter\reports\iter6_report.md
+logs\offline-1epoch-20iter\reports\iter7_report.md
+logs\offline-1epoch-20iter\reports\iter8_report.md
+logs\offline-1epoch-20iter\reports\iter9_report.md
+logs\offline-1epoch-20iter\reports\iter10_report.md
+logs\offline-1epoch-20iter\reports\iter11_report.md
+logs\offline-1epoch-20iter\reports\iter12_report.md
+logs\offline-1epoch-20iter\reports\iter13_report.md
+logs\offline-1epoch-20iter\reports\iter14_report.md
+logs\offline-1epoch-20iter\reports\iter15_report.md

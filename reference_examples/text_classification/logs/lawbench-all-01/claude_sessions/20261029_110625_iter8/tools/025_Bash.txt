@@ -1,0 +1,38 @@
+Bash
+
+command:
+python -I -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+# Sample different types
+types = {}
+for l in lines:
+    r = json.loads(l)
+    t = r.get('type','?')
+    if t not in types:
+        types[t] = []
+    types[t].append(r)
+for t, entries in types.items():
+    print(f'type={t}: count={len(entries)}')
+    if len(entries) > 0:
+        print(f'  keys: {list(entries[0].keys())[:10]}')
+# Check a step entry
+if 'step' in types:
+    s = types['step'][0]
+    print(f'Step sample: {json.dumps({k:str(v)[:60] for k,v in s.items()})[:300]}')
+"
+
+description: Check log entry types
+
+--- output ---
+type=meta: count=1
+  keys: ['type', 't', 'dataset', 'memory', 'model', 'seed', 'mode', 'num_epochs', 'start_time']
+type=train_batch: count=200
+  keys: ['type', 't', 'step', 'epoch', 'batch_size', 'train_ms']
+type=checkpoint: count=2
+  keys: ['type', 't', 'step', 'memory_state']
+type=val_epoch: count=1
+  keys: ['type', 't', 'epoch', 'val_acc', 'val_correct', 'val_total']
+type=done: count=1
+  keys: ['type', 't', 'train_acc', 'train_correct', 'train_total', 'val_acc', 'test_acc', 'runtime_seconds', 'memory_context_chars', 'llm_calls']

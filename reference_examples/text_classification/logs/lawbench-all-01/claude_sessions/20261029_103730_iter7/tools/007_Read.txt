@@ -1,0 +1,254 @@
+Read: agents\label_anchor_compact.py
+
+
+--- output ---
+1	"""Label-anchored compact memory: per-label snippet dictionary + BM25 examples.
+2	
+3	Builds a compact dictionary mapping each label to a short representative snippet
+4	extracted from its training examples. This gives the LLM a semantic anchor for
+5	every label (not just those with BM25-retrieved examples in the context).
+6	
+7	Key mechanism: two-tier context structure — a compact label→snippet dictionary
+8	covering ALL labels (~7K chars) plus BM25-retrieved full examples for the
+9	remaining budget (~23K chars). This ensures the model has at least some concrete
+10	reference for every label category.
+11	"""
+12	
+13	import json
+14	import math
+15	from collections import defaultdict
+16	from typing import Any
+17	
+18	from ..llm import LLMCallable
+19	from ..memory_system import MemorySystem, extract_json_field
+20	
+21	MAX_CHARS = 30000
+22	TRUNC_CHARS = 300
+23	SNIPPET_CHARS = 50
+24	SENTENCE_ENDS = set("。！？；.!?;\n")
+25	BOILERPLATE_PREFIXES = ["事实:", "事实：", "经审理查明，", "经审理查明:"]
+26	
+27	PROMPT_TEMPLATE = """You are classifying criminal cases.
+28	
+29	**Label dictionary (charge → case snippet):**
+30	{label_dict}
+31	
+32	{examples_section}
+33	
+34	**New case to classify:**
+35	{input}
+36	
+37	**Rules:**
+38	- Your answer MUST use EXACT charge names from the dictionary above
+39	- If multiple charges apply, separate them with semicolons
+40	- Use the label dictionary to understand what each charge looks like
+41	- Use the reference cases for more detailed matching
+42	- Respond in JSON format
+43	
+44	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+45	
+46	
+47	def _tokenize(text: str) -> list[str]:
+48	    tokens = []
+49	    for ch in text:
+50	        if "一" <= ch <= "鿿":
+51	            tokens.append(ch)
+52	        elif ch.isalnum():
+53	            tokens.append(ch.lower())
+54	    return tokens
+55	
+56	
+57	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+58	    if len(text) <= limit:
+59	        return text
+60	    for i in range(limit, max(limit - 80, 0), -1):
+61	        if text[i] in SENTENCE_ENDS:
+62	            return text[: i + 1]
+63	    return text[:limit]
+64	
+65	
+66	def _extract_snippet(text: str, limit: int = SNIPPET_CHARS) -> str:
+67	    s = text.strip()
+68	    for prefix in BOILERPLATE_PREFIXES:
+69	        if s.startswith(prefix):
+70	            s = s[len(prefix) :].lstrip()
+71	    s = s.lstrip("\n\r\t ")
+72	    if len(s) <= limit:
+73	        return s
+74	    for i in range(limit, max(limit - 20, 0), -1):
+75	        if s[i] in SENTENCE_ENDS:
+76	            return s[: i + 1]
+77	    return s[:limit] + "…"
+78	
+79	
+80	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+81	    parts = []
+82	    for segment in answer.split(";"):
+83	        segment = segment.strip()
+84	        if not segment:
+85	            continue
+86	        for prefix in ["[罪名]", "[答案]"]:
+87	            if segment.startswith(prefix):
+88	                segment = segment[len(prefix) :]
+89	        for suffix in ["<eoa>", "</eoa>"]:
+90	            if segment.endswith(suffix):
+91	                segment = segment[: -len(suffix)]
+92	        segment = segment.strip()
+93	        if not segment:
+94	            continue
+95	        if segment in known_labels:
+96	            parts.append(segment)
+97	            continue
+98	        if segment.endswith("罪") and segment[:-1] in known_labels:
+99	            parts.append(segment[:-1])
+100	            continue
+101	        parts.append(segment)
+102	    return ";".join(parts)
+103	
+104	
+105	class LabelAnchorCompact(MemorySystem):
+106	
+107	    def __init__(self, llm: LLMCallable):
+108	        super().__init__(llm)
+109	        self.examples: list[dict[str, str]] = []
+110	        self._known_labels: set[str] = set()
+111	        self._label_snippets: dict[str, str] = {}
+112	        self._index_dirty = True
+113	        self._tf_docs: list[dict[str, int]] = []
+114	        self._doc_lens: list[int] = []
+115	        self._idf: dict[str, float] = {}
+116	        self._avgdl: float = 1.0
+117	
+118	    def _rebuild_index(self) -> None:
+119	        if not self._index_dirty:
+120	            return
+121	        n = len(self.examples)
+122	        self._tf_docs = []
+123	        self._doc_lens = []
+124	        df: dict[str, int] = defaultdict(int)
+125	
+126	        for ex in self.examples:
+127	            text = ex.get("raw_question", ex["input"])
+128	            tokens = _tokenize(text)
+129	            self._doc_lens.append(len(tokens))
+130	            tf: dict[str, int] = {}
+131	            for t in tokens:
+132	                tf[t] = tf.get(t, 0) + 1
+133	            self._tf_docs.append(tf)
+134	            for t in set(tokens):
+135	                df[t] += 1
+136	
+137	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+138	        self._idf = {}
+139	        for t, freq in df.items():
+140	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+141	        self._index_dirty = False
+142	
+143	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+144	        tf = self._tf_docs[doc_idx]
+145	        dl = self._doc_lens[doc_idx]
+146	        k1, b = 1.2, 0.75
+147	        score = 0.0
+148	        for t in query_tokens:
+149	            if t not in tf:
+150	                continue
+151	            idf = self._idf.get(t, 0)
+152	            term_tf = tf[t]
+153	            score += idf * (term_tf * (k1 + 1)) / (
+154	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+155	            )
+156	        return score
+157	
+158	    def _build_label_dict(self) -> str:
+159	        if not self._label_snippets:
+160	            return "（no labels learned yet）"
+161	        lines = []
+162	        for label in sorted(self._label_snippets):
+163	            snippet = self._label_snippets[label]
+164	            lines.append(f"{label}: {snippet}")
+165	        return "\n".join(lines)
+166	
+167	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+168	        self._rebuild_index()
+169	
+170	        label_dict = self._build_label_dict()
+171	
+172	        if not self.examples:
+173	            prompt = PROMPT_TEMPLATE.format(
+174	                label_dict=label_dict,
+175	                examples_section="",
+176	                input=input,
+177	            )
+178	            response = self.call_llm(prompt)
+179	            answer = extract_json_field(response, "final_answer")
+180	            answer = _normalize_answer(answer, self._known_labels)
+181	            return answer, {"full_response": response, "num_examples": 0}
+182	
+183	        query_tokens = _tokenize(input)
+184	        scores = [
+185	            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+186	        ]
+187	        scores.sort(key=lambda x: -x[1])
+188	
+189	        overhead = len(label_dict) + 500
+190	        example_budget = MAX_CHARS - overhead
+191	
+192	        parts = []
+193	        total = 0
+194	        for idx, _ in scores:
+195	            ex = self.examples[idx]
+196	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+197	            part = f"Case: {question}\nCharge: {ex['target']}"
+198	            if total + len(part) > example_budget:
+199	                break
+200	            parts.append(part)
+201	            total += len(part) + 2
+202	
+203	        if parts:
+204	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+205	        else:
+206	            examples_section = ""
+207	
+208	        prompt = PROMPT_TEMPLATE.format(
+209	            label_dict=label_dict,
+210	            examples_section=examples_section,
+211	            input=input,
+212	        )
+213	        response = self.call_llm(prompt)
+214	        answer = extract_json_field(response, "final_answer")
+215	        answer = _normalize_answer(answer, self._known_labels)
+216	        return answer, {
+217	            "full_response": response,
+218	            "num_examples": len(parts),
+219	        }
+220	
+221	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+222	        for r in batch_results:
+223	            ex = {"input": r["input"], "target": r["ground_truth"]}
+224	            if "raw_question" in r:
+225	                ex["raw_question"] = r["raw_question"]
+226	            self.examples.append(ex)
+227	
+228	            raw_text = r.get("raw_question", r["input"])
+229	            for label in r["ground_truth"].split(";"):
+230	                label = label.strip()
+231	                self._known_labels.add(label)
+232	                if label not in self._label_snippets:
+233	                    self._label_snippets[label] = _extract_snippet(raw_text)
+234	
+235	        self._index_dirty = True
+236	
+237	    def get_state(self) -> str:
+238	        return json.dumps({
+239	            "examples": self.examples,
+240	            "known_labels": sorted(self._known_labels),
+241	            "label_snippets": self._label_snippets,
+242	        })
+243	
+244	    def set_state(self, state: str) -> None:
+245	        data = json.loads(state)
+246	        self.examples = data.get("examples", [])
+247	        self._known_labels = set(data.get("known_labels", []))
+248	        self._label_snippets = data.get("label_snippets", {})
+249	        self._index_dirty = True
+250	

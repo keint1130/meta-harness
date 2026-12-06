@@ -1,0 +1,36 @@
+Read: logs\lawbench-offline-20iter\LawBench\greedy_coverage\gpt-oss-120b\log.jsonl
+
+offset: 80
+limit: 30
+
+--- output ---
+80	{"type": "train_batch", "t": 0.06, "step": 77, "epoch": 0, "batch_size": 1, "train_ms": 0}
+81	{"type": "train_batch", "t": 0.06, "step": 78, "epoch": 0, "batch_size": 1, "train_ms": 0}
+82	{"type": "train_batch", "t": 0.06, "step": 79, "epoch": 0, "batch_size": 1, "train_ms": 0}
+83	{"type": "train_batch", "t": 0.06, "step": 80, "epoch": 0, "batch_size": 1, "train_ms": 0}
+84	{"type": "train_batch", "t": 0.06, "step": 81, "epoch": 0, "batch_size": 1, "train_ms": 0}
+85	{"type": "train_batch", "t": 0.06, "step": 82, "epoch": 0, "batch_size": 1, "train_ms": 0}
+86	{"type": "train_batch", "t": 0.06, "step": 83, "epoch": 0, "batch_size": 1, "train_ms": 0}
+87	{"type": "train_batch", "t": 0.07, "step": 84, "epoch": 0, "batch_size": 1, "train_ms": 0}
+88	{"type": "train_batch", "t": 0.07, "step": 85, "epoch": 0, "batch_size": 1, "train_ms": 0}
+89	{"type": "train_batch", "t": 0.07, "step": 86, "epoch": 0, "batch_size": 1, "train_ms": 0}
+90	{"type": "train_batch", "t": 0.07, "step": 87, "epoch": 0, "batch_size": 1, "train_ms": 0}
+91	{"type": "train_batch", "t": 0.07, "step": 88, "epoch": 0, "batch_size": 1, "train_ms": 0}
+92	{"type": "train_batch", "t": 0.07, "step": 89, "epoch": 0, "batch_size": 1, "train_ms": 0}
+93	{"type": "train_batch", "t": 0.07, "step": 90, "epoch": 0, "batch_size": 1, "train_ms": 0}
+94	{"type": "train_batch", "t": 0.07, "step": 91, "epoch": 0, "batch_size": 1, "train_ms": 0}
+95	{"type": "train_batch", "t": 0.08, "step": 92, "epoch": 0, "batch_size": 1, "train_ms": 0}
+96	{"type": "train_batch", "t": 0.08, "step": 93, "epoch": 0, "batch_size": 1, "train_ms": 0}
+97	{"type": "train_batch", "t": 0.08, "step": 94, "epoch": 0, "batch_size": 1, "train_ms": 0}
+98	{"type": "train_batch", "t": 0.08, "step": 95, "epoch": 0, "batch_size": 1, "train_ms": 0}
+99	{"type": "train_batch", "t": 0.08, "step": 96, "epoch": 0, "batch_size": 1, "train_ms": 0}
+100	{"type": "train_batch", "t": 0.08, "step": 97, "epoch": 0, "batch_size": 1, "train_ms": 0}
+101	{"type": "train_batch", "t": 0.08, "step": 98, "epoch": 0, "batch_size": 1, "train_ms": 0}
+102	{"type": "train_batch", "t": 0.08, "step": 99, "epoch": 0, "batch_size": 1, "train_ms": 0}
+103	{"type": "train_batch", "t": 0.09, "step": 100, "epoch": 0, "batch_size": 1, "train_ms": 0}
+104	{"type": "train_batch", "t": 0.09, "step": 101, "epoch": 0, "batch_size": 1, "train_ms": 0}
+105	{"type": "train_batch", "t": 0.09, "step": 102, "epoch": 0, "batch_size": 1, "train_ms": 0}
+106	{"type": "train_batch", "t": 0.09, "step": 103, "epoch": 0, "batch_size": 1, "train_ms": 0}
+107	{"type": "train_batch", "t": 0.09, "step": 104, "epoch": 0, "batch_size": 1, "train_ms": 0}
+108	{"type": "train_batch", "t": 0.09, "step": 105, "epoch": 0, "batch_size": 1, "train_ms": 0}
+109	{"type": "train_batch", "t": 0.1, "step": 106, "epoch": 0, "batch_size": 1, "train_ms": 0}

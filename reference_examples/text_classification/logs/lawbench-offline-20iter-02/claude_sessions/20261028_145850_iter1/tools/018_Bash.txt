@@ -1,0 +1,23 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Read last 20 lines from fewshot_all log to see eval entries
+with open('logs/lawbench-offline-20iter-02/LawBench/fewshot_all/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+# Find eval entries
+evals = [json.loads(l) for l in lines if '\"type\": \"eval\"' in l or '\"type\":\"eval\"' in l]
+print(f'Total eval entries: {len(evals)}')
+# Show first 3 evals
+for e in evals[:3]:
+    print(json.dumps(e, ensure_ascii=False, indent=2)[:2000])
+    print('---')
+"
+
+
+description: Extract eval entries from fewshot_all log to see prediction patterns
+timeout: 30000
+
+--- output ---
+Total eval entries: 0

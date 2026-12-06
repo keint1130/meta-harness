@@ -1,0 +1,39 @@
+Bash
+
+command:
+# Check the val_epoch entry for accuracy data
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/focused_similarity/gpt-oss-120b/log.jsonl"
+python -I -c "
+import json
+with open('$f') as fh:
+    for line in fh:
+        d = json.loads(line)
+        if d.get('type') in ('val_epoch', 'done'):
+            print(json.dumps(d, indent=2, default=str)[:500])
+" 2>/dev/null
+
+description: Check val_epoch entry structure
+
+--- output ---
+{
+  "type": "val_epoch",
+  "t": 119.26,
+  "epoch": 0,
+  "val_acc": 0.4,
+  "val_correct": 20,
+  "val_total": 50
+}
+{
+  "type": "done",
+  "t": 121.68,
+  "train_acc": 0.0,
+  "train_correct": 0,
+  "train_total": 200,
+  "val_acc": 0.4,
+  "test_acc": null,
+  "runtime_seconds": 121.68,
+  "memory_context_chars": 30527,
+  "llm_calls": 100,
+  "llm_input_tokens": 1268021,
+  "llm_output_tokens": 23618
+}

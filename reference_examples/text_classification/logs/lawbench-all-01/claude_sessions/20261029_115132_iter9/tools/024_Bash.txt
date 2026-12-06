@@ -1,0 +1,21 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+# Look at val_epoch
+for l in lines:
+    d = json.loads(l)
+    if d.get('type') == 'val_epoch':
+        print(json.dumps(d, ensure_ascii=False)[:500])
+    if d.get('type') == 'done':
+        print(json.dumps(d, ensure_ascii=False)[:500])
+"
+
+description: Check val_epoch and done entries
+
+--- output ---
+{"type": "val_epoch", "t": 124.24, "epoch": 0, "val_acc": 0.5, "val_correct": 25, "val_total": 50}
+{"type": "done", "t": 172.51, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.5, "test_acc": null, "runtime_seconds": 172.51, "memory_context_chars": 29869, "llm_calls": 1092, "llm_input_tokens": 2580915, "llm_output_tokens": 169670}

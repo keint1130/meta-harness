@@ -1,0 +1,46 @@
+Bash
+
+command:
+uv run python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+
+examples = data.get('examples', [])
+print(f'Total examples: {len(examples)}')
+
+from collections import Counter
+labels = Counter()
+for ex in examples:
+    for l in ex['target'].replace(chr(0xff1b), ';').split(';'):
+        l = l.strip()
+        if l:
+            labels[l] += 1
+
+print(f'Unique labels: {len(labels)}')
+print(f'Singletons: {sum(1 for c in labels.values() if c == 1)}')
+print(f'Multi-count labels: {sum(1 for c in labels.values() if c > 1)}')
+print(f'Top 5 counts: {[c for _, c in labels.most_common(5)]}')
+
+# Show example lengths
+text_lens = [len(ex.get('raw_question', ex['input'])) for ex in examples]
+print(f'Text lengths: min={min(text_lens)}, max={max(text_lens)}, avg={sum(text_lens)/len(text_lens):.0f}')
+
+# Count multi-label examples
+multi_label = sum(1 for ex in examples if ';' in ex['target'] or chr(0xff1b) in ex['target'])
+print(f'Multi-label examples: {multi_label}')
+" 2>&1
+
+
+description: Analyze label distribution with proper encoding
+
+--- output ---
+Total examples: 200
+Unique labels: 134
+Singletons: 80
+Multi-count labels: 54
+Top 5 counts: [20, 11, 6, 6, 6]
+Text lengths: min=30, max=9784, avg=508
+Multi-label examples: 63

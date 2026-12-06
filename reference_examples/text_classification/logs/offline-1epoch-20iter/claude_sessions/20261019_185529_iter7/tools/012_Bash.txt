@@ -1,0 +1,57 @@
+Bash
+
+command:
+python -I -c "
+import json, os, glob
+base = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter'
+for sys in ['difficulty_aware','dual_budget','confusion_aware','tfidf_retrieval','similarity_retrieval','compact_retrieval','contrastive_retrieval','fewshot_all','no_memory','two_stage_classifier']:
+    print(f'=== {sys} ===')
+    for ds in ['USPTO','Symptom2Disease','LawBench']:
+        f = os.path.join(base, ds, sys, 'gpt-oss-120b', 'val.json')
+        if os.path.exists(f):
+            with open(f) as fh:
+                d = json.load(fh)
+            print(f'  {ds}: {d[\"accuracy\"]*100:.1f}%')
+"
+
+description: Read per-dataset accuracies using Python
+
+--- output ---
+=== difficulty_aware ===
+  USPTO: 23.3%
+  Symptom2Disease: 86.0%
+  LawBench: 38.0%
+=== dual_budget ===
+  USPTO: 23.3%
+  Symptom2Disease: 82.0%
+  LawBench: 36.0%
+=== confusion_aware ===
+  USPTO: 23.3%
+  Symptom2Disease: 86.0%
+  LawBench: 38.0%
+=== tfidf_retrieval ===
+  USPTO: 23.3%
+  Symptom2Disease: 86.0%
+  LawBench: 38.0%
+=== similarity_retrieval ===
+  USPTO: 23.3%
+  Symptom2Disease: 88.0%
+  LawBench: 36.0%
+=== compact_retrieval ===
+  USPTO: 23.3%
+  Symptom2Disease: 88.0%
+  LawBench: 34.0%
+=== contrastive_retrieval ===
+  USPTO: 20.0%
+  Symptom2Disease: 86.0%
+  LawBench: 38.0%
+=== fewshot_all ===
+  USPTO: 20.0%
+  Symptom2Disease: 80.0%
+  LawBench: 28.0%
+=== no_memory ===
+  USPTO: 16.7%
+  Symptom2Disease: 62.0%
+  LawBench: 4.0%
+=== two_stage_classifier ===
+  LawBench: 38.0%

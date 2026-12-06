@@ -1,0 +1,32 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python proto_test_1.py 2>&1
+
+description: Run corrective CoT prototype test
+
+--- output ---
+Catalog length: 1301 chars
+
+Coverage phase: 45 examples, 17159 chars, 56/134 labels covered
+Remaining budget for similarity: 11440 chars
+
+Variant A (all CoT): 21 similarity examples (11378 chars)
+Variant B (no CoT): 25 similarity examples (11360 chars)
+Delta: 4 fewer examples with CoT
+Variant C (top-half CoT): 23 similarity examples (11361 chars)
+
+Corrective CoT generation:
+  Batches: 3 (every 50 steps after step 50)
+  Errors per batch: 5
+  Total corrections: 15
+  Extra LLM calls: 3
+
+Sample corrective reasoning prompt format:
+  Prompt length: 1070 chars
+  Expected response: ~500 chars
+
+=== DECISION ===
+Best variant: Generate corrective reasoning for errors, attach to examples in similarity phase.
+Use batching (every 50 steps, 5 errors) to limit LLM calls to ~3 extra per training run.
+Examples with reasoning get priority in similarity phase but fall back to no-reasoning when budget tight.

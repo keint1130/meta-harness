@@ -1,0 +1,88 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+mem = json.loads(open('logs/lawbench-offline-20iter/LawBench/fewshot_all/gpt-oss-120b/memory.json', encoding='utf-8').read())
+examples = json.loads(mem) if isinstance(mem, str) else mem
+exs = examples.get('examples', examples)
+from collections import Counter
+labels = Counter()
+multi_label = 0
+for ex in exs:
+    target = ex.get('target', '')
+    charges = [c.strip() for c in target.replace('；', ';').split(';') if c.strip()]
+    if len(charges) > 1:
+        multi_label += 1
+    for charge in charges:
+        labels[charge] += 1
+print(f'Total examples: {len(exs)}')
+print(f'Multi-label examples: {multi_label}')
+print(f'Unique charges: {len(labels)}')
+print(f'Top 20:')
+for label, count in labels.most_common(20):
+    print(f'  {count:3d}: {label}')
+print(f'Bottom 20:')
+for label, count in labels.most_common()[-20:]:
+    print(f'  {count:3d}: {label}')
+# Show distribution summary
+counts = list(labels.values())
+print(f'Charges with 1 example: {sum(1 for c in counts if c == 1)}')
+print(f'Charges with 2 examples: {sum(1 for c in counts if c == 2)}')
+print(f'Charges with 3+ examples: {sum(1 for c in counts if c >= 3)}')
+" 2>&1 | python -c "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())"
+
+
+description: Analyze label distribution with UTF-8 encoding
+timeout: 30000
+
+--- output ---
+Total examples: 200
+Multi-label examples: 63
+Unique charges: 134
+Top 20:
+   20: 盗窃
+   11: 故意伤害
+    6: 诈骗
+    6: 受贿
+    6: 合同诈骗
+    5: 信用卡诈骗
+    5: 重大责任事故
+    5: 窝藏、包庇
+    5: 非法吸收公众存款
+    4: 伪造、变造、买卖国家机关公文、证件、印章
+    4: 行贿
+    4: 组织、强迫、引诱、容留、介绍卖淫
+    4: 容留他人吸毒
+    4: 虚开增值税专用发票、用于骗取出口退税、抵扣税款发票
+    4: 危险驾驶
+    4: 开设赌场
+    3: 故意毁坏财物
+    3: 滥用职权
+    3: 掩饰、隐瞒犯罪所得、犯罪所得收益
+    3: 非法持有毒品
+Bottom 20:
+    1: 票据诈骗
+    1: 非法拘禁
+    1: 非法猎捕、杀害珍贵、濒危野生动物
+    1: 传播性病
+    1: 协助组织卖淫
+    1: 过失投放危险物质
+    1: 猥亵儿童
+    1: 非法生产、买卖警用装备
+    1: 非法买卖制毒物品
+    1: 盗伐林木
+    1: 非法收购、运输、加工、出售国家重点保护植物、国家重点保护植物制品
+    1: 隐匿、故意销毁会计凭证、会计帐簿、财务会计报告
+    1: 利用影响力受贿
+    1: 介绍贿赂
+    1: 盗掘古文化遗址、古墓葬
+    1: 倒卖车票、船票
+    1: 妨害信用卡管理
+    1: 劫持船只、汽车
+    1: 逃税
+    1: 敲诈勒索
+Charges with 1 example: 80
+Charges with 2 examples: 23
+Charges with 3+ examples: 31

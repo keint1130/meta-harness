@@ -1,0 +1,32 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/" 2>/dev/null
+
+description: List LawBench subdirectories
+
+--- output ---
+adaptive_coverage
+bm25_retrieval
+candidate_rerank
+centroid_retrieval
+compact_retrieval
+confusion_aware
+contrastive_retrieval
+difficulty_aware
+dual_budget
+ensemble_predict
+fewshot_all
+focused_similarity
+ilf_retrieval
+knn_discriminative
+label_grouped
+label_stratified
+metric_router
+mmr_retrieval
+no_memory
+reflexion_learner
+similarity_retrieval
+taxonomy_similarity
+tfidf_retrieval
+two_stage_classifier

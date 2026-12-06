@@ -1,0 +1,122 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import defaultdict
+
+mem = json.load(open('logs/lawbench-offline-20iter/LawBench/greedy_coverage/gpt-oss-120b/memory.json', encoding='utf-8'))
+examples = mem['examples']
+
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def jaccard_sim(a, b):
+    a_bi = char_bigrams(a)
+    b_bi = char_bigrams(b)
+    if not a_bi or not b_bi:
+        return 0.0
+    return len(a_bi & b_bi) / len(a_bi | b_bi)
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+# Simulate hybrid selection: greedy phase 1 + similarity backfill
+MAX_CHARS = 30000
+CATALOG_BUDGET = 1500  # reserve for label catalog
+
+def hybrid_select(query, examples, budget):
+    # Phase 1: Greedy - one shortest example per label
+    label_to_indices = defaultdict(list)
+    for i, ex in enumerate(examples):
+        for label in parse_labels(ex['target']):
+            label_to_indices[label].append(i)
+    
+    all_labels = set(label_to_indices.keys())
+    selected = set()
+    total_chars = 0
+    
+    def ex_len(ex):
+        q = ex.get('raw_question', ex['input'])
+        return len(f'Q: {q}\nA: {ex[\"target\"]}') + 2
+    
+    # Pick shortest example per label
+    for label in sorted(all_labels):
+        candidates = [(i, ex_len(examples[i])) for i in label_to_indices[label] if i not in selected]
+        if not candidates:
+            continue
+        best_idx, best_len = min(candidates, key=lambda x: x[1])
+        if total_chars + best_len > budget:
+            continue
+        selected.add(best_idx)
+        total_chars += best_len
+    
+    phase1_count = len(selected)
+    phase1_chars = total_chars
+    
+    # Phase 2: Fill remaining budget with most similar unselected examples
+    remaining = [i for i in range(len(examples)) if i not in selected]
+    query_bigrams = char_bigrams(query)
+    
+    sims = []
+    for i in remaining:
+        text = examples[i].get('raw_question', examples[i]['input'])
+        text_bi = char_bigrams(text)
+        if not query_bigrams or not text_bi:
+            sim = 0.0
+        else:
+            sim = len(query_bigrams & text_bi) / len(query_bigrams | text_bi)
+        sims.append((i, sim))
+    
+    sims.sort(key=lambda x: -x[1])
+    
+    for idx, sim in sims:
+        elen = ex_len(examples[idx])
+        if total_chars + elen > budget:
+            continue
+        selected.add(idx)
+        total_chars += elen
+    
+    return selected, phase1_count, phase1_chars, total_chars
+
+# Test with a few queries
+for qi in [0, 5, 50, 100]:
+    query = examples[qi].get('raw_question', examples[qi]['input'])
+    budget = MAX_CHARS - CATALOG_BUDGET
+    selected, p1_count, p1_chars, total_chars = hybrid_select(query, examples, budget)
+    
+    # Count how many labels are covered
+    covered = set()
+    for i in selected:
+        covered.update(parse_labels(examples[i]['target']))
+    
+    all_labels = set()
+    for ex in examples:
+        all_labels.update(parse_labels(ex['target']))
+    
+    print(f'Query {qi}: {len(selected)} examples, {p1_count} from greedy, {len(selected)-p1_count} from similarity')
+    print(f'  Chars: {p1_chars} greedy + {total_chars-p1_chars} similarity = {total_chars} total')
+    print(f'  Label coverage: {len(covered)}/{len(all_labels)} ({100*len(covered)/len(all_labels):.0f}%)')
+    print()
+"
+
+description: Prototype hybrid selection: greedy coverage + similarity backfill
+
+--- output ---
+Query 0: 72 examples, 72 from greedy, 0 from similarity
+  Chars: 28475 greedy + 0 similarity = 28475 total
+  Label coverage: 80/134 (60%)
+
+Query 5: 72 examples, 72 from greedy, 0 from similarity
+  Chars: 28475 greedy + 0 similarity = 28475 total
+  Label coverage: 80/134 (60%)
+
+Query 50: 72 examples, 72 from greedy, 0 from similarity
+  Chars: 28475 greedy + 0 similarity = 28475 total
+  Label coverage: 80/134 (60%)
+
+Query 100: 72 examples, 72 from greedy, 0 from similarity
+  Chars: 28475 greedy + 0 similarity = 28475 total
+  Label coverage: 80/134 (60%)

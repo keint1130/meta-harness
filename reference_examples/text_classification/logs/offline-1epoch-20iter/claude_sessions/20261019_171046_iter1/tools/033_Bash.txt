@@ -1,0 +1,97 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+# Prototype variant: test lesson accumulation and budget management
+import json
+from collections import defaultdict
+
+# Simulate multiple batches of errors generating lessons
+lessons = []
+batch_errors = [
+    # Batch 1
+    [('Predicted A, correct B', 'RULE: When X, use B not A')],
+    # Batch 2  
+    [('Predicted C, correct D', 'RULE: When Y, use D not C'),
+     ('Predicted A, correct E', 'RULE: When Z, use E not A')],
+]
+
+for batch in batch_errors:
+    for error_desc, rule in batch:
+        lessons.append(rule)
+
+# Test with char budget
+MAX_LESSON_CHARS = 5000
+MAX_EXAMPLE_CHARS = 25000
+
+lesson_text = '\n'.join(lessons)
+print(f'Total lessons: {len(lessons)}')
+print(f'Lesson text chars: {len(lesson_text)}')
+
+# Test reflexion prompt format
+predict_prompt = '''Here are important rules learned from past errors:
+
+{lessons}
+
+Here are example problems and their solutions:
+
+{examples}
+
+**Problem:**
+{input}
+
+**Instructions:**
+- Apply the rules above to avoid common mistakes
+- Follow the patterns shown in the examples
+- Respond in JSON format
+
+{{\"reasoning\": \"[your reasoning]\", \"final_answer\": \"[your answer]\"}}'''
+
+print()
+print('=== PREDICT PROMPT TEMPLATE ===')
+print(f'Template length (minus placeholders): {len(predict_prompt) - len(\"{lessons}\") - len(\"{examples}\") - len(\"{input}\")} chars')
+
+# Test: can we handle both lessons AND examples within budget?
+# With 30k total budget:
+# - 5k for lessons
+# - 25k for examples
+# This is comparable to fewshot_all's 30k char budget
+print(f'Total context budget: {MAX_LESSON_CHARS + MAX_EXAMPLE_CHARS} chars')
+print('This matches fewshot_all context size')
+
+# Variant 2: Label-stratified with per-label budget
+examples_by_label = {
+    'typhoid': [f'symptom set {i}' for i in range(20)],
+    'dengue': [f'symptom set {i}' for i in range(15)],
+    'malaria': [f'symptom set {i}' for i in range(10)],
+    'cold': [f'symptom set {i}' for i in range(30)],
+    'allergy': [f'symptom set {i}' for i in range(5)],
+}
+
+total_examples = sum(len(v) for v in examples_by_label.values())
+n_labels = len(examples_by_label)
+per_label = max(1, 50 // n_labels)  # distribute quota equally
+print(f'\nLabel stratified: {total_examples} total examples, {n_labels} labels, {per_label} per label')
+
+selected = []
+for label, exs in sorted(examples_by_label.items()):
+    selected.extend([(label, e) for e in exs[:per_label]])
+print(f'Selected: {len(selected)} examples')
+print('Labels covered:', sorted(set(l for l, _ in selected)))
+"
+
+
+description: Test budget management for both systems
+
+--- output ---
+Total lessons: 3
+Lesson text chars: 77
+
+=== PREDICT PROMPT TEMPLATE ===
+Template length (minus placeholders): 324 chars
+Total context budget: 30000 chars
+This matches fewshot_all context size
+
+Label stratified: 80 total examples, 5 labels, 10 per label
+Selected: 45 examples
+Labels covered: ['allergy', 'cold', 'dengue', 'malaria', 'typhoid']

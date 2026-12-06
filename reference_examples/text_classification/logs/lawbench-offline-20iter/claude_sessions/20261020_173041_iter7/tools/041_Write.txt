@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 7,
+  "candidates": [
+    {
+      "name": "nearest_then_cover",
+      "file": "agents/nearest_then_cover.py",
+      "hypothesis": "Reversing hybrid_retrieval's phase order — similarity selection first (60% budget) then coverage backfill (40%) — will improve accuracy by 2%+ because the label catalog already provides full label awareness and query-relevant examples matter more than label coverage for accurate classification",
+      "axis": "exploitation",
+      "base_system": "hybrid_retrieval",
+      "components": ["reversed_phase_order", "similarity_first", "coverage_backfill", "bigram_similarity"]
+    },
+    {
+      "name": "ensemble_predict",
+      "file": "agents/ensemble_predict.py",
+      "hypothesis": "Making 3 independent LLM calls with different focused example subsets (pure similarity, pure coverage, hybrid) and taking majority vote will outperform single-prompt prediction by 3%+ because diverse reasoning contexts capture different aspects of the classification task",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["ensemble_prediction", "majority_vote", "multi_strategy_selection", "3_call_architecture"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

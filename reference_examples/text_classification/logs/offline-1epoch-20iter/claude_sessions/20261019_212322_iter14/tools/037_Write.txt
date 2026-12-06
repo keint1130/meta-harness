@@ -1,0 +1,62 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_label_roster.py
+
+content:
+"""Prototype: label roster context budget estimation."""
+
+# Simulate LawBench-like scenario: 200 train, ~143 labels
+# Coverage_bm25: 1 truncated example (300 chars) per label
+# Label roster: all label names + top-N full-text examples
+
+# Typical LawBench label name length (Chinese crime names)
+avg_label_name_len = 25  # chars, e.g. "伪造、变造、买卖国家机关公文、证件、印章"
+num_labels = 143
+avg_example_len = 1500  # chars for full-text examples
+
+# Coverage BM25 budget
+coverage_per_label = 300 + 10  # truncated text + "Q: ...\nA: label\n\n"
+coverage_total = coverage_per_label * 117  # 82% coverage
+print(f"Coverage BM25: {coverage_total:,} chars for {117} truncated examples")
+
+# Label roster budget
+roster_per_label = avg_label_name_len + 5  # "N. label_name\n"
+roster_total = roster_per_label * num_labels
+print(f"Label roster: {roster_total:,} chars for {num_labels} label names")
+
+# Remaining budget for full-text examples
+budget = 30000
+remaining = budget - roster_total - 200  # 200 chars for headers
+print(f"Remaining for full-text examples: {remaining:,} chars")
+
+# How many full-text examples can we fit?
+full_text_example_chars = avg_example_len + 10  # "Q: ...\nA: label\n\n"
+num_full_text = remaining // full_text_example_chars
+print(f"Can fit ~{num_full_text} full-text examples")
+print(f"  vs coverage_bm25's {117} truncated examples")
+
+# For USPTO: 50 train, ~30 labels, longer examples
+print("\n--- USPTO scenario ---")
+num_labels_u = 30
+avg_label_name_u = 20  # "Protections", "Deprotections", etc.
+avg_example_u = 800  # shorter chemistry descriptions
+roster_u = (avg_label_name_u + 5) * num_labels_u
+remaining_u = 10000 - roster_u - 200  # USPTO budget is ~10k
+print(f"Label roster: {roster_u:,} chars for {num_labels_u} labels")
+print(f"Remaining: {remaining_u:,} chars")
+print(f"Can fit ~{remaining_u // (avg_example_u + 10)} full-text examples")
+
+# For S2D: 200 train, 24 labels (dense regime - would use normal approach)
+print("\n--- S2D scenario (dense, unchanged) ---")
+print("Would use Jaccard+diversity as before (88% accuracy)")
+
+# Compare context efficiency
+print("\n--- Context efficiency comparison ---")
+print(f"Coverage BM25: {117} labels covered, {coverage_total:,} chars")
+print(f"Label roster: {num_labels} labels covered, {roster_total:,} chars for names")
+print(f"  + {num_full_text} full-text examples for {num_full_text} labels")
+print(f"  = {num_labels} unique labels known + {num_full_text} detailed")
+print(f"  Coverage gain: {num_labels - 117} more labels known ({num_labels} vs {117})")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_label_roster.py (file state is current in your context — no need to Read it back)

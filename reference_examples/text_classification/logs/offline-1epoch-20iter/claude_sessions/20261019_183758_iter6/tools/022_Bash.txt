@@ -1,0 +1,32 @@
+Bash
+
+command:
+python -I -c "
+import json, os
+
+base = r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter'
+
+# Count unique labels per dataset from training
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    f = os.path.join(base, ds, 'tfidf_retrieval', 'gpt-oss-120b', 'log.jsonl')
+    labels = set()
+    for line in open(f):
+        d = json.loads(line)
+        if d.get('type') == 'train_batch':
+            gt = d.get('ground_truth')
+            if gt:
+                labels.add(gt)
+        elif d.get('type') == 'eval_step':
+            gt = d.get('ground_truth')
+            if gt:
+                labels.add(gt)
+    print(f'{ds}: {len(labels)} unique labels')
+"
+
+
+description: Count unique labels per dataset
+
+--- output ---
+USPTO: 0 unique labels
+Symptom2Disease: 0 unique labels
+LawBench: 0 unique labels

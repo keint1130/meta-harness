@@ -1,0 +1,12 @@
+Glob
+
+pattern: logs/lawbench-all-01/reports/*.md
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+logs\lawbench-all-01\reports\iteration_1.md
+logs\lawbench-all-01\reports\iteration_2.md
+logs\lawbench-all-01\reports\iteration_3.md
+logs\lawbench-all-01\reports\iteration_4.md

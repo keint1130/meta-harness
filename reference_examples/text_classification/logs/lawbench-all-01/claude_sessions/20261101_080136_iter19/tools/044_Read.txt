@@ -1,0 +1,86 @@
+Read: agents\bidirectional_confusion_guide.py
+
+offset: 155
+limit: 80
+
+--- output ---
+155	        self._reverse_confused: dict[str, list[str]] = {}
+156	        self._distilled = False
+157	        self._index_dirty = True
+158	        self._tf_docs: list[dict[str, int]] = []
+159	        self._doc_lens: list[int] = []
+160	        self._idf: dict[str, float] = {}
+161	        self._avgdl: float = 1.0
+162	
+163	    def _rebuild_index(self) -> None:
+164	        if not self._index_dirty:
+165	            return
+166	        n = len(self.examples)
+167	        self._tf_docs = []
+168	        self._doc_lens = []
+169	        df: dict[str, int] = defaultdict(int)
+170	
+171	        for ex in self.examples:
+172	            text = ex.get("raw_question", ex["input"])
+173	            tokens = _tokenize(text)
+174	            self._doc_lens.append(len(tokens))
+175	            tf: dict[str, int] = {}
+176	            for t in tokens:
+177	                tf[t] = tf.get(t, 0) + 1
+178	            self._tf_docs.append(tf)
+179	            for t in set(tokens):
+180	                df[t] += 1
+181	
+182	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+183	        self._idf = {}
+184	        for t, freq in df.items():
+185	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+186	        self._index_dirty = False
+187	
+188	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+189	        tf = self._tf_docs[doc_idx]
+190	        dl = self._doc_lens[doc_idx]
+191	        k1, b = 1.2, 0.75
+192	        score = 0.0
+193	        for t in query_tokens:
+194	            if t not in tf:
+195	                continue
+196	            idf = self._idf.get(t, 0)
+197	            term_tf = tf[t]
+198	            score += idf * (term_tf * (k1 + 1)) / (
+199	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+200	            )
+201	        return score
+202	
+203	    def _self_test(self) -> tuple[dict[str, str], dict[str, list[str]]]:
+204	        if not self.examples:
+205	            return {}, {}
+206	
+207	        label_list = "、".join(sorted(self._known_labels))
+208	        rng = random.Random(42)
+209	        sample_indices = rng.sample(
+210	            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+211	        )
+212	
+213	        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+214	
+215	        for idx in sample_indices:
+216	            ex = self.examples[idx]
+217	            input_text = ex.get("raw_question", ex["input"])
+218	            true_labels = {l.strip() for l in ex["target"].split(";")}
+219	
+220	            prompt = SELF_TEST_TOP3_PROMPT.format(
+221	                label_list=label_list,
+222	                input=input_text[:300],
+223	            )
+224	            response = self.call_llm(prompt)
+225	
+226	            candidates = []
+227	            for field in ("top1", "top2", "top3"):
+228	                raw = extract_json_field(response, field)
+229	                if raw:
+230	                    norm = _normalize_answer(raw, self._known_labels)
+231	                    for lbl in norm.split(";"):
+232	                        lbl = lbl.strip()
+233	                        if lbl and lbl not in true_labels:
+234	                            candidates.append(lbl)

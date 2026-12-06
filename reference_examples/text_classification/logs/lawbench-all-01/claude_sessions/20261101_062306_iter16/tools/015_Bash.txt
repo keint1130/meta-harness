@@ -1,0 +1,11 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/exclusion_aware_guide/gpt-oss-120b/" 2>/dev/null
+
+description: List log files for exclusion_aware_guide
+
+--- output ---
+log.jsonl
+memory.json
+val.json

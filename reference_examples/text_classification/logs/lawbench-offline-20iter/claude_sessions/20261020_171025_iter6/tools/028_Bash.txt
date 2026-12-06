@@ -1,0 +1,63 @@
+Bash
+
+command:
+python -I -c "
+import json
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+
+examples = data['examples']
+print(f'Total examples: {len(examples)}')
+
+# Analyze question lengths
+q_lens = []
+for ex in examples:
+    q = ex.get('raw_question', ex['input'])
+    q_lens.append(len(q))
+
+q_lens.sort()
+print(f'Question lengths: min={min(q_lens)}, median={q_lens[len(q_lens)//2]}, max={max(q_lens)}, avg={sum(q_lens)/len(q_lens):.0f}')
+
+# Count labels
+from collections import Counter
+label_counter = Counter()
+for ex in examples:
+    target = ex['target'].replace('\uff1b', ';')
+    labels = [c.strip() for c in target.split(';') if c.strip()]
+    for l in labels:
+        label_counter[l] += 1
+
+print(f'Unique labels: {len(label_counter)}')
+print(f'Singletons (1 example): {sum(1 for c in label_counter.values() if c == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for c in label_counter.values() if c >= 2)}')
+print(f'Labels with 3+ examples: {sum(1 for c in label_counter.values() if c >= 3)}')
+
+# Show distribution
+for n in [1, 2, 3, 4, 5]:
+    count = sum(1 for c in label_counter.values() if c == n)
+    print(f'  Labels with exactly {n} examples: {count}')
+count = sum(1 for c in label_counter.values() if c > 5)
+print(f'  Labels with 6+ examples: {count}')
+
+# Multi-label cases
+multi = sum(1 for ex in examples if ';' in ex['target'].replace('\uff1b', ';'))
+print(f'Multi-label cases: {multi}/{len(examples)}')
+"
+
+description: Analyze training data distribution
+
+--- output ---
+Total examples: 200
+Question lengths: min=30, median=361, max=9784, avg=508
+Unique labels: 134
+Singletons (1 example): 80
+Labels with 2+ examples: 54
+Labels with 3+ examples: 31
+  Labels with exactly 1 examples: 80
+  Labels with exactly 2 examples: 23
+  Labels with exactly 3 examples: 15
+  Labels with exactly 4 examples: 7
+  Labels with exactly 5 examples: 4
+  Labels with 6+ examples: 5
+Multi-label cases: 63/200

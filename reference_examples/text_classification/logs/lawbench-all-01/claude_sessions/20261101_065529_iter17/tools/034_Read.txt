@@ -1,0 +1,26 @@
+Read: agents\label_name_boost_guide.py
+
+offset: 1
+limit: 20
+
+--- output ---
+1	"""Universal synthesis guide — synthesize descriptions for ALL labels.
+2	
+3	Builds on error_driven_resynthesize (52%) but addresses its biggest gap:
+4	103/134 labels only have raw 50-char snippets instead of synthesized descriptions.
+5	Those snippets are often uninformative (just the start of case text, sometimes
+6	from a multi-label case where the snippet describes a different charge).
+7	
+8	Key mechanism change: a new single-example synthesis prompt that leverages the
+9	charge name's inherent legal meaning. Chinese charge names encode rich semantics
+10	(e.g., "故意伤害" = intentional injury), so the LLM can generate a meaningful
+11	distinguishing description from just one case + the label name itself.
+12	
+13	Axis F (LLM usage in learning): universal synthesis vs threshold-gated synthesis.
+14	"""
+15	
+16	import json
+17	import math
+18	import random
+19	from collections import defaultdict
+20	from typing import Any

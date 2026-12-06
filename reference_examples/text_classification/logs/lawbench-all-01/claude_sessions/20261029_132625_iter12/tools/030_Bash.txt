@@ -1,0 +1,91 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+import json, math
+from collections import defaultdict
+
+# Prototype 3: Iterative guide refinement
+# The idea: synthesize guide -> self-test WITH guide -> re-synthesize for residual confused labels
+# This is different from current approach which self-tests WITHOUT guide
+
+# Check: how many confused pairs from bare self-test are also confused with guide?
+# We can approximate by seeing if guide descriptions for confused pairs are similar
+
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+
+confused = data.get('confused_labels', {})
+descs = data.get('label_descriptions', {})
+
+print('=== Confused pairs and their guide descriptions ===')
+for true_lbl, pred_lbl in list(confused.items())[:8]:
+    desc_true = descs.get(true_lbl, '[none]')[:50]
+    desc_pred = descs.get(pred_lbl, '[none]')[:50]
+    print(f'  {true_lbl}:')
+    print(f'    Desc: {desc_true}...')
+    print(f'  confused with {pred_lbl}:')
+    print(f'    Desc: {desc_pred}...')
+    print()
+
+# Count how many confused labels have enhanced descriptions (longer = contrastive)
+enhanced = 0
+standard = 0
+for lbl in confused:
+    desc = descs.get(lbl, '')
+    if len(desc) > 40:
+        enhanced += 1
+    else:
+        standard += 1
+print(f'Confused labels with enhanced desc (>40 chars): {enhanced}/{len(confused)}')
+print(f'Confused labels with short desc: {standard}/{len(confused)}')
+" 2>&1
+
+description: Prototype 3: iterative refinement analysis
+
+--- output ---
+=== Confused pairs and their guide descriptions ===
+  生产、销售假药:
+    Desc: 区别于其他药事违法，核心在于无证生产、销售假药。...
+  confused with 非法生产、买卖、运输、邮寄、储存枪支、弹药、爆炸物:
+    Desc: [none]...
+
+  提供侵入、非法控制计算机信息系统程序、工具:
+    Desc: 提供可入侵、控制系统的程序或工具，明知用于诈骗并获酬。...
+  confused with 买卖国家机关公文、证件、印章:
+    Desc: [none]...
+
+  合同诈骗:
+    Desc: 合同诈骗是以虚假合同骗取财物，普通诈骗则不依赖合同。...
+  confused with 诈骗:
+    Desc: 诈骗指以虚构事实或隐瞒真相骗取财物，区别于直接夺取或侵占。...
+
+  编造、故意传播虚假恐怖信息:
+    Desc: 以捏造并故意传播虚假恐怖信息、制造恐慌为目的的犯罪。...
+  confused with 故意伤害、编造、故意传播虚假恐怖信息:
+    Desc: [none]...
+
+  故意伤害:
+    Desc: 故意伤害指明知会致人身体伤害而主动使用暴力或器具致伤，且未致死亡。...
+  confused with 故意伤害、编造、故意传播虚假恐怖信息:
+    Desc: [none]...
+
+  非法猎捕、杀害珍贵、濒危野生动物:
+    Desc: 前者针对陆/空/哺乳等珍稀野生动物的猎捕或杀害，后者针对海域或淡水的鱼虾贝等水产品捕捞。...
+  confused with 非法捕捞水产品:
+    Desc: 在禁渔区使用禁用网具、三无船舶单拖捕捞，非法获取水产品。...
+
+  违法发放贷款:
+    Desc: 违法发放贷款是内部人员违规放贷，贷款诈骗是外部骗取借款。...
+  confused with 贷款诈骗:
+    Desc: 以虚构贷款、购房贷款为名骗取受害人现金。...
+
+  非法携带枪支、弹药、管制刀具、危险物品危及公共安全:
+    Desc: 前者强调非法携带枪械等危害公共安全，后者侧重故意致人身体伤害。...
+  confused with 故意伤害:
+    Desc: 故意伤害指明知会致人身体伤害而主动使用暴力或器具致伤，且未致死亡。...
+
+Confused labels with enhanced desc (>40 chars): 2/14
+Confused labels with short desc: 12/14

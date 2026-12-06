@@ -1,0 +1,130 @@
+Bash
+
+command:
+cat > /tmp/proto_centroid.py << 'PYEOF'
+import json, math, re, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import Counter, defaultdict
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def idf(self, t):
+        df = self.doc_freqs.get(t, 0)
+        return math.log(1.0 + self.num_docs / df) if df > 0 else 0.0
+    def vector(self, tokens):
+        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        return dot / (na * nb) if na > 0 and nb > 0 else 0.0
+
+def avg_vectors(vecs):
+    """Compute element-wise average of sparse vectors."""
+    result = Counter()
+    for v in vecs:
+        for k, val in v.items():
+            result[k] += val
+    n = len(vecs)
+    return {k: v/n for k, v in result.items()}
+
+for ds in ['LawBench', 'Symptom2Disease']:
+    f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        examples = json.load(fh)['examples']
+    
+    tfidf = TFIDFIndex()
+    all_tokens = []
+    for ex in examples:
+        t = tokenize_set(ex.get('raw_question', ex['input']))
+        all_tokens.append(t)
+        tfidf.add(t)
+    all_vecs = [tfidf.vector(t) for t in all_tokens]
+    
+    # Group by label
+    label_indices = defaultdict(list)
+    for i, ex in enumerate(examples):
+        label_indices[ex['target']].append(i)
+    
+    # Compute centroids
+    centroids = {}
+    for label, indices in label_indices.items():
+        vecs = [all_vecs[i] for i in indices]
+        centroids[label] = avg_vectors(vecs)
+    
+    labels = list(centroids.keys())
+    total = len(examples)
+    
+    # LOO evaluation: centroid matching vs example matching
+    ex_correct = [0, 0, 0]  # top-1, top-5, top-10
+    cent_correct = [0, 0, 0]
+    
+    for qi in range(total):
+        query_label = examples[qi]['target']
+        qvec = all_vecs[qi]
+        
+        # Example-level: TF-IDF cosine to each example
+        ex_scores = [(tfidf.cosine(qvec, all_vecs[di]), di) for di in range(total) if di != qi]
+        ex_scores.sort(reverse=True)
+        
+        # Centroid-level: cosine to each label centroid
+        # Remove the query from its label's centroid for fair LOO
+        adjusted_centroids = dict(centroids)
+        query_indices = label_indices[query_label]
+        if len(query_indices) > 1:
+            other_vecs = [all_vecs[i] for i in query_indices if i != qi]
+            adjusted_centroids[query_label] = avg_vectors(other_vecs)
+        else:
+            # Only 1 example for this label — can't compute centroid without it
+            del adjusted_centroids[query_label]
+        
+        cent_scores = [(tfidf.cosine(qvec, adjusted_centroids[l]), l) for l in adjusted_centroids]
+        cent_scores.sort(reverse=True)
+        
+        # Example-level: top-K neighbor vote
+        for k_idx, k_val in enumerate([1, 5, 10]):
+            top_labels = Counter(examples[ex_scores[i][1]]['target'] for i in range(min(k_val, len(ex_scores))))
+            if top_labels.most_common(1)[0][0] == query_label:
+                ex_correct[k_idx] += 1
+        
+        # Centroid-level: top-K label match
+        for k_idx, k_val in enumerate([1, 5, 10]):
+            if any(cent_scores[i][1] == query_label for i in range(min(k_val, len(cent_scores)))):
+                cent_correct[k_idx] += 1
+    
+    print(f"\n{ds} ({total} examples, {len(labels)} labels):")
+    for k_idx, k_val in enumerate([1, 5, 10]):
+        print(f"  top-{k_val}: example={100*ex_correct[k_idx]/total:.1f}%, centroid={100*cent_correct[k_idx]/total:.1f}%")
+
+PYEOF
+python -I /tmp/proto_centroid.py 2>&1
+
+description: Compare centroid-based vs example-based retrieval accuracy
+timeout: 120000
+
+--- output ---
+LawBench (200 examples, 143 labels):
+  top-1: example=20.0%, centroid=21.0%
+  top-5: example=20.0%, centroid=30.5%
+  top-10: example=18.5%, centroid=36.0%
+
+Symptom2Disease (200 examples, 22 labels):
+  top-1: example=74.5%, centroid=77.0%
+  top-5: example=70.5%, centroid=94.5%
+  top-10: example=67.0%, centroid=97.5%

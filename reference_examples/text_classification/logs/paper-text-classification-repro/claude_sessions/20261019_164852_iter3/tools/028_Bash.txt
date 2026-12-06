@@ -1,0 +1,26 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json
+errors = []
+with open('logs/paper-text-classification-repro/LawBench/knn_retrieval_memory/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step' and not d.get('ok', True):
+            errors.append({'pred': d['pred'], 'tgt': d['tgt']})
+
+for i, e in enumerate(errors[:30]):
+    print(f'{i}: pred={e[\"pred\"]!r}  tgt={e[\"tgt\"]!r}')
+print(f'\nTotal errors: {len(errors)}')
+"
+
+description: Extract pred/tgt pairs from LawBench errors
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 11, in <module>
+    print(f'{i}: pred={e["pred"]!r}  tgt={e["tgt"]!r}')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 13: illegal multibyte sequence

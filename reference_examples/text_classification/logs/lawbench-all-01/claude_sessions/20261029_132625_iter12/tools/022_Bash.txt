@@ -1,0 +1,43 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+if isinstance(data, str):
+    data = json.loads(data)
+descs = data.get('label_descriptions', {})
+confused = data.get('confused_labels', {})
+labels = data.get('known_labels', [])
+print(f'Total labels: {len(labels)}')
+print(f'Descriptions: {len(descs)}')
+print(f'Confused label pairs: {len(confused)}')
+print()
+print('=== CONFUSED PAIRS ===')
+for k, v in confused.items():
+    print(f'  {k} -> {v}')
+print()
+# Count desc types
+synth_count = sum(1 for d in descs.values() if len(d) > 20)
+short_count = sum(1 for d in descs.values() if 0 < len(d) <= 20)
+empty_count = sum(1 for d in descs.values() if len(d) == 0)
+print(f'Synthesized (>20 chars): {synth_count}')
+print(f'Short (<=20 chars): {short_count}')
+print(f'Empty: {empty_count}')
+" 2>&1
+
+description: Analyze memory state structure
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    print(f'  {k} -> {v}')
+    ~~~~~^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4ea7' in position 3: illegal multibyte sequence
+Total labels: 134
+Descriptions: 134
+Confused label pairs: 14
+
+=== CONFUSED PAIRS ===

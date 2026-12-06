@@ -1,0 +1,116 @@
+Write: tmp_proto_confusion.py
+
+content:
+"""Prototype: dense targeted confusion detection via BM25 centroid similarity."""
+import json
+import math
+from collections import defaultdict
+
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.load(f)
+    if isinstance(state, str):
+        state = json.loads(state)
+
+examples = state.get('examples', [])
+labels = sorted(state.get('known_labels', []))
+confused = state.get('confused_labels', {})
+
+print(f"Training examples: {len(examples)}")
+print(f"Labels: {len(labels)}")
+print(f"Current confused pairs (from 30-sample self-test): {len(confused)}")
+
+# Build label -> texts mapping
+label_texts = defaultdict(list)
+for ex in examples:
+    raw = ex.get('raw_question', ex['input'])
+    for lab in ex['target'].split(';'):
+        label_texts[lab.strip()].append(raw)
+
+# Tokenize
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '一' <= ch <= '鿿':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Build TF-IDF centroids per label
+doc_freq = defaultdict(int)
+total_docs = len(examples)
+label_tf = {}
+
+for label in labels:
+    texts = label_texts.get(label, [])
+    if not texts:
+        continue
+    combined = ' '.join(texts)
+    tokens = tokenize(combined)
+    tf = defaultdict(int)
+    for t in tokens:
+        tf[t] += 1
+    total = sum(tf.values())
+    label_tf[label] = {t: c/total for t, c in tf.items()}
+    for t in set(tokens):
+        doc_freq[t] += 1
+
+# IDF
+idf = {}
+for t, df in doc_freq.items():
+    idf[t] = math.log(len(labels) / (df + 1))
+
+# TF-IDF centroids
+centroids = {}
+for label, tf in label_tf.items():
+    centroid = {}
+    for t, tf_val in tf.items():
+        centroid[t] = tf_val * idf.get(t, 0)
+    centroids[label] = centroid
+
+# Compute pairwise cosine similarity
+def cosine(a, b):
+    keys = set(a) & set(b)
+    if not keys:
+        return 0.0
+    dot = sum(a[k] * b[k] for k in keys)
+    norm_a = math.sqrt(sum(v**2 for v in a.values()))
+    norm_b = math.sqrt(sum(v**2 for v in b.values()))
+    if norm_a == 0 or norm_b == 0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+# Find top-K most similar label pairs
+pairs = []
+label_list = sorted(centroids.keys())
+for i in range(len(label_list)):
+    for j in range(i+1, len(label_list)):
+        sim = cosine(centroids[label_list[i]], centroids[label_list[j]])
+        if sim > 0.01:
+            pairs.append((label_list[i], label_list[j], sim))
+
+pairs.sort(key=lambda x: -x[2])
+
+print(f"\nTotal non-zero similarity pairs: {len(pairs)}")
+print(f"\nTop-30 most similar label pairs:")
+for a, b, sim in pairs[:30]:
+    is_confused = a in confused and confused[a] == b or b in confused and confused[b] == a
+    marker = " [CONFIRMED CONFUSED]" if is_confused else ""
+    print(f"  {sim:.3f}: {a} vs {b}{marker}")
+
+# How many confused pairs are in top-30?
+in_top30 = 0
+for a, b, sim in pairs[:30]:
+    if a in confused and confused[a] == b or b in confused and confused[b] == a:
+        in_top30 += 1
+print(f"\nConfused pairs found in top-30 similar: {in_top30}/{len(confused)}")
+
+# Cost analysis
+print(f"\nDense detection cost: 30 pairs * 2 examples = 60 LLM self-test calls")
+print(f"Current self-test cost: 30 random sample calls")
+print(f"Net additional cost: 30 LLM calls during learning (one-time)")
+
+
+
+--- output ---
+File created successfully at: C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/tmp_proto_confusion.py (file state is current in your context — no need to Read it back)

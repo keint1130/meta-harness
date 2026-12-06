@@ -1,0 +1,110 @@
+Bash [ERROR]
+
+command:
+cat > /tmp/test_error_boosted.py << 'PYEOF'
+"""Prototype: error-boosted retrieval selection logic."""
+import json
+import random
+from collections import defaultdict
+
+def _parse_labels(target):
+    target = target.replace("\uff1b", ";")
+    return {c.strip() for c in target.split(";") if c.strip()}
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Load real examples from hybrid_retrieval memory
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+    examples = data['examples']
+
+print(f"Total examples: {len(examples)}")
+
+# Simulate some errors (mark ~40% as misclassified)
+rng = random.Random(42)
+hard_indices = set()
+for i in range(len(examples)):
+    if rng.random() < 0.4:
+        hard_indices.add(i)
+print(f"Hard examples: {len(hard_indices)}")
+
+# Build bigram cache
+bigram_cache = []
+for ex in examples:
+    text = ex.get("raw_question", ex["input"])
+    bigram_cache.append(_char_bigrams(text))
+
+# Test query — use first example as query
+query_text = examples[0].get("raw_question", examples[0]["input"])
+query_bigrams = _char_bigrams(query_text)
+
+# Variant 1: Standard similarity ranking (baseline)
+similarities = []
+for i in range(1, len(examples)):
+    sim = _bigram_similarity(query_bigrams, bigram_cache[i])
+    similarities.append((i, sim))
+similarities.sort(key=lambda x: -x[1])
+top_k_standard = similarities[:10]
+print("\nStandard top-10:")
+for idx, sim in top_k_standard:
+    hard = "HARD" if idx in hard_indices else "easy"
+    labels = _parse_labels(examples[idx]["target"])
+    print(f"  idx={idx}, sim={sim:.4f}, {hard}, labels={labels}")
+
+# Variant 2: Error-boosted (boost hard examples by 1.5x)
+HARD_BOOST = 1.5
+boosted_similarities = []
+for i in range(1, len(examples)):
+    sim = _bigram_similarity(query_bigrams, bigram_cache[i])
+    if i in hard_indices:
+        sim *= HARD_BOOST
+    boosted_similarities.append((i, sim))
+boosted_similarities.sort(key=lambda x: -x[1])
+top_k_boosted = boosted_similarities[:10]
+print("\nBoosted top-10:")
+for idx, sim in top_k_boosted:
+    hard = "HARD" if idx in hard_indices else "easy"
+    labels = _parse_labels(examples[idx]["target"])
+    print(f"  idx={idx}, sim={sim:.4f}, {hard}, labels={labels}")
+
+# Count hard examples in each
+standard_hard = sum(1 for idx, _ in top_k_standard if idx in hard_indices)
+boosted_hard = sum(1 for idx, _ in top_k_boosted if idx in hard_indices)
+print(f"\nHard examples in standard top-10: {standard_hard}")
+print(f"Hard examples in boosted top-10: {boosted_hard}")
+
+# Variant 3: Different boost values
+for boost in [1.2, 1.5, 2.0, 3.0]:
+    sims = []
+    for i in range(1, len(examples)):
+        sim = _bigram_similarity(query_bigrams, bigram_cache[i])
+        if i in hard_indices:
+            sim *= boost
+        sims.append((i, sim))
+    sims.sort(key=lambda x: -x[1])
+    hard_count = sum(1 for idx, _ in sims[:10] if idx in hard_indices)
+    print(f"  boost={boost}: {hard_count}/10 hard examples in top-10")
+
+print("\nPrototype complete.")
+PYEOF
+python /tmp/test_error_boosted.py
+
+description: Prototype error-boosted retrieval mechanism
+
+--- output ---
+Exit code 1
+Total examples: 200
+Hard examples: 86
+
+Standard top-10:
+Traceback (most recent call last):
+  File "C:\Users\keinf\AppData\Local\Temp\test_error_boosted.py", line 54, in <module>
+    print(f"  idx={idx}, sim={sim:.4f}, {hard}, labels={labels}")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8d2a' in position 38: illegal multibyte sequence

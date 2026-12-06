@@ -1,0 +1,32 @@
+Edit: agents\label_grounding_bm25.py
+
+replace_all: False
+old_string:
+    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+        for r in batch_results:
+            ex = {"input": r["input"], "target": r["ground_truth"]}
+            if "raw_question" in r:
+                ex["raw_question"] = r["raw_question"]
+            self.examples.append(ex)
+            self._label_set.add(ex["target"])
+            raw_q = ex.get("raw_question", ex["input"])
+            self._set_cache.append(_tokenize_set(raw_q))
+            self._bm25_index.add_document(_tokenize_counter(raw_q))
+
+new_string:
+    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+        for r in batch_results:
+            ex = {"input": r["input"], "target": r["ground_truth"]}
+            if "raw_question" in r:
+                ex["raw_question"] = r["raw_question"]
+            self.examples.append(ex)
+            label = ex["target"]
+            self._label_set.add(label)
+            self._label_lower_map[label.lower().strip()] = label
+            raw_q = ex.get("raw_question", ex["input"])
+            self._set_cache.append(_tokenize_set(raw_q))
+            self._bm25_index.add_document(_tokenize_counter(raw_q))
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\label_grounding_bm25.py has been updated successfully. (file state is current in your context — no need to Read it back)

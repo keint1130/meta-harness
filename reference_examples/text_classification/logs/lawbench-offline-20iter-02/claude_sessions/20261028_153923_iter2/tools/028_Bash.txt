@@ -1,0 +1,36 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('logs/lawbench-offline-20iter-02/LawBench/decomposed_charge/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    data = json.load(f)
+
+# Show some example inputs and their labels (first 5)
+for i, ex in enumerate(data['examples'][:5]):
+    raw = ex.get('raw_question', ex['input'])[:150]
+    print(f'Example {i}: target={ex[\"target\"]}')
+    print(f'  Input: {raw}...')
+    print()
+"
+
+
+description: Show sample examples from training data
+timeout: 30000
+
+--- output ---
+Example 0: target=伪造、变造、买卖国家机关公文、证件、印章
+  Input: 事实:龙口市人民检察院起诉书指控，2012年至2014年间，被告人林某为筹措资金，陆续从马某某处借款73万元用于经营，并于2012年间，将登记在其儿子刘某名下的位于龙口市东莱街道福海苑小区的房子的房产证，抵押给马某某。2013年7、8月份的一天，被告人林某为办理该处房产的土地证，将房产证从马某某手中...
+
+Example 1: target=破坏计算机信息系统
+  Input: 事实:经审理查明，被告人梅某于2017年1月至2月期间，在安徽省宣城市开发区飞彩办事处莲花塘社区创业路金瑞中心城1幢3305室住所的个人电脑上，通过从互联网购买的苹果设备账户信息及密码，远程锁定他人的苹果设备，将他人苹果设备设置为“丢失模式”或“抹除模式”，使他人苹果设备无法使用，并以此向被害人索要...
+
+Example 2: target=故意毁坏财物
+  Input: 事实:湖北省十堰市茅箭区人民检察院指控，2015年2月8日至2015年3月19日期间，被告人李某甲以十堰市某商务酒店有限公司股东之间存在纠纷为由，先后于2015年2月8日、2015年2月9日、2015年2月13日、2015年2月28日、2015年3月2日、2015年3月15日、2015年3月19日多...
+
+Example 3: target=拐骗儿童
+  Input: 事实:洋县人民检察院指控，2016年4月2日15时许，被告人潘某某在为村民锄地时，将路过的幼儿张某某抱走藏匿，欲偷走自己收养。当晚潘某某抱着张某某沿公路逃跑时被抓获。经鉴定，潘某某患精神分裂症，犯罪时系部分刑事责任能力。认定事实的证据有书证，现场勘验、辨认笔录及照片，鉴定意见、证人证言、被告人供述与...
+
+Example 4: target=拐卖妇女、儿童
+  Input: 事实:阜南县人民检察院指控：2016年10月份，两名缅甸籍女子马某拉丁（音）、苗某（音）被以介绍工作的名义骗到中国安徽省阜南县，由岳某（另案）将上述两名缅甸女带至阜南县境内某宾馆，其中苗某通过被告人徐某介绍，卖给阜南县老观乡居民徐某3为妻，徐某3母亲杜某1付给岳某人民币五万元。以上事实，公诉机关提供...

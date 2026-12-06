@@ -1,0 +1,87 @@
+Bash
+
+command:
+base="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter"
+python -I -c "
+import json, sys, os, re, math
+from collections import Counter
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+def build_index(examples):
+    doc_freqs = Counter()
+    num_docs = len(examples)
+    token_sets = []
+    for ex in examples:
+        raw = ex.get('raw_question', ex['input'])
+        tokens = tokenize(raw)
+        token_sets.append(tokens)
+        for t in tokens:
+            doc_freqs[t] += 1
+    def idf(term):
+        df = doc_freqs.get(term, 0)
+        return math.log(1.0 + num_docs / df) if df > 0 else 0.0
+    def tfidf_vec(tokens):
+        return {t: idf(t) for t in tokens if doc_freqs.get(t, 0) > 0}
+    def cosine(a, b):
+        common = a.keys() & b.keys()
+        if not common: return 0.0
+        dot = sum(a[k]*b[k] for k in common)
+        na = math.sqrt(sum(v*v for v in a.values()))
+        nb = math.sqrt(sum(v*v for v in b.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na * nb)
+    vecs = [tfidf_vec(ts) for ts in token_sets]
+    return vecs, cosine
+
+for ds in ['USPTO', 'Symptom2Disease', 'LawBench']:
+    f = f'{sys.argv[1]}/{ds}/tfidf_retrieval/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        examples = json.load(fh).get('examples', [])
+    vecs, cosine = build_index(examples)
+    labels = [e['target'] for e in examples]
+    n_labels = len(set(labels))
+    
+    print(f'\\n=== {ds} ({n_labels} labels) ===')
+    for top_n in [3, 5, 10, 15]:
+        correct = 0
+        for i in range(len(examples)):
+            scores = [(cosine(vecs[i], vecs[j]), j) for j in range(len(examples)) if i != j]
+            scores.sort(reverse=True)
+            label_votes = Counter()
+            for _, j in scores[:max(10, top_n*2)]:
+                label_votes[examples[j]['target']] += 1
+            top_labels = [l for l, _ in label_votes.most_common(top_n)]
+            if examples[i]['target'] in top_labels:
+                correct += 1
+        print(f'  True label in top-{top_n} KNN candidates: {correct}/{len(examples)} ({correct*100/len(examples):.1f}%)')
+" "$base" 2>&1
+
+description: Prototype KNN voting across all datasets with various candidate counts
+timeout: 300000
+
+--- output ---
+=== USPTO (50 labels) ===
+  True label in top-3 KNN candidates: 0/50 (0.0%)
+  True label in top-5 KNN candidates: 0/50 (0.0%)
+  True label in top-10 KNN candidates: 0/50 (0.0%)
+  True label in top-15 KNN candidates: 0/50 (0.0%)
+
+=== Symptom2Disease (22 labels) ===
+  True label in top-3 KNN candidates: 171/200 (85.5%)
+  True label in top-5 KNN candidates: 185/200 (92.5%)
+  True label in top-10 KNN candidates: 192/200 (96.0%)
+  True label in top-15 KNN candidates: 194/200 (97.0%)
+
+=== LawBench (143 labels) ===
+  True label in top-3 KNN candidates: 56/200 (28.0%)
+  True label in top-5 KNN candidates: 63/200 (31.5%)
+  True label in top-10 KNN candidates: 71/200 (35.5%)
+  True label in top-15 KNN candidates: 79/200 (39.5%)

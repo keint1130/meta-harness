@@ -1,0 +1,27 @@
+Bash
+
+command:
+# Count correct/incorrect for each dataset's fewshot_all
+for ds in USPTO LawBench Symptom2Disease; do
+  echo "=== $ds ==="
+  grep -c '"ok": true' "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\\$ds\fewshot_all\gpt-oss-120b\log.jsonl" || echo "0 correct"
+  grep -c '"ok": false' "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\\$ds\fewshot_all\gpt-oss-120b\log.jsonl" || echo "0 incorrect"
+done
+
+
+--- output ---
+=== USPTO ===
+grep: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro$ds\fewshot_all\gpt-oss-120b\log.jsonl: No such file or directory
+0 correct
+grep: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro$ds\fewshot_all\gpt-oss-120b\log.jsonl: No such file or directory
+0 incorrect
+=== LawBench ===
+grep: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro$ds\fewshot_all\gpt-oss-120b\log.jsonl: No such file or directory
+0 correct
+grep: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro$ds\fewshot_all\gpt-oss-120b\log.jsonl: No such file or directory
+0 incorrect
+=== Symptom2Disease ===
+grep: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro$ds\fewshot_all\gpt-oss-120b\log.jsonl: No such file or directory
+0 correct
+grep: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro$ds\fewshot_all\gpt-oss-120b\log.jsonl: No such file or directory
+0 incorrect

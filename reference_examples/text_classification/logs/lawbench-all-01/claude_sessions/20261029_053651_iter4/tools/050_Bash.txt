@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.query_label_filter import *; print('OK')" 2>&1 && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.offline_confusion_proxy import *; print('OK')" 2>&1
+
+description: Validate remaining imports
+
+--- output ---
+OK
+OK

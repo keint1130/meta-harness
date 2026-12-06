@@ -1,0 +1,115 @@
+Write: tmp_proto_focused.py
+
+content:
+"""Prototype: dynamic candidate-focused context assembly."""
+import json
+import math
+from collections import defaultdict, Counter
+
+with open('logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.load(f)
+    if isinstance(state, str):
+        state = json.loads(state)
+
+examples = state.get('examples', [])
+labels = sorted(state.get('known_labels', []))
+descs = state.get('label_descriptions', {})
+
+# BM25 setup
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '一' <= ch <= '鿿':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Build index
+n = len(examples)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n
+idf_map = {}
+for t, freq in df.items():
+    idf_map[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+def bm25_score(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        idf_val = idf_map.get(t, 0)
+        ttf = tf[t]
+        score += idf_val * (ttf * (k1 + 1)) / (ttf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# Simulate on a few test queries
+print("Testing BM25 label voting accuracy:")
+correct_in_top10 = 0
+correct_in_top12 = 0
+total_tested = 0
+
+for test_idx in range(0, min(50, n), 5):  # Test every 5th example
+    ex = examples[test_idx]
+    query = ex.get('raw_question', ex['input'])
+    true_labels = {l.strip() for l in ex['target'].split(';')}
+
+    query_tokens = tokenize(query)
+    scores = [(i, bm25_score(query_tokens, i)) for i in range(n) if i != test_idx]
+    scores.sort(key=lambda x: -x[1])
+
+    # Label voting from top-30 BM25 results
+    label_counts = Counter()
+    for idx, _ in scores[:30]:
+        for lab in examples[idx]['target'].split(';'):
+            label_counts[lab.strip()] += 1
+
+    top10_labels = {lab for lab, _ in label_counts.most_common(10)}
+    top12_labels = {lab for lab, _ in label_counts.most_common(12)}
+
+    if true_labels & top10_labels:
+        correct_in_top10 += 1
+    if true_labels & top12_labels:
+        correct_in_top12 += 1
+    total_tested += 1
+
+print(f"  Correct label in top-10 candidates: {correct_in_top10}/{total_tested} = {correct_in_top10/total_tested*100:.0f}%")
+print(f"  Correct label in top-12 candidates: {correct_in_top12}/{total_tested} = {correct_in_top12/total_tested*100:.0f}%")
+
+# Budget analysis
+compact_label_list = "、".join(labels)
+print(f"\nBudget analysis:")
+print(f"  Compact all-labels list: {len(compact_label_list)} chars")
+
+# Candidate section: 12 labels * (label + desc + 1 example)
+candidate_chars = sum(
+    len(lab) + 2 + len(descs.get(lab, '')) + 200  # ~200 for truncated example
+    for lab, _ in Counter({l: 1 for l in labels}).most_common(12)
+)
+print(f"  Candidate section (12 labels): ~{candidate_chars} chars")
+print(f"  Remaining for BM25 examples: ~{30000 - len(compact_label_list) - candidate_chars - 500} chars")
+print(f"\n  vs. current universal_synth_guide:")
+flat_guide = sum(len(lab) + 2 + len(descs.get(lab, '')) for lab in labels)
+print(f"  Full guide: {flat_guide} chars")
+print(f"  Remaining for BM25 examples: ~{30000 - flat_guide - 500} chars")
+
+
+
+--- output ---
+File created successfully at: C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/tmp_proto_focused.py (file state is current in your context — no need to Read it back)

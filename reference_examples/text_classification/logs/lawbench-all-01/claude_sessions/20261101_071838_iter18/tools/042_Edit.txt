@@ -1,0 +1,34 @@
+Edit: agents\reasoning_enriched_synthesis.py
+
+replace_all: False
+old_string:
+SELF_TEST_TOP3_PROMPT = """You are classifying criminal cases.
+
+**All possible charges:**
+{label_list}
+
+**Case to classify:**
+{input}
+
+List your top 3 most likely charges for this case, in order of confidence.
+Respond in JSON: {{"top1": "[most likely charge]", "top2": "[second choice]", "top3": "[third choice]"}}"""
+
+new_string:
+SELF_TEST_REASONING_PROMPT = """You are classifying criminal cases.
+
+**All possible charges:**
+{label_list}
+
+**Case to classify:**
+{input}
+
+List your top 3 most likely charges. For each, briefly explain WHY (one short phrase).
+
+Respond in JSON:
+{{"top1": "[charge]", "reason1": "[why]",
+  "top2": "[charge]", "reason2": "[why]",
+  "top3": "[charge]", "reason3": "[why]"}}"""
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\reasoning_enriched_synthesis.py has been updated successfully. (file state is current in your context — no need to Read it back)

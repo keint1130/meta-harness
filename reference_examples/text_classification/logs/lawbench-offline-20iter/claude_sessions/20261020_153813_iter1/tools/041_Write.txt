@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 1,
+  "candidates": [
+    {
+      "name": "greedy_coverage",
+      "file": "agents/greedy_coverage.py",
+      "hypothesis": "Greedy set-cover selection that maximizes label coverage in the few-shot context will outperform random sampling, because with 134 charges and only ~70 examples fitting in the budget, random sampling misses 50%+ of charge types while greedy covers 80%+",
+      "axis": "exploitation",
+      "base_system": "fewshot_all",
+      "components": ["greedy_set_cover", "label_catalog", "coverage_aware_selection"]
+    },
+    {
+      "name": "label_organized",
+      "file": "agents/label_organized.py",
+      "hypothesis": "Organizing examples by label type in a structured catalog format will outperform flat Q/A lists, because the model can look up charge types like a reference guide rather than pattern-matching against an unstructured list",
+      "axis": "exploration",
+      "base_system": "fewshot_all",
+      "components": ["label_grouped_prompt", "compact_truncation", "catalog_architecture"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

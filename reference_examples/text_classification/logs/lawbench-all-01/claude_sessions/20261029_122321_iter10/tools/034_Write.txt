@@ -1,0 +1,121 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_label_clusters.py
+
+content:
+"""Prototype: label clustering for hierarchical prompt.
+
+Test that we can meaningfully cluster 134 labels into 10-15 groups
+and generate useful cluster-level descriptions.
+"""
+import json
+import math
+from collections import defaultdict
+
+with open(r'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.loads(f.read())
+    if isinstance(state, str):
+        state = json.loads(state)
+
+examples = state['examples']
+known_labels = state['known_labels']
+label_examples = defaultdict(list)
+for ex in examples:
+    raw = ex.get('raw_question', ex['input'])
+    for lab in ex['target'].split(';'):
+        label_examples[lab.strip()].append(raw)
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+# Build TF-IDF centroids
+df = defaultdict(int)
+label_centroids = {}
+for lab, texts in label_examples.items():
+    combined = ' '.join(texts)
+    tokens = tokenize(combined)
+    tf = defaultdict(int)
+    for t in tokens:
+        tf[t] += 1
+    label_centroids[lab] = dict(tf)
+    for t in set(tf):
+        df[t] += 1
+
+n_labels = len(label_centroids)
+idf = {}
+for t, freq in df.items():
+    idf[t] = math.log((n_labels + 1) / (freq + 1))
+
+for lab in label_centroids:
+    tf = label_centroids[lab]
+    total = sum(tf.values()) or 1
+    label_centroids[lab] = {t: (c / total) * idf.get(t, 0) for t, c in tf.items()}
+
+def cosine_sim(a, b):
+    keys = set(a) & set(b)
+    if not keys:
+        return 0.0
+    dot = sum(a[k] * b[k] for k in keys)
+    na = sum(v**2 for v in a.values()) ** 0.5
+    nb = sum(v**2 for v in b.values()) ** 0.5
+    return dot / (na * nb) if na * nb > 0 else 0.0
+
+# Simple agglomerative clustering
+labels_list = sorted(label_examples.keys())
+# Start: each label is its own cluster
+clusters = {i: [lab] for i, lab in enumerate(labels_list)}
+cluster_centroids = {i: label_centroids.get(lab, {}) for i, lab in enumerate(labels_list)}
+
+def merge_centroids(c1, c2):
+    merged = defaultdict(float)
+    for t, v in c1.items():
+        merged[t] += v
+    for t, v in c2.items():
+        merged[t] += v
+    total = sum(merged.values()) or 1
+    return {t: v / 2 for t, v in merged.items()}  # average
+
+target_clusters = 12
+while len(clusters) > target_clusters:
+    best_sim = -1
+    best_pair = None
+    cids = sorted(clusters.keys())
+    for i in range(len(cids)):
+        for j in range(i + 1, len(cids)):
+            sim = cosine_sim(cluster_centroids[cids[i]], cluster_centroids[cids[j]])
+            if sim > best_sim:
+                best_sim = sim
+                best_pair = (cids[i], cids[j])
+
+    if best_pair is None:
+        break
+    ci, cj = best_pair
+    clusters[ci] = clusters[ci] + clusters[cj]
+    cluster_centroids[ci] = merge_centroids(cluster_centroids[ci], cluster_centroids[cj])
+    del clusters[cj]
+    del cluster_centroids[cj]
+
+print(f"=== {len(clusters)} Clusters ===")
+total_guide_chars = 0
+for cid in sorted(clusters.keys()):
+    members = clusters[cid]
+    print(f"\nCluster {cid} ({len(members)} labels):")
+    for lab in members:
+        n = len(label_examples[lab])
+        print(f"  - {lab} ({n} ex)")
+    # Estimate chars for this cluster's guide section
+    cluster_chars = sum(len(lab) + 50 for lab in members) + 50  # header
+    total_guide_chars += cluster_chars
+
+print(f"\nEstimated total guide chars with clusters: {total_guide_chars}")
+print(f"Original flat guide: 7454 chars")
+print(f"Overhead: {total_guide_chars - 7454} chars")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_label_clusters.py (file state is current in your context — no need to Read it back)

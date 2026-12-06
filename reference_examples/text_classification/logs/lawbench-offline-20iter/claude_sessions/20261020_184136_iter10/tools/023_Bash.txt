@@ -1,0 +1,39 @@
+Bash
+
+command:
+python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json') as f:
+    data = json.load(f)
+examples = data.get('examples', [])
+# Multi-label examples
+ml = [ex for ex in examples if ';' in ex['target'] or '\uff1b' in ex['target']]
+print(f'Multi-label examples: {len(ml)}')
+for ex in ml[:5]:
+    print(f'Labels: {ex[\"target\"]}')
+    q = ex.get('raw_question', ex['input'])[:100]
+    print(f'Q: {q}...')
+    print()
+"
+
+
+description: Examine multi-label examples
+
+--- output ---
+Multi-label examples: 63
+Labels: 诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫
+Q: 事实:黑龙江省巴彦县人民检察院指控，2012年6月9日，被告人张某某谎称以租车的名义将被害人李某某的轿车骗走后，张某某将骗得的轿车抵押给其朋友焦某某并借款人民币15,000元，此后李某某多次给张某某打...
+
+Labels: 故意伤害;故意毁坏财物
+Q: 事实:公诉机关指控称，2013年8月7日18时许，被告人宋某因欠被害人陈某甲钱一事，与陈发生纠纷。后宋某和邓某某、陈某乙、陈某丙、莫某某（后四人均另案处理）先后去到东莞市大朗镇水口村电影院门前找到陈某...
+
+Labels: 受贿;滥用职权
+Q: 事实:沈阳市皇姑区人民检察院指控，2011年5月至2012年期间，被告人姜1某受皇姑区政府委托担任皇姑区车辆厂东西地块征收办公室副主任，其在主管该地块无房产产籍（即违建房）征收补偿审批工作期间，利用其...
+
+Labels: 盗窃;掩饰、隐瞒犯罪所得、犯罪所得收益
+Q: 事实:公诉机关指控：
+1.2015年5月1日6时许，被告人何某在肇庆市西江北路水果市场内，偷走了被害人李某一辆蓝色重骑牌三轮摩托车（发动机号：1500203959，车架号：LSNHAJ2A3F000...
+
+Labels: 走私普通货物、物品;盗窃
+Q: 事实:惠来县人民检察院指控：被告人曾某芬因无经济收入且吸毒成瘾，遂萌发盗窃摩托车的念头。2015年9月19日下午2时许，曾某芬与“阿某”（另案处理）合驾1辆红色太子摩托车并携带螺丝刀等作案工具，一路从...

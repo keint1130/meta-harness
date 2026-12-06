@@ -1,0 +1,56 @@
+Edit: agents\label_grounding_bm25.py
+
+replace_all: False
+old_string:
+MAX_CHARS = 30000
+MAX_PER_LABEL = 3
+LABEL_HINT_K = 20
+DENSITY_THRESHOLD = 3.0
+BM25_K1 = 1.5
+BM25_B = 0.75
+
+new_string:
+MAX_CHARS = 30000
+MAX_PER_LABEL = 3
+LABEL_HINT_K = 20
+DENSITY_THRESHOLD = 3.0
+BM25_K1 = 1.5
+BM25_B = 0.75
+GROUNDING_THRESHOLD = 0.4
+
+
+def _char_ngrams(text: str, n: int = 2) -> set[str]:
+    lower = text.lower().strip()
+    chars = set(lower)
+    chars.update(lower[i:i + n] for i in range(len(lower) - n + 1))
+    return chars
+
+
+def _ground_label(prediction: str, known_labels: set[str], label_lower_map: dict[str, str]) -> str:
+    if prediction in known_labels:
+        return prediction
+    norm = prediction.lower().strip()
+    if norm in label_lower_map:
+        return label_lower_map[norm]
+    pred_ng = _char_ngrams(prediction)
+    if not pred_ng:
+        return prediction
+    best_score = 0.0
+    best_label = prediction
+    for label in known_labels:
+        label_ng = _char_ngrams(label)
+        if not label_ng:
+            continue
+        intersection = len(pred_ng & label_ng)
+        union = len(pred_ng | label_ng)
+        sim = intersection / union
+        if sim > best_score:
+            best_score = sim
+            best_label = label
+    if best_score >= GROUNDING_THRESHOLD:
+        return best_label
+    return prediction
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\label_grounding_bm25.py has been updated successfully. (file state is current in your context — no need to Read it back)

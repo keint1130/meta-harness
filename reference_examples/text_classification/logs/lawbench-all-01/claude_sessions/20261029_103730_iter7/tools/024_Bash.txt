@@ -1,0 +1,32 @@
+Bash
+
+command:
+python -I -c "
+import json
+mem_raw = json.load(open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json'))
+print(type(mem_raw), list(mem_raw.keys())[:5] if isinstance(mem_raw, dict) else 'not dict')
+# Try parsing directly
+if isinstance(mem_raw, str):
+    mem = json.loads(mem_raw)
+elif isinstance(mem_raw, dict):
+    mem = mem_raw
+print(f'Known labels: {len(mem.get(\"known_labels\", []))}')
+print(f'Examples: {len(mem.get(\"examples\", []))}')
+conf = mem.get('confusion', {})
+print(f'Confusion entries: {len(conf)}')
+pairs = []
+for truth, preds in conf.items():
+    for pred, count in preds.items():
+        pairs.append((count, truth, pred))
+pairs.sort(reverse=True)
+for count, truth, pred in pairs[:15]:
+    print(f'  {count}x: {truth} -> {pred}')
+"
+
+description: Parse confusion_contrastive memory.json
+
+--- output ---
+<class 'dict'> ['examples', 'known_labels', 'confusion']
+Known labels: 134
+Examples: 200
+Confusion entries: 0

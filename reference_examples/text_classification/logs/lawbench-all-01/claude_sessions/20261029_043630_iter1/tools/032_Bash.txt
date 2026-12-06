@@ -1,0 +1,25 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && grep -n "import\|discover\|agents\|memory_system" meta_harness.py 2>/dev/null | head -30
+
+description: Check how meta_harness discovers agents
+
+--- output ---
+11:import argparse
+12:import json
+13:import os
+14:import signal
+15:import subprocess
+16:import sys
+17:import time
+18:from datetime import datetime
+19:from pathlib import Path
+21:import yaml
+23:import claude_wrapper
+24:from benchmark import get_model_short_name, load_results
+28:AGENTS_DIR = EVOLVE_DIR / "agents"
+232:                f"from text_classification.agents.{name} import *; print('OK')",
+294:            print(f"  Cleared {len(files)} candidate file(s) from agents/")
+312:    print(f"  {_green('Fresh start')}: cleared generated agents and log files")
+419:    baselines = cfg["memory_systems"]["baselines"]

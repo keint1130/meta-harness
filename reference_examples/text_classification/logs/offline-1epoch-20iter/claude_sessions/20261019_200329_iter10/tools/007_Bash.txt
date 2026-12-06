@@ -1,0 +1,17 @@
+Bash
+
+command:
+for ds in USPTO Symptom2Disease LawBench; do
+  for sys in no_memory fewshot_all similarity_retrieval tfidf_retrieval confusion_aware difficulty_aware knn_discriminative focused_similarity centroid_retrieval compact_retrieval dual_budget; do
+    f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/$sys/openrouter-openai-gpt-oss-120b/val.json"
+    if [ -f "$f" ]; then
+      acc=$(python -I -c "import json; print(json.load(open('$f'))['accuracy'])" 2>/dev/null)
+      echo "$ds / $sys: $acc"
+    fi
+  done
+done
+
+description: Get per-dataset accuracy for all key systems
+
+--- output ---
+(Bash completed with no output)

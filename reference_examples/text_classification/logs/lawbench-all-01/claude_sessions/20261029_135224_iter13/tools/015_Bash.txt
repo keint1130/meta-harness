@@ -1,0 +1,33 @@
+Bash
+
+command:
+python -I -c "
+import json, sys
+from collections import Counter
+
+correct = 0
+total = 0
+errors = []
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'eval':
+            total += 1
+            if d.get('was_correct'):
+                correct += 1
+            else:
+                errors.append({'pred': d.get('prediction',''), 'gt': d.get('ground_truth',''), 'input': d.get('input','')[:80]})
+
+print(f'Val: {correct}/{total} = {correct*100/total if total else 0:.1f}%')
+print(f'Errors: {len(errors)}')
+print()
+# Show first 10 errors
+for e in errors[:15]:
+    print(f'  GT={e[\"gt\"]}  PRED={e[\"pred\"]}')
+"
+
+description: Analyze error patterns from universal_synth_guide
+
+--- output ---
+Val: 0/0 = 0.0%
+Errors: 0

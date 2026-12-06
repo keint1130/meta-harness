@@ -1,0 +1,63 @@
+Read: logs\offline-1epoch-20iter\frontier_val.json
+
+
+--- output ---
+1	{
+2	  "USPTO": {
+3	    "best_system": "tfidf_retrieval",
+4	    "accuracy": 23.333333333333332,
+5	    "ctx_len": 8897.0
+6	  },
+7	  "Symptom2Disease": {
+8	    "best_system": "compact_retrieval",
+9	    "accuracy": 88.0,
+10	    "ctx_len": 30187.0
+11	  },
+12	  "LawBench": {
+13	    "best_system": "two_stage_classifier",
+14	    "accuracy": 38.0,
+15	    "ctx_len": 3088.0
+16	  },
+17	  "_pareto": [
+18	    {
+19	      "system": "tfidf_retrieval",
+20	      "val_accuracy": 49.1,
+21	      "ctx_len": 23098
+22	    },
+23	    {
+24	      "system": "similarity_retrieval",
+25	      "val_accuracy": 49.1,
+26	      "ctx_len": 23098
+27	    },
+28	    {
+29	      "system": "confusion_aware",
+30	      "val_accuracy": 49.1,
+31	      "ctx_len": 23098
+32	    },
+33	    {
+34	      "system": "compact_retrieval",
+35	      "val_accuracy": 48.4,
+36	      "ctx_len": 23086
+37	    },
+38	    {
+39	      "system": "fewshot_all",
+40	      "val_accuracy": 42.7,
+41	      "ctx_len": 22716
+42	    },
+43	    {
+44	      "system": "label_stratified",
+45	      "val_accuracy": 40.9,
+46	      "ctx_len": 14516
+47	    },
+48	    {
+49	      "system": "two_stage_classifier",
+50	      "val_accuracy": 38.0,
+51	      "ctx_len": 3088
+52	    },
+53	    {
+54	      "system": "no_memory",
+55	      "val_accuracy": 27.6,
+56	      "ctx_len": 191
+57	    }
+58	  ]
+59	}

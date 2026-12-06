@@ -1,0 +1,11 @@
+Bash
+
+command:
+head -3 "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/log.jsonl" 2>/dev/null | python -I -c "import sys,json;[print(json.dumps({k:v for k,v in json.loads(l).items() if k!='memory_state'},ensure_ascii=False)[:500]) for l in sys.stdin]"
+
+description: Read first log entries without memory state
+
+--- output ---
+{"type": "meta", "t": 0.0, "dataset": "LawBench", "memory": "universal_synth_guide", "model": "openrouter/openai/gpt-oss-120b", "seed": 42, "mode": "offline", "num_epochs": 1, "start_time": "2026-10-29T21:59:40.713685"}
+{"type": "train_batch", "t": 0.0, "step": 0, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "checkpoint", "t": 0.0, "step": 0}

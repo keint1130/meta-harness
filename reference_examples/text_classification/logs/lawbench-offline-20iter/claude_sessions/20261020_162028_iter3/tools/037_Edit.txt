@@ -1,0 +1,60 @@
+Edit: agents\dense_sparse_memory.py
+
+replace_all: False
+old_string:
+        selected = []
+        total_chars = 0
+        labels_covered = set()
+
+        for idx, _sim, _is_rep in scored:
+            ex = self.examples[idx]
+            q = ex.get("raw_question", ex["input"])
+            entry = f"Q: {q}\nA: {ex['target']}"
+            elen = len(entry) + 2
+
+            if total_chars + elen > budget:
+                continue
+
+            selected.append(entry)
+            total_chars += elen
+            labels_covered.update(_parse_labels(ex["target"]))
+
+        rng = random.Random(seed)
+        uncovered = self._all_labels - labels_covered
+        remaining_indices = [
+            i
+            for i in range(len(self.examples))
+            if i not in {scored[j][0] for j in range(len(selected))}
+        ]
+        rng.shuffle(remaining_indices)
+
+new_string:
+        selected = []
+        selected_idx = set()
+        total_chars = 0
+        labels_covered = set()
+
+        for idx, _sim, _is_rep in scored:
+            ex = self.examples[idx]
+            q = ex.get("raw_question", ex["input"])
+            entry = f"Q: {q}\nA: {ex['target']}"
+            elen = len(entry) + 2
+
+            if total_chars + elen > budget:
+                continue
+
+            selected.append(entry)
+            selected_idx.add(idx)
+            total_chars += elen
+            labels_covered.update(_parse_labels(ex["target"]))
+
+        rng = random.Random(seed)
+        uncovered = self._all_labels - labels_covered
+        remaining_indices = [
+            i for i in range(len(self.examples)) if i not in selected_idx
+        ]
+        rng.shuffle(remaining_indices)
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\dense_sparse_memory.py has been updated successfully.

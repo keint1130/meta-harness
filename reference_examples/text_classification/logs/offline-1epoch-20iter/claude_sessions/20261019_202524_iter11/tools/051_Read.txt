@@ -1,0 +1,86 @@
+Read: agents\bm25_retrieval.py
+
+offset: 80
+limit: 80
+
+--- output ---
+80	
+81	
+82	def _jaccard(a: set[str], b: set[str]) -> float:
+83	    if not a or not b:
+84	        return 0.0
+85	    return len(a & b) / len(a | b)
+86	
+87	
+88	class BM25Index:
+89	    """Okapi BM25 index with term frequency tracking and length normalization."""
+90	
+91	    def __init__(self, k1: float = BM25_K1, b: float = BM25_B) -> None:
+92	        self.k1 = k1
+93	        self.b = b
+94	        self.doc_freqs: Counter = Counter()
+95	        self.num_docs: int = 0
+96	        self.total_doc_len: int = 0
+97	        self.doc_lengths: list[int] = []
+98	        self.doc_tfs: list[Counter] = []
+99	
+100	    @property
+101	    def avgdl(self) -> float:
+102	        return self.total_doc_len / self.num_docs if self.num_docs > 0 else 1.0
+103	
+104	    def add_document(self, tf: Counter) -> None:
+105	        self.num_docs += 1
+106	        doc_len = sum(tf.values())
+107	        self.total_doc_len += doc_len
+108	        self.doc_lengths.append(doc_len)
+109	        self.doc_tfs.append(tf)
+110	        for term in tf:
+111	            self.doc_freqs[term] += 1
+112	
+113	    def idf(self, term: str) -> float:
+114	        df = self.doc_freqs.get(term, 0)
+115	        if df == 0:
+116	            return 0.0
+117	        return math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+118	
+119	    def score(self, query_terms: set[str], doc_idx: int) -> float:
+120	        """Compute BM25 score for a query against document at doc_idx."""
+121	        doc_tf = self.doc_tfs[doc_idx]
+122	        doc_len = self.doc_lengths[doc_idx]
+123	        avg = self.avgdl
+124	
+125	        score = 0.0
+126	        for term in query_terms:
+127	            if term not in doc_tf:
+128	                continue
+129	            tf = doc_tf[term]
+130	            term_idf = self.idf(term)
+131	            numerator = tf * (self.k1 + 1)
+132	            denominator = tf + self.k1 * (1 - self.b + self.b * doc_len / avg)
+133	            score += term_idf * numerator / denominator
+134	        return score
+135	
+136	
+137	class BM25Retrieval(MemorySystem):
+138	    """BM25-based retrieval with routing between dense and sparse strategies."""
+139	
+140	    def __init__(self, llm: LLMCallable):
+141	        super().__init__(llm)
+142	        self.examples: list[dict[str, str]] = []
+143	        self._set_cache: list[set[str]] = []
+144	        self._bm25_index = BM25Index()
+145	        self._label_set: set[str] = set()
+146	
+147	    def _is_dense(self) -> bool:
+148	        if not self._label_set:
+149	            return False
+150	        return len(self.examples) / len(self._label_set) >= DENSITY_THRESHOLD
+151	
+152	    def _predict_dense(self, input_text: str, query_tokens: set[str]) -> tuple[str, dict[str, Any]]:
+153	        scored = []
+154	        for i in range(len(self.examples)):
+155	            sim = _jaccard(query_tokens, self._set_cache[i])
+156	            scored.append((sim, i))
+157	        scored.sort(reverse=True)
+158	
+159	        all_labels = set(self._label_set)

@@ -1,0 +1,27 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && grep -rn "import_module\|CamelCase\|getattr\|instantiate\|MemorySystem\|memory_class" *.py 2>/dev/null | head -20
+
+description: Find agent instantiation pattern
+
+--- output ---
+inner_loop.py:12:from .memory_system import MemorySystem
+inner_loop.py:109:    memory: MemorySystem,
+inner_loop.py:277:    memory: MemorySystem,
+inner_loop.py:424:    memory: MemorySystem,
+inner_loop.py:479:def load_memory_system(path: str, llm) -> MemorySystem:
+inner_loop.py:498:    module = importlib.import_module(f".{module_path}", package="text_classification")
+inner_loop.py:501:        if issubclass(obj, MemorySystem) and obj is not MemorySystem:
+inner_loop.py:504:    raise ValueError(f"No MemorySystem subclass found in {path}")
+llm.py:92:        getattr(exc, "status_code", None)
+llm.py:93:        or getattr(exc, "code", None)
+llm.py:94:        or getattr(exc, "status", None)
+llm.py:114:    content = getattr(message, "content", None)
+llm.py:223:        usage = getattr(response, "usage", None)
+llm.py:224:        input_tokens = getattr(usage, "prompt_tokens", None)
+llm.py:225:        output_tokens = getattr(usage, "completion_tokens", None)
+memory_system.py:61:class MemorySystem(ABC):
+memory_system.py:84:            "prompt_len": getattr(self._prompt_local, "last_prompt_len", None),
+memory_system.py:85:            "prompt_hash": getattr(self._prompt_local, "last_prompt_hash", None),
+memory_system.py:86:            "prompt_text": getattr(self._prompt_local, "last_prompt_text", None),

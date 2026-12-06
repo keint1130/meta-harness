@@ -1,0 +1,169 @@
+Bash
+
+command:
+cat > /tmp/proto_dual.py << 'PYEOF'
+import json, math, re, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from collections import Counter
+import random
+
+def tokenize_set(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+    def add(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+    def idf(self, t):
+        df = self.doc_freqs.get(t, 0)
+        if df == 0: return 0.0
+        return math.log(1.0 + self.num_docs / df)
+    def vector(self, tokens):
+        return {t: self.idf(t) for t in tokens if self.doc_freqs.get(t, 0) > 0}
+    def cosine(self, va, vb):
+        common = va.keys() & vb.keys()
+        if not common: return 0.0
+        dot = sum(va[k]*vb[k] for k in common)
+        na = math.sqrt(sum(v*v for v in va.values()))
+        nb = math.sqrt(sum(v*v for v in vb.values()))
+        if na == 0 or nb == 0: return 0.0
+        return dot / (na * nb)
+
+for ds in ['LawBench', 'Symptom2Disease']:
+    f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/memory.json'
+    with open(f, encoding='utf-8') as fh:
+        examples = json.load(fh)['examples']
+    
+    tfidf = TFIDFIndex()
+    all_tokens = []
+    for ex in examples:
+        text = ex.get('raw_question', ex['input'])
+        tokens = tokenize_set(text)
+        all_tokens.append(tokens)
+        tfidf.add(tokens)
+    all_vecs = [tfidf.vector(t) for t in all_tokens]
+    all_labels = set(e['target'] for e in examples)
+    
+    total = len(examples)
+    MAX_CHARS = 30000
+    
+    # View 1: Pure similarity (like focused_similarity)
+    # View 2: Coverage-first (one example per label, most similar from each label)
+    # Check overlap between selected sets
+    
+    both_correct = 0
+    sim_only_correct = 0
+    cov_only_correct = 0
+    neither_correct = 0
+    
+    sim_top1_correct = 0
+    cov_top1_correct = 0
+    
+    for qi in range(total):
+        query_label = examples[qi]['target']
+        qvec = all_vecs[qi]
+        
+        scores = []
+        for di in range(total):
+            if di == qi: continue
+            sim = tfidf.cosine(qvec, all_vecs[di])
+            scores.append((sim, di))
+        scores.sort(reverse=True)
+        
+        # View 1: Pure similarity, per-label cap 3
+        sim_selected = []
+        sim_chars = 0
+        sim_per_label = Counter()
+        for s, di in scores:
+            label = examples[di]['target']
+            if sim_per_label[label] >= 3:
+                continue
+            text = examples[di].get('raw_question', examples[di]['input'])
+            chars = len(f"Q: {text}\nA: {label}") + 2
+            if sim_chars + chars > MAX_CHARS:
+                continue
+            sim_selected.append(di)
+            sim_chars += chars
+            sim_per_label[label] += 1
+        
+        # View 2: Coverage-first (one per label, by similarity)
+        cov_selected = []
+        cov_chars = 0
+        cov_seen_labels = set()
+        # First pass: one per uncovered label
+        for s, di in scores:
+            label = examples[di]['target']
+            if label in cov_seen_labels:
+                continue
+            text = examples[di].get('raw_question', examples[di]['input'])
+            chars = len(f"Q: {text}\nA: {label}") + 2
+            if cov_chars + chars > MAX_CHARS:
+                continue
+            cov_selected.append(di)
+            cov_chars += chars
+            cov_seen_labels.add(label)
+        
+        sim_has = any(examples[di]['target'] == query_label for di in sim_selected)
+        cov_has = any(examples[di]['target'] == query_label for di in cov_selected)
+        
+        if sim_has and cov_has: both_correct += 1
+        elif sim_has: sim_only_correct += 1
+        elif cov_has: cov_only_correct += 1
+        else: neither_correct += 1
+        
+        # Top-1 vote from each view
+        sim_labels = Counter(examples[di]['target'] for di in sim_selected[:10])
+        cov_labels = Counter(examples[di]['target'] for di in cov_selected[:10])
+        if sim_labels and sim_labels.most_common(1)[0][0] == query_label:
+            sim_top1_correct += 1
+        if cov_labels and cov_labels.most_common(1)[0][0] == query_label:
+            cov_top1_correct += 1
+    
+    print(f"\n{ds}:")
+    print(f"  Selected set contains correct label:")
+    print(f"    Both views: {both_correct}/{total} ({100*both_correct/total:.1f}%)")
+    print(f"    Sim only:   {sim_only_correct}/{total} ({100*sim_only_correct/total:.1f}%)")
+    print(f"    Cov only:   {cov_only_correct}/{total} ({100*cov_only_correct/total:.1f}%)")
+    print(f"    Neither:    {neither_correct}/{total} ({100*neither_correct/total:.1f}%)")
+    print(f"  Sim view covers correct: {both_correct+sim_only_correct}/{total}")
+    print(f"  Cov view covers correct: {both_correct+cov_only_correct}/{total}")
+    print(f"  Union covers correct: {both_correct+sim_only_correct+cov_only_correct}/{total}")
+    print(f"  Sim labels in view: ~{len(sim_per_label)}, Cov labels: ~{len(cov_seen_labels)}")
+
+PYEOF
+python -I /tmp/proto_dual.py 2>&1
+
+description: Analyze complementarity of similarity vs coverage retrieval views
+timeout: 120000
+
+--- output ---
+LawBench:
+  Selected set contains correct label:
+    Both views: 90/200 (45.0%)
+    Sim only:   1/200 (0.5%)
+    Cov only:   0/200 (0.0%)
+    Neither:    109/200 (54.5%)
+  Sim view covers correct: 91/200
+  Cov view covers correct: 90/200
+  Union covers correct: 91/200
+  Sim labels in view: ~41, Cov labels: ~56
+
+Symptom2Disease:
+  Selected set contains correct label:
+    Both views: 200/200 (100.0%)
+    Sim only:   0/200 (0.0%)
+    Cov only:   0/200 (0.0%)
+    Neither:    0/200 (0.0%)
+  Sim view covers correct: 200/200
+  Cov view covers correct: 200/200
+  Union covers correct: 200/200
+  Sim labels in view: ~22, Cov labels: ~22

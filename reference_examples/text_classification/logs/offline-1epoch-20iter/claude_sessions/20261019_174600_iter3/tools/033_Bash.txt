@@ -1,0 +1,79 @@
+Bash
+
+command:
+cat > /tmp/proto_knn3.py << 'PYEOF'
+import json, re, sys, io
+from collections import defaultdict
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[\u4e00-\u9fff]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+def _jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+def knn_vote_loo(examples, qi, token_cache, k=20):
+    """Leave-one-out kNN vote — exclude query from candidates."""
+    query_tokens = token_cache[qi]
+    scored = []
+    for i in range(len(examples)):
+        if i == qi: continue  # exclude self
+        sim = _jaccard(query_tokens, token_cache[i])
+        scored.append((sim, i))
+    scored.sort(reverse=True)
+    top_k = scored[:k]
+    label_scores = defaultdict(float)
+    for sim, i in top_k:
+        label_scores[examples[i]["target"]] += sim
+    ranked = sorted(label_scores.items(), key=lambda x: x[1], reverse=True)
+    return ranked
+
+for ds_name in ["LawBench", "Symptom2Disease", "USPTO"]:
+    f = f"C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds_name}/similarity_retrieval/gpt-oss-120b/memory.json"
+    d = json.load(open(f))
+    examples = d["examples"]
+    token_cache = [_tokenize(e.get("raw_question", e["input"])) for e in examples]
+    all_labels = set(e["target"] for e in examples)
+    
+    print(f"\n=== {ds_name} ({len(all_labels)} labels, {len(examples)} examples) ===")
+    
+    # Leave-one-out recall
+    for n_cands in [5, 10, 15, 20]:
+        hits = 0
+        total = min(50, len(examples))
+        for qi in range(total):
+            true_label = examples[qi]["target"]
+            ranked = knn_vote_loo(examples, qi, token_cache, k=20)
+            candidates = set(l for l, s in ranked[:n_cands])
+            if true_label in candidates:
+                hits += 1
+        print(f"  LOO Recall@{n_cands}: {hits}/{total} = {hits/total:.1%}")
+PYEOF
+python -I /tmp/proto_knn3.py
+
+description: Prototype kNN with leave-one-out validation
+
+--- output ---
+=== LawBench (143 labels, 200 examples) ===
+  LOO Recall@5: 10/50 = 20.0%
+  LOO Recall@10: 12/50 = 24.0%
+  LOO Recall@15: 12/50 = 24.0%
+  LOO Recall@20: 14/50 = 28.0%
+
+=== Symptom2Disease (22 labels, 200 examples) ===
+  LOO Recall@5: 44/50 = 88.0%
+  LOO Recall@10: 46/50 = 92.0%
+  LOO Recall@15: 46/50 = 92.0%
+  LOO Recall@20: 46/50 = 92.0%
+
+=== USPTO (50 labels, 50 examples) ===
+  LOO Recall@5: 0/50 = 0.0%
+  LOO Recall@10: 0/50 = 0.0%
+  LOO Recall@15: 0/50 = 0.0%
+  LOO Recall@20: 0/50 = 0.0%

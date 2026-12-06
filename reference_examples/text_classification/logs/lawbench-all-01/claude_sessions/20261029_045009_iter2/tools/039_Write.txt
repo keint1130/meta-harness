@@ -1,0 +1,86 @@
+Write: ..\..\..\..\..\..\..\tmp\prototype_error_weighted.py
+
+content:
+"""Prototype: error_weighted_retrieval — test using LLM to generate lessons from errors.
+
+Hypothesis: LLM-generated lessons from incorrect predictions provide compressed,
+high-signal guidance that helps avoid repeated mistakes, without needing to show
+full examples of every label. Inspired by Reflexion.
+"""
+import json
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load real memory state
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\exact_label_coverage\gpt-oss-120b\memory.json', 'r', encoding='utf-8') as f:
+    raw = json.load(f)
+if isinstance(raw, str):
+    data = json.loads(raw)
+else:
+    data = raw
+
+examples = data['examples']
+known_labels = sorted(data['known_labels'])
+
+# Simulated lessons from errors (in real system, LLM generates these)
+sample_lessons = [
+    "When the case involves forging property certificates, the charge is '伪造、变造、买卖国家机关公文、证件、印章' not '诈骗'. The key distinction is the act of forgery itself.",
+    "Cases involving repeated borrowing with deception about repayment should be classified as '诈骗' rather than '合同诈骗' when there is no formal contract involved.",
+    "Drug possession vs drug trafficking: if the accused only holds drugs for personal use, it's '非法持有毒品'; selling or distributing is '贩卖毒品'.",
+    "When someone helps a criminal hide or destroy evidence, use '窝藏、包庇' not '掩饰、隐瞒犯罪所得、犯罪所得收益'. The latter specifically involves criminal proceeds.",
+]
+
+# Lessons section for prompt
+lessons_section = "**Lessons from common mistakes:**\n" + "\n".join(f"- {l}" for l in sample_lessons)
+print(f"Lessons section length: {len(lessons_section)} chars")
+print(f"Average lesson length: {sum(len(l) for l in sample_lessons) / len(sample_lessons):.0f} chars")
+
+# Budget analysis
+MAX_CHARS = 30000
+label_vocab_text = "**Known charges:** " + "、".join(known_labels)
+print(f"\nBudget breakdown:")
+print(f"  Label vocab: {len(label_vocab_text)} chars")
+print(f"  Lessons ({len(sample_lessons)}): {len(lessons_section)} chars")
+print(f"  Remaining for examples: {MAX_CHARS - len(label_vocab_text) - len(lessons_section) - 500} chars")
+
+# With ~20 lessons and ~150 chars each, lessons take ~3500 chars
+# Leaves ~25K for examples — still plenty
+estimated_lessons = 20
+estimated_lesson_chars = estimated_lessons * 150
+remaining = MAX_CHARS - len(label_vocab_text) - estimated_lesson_chars - 500
+print(f"\nWith {estimated_lessons} lessons (~{estimated_lesson_chars} chars):")
+print(f"  Remaining for examples: {remaining} chars")
+print(f"  Estimated examples that fit: {remaining // 320}")
+
+# Key insight: lessons are MORE compact than examples and carry MORE signal.
+# A 150-char lesson encodes the decision boundary between two confusable labels,
+# which would require showing 2 full examples (~600 chars) to convey the same info.
+
+# LLM prompt for generating lessons
+lesson_prompt = """You predicted '{prediction}' but the correct answer was '{ground_truth}'.
+
+Case: {case_text}
+
+Write a one-sentence rule (under 100 chars) that distinguishes '{ground_truth}' from '{prediction}'. Focus on the key legal distinction."""
+
+print("\n--- Lesson generation prompt ---")
+print(lesson_prompt.format(
+    prediction="诈骗",
+    ground_truth="合同诈骗",
+    case_text="[case about contract fraud]"
+))
+
+# Cost analysis: if ~60% of 200 training examples are wrong = ~120 errors
+# Generate lessons only for first error per (pred, truth) pair to avoid duplicates
+# Estimated unique confusion pairs: ~30-50
+# So ~30-50 LLM calls during training (cheap, short prompts)
+print("\n--- Cost analysis ---")
+print("Expected unique confusion pairs: 30-50")
+print("LLM calls during learning: 30-50 (short prompts)")
+print("LLM calls during prediction: 50 (same as baseline)")
+print("Total overhead: ~50% more LLM calls, but lesson prompts are very short")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/prototype_error_weighted.py (file state is current in your context — no need to Read it back)

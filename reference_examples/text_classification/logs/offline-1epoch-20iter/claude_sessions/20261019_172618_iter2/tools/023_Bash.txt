@@ -1,0 +1,64 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "
+import json
+path = 'logs/offline-1epoch-20iter/Symptom2Disease/fewshot_all/gpt-oss-120b/log.jsonl'
+with open(path) as f:
+    lines = [json.loads(l) for l in f if l.strip()]
+types = set(l.get('type') for l in lines)
+print('Types:', types)
+print('Total lines:', len(lines))
+# Look at last few lines
+for l in lines[-5:]:
+    print(json.dumps({k:v for k,v in l.items() if k != 'memory_state'}, indent=2)[:300])
+"
+
+description: Check log file structure
+
+--- output ---
+Types: {'train_batch', 'val_epoch', 'checkpoint', 'done', 'meta'}
+Total lines: 205
+{
+  "type": "train_batch",
+  "t": 0.14,
+  "step": 198,
+  "epoch": 0,
+  "batch_size": 1,
+  "train_ms": 0
+}
+{
+  "type": "train_batch",
+  "t": 0.14,
+  "step": 199,
+  "epoch": 0,
+  "batch_size": 1,
+  "train_ms": 0
+}
+{
+  "type": "checkpoint",
+  "t": 0.14,
+  "step": 199
+}
+{
+  "type": "val_epoch",
+  "t": 0.66,
+  "epoch": 0,
+  "val_acc": 0.8,
+  "val_correct": 40,
+  "val_total": 50
+}
+{
+  "type": "done",
+  "t": 1.0,
+  "train_acc": 0.0,
+  "train_correct": 0,
+  "train_total": 200,
+  "val_acc": 0.8,
+  "test_acc": null,
+  "runtime_seconds": 1.0,
+  "memory_context_chars": 30145,
+  "llm_calls": 100,
+  "llm_input_tokens": 0,
+  "llm_output_tokens": 0
+}

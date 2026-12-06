@@ -1,0 +1,23 @@
+Bash
+
+command:
+python -I -c "
+import json
+# Check val.json for details
+for ds in ['LawBench', 'USPTO', 'Symptom2Disease']:
+    f = f'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/{ds}/focused_similarity/gpt-oss-120b/val.json'
+    with open(f) as fh:
+        d = json.load(fh)
+    print(f'{ds}: acc={d[\"accuracy\"]}, keys={list(d.keys())[:5]}')
+    if 'predictions' in d:
+        for p in d['predictions'][:3]:
+            print(f'  GT={str(p.get(\"ground_truth\",\"\"))[:50]} PRED={str(p.get(\"prediction\",\"\"))[:50]} correct={p.get(\"was_correct\")}')
+"
+
+
+description: Read val.json prediction details
+
+--- output ---
+LawBench: acc=0.4, keys=['accuracy', 'correct', 'total', 'dataset', 'memory']
+USPTO: acc=0.23333333333333334, keys=['accuracy', 'correct', 'total', 'dataset', 'memory']
+Symptom2Disease: acc=0.84, keys=['accuracy', 'correct', 'total', 'dataset', 'memory']

@@ -1,0 +1,86 @@
+Read: agents\selective_reverify.py
+
+offset: 230
+limit: 80
+
+--- output ---
+230	        for idx in sample_indices:
+231	            ex = self.examples[idx]
+232	            input_text = ex.get("raw_question", ex["input"])
+233	            true_labels = {l.strip() for l in ex["target"].split(";")}
+234	
+235	            prompt = SELF_TEST_PROMPT.format(
+236	                label_list=label_list,
+237	                input=input_text[:300],
+238	            )
+239	            response = self.call_llm(prompt)
+240	            pred = extract_json_field(response, "final_answer")
+241	            pred = _normalize_answer(pred, self._known_labels)
+242	            pred_labels = {l.strip() for l in pred.split(";") if l.strip()}
+243	
+244	            if pred_labels != true_labels:
+245	                for tl in true_labels:
+246	                    for pl in pred_labels - true_labels:
+247	                        confusion[tl][pl] += 1
+248	
+249	        result: dict[str, str] = {}
+250	        for true_label, preds in confusion.items():
+251	            if preds:
+252	                most_confused = max(preds, key=preds.get)
+253	                result[true_label] = most_confused
+254	
+255	        self._hard_labels = set(result.keys())
+256	        for v in result.values():
+257	            self._hard_labels.add(v)
+258	
+259	        return result
+260	
+261	    def _distill_labels(self) -> None:
+262	        if self._distilled:
+263	            return
+264	
+265	        self._confused_labels = self._self_test()
+266	
+267	        for label in sorted(self._known_labels):
+268	            texts = self._label_examples.get(label, [])
+269	
+270	            if label in self._confused_labels and texts:
+271	                confused_with = self._confused_labels[label]
+272	                confused_texts = self._label_examples.get(confused_with, [])
+273	
+274	                if confused_texts:
+275	                    target_cases = "\n".join(
+276	                        f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:4])
+277	                    )
+278	                    confused_cases = "\n".join(
+279	                        f"{i+1}. {t[:150]}" for i, t in enumerate(confused_texts[:3])
+280	                    )
+281	                    prompt = ENHANCED_SYNTHESIS_PROMPT.format(
+282	                        label=label,
+283	                        confused_with=f'"{confused_with}"',
+284	                        target_cases=target_cases,
+285	                        confused_label=confused_with,
+286	                        confused_cases=confused_cases,
+287	                    )
+288	                    response = self.call_llm(prompt).strip()
+289	                    if len(response) < 120:
+290	                        self._label_descriptions[label] = response
+291	                        continue
+292	
+293	            if len(texts) >= 3:
+294	                summaries = [f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:5])]
+295	                prompt = STANDARD_SYNTHESIS_PROMPT.format(
+296	                    count=min(len(texts), 5),
+297	                    label=label,
+298	                    case_summaries="\n".join(summaries),
+299	                )
+300	                response = self.call_llm(prompt).strip()
+301	                if len(response) < 100:
+302	                    self._label_descriptions[label] = response
+303	                else:
+304	                    self._label_descriptions[label] = _extract_snippet(texts[0])
+305	            elif texts:
+306	                self._label_descriptions[label] = _extract_snippet(texts[0])
+307	            else:
+308	                self._label_descriptions[label] = ""
+309	

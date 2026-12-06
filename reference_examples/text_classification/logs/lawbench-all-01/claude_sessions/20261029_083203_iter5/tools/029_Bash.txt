@@ -1,0 +1,142 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, sys
+from collections import defaultdict
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.load(f)
+examples = state['examples']
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+def truncate(text, limit=300):
+    if len(text) <= limit:
+        return text
+    ends = set('。！？；.!?;\n')
+    for i in range(limit, max(limit-80, 0), -1):
+        if text[i] in ends:
+            return text[:i+1]
+    return text[:limit]
+
+# Build BM25 index
+n = len(examples)
+tf_docs, doc_lens = [], []
+df = defaultdict(int)
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+avgdl = sum(doc_lens) / n
+idf = {t: math.log((n-f+0.5)/(f+0.5)+1) for t, f in df.items()}
+
+def bm25(q_tokens, di):
+    tf = tf_docs[di]
+    dl = doc_lens[di]
+    k1, b = 1.2, 0.75
+    s = 0.0
+    for t in q_tokens:
+        if t not in tf: continue
+        ttf = tf[t]
+        s += idf.get(t,0) * (ttf*(k1+1))/(ttf+k1*(1-b+b*dl/avgdl))
+    return s
+
+# Test grouped-by-label format
+qi = 50
+query = examples[qi].get('raw_question', examples[qi]['input'])
+q_tokens = tokenize(query)
+scores = [(i, bm25(q_tokens, i)) for i in range(n) if i != qi]
+scores.sort(key=lambda x: -x[1])
+
+# Select examples with budget
+budget = 25000
+selected = []
+total = 0
+for idx, sc in scores:
+    ex = examples[idx]
+    question = truncate(ex.get('raw_question', ex['input']))
+    part = f'Case: {question}\nCharge: {ex[\"target\"]}'
+    if total + len(part) > budget:
+        break
+    selected.append((idx, sc))
+    total += len(part) + 2
+
+# Now group selected examples by label
+from collections import OrderedDict
+groups = defaultdict(list)
+for idx, sc in selected:
+    ex = examples[idx]
+    label = ex['target']
+    text = truncate(ex.get('raw_question', ex['input']))
+    groups[label].append(text)
+
+# Format as grouped prompt
+grouped_text = ''
+for label in sorted(groups.keys()):
+    cases = groups[label]
+    section = f'【{label}】\n'
+    for i, case in enumerate(cases):
+        section += f'  Case: {case}\n'
+    grouped_text += section + '\n'
+
+flat_text = '\n\n'.join(
+    f'Case: {truncate(examples[idx].get(\"raw_question\", examples[idx][\"input\"]))}\nCharge: {examples[idx][\"target\"]}'
+    for idx, _ in selected
+)
+
+print(f'Flat format: {len(flat_text)} chars, {len(selected)} examples')
+print(f'Grouped format: {len(grouped_text)} chars, {len(selected)} examples, {len(groups)} groups')
+print(f'Overhead of grouping: {len(grouped_text) - len(flat_text)} chars')
+print()
+
+# Test knn label prior
+from collections import Counter
+label_votes = Counter()
+for idx, sc in scores[:15]:
+    for l in examples[idx]['target'].split(';'):
+        label_votes[l.strip()] += 1
+
+gt = examples[qi]['target']
+print(f'Query {qi} ground truth: {gt}')
+print(f'kNN (k=15) top labels:')
+for label, votes in label_votes.most_common(10):
+    marker = ' ★' if label in gt else ''
+    print(f'  {label}: {votes} votes{marker}')
+"
+
+
+description: Prototype grouped-by-label prompt and kNN label prior
+timeout: 60000
+
+--- output ---
+Flat format: 24836 chars, 82 examples
+Grouped format: 24400 chars, 82 examples, 71 groups
+Overhead of grouping: -436 chars
+
+Query 50 ground truth: 虐待被监管人
+kNN (k=15) top labels:
+  故意伤害: 3 votes
+  盗窃: 3 votes
+  组织、强迫、引诱、容留、介绍卖淫: 2 votes
+  重大责任事故: 1 votes
+  强迫卖淫: 1 votes
+  非法买卖制毒物品: 1 votes
+  诽谤: 1 votes
+  虐待被监管人: 1 votes ★
+  非法持有毒品: 1 votes
+  徇私舞弊不移交刑事案件: 1 votes

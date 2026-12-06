@@ -1,0 +1,117 @@
+Write: proto_verify.py
+
+content:
+"""Prototype: test whether verification framing changes prediction behavior.
+
+Tests the core mechanism: given an initial prediction and nearest neighbors,
+does a verification prompt produce different/better answers vs just accepting
+the initial prediction?
+"""
+import json
+import math
+import re
+from collections import Counter
+
+def _tokenize(text):
+    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+    chinese = re.findall(r"[一-鿿]", text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i + 1])
+    return tokens
+
+class TFIDFIndex:
+    def __init__(self):
+        self.doc_freqs = Counter()
+        self.num_docs = 0
+
+    def add_document(self, tokens):
+        self.num_docs += 1
+        for t in tokens:
+            self.doc_freqs[t] += 1
+
+    def tfidf_vector(self, tokens):
+        return {t: math.log(1.0 + self.num_docs / self.doc_freqs[t])
+                for t in tokens if self.doc_freqs.get(t, 0) > 0}
+
+    def cosine_similarity(self, vec_a, vec_b):
+        common = vec_a.keys() & vec_b.keys()
+        if not common:
+            return 0.0
+        dot = sum(vec_a[k] * vec_b[k] for k in common)
+        norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+        norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+        if norm_a == 0.0 or norm_b == 0.0:
+            return 0.0
+        return dot / (norm_a * norm_b)
+
+
+# Load LawBench training data from memory.json
+mem_path = r"logs/offline-1epoch-20iter/LawBench/metric_router/gpt-oss-120b/memory.json"
+with open(mem_path) as f:
+    state = json.load(f)
+    if isinstance(state, str):
+        state = json.loads(state)
+    examples = state["examples"]
+
+print(f"Loaded {len(examples)} LawBench training examples")
+labels = Counter(e["target"] for e in examples)
+print(f"Unique labels: {len(labels)}")
+print(f"Examples per label: {len(examples)/len(labels):.1f}")
+
+# Build TF-IDF index
+index = TFIDFIndex()
+token_cache = []
+for ex in examples:
+    raw_q = ex.get("raw_question", ex["input"])
+    tokens = _tokenize(raw_q)
+    token_cache.append(tokens)
+    index.add_document(tokens)
+
+vec_cache = [index.tfidf_vector(t) for t in token_cache]
+
+# Test retrieval: for each example, find top-5 neighbors and check if
+# the correct label appears
+label_recall_at_k = {1: 0, 3: 0, 5: 0, 10: 0}
+total = len(examples)
+
+for qi in range(total):
+    query_vec = vec_cache[qi]
+    scored = []
+    for i in range(total):
+        if i == qi:
+            continue
+        sim = index.cosine_similarity(query_vec, vec_cache[i])
+        scored.append((sim, i))
+    scored.sort(reverse=True)
+
+    target = examples[qi]["target"]
+    for k in label_recall_at_k:
+        top_labels = set(examples[scored[j][1]]["target"] for j in range(min(k, len(scored))))
+        if target in top_labels:
+            label_recall_at_k[k] += 1
+
+print("\nLabel recall @K (leave-one-out):")
+for k, count in label_recall_at_k.items():
+    print(f"  @{k}: {count}/{total} = {count/total*100:.1f}%")
+
+# Analysis: how often would the initial prediction be correctable by neighbors?
+# If the correct label is in top-5 neighbors but NOT in top-1, verification could help
+in_top1 = label_recall_at_k[1]
+in_top5 = label_recall_at_k[5]
+correctable = in_top5 - in_top1
+print(f"\nCorrectable by verification (in top-5 but not top-1): {correctable}/{total} = {correctable/total*100:.1f}%")
+print(f"Not in top-5 at all (verification can't help): {total - in_top5}/{total} = {(total-in_top5)/total*100:.1f}%")
+
+# Verification prompt analysis: when model prediction != top-1 neighbor label,
+# showing the actual neighbors could correct the prediction
+# This simulates the upper bound of verification effectiveness
+print(f"\nUpper bound analysis:")
+print(f"  Cases where top-1 neighbor has correct label: {in_top1} ({in_top1/total*100:.1f}%)")
+print(f"  Cases where top-5 neighbors have correct label: {in_top5} ({in_top5/total*100:.1f}%)")
+print(f"  If model always picks correct from top-5 when available: {in_top5/total*100:.1f}% accuracy")
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\proto_verify.py (file state is current in your context — no need to Read it back)

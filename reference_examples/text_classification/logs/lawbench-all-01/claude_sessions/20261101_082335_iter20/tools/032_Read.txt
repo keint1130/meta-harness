@@ -1,0 +1,10 @@
+Read: agents\parametric_legal_guide.py
+
+limit: 5
+
+--- output ---
+1	"""Top-3 self-test guide — richer confusion matrix from runner-up predictions.
+2	
+3	Builds on universal_synth_guide (52%) with a novel learning mechanism:
+4	instead of asking for a single top-1 prediction during self-test, asks the LLM
+5	for its top-3 most likely charges. Even correctly classified examples contribute

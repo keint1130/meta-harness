@@ -1,0 +1,465 @@
+Read: agents\exclusion_aware_guide.py
+
+
+--- output ---
+1	"""Exclusion-aware guide — negative disambiguation for confused label pairs.
+2	
+3	Builds on universal_synth_guide (52%) but adds explicit negative knowledge
+4	to the guide. For each confused label pair detected by self-test, synthesizes
+5	a NEGATIVE description: what makes label A NOT label B. These exclusion markers
+6	are appended inline to the guide entry (e.g., "合同诈骗: [desc] [≠诈骗: reason]").
+7	
+8	Previous systems only used POSITIVE contrastive synthesis (telling the model what
+9	a charge IS, emphasizing differences). This system adds explicit EXCLUSION knowledge
+10	(telling the model what a charge is NOT). The hypothesis is that negative framing
+11	is more salient for borderline decisions — "this is NOT theft because..." is a
+12	stronger signal than "this involves embezzlement features."
+13	
+14	Axis B (memory content): positive descriptions + negative exclusion markers.
+15	"""
+16	
+17	import json
+18	import math
+19	import random
+20	from collections import defaultdict
+21	from typing import Any
+22	
+23	from ..llm import LLMCallable
+24	from ..memory_system import MemorySystem, extract_json_field
+25	
+26	MAX_CHARS = 30000
+27	TRUNC_CHARS = 300
+28	SENTENCE_ENDS = set("。！？；.!?;\n")
+29	SELF_TEST_SAMPLE = 30
+30	
+31	SELF_TEST_PROMPT = """You are classifying criminal cases.
+32	
+33	**All possible charges:**
+34	{label_list}
+35	
+36	**Case to classify:**
+37	{input}
+38	
+39	Respond in JSON: {{"final_answer": "[charge name]"}}"""
+40	
+41	MULTI_EXAMPLE_SYNTHESIS_PROMPT = """Below are {count} case descriptions that all resulted in the charge "{label}".
+42	
+43	{case_summaries}
+44	
+45	Write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge based on these cases. Focus on what makes this charge DIFFERENT from similar charges.
+46	
+47	Respond with just the sentence, nothing else."""
+48	
+49	SINGLE_EXAMPLE_SYNTHESIS_PROMPT = """The charge name is "{label}".
+50	
+51	Here is one case that resulted in this charge:
+52	{case_text}
+53	
+54	Based on the legal meaning of the charge name AND the case facts, write ONE sentence (under 60 characters, in Chinese) describing the key distinguishing features of this charge. Focus on what makes it DIFFERENT from charges with similar elements.
+55	
+56	Respond with just the sentence, nothing else."""
+57	
+58	ENHANCED_SYNTHESIS_PROMPT = """The charge "{label}" is frequently confused with {confused_with}.
+59	
+60	**Cases for "{label}":**
+61	{target_cases}
+62	
+63	**Cases for commonly confused "{confused_label}":**
+64	{confused_cases}
+65	
+66	Write ONE sentence (under 80 characters, in Chinese) that clearly distinguishes "{label}" from "{confused_label}". Focus on the KEY difference a classifier should look for.
+67	
+68	Respond with just the sentence, nothing else."""
+69	
+70	EXCLUSION_SYNTHESIS_PROMPT = """The charge "{label_a}" is frequently confused with "{label_b}".
+71	
+72	**Cases for "{label_a}":**
+73	{cases_a}
+74	
+75	**Cases for "{label_b}":**
+76	{cases_b}
+77	
+78	Write ONE short phrase (under 40 characters, in Chinese) that explains when a case is NOT "{label_a}" but IS "{label_b}". Focus on the deciding factor.
+79	
+80	Format: 若[condition]，则非{label_a}而是{label_b}
+81	Respond with just the phrase, nothing else."""
+82	
+83	PROMPT_TEMPLATE = """You are classifying criminal cases.
+84	
+85	**Classification guide (charge → key features):**
+86	{guide_section}
+87	
+88	**Common confusion warnings:**
+89	{exclusion_section}
+90	
+91	{examples_section}
+92	
+93	**New case to classify:**
+94	{input}
+95	
+96	**Rules:**
+97	- Your answer MUST use EXACT charge names from the guide above
+98	- If multiple charges apply, separate them with semicolons
+99	- Use the guide to understand what distinguishes each charge
+100	- Pay attention to the confusion warnings to avoid common mistakes
+101	- Use the reference cases for detailed matching
+102	- Respond in JSON format
+103	
+104	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+105	
+106	
+107	def _tokenize(text: str) -> list[str]:
+108	    tokens = []
+109	    for ch in text:
+110	        if "一" <= ch <= "鿿":
+111	            tokens.append(ch)
+112	        elif ch.isalnum():
+113	            tokens.append(ch.lower())
+114	    return tokens
+115	
+116	
+117	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+118	    if len(text) <= limit:
+119	        return text
+120	    for i in range(limit, max(limit - 80, 0), -1):
+121	        if text[i] in SENTENCE_ENDS:
+122	            return text[: i + 1]
+123	    return text[:limit]
+124	
+125	
+126	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+127	    parts = []
+128	    for segment in answer.split(";"):
+129	        segment = segment.strip()
+130	        if not segment:
+131	            continue
+132	        for prefix in ["[罪名]", "[答案]"]:
+133	            if segment.startswith(prefix):
+134	                segment = segment[len(prefix):]
+135	        for suffix in ["<eoa>", "</eoa>"]:
+136	            if segment.endswith(suffix):
+137	                segment = segment[: -len(suffix)]
+138	        segment = segment.strip()
+139	        if not segment:
+140	            continue
+141	        if segment in known_labels:
+142	            parts.append(segment)
+143	            continue
+144	        if segment.endswith("罪") and segment[:-1] in known_labels:
+145	            parts.append(segment[:-1])
+146	            continue
+147	        parts.append(segment)
+148	    return ";".join(parts)
+149	
+150	
+151	class ExclusionAwareGuide(MemorySystem):
+152	
+153	    def __init__(self, llm: LLMCallable):
+154	        super().__init__(llm)
+155	        self.examples: list[dict[str, str]] = []
+156	        self._known_labels: set[str] = set()
+157	        self._label_descriptions: dict[str, str] = {}
+158	        self._label_examples: dict[str, list[str]] = defaultdict(list)
+159	        self._confused_labels: dict[str, str] = {}
+160	        self._exclusion_rules: dict[tuple[str, str], str] = {}
+161	        self._distilled = False
+162	        self._index_dirty = True
+163	        self._tf_docs: list[dict[str, int]] = []
+164	        self._doc_lens: list[int] = []
+165	        self._idf: dict[str, float] = {}
+166	        self._avgdl: float = 1.0
+167	
+168	    def _rebuild_index(self) -> None:
+169	        if not self._index_dirty:
+170	            return
+171	        n = len(self.examples)
+172	        self._tf_docs = []
+173	        self._doc_lens = []
+174	        df: dict[str, int] = defaultdict(int)
+175	
+176	        for ex in self.examples:
+177	            text = ex.get("raw_question", ex["input"])
+178	            tokens = _tokenize(text)
+179	            self._doc_lens.append(len(tokens))
+180	            tf: dict[str, int] = {}
+181	            for t in tokens:
+182	                tf[t] = tf.get(t, 0) + 1
+183	            self._tf_docs.append(tf)
+184	            for t in set(tokens):
+185	                df[t] += 1
+186	
+187	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+188	        self._idf = {}
+189	        for t, freq in df.items():
+190	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+191	        self._index_dirty = False
+192	
+193	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+194	        tf = self._tf_docs[doc_idx]
+195	        dl = self._doc_lens[doc_idx]
+196	        k1, b = 1.2, 0.75
+197	        score = 0.0
+198	        for t in query_tokens:
+199	            if t not in tf:
+200	                continue
+201	            idf = self._idf.get(t, 0)
+202	            term_tf = tf[t]
+203	            score += idf * (term_tf * (k1 + 1)) / (
+204	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+205	            )
+206	        return score
+207	
+208	    def _self_test(self) -> dict[str, str]:
+209	        if not self.examples:
+210	            return {}
+211	
+212	        label_list = "、".join(sorted(self._known_labels))
+213	        rng = random.Random(42)
+214	        sample_indices = rng.sample(
+215	            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+216	        )
+217	
+218	        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+219	
+220	        for idx in sample_indices:
+221	            ex = self.examples[idx]
+222	            input_text = ex.get("raw_question", ex["input"])
+223	            true_labels = {l.strip() for l in ex["target"].split(";")}
+224	
+225	            prompt = SELF_TEST_PROMPT.format(
+226	                label_list=label_list,
+227	                input=input_text[:300],
+228	            )
+229	            response = self.call_llm(prompt)
+230	            pred = extract_json_field(response, "final_answer")
+231	            pred = _normalize_answer(pred, self._known_labels)
+232	            pred_labels = {l.strip() for l in pred.split(";") if l.strip()}
+233	
+234	            if pred_labels != true_labels:
+235	                for tl in true_labels:
+236	                    for pl in pred_labels - true_labels:
+237	                        confusion[tl][pl] += 1
+238	
+239	        result: dict[str, str] = {}
+240	        for true_label, preds in confusion.items():
+241	            if preds:
+242	                most_confused = max(preds, key=preds.get)
+243	                result[true_label] = most_confused
+244	
+245	        return result
+246	
+247	    def _synthesize_exclusion_rules(self) -> None:
+248	        """Generate negative disambiguation rules for confused pairs."""
+249	        seen_pairs: set[tuple[str, str]] = set()
+250	        for label_a, label_b in self._confused_labels.items():
+251	            pair_key = tuple(sorted([label_a, label_b]))
+252	            if pair_key in seen_pairs:
+253	                continue
+254	            seen_pairs.add(pair_key)
+255	
+256	            texts_a = self._label_examples.get(label_a, [])
+257	            texts_b = self._label_examples.get(label_b, [])
+258	            if not texts_a or not texts_b:
+259	                continue
+260	
+261	            cases_a = "\n".join(f"{i+1}. {t[:120]}" for i, t in enumerate(texts_a[:3]))
+262	            cases_b = "\n".join(f"{i+1}. {t[:120]}" for i, t in enumerate(texts_b[:3]))
+263	
+264	            prompt = EXCLUSION_SYNTHESIS_PROMPT.format(
+265	                label_a=label_a,
+266	                label_b=label_b,
+267	                cases_a=cases_a,
+268	                cases_b=cases_b,
+269	            )
+270	            response = self.call_llm(prompt).strip()
+271	            if len(response) < 80:
+272	                self._exclusion_rules[pair_key] = response
+273	
+274	    def _distill_labels(self) -> None:
+275	        if self._distilled:
+276	            return
+277	
+278	        self._confused_labels = self._self_test()
+279	
+280	        for label in sorted(self._known_labels):
+281	            texts = self._label_examples.get(label, [])
+282	
+283	            if label in self._confused_labels and texts:
+284	                confused_with = self._confused_labels[label]
+285	                confused_texts = self._label_examples.get(confused_with, [])
+286	
+287	                if confused_texts:
+288	                    target_cases = "\n".join(
+289	                        f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:4])
+290	                    )
+291	                    confused_cases = "\n".join(
+292	                        f"{i+1}. {t[:150]}" for i, t in enumerate(confused_texts[:3])
+293	                    )
+294	                    prompt = ENHANCED_SYNTHESIS_PROMPT.format(
+295	                        label=label,
+296	                        confused_with=f'"{confused_with}"',
+297	                        target_cases=target_cases,
+298	                        confused_label=confused_with,
+299	                        confused_cases=confused_cases,
+300	                    )
+301	                    response = self.call_llm(prompt).strip()
+302	                    if len(response) < 120:
+303	                        self._label_descriptions[label] = response
+304	                        continue
+305	
+306	            if len(texts) >= 3:
+307	                summaries = [f"{i+1}. {t[:150]}" for i, t in enumerate(texts[:5])]
+308	                prompt = MULTI_EXAMPLE_SYNTHESIS_PROMPT.format(
+309	                    count=min(len(texts), 5),
+310	                    label=label,
+311	                    case_summaries="\n".join(summaries),
+312	                )
+313	                response = self.call_llm(prompt).strip()
+314	                if len(response) < 100:
+315	                    self._label_descriptions[label] = response
+316	                else:
+317	                    self._label_descriptions[label] = label
+318	            elif texts:
+319	                prompt = SINGLE_EXAMPLE_SYNTHESIS_PROMPT.format(
+320	                    label=label,
+321	                    case_text=texts[0][:200],
+322	                )
+323	                response = self.call_llm(prompt).strip()
+324	                if len(response) < 100:
+325	                    self._label_descriptions[label] = response
+326	                else:
+327	                    self._label_descriptions[label] = label
+328	            else:
+329	                self._label_descriptions[label] = ""
+330	
+331	        self._synthesize_exclusion_rules()
+332	        self._distilled = True
+333	
+334	    def _build_guide_section(self) -> str:
+335	        if not self._label_descriptions:
+336	            return "（no labels learned yet）"
+337	        lines = []
+338	        for label in sorted(self._label_descriptions):
+339	            desc = self._label_descriptions[label]
+340	            if desc and desc != label:
+341	                lines.append(f"{label}: {desc}")
+342	            else:
+343	                lines.append(label)
+344	        return "\n".join(lines)
+345	
+346	    def _build_exclusion_section(self) -> str:
+347	        if not self._exclusion_rules:
+348	            return "(none)"
+349	        lines = []
+350	        for (label_a, label_b), rule in self._exclusion_rules.items():
+351	            lines.append(f"- {label_a} vs {label_b}: {rule}")
+352	        return "\n".join(lines)
+353	
+354	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+355	        self._distill_labels()
+356	        self._rebuild_index()
+357	
+358	        guide_section = self._build_guide_section()
+359	        exclusion_section = self._build_exclusion_section()
+360	
+361	        if not self.examples:
+362	            prompt = PROMPT_TEMPLATE.format(
+363	                guide_section=guide_section,
+364	                exclusion_section=exclusion_section,
+365	                examples_section="",
+366	                input=input,
+367	            )
+368	            response = self.call_llm(prompt)
+369	            answer = extract_json_field(response, "final_answer")
+370	            answer = _normalize_answer(answer, self._known_labels)
+371	            return answer, {"full_response": response, "num_examples": 0}
+372	
+373	        query_tokens = _tokenize(input)
+374	        scores = [
+375	            (i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))
+376	        ]
+377	        scores.sort(key=lambda x: -x[1])
+378	
+379	        overhead = len(guide_section) + len(exclusion_section) + 600
+380	        example_budget = MAX_CHARS - overhead
+381	
+382	        parts = []
+383	        total = 0
+384	        for idx, _ in scores:
+385	            ex = self.examples[idx]
+386	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+387	            part = f"Case: {question}\nCharge: {ex['target']}"
+388	            if total + len(part) > example_budget:
+389	                break
+390	            parts.append(part)
+391	            total += len(part) + 2
+392	
+393	        if parts:
+394	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+395	        else:
+396	            examples_section = ""
+397	
+398	        prompt = PROMPT_TEMPLATE.format(
+399	            guide_section=guide_section,
+400	            exclusion_section=exclusion_section,
+401	            examples_section=examples_section,
+402	            input=input,
+403	        )
+404	        response = self.call_llm(prompt)
+405	        answer = extract_json_field(response, "final_answer")
+406	        answer = _normalize_answer(answer, self._known_labels)
+407	        return answer, {
+408	            "full_response": response,
+409	            "num_examples": len(parts),
+410	            "guide_size": len(guide_section),
+411	            "exclusion_size": len(exclusion_section),
+412	            "num_exclusion_rules": len(self._exclusion_rules),
+413	            "confused_labels": len(self._confused_labels),
+414	        }
+415	
+416	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+417	        for r in batch_results:
+418	            ex = {"input": r["input"], "target": r["ground_truth"]}
+419	            if "raw_question" in r:
+420	                ex["raw_question"] = r["raw_question"]
+421	            self.examples.append(ex)
+422	
+423	            raw_text = r.get("raw_question", r["input"])
+424	            for label in r["ground_truth"].split(";"):
+425	                label = label.strip()
+426	                self._known_labels.add(label)
+427	                self._label_examples[label].append(raw_text)
+428	
+429	        self._index_dirty = True
+430	
+431	    def get_state(self) -> str:
+432	        serializable_rules = {f"{a}|{b}": v for (a, b), v in self._exclusion_rules.items()}
+433	        return json.dumps({
+434	            "examples": self.examples,
+435	            "known_labels": sorted(self._known_labels),
+436	            "label_descriptions": self._label_descriptions,
+437	            "confused_labels": self._confused_labels,
+438	            "exclusion_rules": serializable_rules,
+439	            "distilled": self._distilled,
+440	        })
+441	
+442	    def set_state(self, state: str) -> None:
+443	        data = json.loads(state)
+444	        self.examples = data.get("examples", [])
+445	        self._known_labels = set(data.get("known_labels", []))
+446	        self._label_descriptions = data.get("label_descriptions", {})
+447	        self._confused_labels = data.get("confused_labels", {})
+448	        raw_rules = data.get("exclusion_rules", {})
+449	        self._exclusion_rules = {}
+450	        for key, val in raw_rules.items():
+451	            parts = key.split("|", 1)
+452	            if len(parts) == 2:
+453	                self._exclusion_rules[(parts[0], parts[1])] = val
+454	        self._distilled = data.get("distilled", False)
+455	        self._label_examples = defaultdict(list)
+456	        for ex in self.examples:
+457	            raw_text = ex.get("raw_question", ex["input"])
+458	            for label in ex["target"].split(";"):
+459	                self._label_examples[label.strip()].append(raw_text)
+460	        self._index_dirty = True
+461	

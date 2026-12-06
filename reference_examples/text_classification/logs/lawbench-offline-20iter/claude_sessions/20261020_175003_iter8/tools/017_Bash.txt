@@ -1,0 +1,32 @@
+Bash
+
+command:
+uv run python -I -c "
+import json
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'train_batch' and 'results' in d:
+            res = d['results']
+            for r in res[:3]:
+                print('PRED:', r.get('prediction','')[:80])
+                print('TRUE:', r.get('ground_truth','')[:80])
+                print('CORRECT:', r.get('was_correct'))
+                print()
+            break
+        if d.get('type') == 'train_batch' and d.get('step', -1) > 5:
+            print(json.dumps(d, indent=2, ensure_ascii=False)[:500])
+            break
+"
+
+description: Check train_batch entry structure
+
+--- output ---
+{
+  "type": "train_batch",
+  "t": 0.01,
+  "step": 6,
+  "epoch": 0,
+  "batch_size": 1,
+  "train_ms": 1
+}

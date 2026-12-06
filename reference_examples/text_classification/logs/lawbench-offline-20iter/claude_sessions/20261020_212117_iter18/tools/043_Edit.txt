@@ -1,0 +1,26 @@
+Edit: agents\contrastive_pair_memory.py
+
+replace_all: False
+old_string:
+    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+        for r in batch_results:
+            ex = {"input": r["input"], "target": r["ground_truth"]}
+            if "raw_question" in r:
+                ex["raw_question"] = r["raw_question"]
+            self.examples.append(ex)
+        self._rebuild_index()
+        self._build_contrastive_pairs()
+
+new_string:
+    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+        for r in batch_results:
+            ex = {"input": r["input"], "target": r["ground_truth"]}
+            if "raw_question" in r:
+                ex["raw_question"] = r["raw_question"]
+            self.examples.append(ex)
+        self._rebuild_index()
+        self._contrastive_dirty = True
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\contrastive_pair_memory.py has been updated successfully.

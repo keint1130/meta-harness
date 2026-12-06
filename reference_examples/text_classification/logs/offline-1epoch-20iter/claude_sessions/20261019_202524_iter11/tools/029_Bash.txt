@@ -1,0 +1,25 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I proto_verify.py
+
+description: Run verification prototype on LawBench
+
+--- output ---
+Loaded 200 LawBench training examples
+Unique labels: 143
+Examples per label: 1.4
+
+Label recall @K (leave-one-out):
+  @1: 40/200 = 20.0%
+  @3: 54/200 = 27.0%
+  @5: 62/200 = 31.0%
+  @10: 70/200 = 35.0%
+
+Correctable by verification (in top-5 but not top-1): 22/200 = 11.0%
+Not in top-5 at all (verification can't help): 138/200 = 69.0%
+
+Upper bound analysis:
+  Cases where top-1 neighbor has correct label: 40 (20.0%)
+  Cases where top-5 neighbors have correct label: 62 (31.0%)
+  If model always picks correct from top-5 when available: 31.0% accuracy

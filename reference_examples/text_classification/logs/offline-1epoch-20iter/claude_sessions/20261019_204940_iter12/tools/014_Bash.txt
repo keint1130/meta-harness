@@ -1,0 +1,26 @@
+Bash [ERROR]
+
+command:
+# Check BM25 LawBench log for val predictions with errors
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/log.jsonl"
+if [ -f "$f" ]; then
+  # Get some val entries - focus on wrong predictions
+  python3 -I -c "
+import json, sys
+errors = []
+with open('$f') as fh:
+    for line in fh:
+        d = json.loads(line)
+        if d.get('phase') == 'val' and not d.get('was_correct', True):
+            errors.append({'prediction': d.get('prediction'), 'ground_truth': d.get('ground_truth'), 'strategy': d.get('metadata', {}).get('strategy', '')})
+for e in errors[:15]:
+    print(json.dumps(e))
+print(f'Total val errors: {len(errors)}')
+"
+fi
+
+description: Examine LawBench val errors for BM25
+
+--- output ---
+Exit code 49
+Python

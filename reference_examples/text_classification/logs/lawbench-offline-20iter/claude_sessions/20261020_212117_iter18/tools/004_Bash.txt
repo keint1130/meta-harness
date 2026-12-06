@@ -1,0 +1,24 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\reports/" 2>/dev/null || echo "No reports dir or empty"
+
+description: List existing reports
+
+--- output ---
+iteration_1.md
+iteration_10.md
+iteration_11.md
+iteration_12.md
+iteration_13.md
+iteration_14.md
+iteration_15.md
+iteration_16.md
+iteration_2.md
+iteration_3.md
+iteration_4.md
+iteration_5.md
+iteration_6.md
+iteration_7.md
+iteration_8.md
+iteration_9.md

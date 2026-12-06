@@ -1,0 +1,120 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+# Prototype 1: reflexion_learner - test the lesson extraction logic
+import json
+
+# Simulate a batch of results
+batch_results = [
+    {'input': 'symptoms: vomiting, diarrhea, mild fever', 'prediction': 'common cold', 'ground_truth': 'typhoid', 'was_correct': False},
+    {'input': 'symptoms: skin rash, itching', 'prediction': 'allergy', 'ground_truth': 'psoriasis', 'was_correct': False},
+    {'input': 'symptoms: high fever, joint pain', 'prediction': 'dengue', 'ground_truth': 'dengue', 'was_correct': True},
+]
+
+# Test the lesson generation prompt
+errors = [r for r in batch_results if not r['was_correct']]
+correct = [r for r in batch_results if r['was_correct']]
+
+lesson_prompt_parts = []
+for e in errors:
+    lesson_prompt_parts.append(f'- Predicted \"{e[\"prediction\"]}\" but correct was \"{e[\"ground_truth\"]}\" for input: {e[\"input\"][:100]}')
+
+prompt = f'''Analyze these classification errors and extract concise rules to avoid them in the future.
+
+Errors:
+{chr(10).join(lesson_prompt_parts)}
+
+For each error, write ONE rule in the format:
+RULE: [When you see X pattern, classify as Y, not Z]
+
+Be concise - each rule should be under 50 words.'''
+
+print('=== LESSON PROMPT ===')
+print(prompt)
+print()
+print(f'Prompt length: {len(prompt)} chars')
+print(f'Errors: {len(errors)}, Correct: {len(correct)}')
+
+# Test grouping logic for label_stratified
+examples = [
+    {'input': 'q1', 'target': 'typhoid'},
+    {'input': 'q2', 'target': 'dengue'},
+    {'input': 'q3', 'target': 'typhoid'},
+    {'input': 'q4', 'target': 'malaria'},
+    {'input': 'q5', 'target': 'dengue'},
+]
+
+from collections import defaultdict
+by_label = defaultdict(list)
+for ex in examples:
+    by_label[ex['target']].append(ex)
+
+print()
+print('=== LABEL STRATIFIED ===')
+for label, exs in sorted(by_label.items()):
+    print(f'Label: {label} ({len(exs)} examples)')
+
+# Stratified selection: pick up to k examples per label
+k_per_label = 2
+selected = []
+for label in sorted(by_label.keys()):
+    selected.extend(by_label[label][:k_per_label])
+print(f'Selected {len(selected)} examples covering {len(by_label)} labels')
+
+# Format grouped prompt
+grouped_parts = []
+for label in sorted(by_label.keys()):
+    exs = by_label[label][:k_per_label]
+    grouped_parts.append(f'### {label}')
+    for ex in exs:
+        grouped_parts.append(f'Q: {ex[\"input\"]}')
+        grouped_parts.append(f'A: {ex[\"target\"]}')
+    grouped_parts.append('')
+
+print()
+print('=== GROUPED PROMPT ===')
+print(chr(10).join(grouped_parts))
+"
+
+
+description: Prototype both memory system mechanisms
+
+--- output ---
+=== LESSON PROMPT ===
+Analyze these classification errors and extract concise rules to avoid them in the future.
+
+Errors:
+- Predicted "common cold" but correct was "typhoid" for input: symptoms: vomiting, diarrhea, mild fever
+- Predicted "allergy" but correct was "psoriasis" for input: symptoms: skin rash, itching
+
+For each error, write ONE rule in the format:
+RULE: [When you see X pattern, classify as Y, not Z]
+
+Be concise - each rule should be under 50 words.
+
+Prompt length: 443 chars
+Errors: 2, Correct: 1
+
+=== LABEL STRATIFIED ===
+Label: dengue (2 examples)
+Label: malaria (1 examples)
+Label: typhoid (2 examples)
+Selected 5 examples covering 3 labels
+
+=== GROUPED PROMPT ===
+### dengue
+Q: q2
+A: dengue
+Q: q5
+A: dengue
+
+### malaria
+Q: q4
+A: malaria
+
+### typhoid
+Q: q1
+A: typhoid
+Q: q3
+A: typhoid

@@ -1,0 +1,102 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io, re
+from collections import defaultdict
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+with open('logs/lawbench-offline-20iter-02/LawBench/fewshot_all/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+state = json.loads(data) if isinstance(data, str) else data
+examples = state.get('examples', [])
+
+# Test 1: How big is the full label list?
+all_labels = sorted(set(ex['target'] for ex in examples))
+label_list = '\n'.join(f'- {l}' for l in all_labels)
+print(f'Label list size: {len(label_list)} chars, {len(all_labels)} labels')
+
+# Test 2: Individual charges list (for decomposed approach)
+individual_charges = set()
+for label in all_labels:
+    for charge in re.split(r'[;；]', label):
+        c = charge.strip()
+        if c: individual_charges.add(c)
+ind_list = '\n'.join(f'- {c}' for c in sorted(individual_charges))
+print(f'Individual charges list: {len(ind_list)} chars, {len(individual_charges)} charges')
+
+# Test 3: Contrastive pairs — find cases with high similarity but different labels
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese) - 1):
+        tokens.add(chinese[i] + chinese[i+1])
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b: return 0.0
+    return len(a & b) / len(a | b)
+
+# Pre-tokenize
+token_cache = {}
+for i, ex in enumerate(examples):
+    raw_q = ex.get('raw_question', ex['input'])
+    token_cache[i] = tokenize(raw_q)
+
+# Find contrastive pairs (similar text, different label)
+contrastive_pairs = []
+for i in range(len(examples)):
+    for j in range(i+1, len(examples)):
+        if examples[i]['target'] != examples[j]['target']:
+            sim = jaccard(token_cache[i], token_cache[j])
+            if sim > 0.2:
+                contrastive_pairs.append((sim, i, j))
+
+contrastive_pairs.sort(reverse=True)
+print(f'\nContrastive pairs (sim>0.2, diff label): {len(contrastive_pairs)}')
+print('Top 5 contrastive pairs:')
+for sim, i, j in contrastive_pairs[:5]:
+    print(f'  sim={sim:.3f}: {examples[i][\"target\"]} vs {examples[j][\"target\"]}')
+
+# Test 4: How compact can we make examples with similarity-based retrieval + label vocab?
+# Simulating: 2000 chars for label list + 28000 chars for examples
+print(f'\nBudget allocation:')
+print(f'  Label list: {len(label_list)} chars')
+print(f'  Remaining for examples: {30000 - len(label_list)} chars')
+
+# How many similarity-retrieved examples fit in remaining budget?
+remaining = 30000 - len(label_list)
+short_exs = sorted(examples, key=lambda e: len(e.get('raw_question', e['input'])))
+total = 0
+count = 0
+for ex in short_exs:
+    raw_q = ex.get('raw_question', ex['input'])
+    part = f'Q: {raw_q}\nA: {ex[\"target\"]}'
+    if total + len(part) + 2 > remaining:
+        break
+    total += len(part) + 2
+    count += 1
+print(f'  Shortest examples that fit: {count}')
+"
+
+
+description: Prototype label list sizing and contrastive pair mechanism
+timeout: 30000
+
+--- output ---
+Label list size: 1906 chars, 143 labels
+Individual charges list: 1422 chars, 134 charges
+
+Contrastive pairs (sim>0.2, diff label): 352
+Top 5 contrastive pairs:
+  sim=0.282: 非法种植毒品原植物 vs 出售、购买、运输假币
+  sim=0.274: 诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫 vs 妨害公务
+  sim=0.273: 出售、购买、运输假币 vs 猥亵儿童
+  sim=0.272: 赌博 vs 猥亵儿童
+  sim=0.271: 挪用资金 vs 挪用公款
+
+Budget allocation:
+  Label list: 1906 chars
+  Remaining for examples: 28094 chars
+  Shortest examples that fit: 106

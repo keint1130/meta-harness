@@ -1,0 +1,111 @@
+Edit: agents\reasoning_enriched_synthesis.py
+
+replace_all: False
+old_string:
+    def _self_test(self) -> dict[str, str]:
+        if not self.examples:
+            return {}
+
+        label_list = "、".join(sorted(self._known_labels))
+        rng = random.Random(42)
+        sample_indices = rng.sample(
+            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+        )
+
+        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+
+        for idx in sample_indices:
+            ex = self.examples[idx]
+            input_text = ex.get("raw_question", ex["input"])
+            true_labels = {l.strip() for l in ex["target"].split(";")}
+
+            prompt = SELF_TEST_TOP3_PROMPT.format(
+                label_list=label_list,
+                input=input_text[:300],
+            )
+            response = self.call_llm(prompt)
+
+            candidates = []
+            for field in ("top1", "top2", "top3"):
+                raw = extract_json_field(response, field)
+                if raw:
+                    norm = _normalize_answer(raw, self._known_labels)
+                    for lbl in norm.split(";"):
+                        lbl = lbl.strip()
+                        if lbl and lbl not in true_labels:
+                            candidates.append(lbl)
+
+            for tl in true_labels:
+                for rank, cl in enumerate(candidates):
+                    weight = 3 - rank if rank < 3 else 1
+                    confusion[tl][cl] += weight
+
+        result: dict[str, str] = {}
+        for true_label, preds in confusion.items():
+            if preds:
+                most_confused = max(preds, key=preds.get)
+                result[true_label] = most_confused
+
+        return result
+
+new_string:
+    def _self_test_with_reasoning(self) -> tuple[dict[str, str], dict[str, str]]:
+        """Self-test extracting both confusion pairs and confusion reasons."""
+        if not self.examples:
+            return {}, {}
+
+        label_list = "、".join(sorted(self._known_labels))
+        rng = random.Random(42)
+        sample_indices = rng.sample(
+            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+        )
+
+        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        reason_tracker: dict[tuple[str, str], list[str]] = defaultdict(list)
+
+        for idx in sample_indices:
+            ex = self.examples[idx]
+            input_text = ex.get("raw_question", ex["input"])
+            true_labels = {l.strip() for l in ex["target"].split(";")}
+
+            prompt = SELF_TEST_REASONING_PROMPT.format(
+                label_list=label_list,
+                input=input_text[:300],
+            )
+            response = self.call_llm(prompt)
+
+            candidates = []
+            reasons = []
+            for field, rfield in [("top1", "reason1"), ("top2", "reason2"), ("top3", "reason3")]:
+                raw = extract_json_field(response, field)
+                reason = extract_json_field(response, rfield)
+                if raw:
+                    norm = _normalize_answer(raw, self._known_labels)
+                    for lbl in norm.split(";"):
+                        lbl = lbl.strip()
+                        if lbl and lbl not in true_labels:
+                            candidates.append(lbl)
+                            reasons.append(reason if reason else "")
+
+            for tl in true_labels:
+                for rank, cl in enumerate(candidates):
+                    weight = 3 - rank if rank < 3 else 1
+                    confusion[tl][cl] += weight
+                    if rank < len(reasons) and reasons[rank]:
+                        reason_tracker[(tl, cl)].append(reasons[rank])
+
+        confused_labels: dict[str, str] = {}
+        confusion_reasons: dict[str, str] = {}
+        for true_label, preds in confusion.items():
+            if preds:
+                most_confused = max(preds, key=preds.get)
+                confused_labels[true_label] = most_confused
+                pair_reasons = reason_tracker.get((true_label, most_confused), [])
+                if pair_reasons:
+                    confusion_reasons[true_label] = pair_reasons[0][:100]
+
+        return confused_labels, confusion_reasons
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\reasoning_enriched_synthesis.py has been updated successfully. (file state is current in your context — no need to Read it back)

@@ -1,0 +1,142 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re, sys, io
+from collections import Counter
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+mem = json.load(open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json','r',encoding='utf-8'))
+examples = mem['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+doc_freqs = Counter()
+doc_tfs = []
+doc_lengths = []
+num_docs = len(examples)
+total_doc_len = 0
+set_caches = []
+
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tf = tokenize_counter(raw_q)
+    doc_tfs.append(tf)
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    total_doc_len += doc_len
+    set_caches.append(tokenize_set(raw_q))
+    for t in tf:
+        doc_freqs[t] += 1
+
+avgdl = total_doc_len / num_docs
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    doc_tf = doc_tfs[doc_idx]
+    dl = doc_lengths[doc_idx]
+    s = 0.0
+    for t in query_terms:
+        if t not in doc_tf: continue
+        tf_val = doc_tf[t]
+        df = doc_freqs.get(t, 0)
+        if df == 0: continue
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        num = tf_val * (k1 + 1)
+        den = tf_val + k1 * (1 - b + b * dl / avgdl)
+        s += idf * num / den
+    return s
+
+# Test 1: How often do top-K BM25 neighbors agree on label?
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), 30)
+
+agreement_counts = {k: 0 for k in [3, 5, 10]}
+majority_correct = {k: 0 for k in [3, 5, 10]}
+
+for qi in test_indices:
+    query_text = examples[qi].get('raw_question', examples[qi]['input'])
+    true_label = examples[qi]['target']
+    query_terms = tokenize_set(query_text)
+    
+    scores = [(bm25_score(query_terms, i), i) for i in range(len(examples)) if i != qi]
+    scores.sort(reverse=True)
+    
+    for k in [3, 5, 10]:
+        top_labels = [examples[scores[j][1]]['target'] for j in range(min(k, len(scores)))]
+        lc = Counter(top_labels)
+        majority_label, majority_count = lc.most_common(1)[0]
+        
+        # Check if majority label appears in >= 50% of top-K
+        if majority_count >= k * 0.5:
+            agreement_counts[k] += 1
+            if majority_label == true_label:
+                majority_correct[k] += 1
+
+print('BM25 neighbor agreement on LawBench (30 leave-one-out queries):')
+for k in [3, 5, 10]:
+    print(f'  Top-{k}: agreement(>=50%) in {agreement_counts[k]}/30 cases, majority correct: {majority_correct[k]}/{agreement_counts[k]}')
+
+# Test 2: Confusion pairs - which labels get predicted together?
+print()
+print('Cross-label similarity (most confusable label pairs):')
+# For each example, find its nearest different-label example
+confusable_pairs = Counter()
+for i in range(len(examples)):
+    query_terms = set_caches[i]
+    best_diff_label_score = -1
+    best_diff_label = None
+    for j in range(len(examples)):
+        if i == j or examples[j]['target'] == examples[i]['target']:
+            continue
+        s = bm25_score(query_terms, j)
+        if s > best_diff_label_score:
+            best_diff_label_score = s
+            best_diff_label = examples[j]['target']
+    if best_diff_label:
+        pair = tuple(sorted([examples[i]['target'], best_diff_label]))
+        confusable_pairs[pair] += 1
+
+print('Top 10 most confused label pairs:')
+for (l1, l2), count in confusable_pairs.most_common(10):
+    print(f'  {l1[:25]} <-> {l2[:25]}: {count}x')
+" 2>&1
+
+
+description: Analyze BM25 neighbor agreement and label confusion patterns on LawBench
+timeout: 120000
+
+--- output ---
+BM25 neighbor agreement on LawBench (30 leave-one-out queries):
+  Top-3: agreement(>=50%) in 2/30 cases, majority correct: 2/2
+  Top-5: agreement(>=50%) in 0/30 cases, majority correct: 0/0
+  Top-10: agreement(>=50%) in 0/30 cases, majority correct: 0/0
+
+Cross-label similarity (most confusable label pairs):
+Top 10 most confused label pairs:
+  盗窃;非法持有毒品 <-> 窝藏、包庇;包庇毒品犯罪分子: 3x
+  挪用公款 <-> 挪用资金: 3x
+  集资诈骗 <-> 非法吸收公众存款: 3x
+  单位行贿;利用影响力受贿 <-> 行贿: 3x
+  信用卡诈骗 <-> 敲诈勒索: 2x
+  盗窃;非法持有毒品 <-> 非法持有毒品: 2x
+  盗窃;伪造、变造居民身份证 <-> 破坏计算机信息系统: 2x
+  破坏广播电视设施、公用电信设施;盗窃 <-> 诬告陷害;诈骗: 2x
+  故意伤害;编造、故意传播虚假恐怖信息 <-> 故意伤害;非法买卖制毒物品: 2x
+  生产、销售假药 <-> 生产、销售有毒、有害食品: 2x

@@ -1,0 +1,25 @@
+Bash
+
+command:
+PYTHONIOENCODING=utf-8 python -I -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Check exclusion_aware_guide logs
+val_file = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/exclusion_aware_guide/gpt-oss-120b/log.jsonl'
+with open(val_file) as f:
+    lines = f.readlines()
+
+for l in lines[-5:]:
+    d = json.loads(l)
+    t = d.get('type')
+    if t in ('val_epoch', 'done'):
+        compact = {k:v for k,v in d.items() if k != 'memory_state'}
+        print(json.dumps(compact, ensure_ascii=False)[:500])
+" 2>&1
+
+description: Check exclusion_aware_guide logs
+
+--- output ---
+{"type": "val_epoch", "t": 178.39, "epoch": 0, "val_acc": 0.46, "val_correct": 23, "val_total": 50}
+{"type": "done", "t": 223.81, "train_acc": 0.0, "train_correct": 0, "train_total": 200, "val_acc": 0.52, "test_acc": null, "runtime_seconds": 223.8, "memory_context_chars": 29841, "llm_calls": 5668, "llm_input_tokens": 2505598, "llm_output_tokens": 129105}

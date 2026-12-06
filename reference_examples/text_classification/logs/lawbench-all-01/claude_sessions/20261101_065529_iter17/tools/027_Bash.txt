@@ -1,0 +1,130 @@
+Bash
+
+command:
+PYTHONIOENCODING=utf-8 python -I -c "
+import json, math, sys, random
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+mem = json.load(open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json'))
+data = json.loads(mem) if isinstance(mem, str) else mem
+examples = data['examples']
+
+# Simulate top-3 confusion extraction using BM25 nearest neighbors
+def tokenize(text):
+    return [ch if '\u4e00' <= ch <= '\u9fff' else ch.lower() for ch in text if ('\u4e00' <= ch <= '\u9fff') or ch.isalnum()]
+
+n = len(examples)
+df = defaultdict(int)
+tf_docs = []
+doc_lens = []
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n
+idf = {t: math.log((n-f+0.5)/(f+0.5)+1) for t,f in df.items()}
+
+def bm25(qtokens, didx):
+    tf = tf_docs[didx]
+    dl = doc_lens[didx]
+    k1, b = 1.2, 0.75
+    s = 0.0
+    for t in qtokens:
+        if t not in tf: continue
+        term_tf = tf[t]
+        s += idf[t]*(term_tf*(k1+1))/(term_tf+k1*(1-b+b*dl/avgdl))
+    return s
+
+# Simulate top-3 extraction: for each example, find top-3 BM25 neighbors' labels
+rng = random.Random(42)
+sample_30 = rng.sample(range(n), 30)
+
+# Standard top-1 confusion (what current systems do)
+confusion_top1 = defaultdict(lambda: defaultdict(int))
+for qi in sample_30:
+    qtokens = tokenize(examples[qi].get('raw_question', examples[qi]['input']))
+    true_labels = set(l.strip() for l in examples[qi]['target'].split(';'))
+    scores = [(i, bm25(qtokens, i)) for i in range(n) if i != qi]
+    scores.sort(key=lambda x: -x[1])
+    pred_label = examples[scores[0][0]]['target']
+    pred_labels = set(l.strip() for l in pred_label.split(';'))
+    if pred_labels != true_labels:
+        for tl in true_labels:
+            for pl in pred_labels - true_labels:
+                confusion_top1[tl][pl] += 1
+
+# Top-3 confusion: use labels of top-3 BM25 neighbors
+confusion_top3 = defaultdict(lambda: defaultdict(int))
+for qi in sample_30:
+    qtokens = tokenize(examples[qi].get('raw_question', examples[qi]['input']))
+    true_labels = set(l.strip() for l in examples[qi]['target'].split(';'))
+    scores = [(i, bm25(qtokens, i)) for i in range(n) if i != qi]
+    scores.sort(key=lambda x: -x[1])
+    
+    # Top-3 distinct labels from neighbors
+    seen_labels = set()
+    candidate_labels = []
+    for idx, _ in scores[:20]:  # look through top-20 to find 3 distinct labels
+        for l in examples[idx]['target'].split(';'):
+            l = l.strip()
+            if l not in seen_labels:
+                seen_labels.add(l)
+                candidate_labels.append(l)
+                if len(candidate_labels) >= 3:
+                    break
+        if len(candidate_labels) >= 3:
+            break
+    
+    # All non-true candidate labels are confusion targets
+    for tl in true_labels:
+        for cl in candidate_labels:
+            if cl not in true_labels:
+                confusion_top3[tl][cl] += 1
+
+print(f'Top-1 confusion (30 samples):')
+print(f'  Confused labels: {len(confusion_top1)}')
+print(f'  Total pairs: {sum(len(v) for v in confusion_top1.values())}')
+
+print(f'Top-3 confusion (30 samples):')
+print(f'  Confused labels: {len(confusion_top3)}')
+print(f'  Total pairs: {sum(len(v) for v in confusion_top3.values())}')
+
+# Overlap
+pairs_1 = set()
+for tl, preds in confusion_top1.items():
+    for pl in preds:
+        pairs_1.add((tl, pl))
+
+pairs_3 = set()
+for tl, preds in confusion_top3.items():
+    for pl in preds:
+        pairs_3.add((tl, pl))
+
+print(f'\\nTop-1 pairs: {len(pairs_1)}')
+print(f'Top-3 pairs: {len(pairs_3)}')
+print(f'Top-3 unique (not in top-1): {len(pairs_3 - pairs_1)}')
+print(f'Top-1 unique (not in top-3): {len(pairs_1 - pairs_3)}')
+" 2>&1
+
+description: Prototype top-3 confusion extraction
+
+--- output ---
+Top-1 confusion (30 samples):
+  Confused labels: 27
+  Total pairs: 46
+Top-3 confusion (30 samples):
+  Confused labels: 33
+  Total pairs: 103
+
+Top-1 pairs: 46
+Top-3 pairs: 103
+Top-3 unique (not in top-1): 57
+Top-1 unique (not in top-3): 0

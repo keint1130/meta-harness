@@ -1,0 +1,17 @@
+Bash
+
+command:
+ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/" 2>/dev/null | head -30
+
+description: List run directory contents
+
+--- output ---
+accuracy_context_pareto.svg
+claude_sessions
+evolution_accuracy.svg
+evolution_summary.jsonl
+frontier_val.json
+LawBench
+reports
+results
+summary.json

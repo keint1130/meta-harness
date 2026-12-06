@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench/tiered_label_guide/openrouter--openai--gpt-oss-120b/" 2>/dev/null
+
+description: Check for tiered_label_guide logs
+
+--- output ---
+Exit code 2

@@ -1,0 +1,211 @@
+Bash
+
+command:
+cat > /tmp/test_mmr.py << 'PYEOF'
+"""Prototype: MMR (Maximal Marginal Relevance) selection."""
+import json
+import random
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Load real examples
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json', encoding='utf-8') as f:
+    data = json.load(f)
+    examples = data['examples']
+
+bigram_cache = []
+for ex in examples:
+    text = ex.get("raw_question", ex["input"])
+    bigram_cache.append(_char_bigrams(text))
+
+query_text = examples[0].get("raw_question", examples[0]["input"])
+query_bigrams = _char_bigrams(query_text)
+
+# Standard top-k
+candidates = list(range(1, len(examples)))
+query_sims = {i: _bigram_similarity(query_bigrams, bigram_cache[i]) for i in candidates}
+
+standard_top10 = sorted(candidates, key=lambda i: -query_sims[i])[:10]
+print("Standard top-10 indices:", standard_top10)
+
+# Compute pairwise similarity between standard top-10
+print("\nPairwise similarities among standard top-10:")
+for i in range(len(standard_top10)):
+    for j in range(i+1, len(standard_top10)):
+        idx_a, idx_b = standard_top10[i], standard_top10[j]
+        sim = _bigram_similarity(bigram_cache[idx_a], bigram_cache[idx_b])
+        if sim > 0.15:
+            print(f"  {idx_a} <-> {idx_b}: {sim:.4f}")
+
+# MMR selection
+def mmr_select(query_bigrams, bigram_cache, candidates, k, lam=0.7):
+    """Maximal Marginal Relevance selection."""
+    selected = []
+    remaining = set(candidates)
+    
+    for _ in range(k):
+        if not remaining:
+            break
+        
+        best_idx = None
+        best_score = float('-inf')
+        
+        for idx in remaining:
+            relevance = _bigram_similarity(query_bigrams, bigram_cache[idx])
+            
+            if selected:
+                max_redundancy = max(
+                    _bigram_similarity(bigram_cache[idx], bigram_cache[s])
+                    for s in selected
+                )
+            else:
+                max_redundancy = 0.0
+            
+            score = lam * relevance - (1 - lam) * max_redundancy
+            
+            if score > best_score:
+                best_score = score
+                best_idx = idx
+        
+        if best_idx is not None:
+            selected.append(best_idx)
+            remaining.remove(best_idx)
+    
+    return selected
+
+# Compare for different lambda values
+for lam in [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]:
+    mmr_top10 = mmr_select(query_bigrams, bigram_cache, candidates, 10, lam)
+    overlap = len(set(mmr_top10) & set(standard_top10))
+    print(f"\nlam={lam}: overlap with standard={overlap}/10, indices={mmr_top10}")
+
+# Detailed comparison: lam=0.7
+print("\n--- Detailed lam=0.7 ---")
+mmr_result = mmr_select(query_bigrams, bigram_cache, candidates, 10, 0.7)
+print("Pairwise similarities among MMR top-10:")
+high_sim_count = 0
+for i in range(len(mmr_result)):
+    for j in range(i+1, len(mmr_result)):
+        idx_a, idx_b = mmr_result[i], mmr_result[j]
+        sim = _bigram_similarity(bigram_cache[idx_a], bigram_cache[idx_b])
+        if sim > 0.15:
+            high_sim_count += 1
+            print(f"  {idx_a} <-> {idx_b}: {sim:.4f}")
+
+# Count high-sim pairs in standard
+std_high_sim = 0
+for i in range(len(standard_top10)):
+    for j in range(i+1, len(standard_top10)):
+        sim = _bigram_similarity(bigram_cache[standard_top10[i]], bigram_cache[standard_top10[j]])
+        if sim > 0.15:
+            std_high_sim += 1
+
+print(f"\nHigh-similarity pairs (>0.15): standard={std_high_sim}, MMR={high_sim_count}")
+
+# Check label diversity
+from collections import Counter
+def _parse_labels(target):
+    target = target.replace("\uff1b", ";")
+    return {c.strip() for c in target.split(";") if c.strip()}
+
+std_labels = set()
+for idx in standard_top10:
+    std_labels.update(_parse_labels(examples[idx]["target"]))
+    
+mmr_labels = set()
+for idx in mmr_result:
+    mmr_labels.update(_parse_labels(examples[idx]["target"]))
+
+print(f"Unique labels: standard={len(std_labels)}, MMR={len(mmr_labels)}")
+print("Prototype complete.")
+PYEOF
+PYTHONIOENCODING=utf-8 python /tmp/test_mmr.py 2>&1
+
+description: Prototype MMR selection mechanism
+
+--- output ---
+Standard top-10 indices: [127, 190, 95, 23, 168, 118, 5, 106, 7, 67]
+
+Pairwise similarities among standard top-10:
+  127 <-> 190: 0.1743
+  127 <-> 95: 0.1619
+  127 <-> 23: 0.1886
+  127 <-> 168: 0.1584
+  127 <-> 118: 0.1671
+  127 <-> 5: 0.1651
+  127 <-> 106: 0.1548
+  127 <-> 7: 0.1696
+  127 <-> 67: 0.1519
+  190 <-> 95: 0.1940
+  190 <-> 23: 0.1723
+  190 <-> 168: 0.1619
+  190 <-> 118: 0.1618
+  190 <-> 5: 0.1544
+  190 <-> 7: 0.2000
+  190 <-> 67: 0.2112
+  95 <-> 23: 0.1572
+  95 <-> 168: 0.1570
+  95 <-> 118: 0.1978
+  95 <-> 5: 0.1748
+  95 <-> 7: 0.1863
+  95 <-> 67: 0.1710
+  23 <-> 168: 0.1706
+  23 <-> 118: 0.1900
+  23 <-> 5: 0.1524
+  23 <-> 106: 0.1890
+  23 <-> 7: 0.1780
+  168 <-> 118: 0.1562
+  118 <-> 5: 0.1587
+  118 <-> 7: 0.1852
+  118 <-> 67: 0.1784
+  5 <-> 7: 0.1692
+  5 <-> 67: 0.1509
+  106 <-> 7: 0.1505
+  7 <-> 67: 0.2464
+
+lam=0.5: overlap with standard=4/10, indices=[127, 41, 129, 109, 168, 95, 106, 45, 97, 147]
+
+lam=0.6: overlap with standard=7/10, indices=[127, 61, 168, 95, 106, 129, 41, 23, 190, 5]
+
+lam=0.7: overlap with standard=8/10, indices=[127, 95, 168, 106, 190, 23, 5, 129, 118, 41]
+
+lam=0.8: overlap with standard=9/10, indices=[127, 95, 168, 190, 23, 5, 118, 106, 129, 7]
+
+lam=0.9: overlap with standard=9/10, indices=[127, 190, 168, 95, 23, 118, 5, 106, 7, 129]
+
+lam=1.0: overlap with standard=10/10, indices=[127, 190, 95, 23, 168, 118, 5, 106, 7, 67]
+
+--- Detailed lam=0.7 ---
+Pairwise similarities among MMR top-10:
+  127 <-> 95: 0.1619
+  127 <-> 168: 0.1584
+  127 <-> 106: 0.1548
+  127 <-> 190: 0.1743
+  127 <-> 23: 0.1886
+  127 <-> 5: 0.1651
+  127 <-> 118: 0.1671
+  95 <-> 168: 0.1570
+  95 <-> 190: 0.1940
+  95 <-> 23: 0.1572
+  95 <-> 5: 0.1748
+  95 <-> 118: 0.1978
+  168 <-> 190: 0.1619
+  168 <-> 23: 0.1706
+  168 <-> 118: 0.1562
+  106 <-> 23: 0.1890
+  190 <-> 23: 0.1723
+  190 <-> 5: 0.1544
+  190 <-> 118: 0.1618
+  23 <-> 5: 0.1524
+  23 <-> 118: 0.1900
+  5 <-> 118: 0.1587
+
+High-similarity pairs (>0.15): standard=35, MMR=22
+Unique labels: standard=12, MMR=10
+Prototype complete.

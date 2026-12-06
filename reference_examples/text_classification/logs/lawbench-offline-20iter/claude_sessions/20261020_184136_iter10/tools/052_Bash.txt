@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "from text_classification.agents.query_first_prompt import *; print('query_first_prompt OK')"
+
+description: Validate query_first_prompt import
+
+--- output ---
+query_first_prompt OK

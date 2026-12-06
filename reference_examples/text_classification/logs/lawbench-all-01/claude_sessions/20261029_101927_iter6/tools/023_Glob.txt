@@ -1,0 +1,8 @@
+Glob
+
+pattern:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\__init__.py
+
+
+--- output ---
+agents\__init__.py

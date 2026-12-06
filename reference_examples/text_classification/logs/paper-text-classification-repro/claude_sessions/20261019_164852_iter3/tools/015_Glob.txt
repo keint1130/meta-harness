@@ -1,0 +1,26 @@
+Glob
+
+pattern: logs/paper-text-classification-repro/**/val.json
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+logs\paper-text-classification-repro\USPTO\no_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\Symptom2Disease\no_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\LawBench\no_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\Symptom2Disease\fewshot_all\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\USPTO\fewshot_all\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\LawBench\fewshot_all\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\USPTO\lesson_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\Symptom2Disease\lesson_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\LawBench\lesson_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\Symptom2Disease\contrastive_error_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\USPTO\contrastive_error_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\LawBench\contrastive_error_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\USPTO\knn_retrieval_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\Symptom2Disease\knn_retrieval_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\LawBench\knn_retrieval_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\Symptom2Disease\label_catalog_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\USPTO\label_catalog_memory\gpt-oss-120b\val.json
+logs\paper-text-classification-repro\LawBench\label_catalog_memory\gpt-oss-120b\val.json

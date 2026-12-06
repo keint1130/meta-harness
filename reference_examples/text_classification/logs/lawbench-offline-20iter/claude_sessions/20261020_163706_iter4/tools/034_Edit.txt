@@ -1,0 +1,18 @@
+Edit: agents\tfidf_retrieval.py
+
+replace_all: False
+old_string:
+def _extract_ngrams(text: str, ns: tuple[int, ...] = (2, 3)) -> list[str]:
+    ngrams = []
+    for n in ns:
+        for i in range(len(text) - n + 1):
+            ngrams.append(text[i : i + n])
+    return ngrams
+
+new_string:
+def _extract_ngrams(text: str) -> list[str]:
+    return [text[i : i + 2] for i in range(len(text) - 1)]
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\tfidf_retrieval.py has been updated successfully. (file state is current in your context — no need to Read it back)

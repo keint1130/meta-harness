@@ -1,0 +1,29 @@
+Edit: agents\label_grounding_bm25.py
+
+replace_all: False
+old_string:
+class BM25Retrieval(MemorySystem):
+    """BM25-based retrieval with routing between dense and sparse strategies."""
+
+    def __init__(self, llm: LLMCallable):
+        super().__init__(llm)
+        self.examples: list[dict[str, str]] = []
+        self._set_cache: list[set[str]] = []
+        self._bm25_index = BM25Index()
+        self._label_set: set[str] = set()
+
+new_string:
+class LabelGroundingBM25(MemorySystem):
+    """BM25 retrieval with post-prediction label grounding."""
+
+    def __init__(self, llm: LLMCallable):
+        super().__init__(llm)
+        self.examples: list[dict[str, str]] = []
+        self._set_cache: list[set[str]] = []
+        self._bm25_index = BM25Index()
+        self._label_set: set[str] = set()
+        self._label_lower_map: dict[str, str] = {}
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\label_grounding_bm25.py has been updated successfully. (file state is current in your context — no need to Read it back)

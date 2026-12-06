@@ -1,0 +1,33 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification"
+uv run python -I -c "
+import json
+
+# Load BM25 memory state for LawBench to prototype with
+with open('logs/offline-1epoch-20iter/LawBench/bm25_retrieval/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    data = json.loads(f.read())
+examples = data['examples']
+print(f'LawBench: {len(examples)} examples')
+
+# Check document length distribution
+lengths = []
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    lengths.append(len(raw_q))
+lengths.sort()
+print(f'Doc lengths: min={min(lengths)}, median={lengths[len(lengths)//2]}, max={max(lengths)}, mean={sum(lengths)/len(lengths):.0f}')
+print(f'Docs > 1000 chars: {sum(1 for l in lengths if l > 1000)}')
+print(f'Docs > 3000 chars: {sum(1 for l in lengths if l > 3000)}')
+print(f'Docs > 5000 chars: {sum(1 for l in lengths if l > 5000)}')
+" 2>&1
+
+description: Analyze LawBench document length distribution
+
+--- output ---
+LawBench: 200 examples
+Doc lengths: min=30, median=361, max=9784, mean=508
+Docs > 1000 chars: 15
+Docs > 3000 chars: 2
+Docs > 5000 chars: 1

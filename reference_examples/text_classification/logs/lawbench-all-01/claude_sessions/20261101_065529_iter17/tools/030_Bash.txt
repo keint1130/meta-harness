@@ -1,0 +1,105 @@
+Bash
+
+command:
+PYTHONIOENCODING=utf-8 python -I -c "
+import json, math, sys
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+mem = json.load(open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/universal_synth_guide/gpt-oss-120b/memory.json'))
+data = json.loads(mem) if isinstance(mem, str) else mem
+examples = data['examples']
+
+def tokenize(text):
+    return [ch if '\u4e00' <= ch <= '\u9fff' else ch.lower() for ch in text if ('\u4e00' <= ch <= '\u9fff') or ch.isalnum()]
+
+n = len(examples)
+df = defaultdict(int)
+tf_docs = []
+doc_lens = []
+for i, ex in enumerate(examples):
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n
+idf = {t: math.log((n-f+0.5)/(f+0.5)+1) for t,f in df.items()}
+
+def bm25(qtokens, didx):
+    tf = tf_docs[didx]
+    dl = doc_lens[didx]
+    k1, b = 1.2, 0.75
+    s = 0.0
+    for t in qtokens:
+        if t not in tf: continue
+        term_tf = tf[t]
+        s += idf[t]*(term_tf*(k1+1))/(term_tf+k1*(1-b+b*dl/avgdl))
+    return s
+
+# Label-name-aware BM25: boost score when query contains tokens from the example's label name
+def label_name_bm25(qtokens, didx):
+    base = bm25(qtokens, didx)
+    # Get label tokens for this example
+    label_tokens = set(tokenize(examples[didx]['target']))
+    query_set = set(qtokens)
+    # Count overlap between query tokens and label name tokens
+    overlap = query_set & label_tokens
+    if overlap:
+        # Boost proportional to overlap fraction
+        boost = 1.0 + 0.3 * len(overlap) / max(1, len(label_tokens))
+        return base * boost
+    return base
+
+# Compare hit rates
+std_hits = name_hits = 0
+for qi in range(n):
+    qtokens = tokenize(examples[qi].get('raw_question', examples[qi]['input']))
+    true_labels = set(l.strip() for l in examples[qi]['target'].split(';'))
+    
+    scores_std = [(i, bm25(qtokens, i)) for i in range(n) if i != qi]
+    scores_name = [(i, label_name_bm25(qtokens, i)) for i in range(n) if i != qi]
+    scores_std.sort(key=lambda x: -x[1])
+    scores_name.sort(key=lambda x: -x[1])
+    
+    std_labels = set()
+    for idx, _ in scores_std[:15]:
+        for l in examples[idx]['target'].split(';'):
+            std_labels.add(l.strip())
+    
+    name_labels = set()
+    for idx, _ in scores_name[:15]:
+        for l in examples[idx]['target'].split(';'):
+            name_labels.add(l.strip())
+    
+    if true_labels & std_labels:
+        std_hits += 1
+    if true_labels & name_labels:
+        name_hits += 1
+
+print(f'Standard BM25 hit@15: {std_hits}/{n} ({100*std_hits/n:.1f}%)')
+print(f'Label-name BM25 hit@15: {name_hits}/{n} ({100*name_hits/n:.1f}%)')
+
+# Check how many label names overlap with query tokens at all
+overlap_count = 0
+for qi in range(n):
+    qtokens = set(tokenize(examples[qi].get('raw_question', examples[qi]['input'])))
+    true_label_tokens = set()
+    for l in examples[qi]['target'].split(';'):
+        true_label_tokens.update(tokenize(l.strip()))
+    if qtokens & true_label_tokens:
+        overlap_count += 1
+print(f'Queries with true label name tokens in text: {overlap_count}/{n} ({100*overlap_count/n:.1f}%)')
+" 2>&1
+
+description: Prototype label-name-aware BM25 retrieval
+
+--- output ---
+Standard BM25 hit@15: 128/200 (64.0%)
+Label-name BM25 hit@15: 139/200 (69.5%)
+Queries with true label name tokens in text: 190/200 (95.0%)

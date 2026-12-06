@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/cot_exemplar_memory.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/corrective_cot_memory.py"
+
+description: Copy base for corrective_cot_memory
+
+--- output ---
+(Bash completed with no output)

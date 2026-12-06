@@ -1,0 +1,53 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+errors = []
+with open('logs/paper-text-classification-repro/LawBench/knn_retrieval_memory/gpt-oss-120b/log.jsonl', encoding='utf-8') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step' and not d.get('ok', True):
+            errors.append({'pred': d['pred'], 'tgt': d['tgt']})
+
+for i, e in enumerate(errors[:30]):
+    print(f'{i}: pred={e[\"pred\"]}  tgt={e[\"tgt\"]}')
+print(f'\nTotal errors: {len(errors)}')
+"
+
+description: Extract LawBench prediction errors with UTF-8 encoding
+
+--- output ---
+0: pred=[罪名]伪造国家机关证件罪<eoa>  tgt=伪造、变造、买卖国家机关公文、证件、印章
+1: pred=[罪名]敲诈勒索罪;非法控制计算机信息系统罪<eoa>  tgt=破坏计算机信息系统
+2: pred=[罪名]故意毁坏财物罪<eoa>  tgt=故意毁坏财物
+3: pred=[罪名]拐骗儿童罪<eoa>  tgt=拐骗儿童
+4: pred=[罪名]拐卖妇女<eoa>  tgt=拐卖妇女、儿童
+5: pred=[罪名]受贿<eoa>  tgt=非国家工作人员受贿
+6: pred=[罪名]诈骗<eoa>  tgt=诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫
+7: pred=[罪名]故意伤害罪;故意毁坏财物罪<eoa>  tgt=故意伤害;故意毁坏财物
+8: pred=[罪名]盗窃<eoa>  tgt=非法获取公民个人信息
+9: pred=[罪名]诈骗<eoa>  tgt=信用卡诈骗
+10: pred=[罪名]非法使用爆炸物罪<eoa>  tgt=危险物品肇事
+11: pred=[罪名]滥用职权罪;受贿罪<eoa>  tgt=受贿;滥用职权
+12: pred=[罪名]非法买卖血液<eoa>  tgt=非法组织卖血
+13: pred=[罪名]盗窃<eoa>  tgt=盗窃;掩饰、隐瞒犯罪所得、犯罪所得收益
+14: pred=[罪名]持有毒品罪<eoa>  tgt=非法持有毒品
+15: pred=[罪名]盗窃;掩饰、隐瞒犯罪所得、犯罪所得收益<eoa>  tgt=走私普通货物、物品;盗窃
+16: pred=[罪名]故意伤害;破坏生产经营<eoa>  tgt=故意伤害;聚众扰乱社会秩序
+17: pred=[罪名]破坏公用电信设施罪<eoa>  tgt=破坏广播电视设施、公用电信设施;盗窃
+18: pred=[罪名]故意伤害;编造虚假恐怖信息<eoa>  tgt=故意伤害;编造、故意传播虚假恐怖信息
+19: pred=[罪名]贷款诈骗<eoa>  tgt=违法发放贷款
+20: pred=[罪名]诈骗<eoa>  tgt=合同诈骗
+21: pred=[罪名]诈骗<eoa>  tgt=保险诈骗
+22: pred=[罪名]诈骗<eoa>  tgt=提供侵入、非法控制计算机信息系统程序、工具
+23: pred=[罪名]诈骗<eoa>  tgt=金融凭证诈骗
+24: pred=[罪名]盗窃;教唆他人吸毒<eoa>  tgt=盗窃;引诱、教唆、欺骗他人吸毒
+25: pred=[罪名]过失致人死亡<eoa>  tgt=过失以危险方法危害公共安全
+26: pred=[罪名]盗窃;诈骗<eoa>  tgt=持有、使用假币;盗窃
+27: pred=[罪名]非法种植罂粟<eoa>  tgt=非法种植毒品原植物
+28: pred=[罪名]放火<eoa>  tgt=爆炸
+29: pred=[罪名]重大责任事故罪;隐瞒事故罪<eoa>  tgt=重大责任事故
+
+Total errors: 145

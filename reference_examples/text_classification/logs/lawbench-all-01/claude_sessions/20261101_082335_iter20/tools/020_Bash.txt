@@ -1,0 +1,51 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys
+sys.stdout.reconfigure(encoding='utf-8')
+mem = json.load(open('logs/lawbench-all-01/LawBench/top3_selftest_guide/gpt-oss-120b/memory.json', encoding='utf-8'))
+state = json.loads(mem) if isinstance(mem, str) else mem
+descs = state.get('label_descriptions', {})
+for i, (k, v) in enumerate(list(descs.items())[:8]):
+    print(f'  {k}: {v}')
+print('---')
+confused = state.get('confused_labels', {})
+for i, (k, v) in enumerate(list(confused.items())[:15]):
+    print(f'  {k} -> {v}')
+print(f'Total confused: {len(confused)}, Total desc: {len(descs)}')
+# Check guide size
+guide_text = '\n'.join(f'{k}: {v}' if v and v != k else k for k, v in sorted(descs.items()))
+print(f'Guide text length: {len(guide_text)} chars')
+"
+
+
+description: Examine memory state with UTF-8
+
+--- output ---
+  介绍贿赂: 介绍贿赂指中介撮合行贿受贿，未直接收送贿赂。
+  传授犯罪方法: 传授犯罪方法罪在于向他人传授实施犯罪的技术手段，而非直接实施犯罪。
+  传播性病: 明知携带梅毒仍与他人发生性行为，构成传播性病。
+  伪造、变造、买卖国家机关公文、证件、印章: 专指伪造、变造或买卖国家机关公文、证件、印章，区别于一般诈骗。
+  伪造、变造居民身份证: 伪造、变造居民身份证指非法制作或改动身份证以冒用身份，区别于仅涉及盗窃、诈骗的行为。
+  伪造公司、企业、事业单位、人民团体印章: 伪造印章指制造假章，属于伪造行为；诈骗是以欺骗手段骗取财物。
+  侮辱: 侮辱罪是对受害人进行人格贬损的行为，区别于强奸等性侵罪。
+  侵占: 受托占有后以挂失补领手段非法取走全部存款。
+---
+  生产、销售假药 -> 非法生产、买卖、运输、邮寄、储存
+  提供侵入、非法控制计算机信息系统程序、工具 -> 诈骗
+  行贿 -> 受贿
+  诈骗 -> 盗窃
+  妨害信用卡管理 -> 盗窃
+  假冒注册商标 -> 生产、销售伪劣产品
+  赌博 -> 诈骗
+  开设赌场 -> 诈骗
+  贪污 -> 挪用公款
+  重大责任事故 -> 过失致人死亡
+  单位行贿 -> 行贿
+  合同诈骗 -> 诈骗
+  非法占用农用地 -> 破坏生产经营
+  编造、故意传播虚假恐怖信息 -> 妨害公务
+  故意伤害 -> 妨害公务
+Total confused: 32, Total desc: 134
+Guide text length: 5265 chars

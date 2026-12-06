@@ -1,0 +1,11 @@
+Glob
+
+pattern: logs/offline-1epoch-20iter/*/label_grounding_bm25/gpt-oss-120b/val.json
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+
+--- output ---
+logs\offline-1epoch-20iter\USPTO\label_grounding_bm25\gpt-oss-120b\val.json
+logs\offline-1epoch-20iter\Symptom2Disease\label_grounding_bm25\gpt-oss-120b\val.json
+logs\offline-1epoch-20iter\LawBench\label_grounding_bm25\gpt-oss-120b\val.json

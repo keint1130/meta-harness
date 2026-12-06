@@ -1,0 +1,10 @@
+Bash
+
+command:
+for sys in difficulty_aware dual_budget; do echo "=== $sys ==="; for ds in USPTO Symptom2Disease LawBench; do f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/logs/$ds/$sys/openrouter-openai-gpt-oss-120b/val.json"; if [ -f "$f" ]; then echo "$ds: $(cat "$f" | head -1)"; fi; done; done
+
+description: Get per-dataset val results for iteration 6 systems
+
+--- output ---
+=== difficulty_aware ===
+=== dual_budget ===

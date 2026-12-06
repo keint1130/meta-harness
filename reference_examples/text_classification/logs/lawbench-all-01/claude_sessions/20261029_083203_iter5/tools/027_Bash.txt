@@ -1,0 +1,166 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, sys
+from collections import defaultdict
+sys.stdout.reconfigure(encoding='utf-8')
+
+with open('logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json', encoding='utf-8') as f:
+    state = json.load(f)
+examples = state['examples']
+
+def tokenize(text):
+    tokens = []
+    for ch in text:
+        if '\u4e00' <= ch <= '\u9fff':
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+def truncate(text, limit=300):
+    if len(text) <= limit:
+        return text
+    ends = set('。！？；.!?;\n')
+    for i in range(limit, max(limit-80, 0), -1):
+        if text[i] in ends:
+            return text[:i+1]
+    return text[:limit]
+
+# Build BM25 index
+n = len(examples)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+for ex in examples:
+    text = ex.get('raw_question', ex['input'])
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = {}
+    for t in tokens:
+        tf[t] = tf.get(t, 0) + 1
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+avgdl = sum(doc_lens) / n
+idf_map = {}
+for t, freq in df.items():
+    idf_map[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+def bm25(q_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    s = 0.0
+    for t in q_tokens:
+        if t not in tf:
+            continue
+        term_tf = tf[t]
+        s += idf_map.get(t, 0) * (term_tf * (k1+1)) / (term_tf + k1*(1-b+b*dl/avgdl))
+    return s
+
+# Test with query index 10 (should be a common label)
+for qi in [10, 30, 50, 70, 90]:
+    query = examples[qi].get('raw_question', examples[qi]['input'])
+    q_tokens = tokenize(query)
+    scores = [(i, bm25(q_tokens, i)) for i in range(n) if i != qi]
+    scores.sort(key=lambda x: -x[1])
+    
+    # Simulate BM25 top-K with budget
+    budget = 25000  # leave room for label list + prompt
+    parts = []
+    total = 0
+    labels_seen = set()
+    for idx, sc in scores:
+        ex = examples[idx]
+        question = truncate(ex.get('raw_question', ex['input']))
+        part = f'Case: {question}\nCharge: {ex[\"target\"]}'
+        if total + len(part) > budget:
+            break
+        parts.append(part)
+        total += len(part) + 2
+        for l in ex['target'].split(';'):
+            labels_seen.add(l.strip())
+    
+    print(f'Query {qi} (label={examples[qi][\"target\"][:30]}): {len(parts)} examples fit, {len(labels_seen)} unique labels covered')
+print()
+
+# Now test MMR with same budget
+print('--- Testing MMR (lambda=0.7) ---')
+qi = 50
+query = examples[qi].get('raw_question', examples[qi]['input'])
+q_tokens = tokenize(query)
+all_scores = [(i, bm25(q_tokens, i)) for i in range(n) if i != qi]
+all_scores.sort(key=lambda x: -x[1])
+bm25_map = {s[0]: s[1] for s in all_scores}
+max_bm25 = max(bm25_map.values()) if bm25_map else 1.0
+
+# MMR with budget
+budget = 25000
+selected_idxs = []
+candidates = list(range(len(all_scores)))
+total = 0
+mmr_labels = set()
+lam = 0.7
+
+while candidates:
+    best_val = -999
+    best_c = -1
+    for c in candidates:
+        idx = all_scores[c][0]
+        rel = bm25_map[idx] / max_bm25
+        if selected_idxs:
+            # Quick similarity: just BM25 between doc tokens
+            doc_tokens = list(tf_docs[idx].keys())
+            max_sim = max(bm25(doc_tokens, s) for s in selected_idxs)
+            norm_sim = max_sim / max_bm25 if max_bm25 > 0 else 0
+        else:
+            norm_sim = 0
+        v = lam * rel - (1-lam) * norm_sim
+        if v > best_val:
+            best_val = v
+            best_c = c
+    if best_c < 0:
+        break
+    idx = all_scores[best_c][0]
+    ex = examples[idx]
+    question = truncate(ex.get('raw_question', ex['input']))
+    part = f'Case: {question}\nCharge: {ex[\"target\"]}'
+    if total + len(part) > budget:
+        # Check if any remaining candidates would fit
+        found = False
+        for c in candidates:
+            idx2 = all_scores[c][0]
+            ex2 = examples[idx2]
+            q2 = truncate(ex2.get('raw_question', ex2['input']))
+            p2 = f'Case: {q2}\nCharge: {ex2[\"target\"]}'
+            if total + len(p2) <= budget:
+                found = True
+                break
+        if not found:
+            break
+        candidates.remove(best_c)
+        continue
+    selected_idxs.append(idx)
+    candidates.remove(best_c)
+    total += len(part) + 2
+    for l in ex['target'].split(';'):
+        mmr_labels.add(l.strip())
+
+print(f'MMR: {len(selected_idxs)} examples, {len(mmr_labels)} unique labels')
+"
+
+
+description: Compare BM25 top-K vs MMR label coverage with full budget
+timeout: 120000
+
+--- output ---
+Query 10 (label=信用卡诈骗): 83 examples fit, 75 unique labels covered
+Query 30 (label=盗窃;引诱、教唆、欺骗他人吸毒): 86 examples fit, 78 unique labels covered
+Query 50 (label=虐待被监管人): 82 examples fit, 75 unique labels covered
+Query 70 (label=假冒注册商标): 83 examples fit, 73 unique labels covered
+Query 90 (label=动植物检疫徇私舞弊): 84 examples fit, 77 unique labels covered
+
+--- Testing MMR (lambda=0.7) ---
+MMR: 85 examples, 80 unique labels

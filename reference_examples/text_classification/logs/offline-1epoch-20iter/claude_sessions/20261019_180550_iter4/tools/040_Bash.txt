@@ -1,0 +1,29 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I "C:/Users/keinf/tmp/proto_compress.py" 2>&1
+
+description: Prototype compression impact on example fitting
+timeout: 30000
+
+--- output ---
+=== LawBench (200 examples, 143 labels) ===
+  trunc@0     : 200 examples, 143 labels,  3647 chars
+  trunc@200   : 142 examples, 111 labels, 29826 chars
+  trunc@300   : 105 examples,  89 labels, 29826 chars
+  trunc@500   :  80 examples,  73 labels, 29876 chars
+  no trunc    :  58 examples,  56 labels, 29836 chars
+
+=== Symptom2Disease (200 examples, 22 labels) ===
+  trunc@0     : 200 examples,  22 labels,  4274 chars
+  trunc@200   : 177 examples,  22 labels, 29840 chars
+  trunc@300   : 175 examples,  22 labels, 29944 chars
+  trunc@500   : 175 examples,  22 labels, 29944 chars
+  no trunc    : 175 examples,  22 labels, 29944 chars
+
+=== USPTO (50 examples, 50 labels) ===
+  trunc@0     :  50 examples,  50 labels,  3000 chars
+  trunc@200   :  50 examples,  50 labels,  8665 chars
+  trunc@300   :  50 examples,  50 labels,  8665 chars
+  trunc@500   :  50 examples,  50 labels,  8665 chars
+  no trunc    :  50 examples,  50 labels,  8665 chars

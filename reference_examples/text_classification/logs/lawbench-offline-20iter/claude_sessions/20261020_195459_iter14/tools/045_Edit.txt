@@ -1,0 +1,14 @@
+Edit: agents\forced_reasoning_memory.py
+
+replace_all: False
+old_string:
+REASONING_BATCH_SIZE = 10
+REASONING_TRIGGER_INTERVAL = 20
+
+new_string:
+REASONING_BATCH_SIZE = 10
+REASONING_TRIGGER_INTERVAL = 10
+
+
+--- output ---
+The file C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\forced_reasoning_memory.py has been updated successfully.

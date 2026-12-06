@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+tail -5 "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\llm_distilled_guide\openrouter_openai_gpt-oss-120b\log.jsonl" 2>/dev/null
+
+description: Read last training log entries for top system
+
+--- output ---
+Exit code 1

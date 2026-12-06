@@ -1,0 +1,21 @@
+Read: agents\cot_exemplar_memory.py
+
+offset: 0
+limit: 15
+
+--- output ---
+0	"""CoT exemplar memory: enrich similarity-phase examples with reasoning chains from correct predictions."""
+1	
+2	import hashlib
+3	import json
+4	import random
+5	import re
+6	from collections import defaultdict
+7	from typing import Any
+8	
+9	from ..llm import LLMCallable
+10	from ..memory_system import MemorySystem, extract_json_field
+11	
+12	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+13	
+14	{label_catalog}

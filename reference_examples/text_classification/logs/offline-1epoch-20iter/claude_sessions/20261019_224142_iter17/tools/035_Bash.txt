@@ -1,0 +1,176 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, math, re, sys, io
+from collections import Counter
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+mem = json.load(open('logs/offline-1epoch-20iter/LawBench/coverage_bm25/gpt-oss-120b/memory.json','r',encoding='utf-8'))
+examples = mem['examples']
+
+def tokenize_set(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    tokens.update(chinese)
+    for i in range(len(chinese)-1):
+        tokens.add(chinese[i]+chinese[i+1])
+    return tokens
+
+def tokenize_counter(text):
+    words = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(words)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+doc_freqs = Counter()
+doc_tfs = []
+doc_lengths = []
+num_docs = len(examples)
+total_doc_len = 0
+set_caches = []
+
+for ex in examples:
+    raw_q = ex.get('raw_question', ex['input'])
+    tf = tokenize_counter(raw_q)
+    doc_tfs.append(tf)
+    doc_len = sum(tf.values())
+    doc_lengths.append(doc_len)
+    total_doc_len += doc_len
+    set_caches.append(tokenize_set(raw_q))
+    for t in tf:
+        doc_freqs[t] += 1
+
+avgdl = total_doc_len / num_docs
+
+def bm25_score(query_terms, doc_idx, k1=1.5, b=0.75):
+    doc_tf = doc_tfs[doc_idx]
+    dl = doc_lengths[doc_idx]
+    s = 0.0
+    for t in query_terms:
+        if t not in doc_tf: continue
+        tf_val = doc_tf[t]
+        df = doc_freqs.get(t, 0)
+        if df == 0: continue
+        idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+        num = tf_val * (k1 + 1)
+        den = tf_val + k1 * (1 - b + b * dl / avgdl)
+        s += idf * num / den
+    return s
+
+def truncate(text, max_len):
+    if len(text) <= max_len: return text
+    cut = text[:max_len]
+    for sep in ('\n', '。', '.', '；', '，', ',', ' '):
+        last = cut.rfind(sep)
+        if last > max_len * 0.5:
+            return cut[:last+1].rstrip()
+    return cut
+
+import random
+random.seed(42)
+test_indices = random.sample(range(len(examples)), 10)
+
+MAX_CHARS = 30000
+
+# Compare 3 approaches across 10 queries:
+# A: Standard coverage_bm25 (300 char trunc)
+# B: Compressed deep (5 full anchors + 150 char coverage)
+# C: Self-consistency (2 different orderings — measure ordering agreement)
+
+for qi in test_indices[:3]:
+    query_text = examples[qi].get('raw_question', examples[qi]['input'])
+    true_label = examples[qi]['target']
+    query_terms = tokenize_set(query_text)
+    
+    scores = [(bm25_score(query_terms, i), i) for i in range(len(examples)) if i != qi]
+    scores.sort(reverse=True)
+    
+    # Approach A: Standard 300-char coverage
+    seen_a = set(); total_a = 0; selected_a = []
+    for s, i in scores:
+        label = examples[i]['target']
+        if label in seen_a: continue
+        raw_q = examples[i].get('raw_question', examples[i]['input'])
+        display = truncate(raw_q, 300)
+        part_len = len(f'Q: {display}\nA: {label}') + 2
+        if total_a + part_len > MAX_CHARS: continue
+        selected_a.append(i); total_a += part_len; seen_a.add(label)
+    
+    # Approach B: 5 full anchors + 150-char coverage
+    anchors = [(s, i) for s, i in scores[:5]]
+    anchor_labels = set(examples[i]['target'] for _, i in anchors)
+    total_b = sum(len(f'Q: {examples[i].get(\"raw_question\", examples[i][\"input\"])}\nA: {examples[i][\"target\"]}') + 2 for _, i in anchors)
+    seen_b = set(anchor_labels)
+    coverage_b = []
+    for s, i in scores:
+        label = examples[i]['target']
+        if label in seen_b: continue
+        raw_q = examples[i].get('raw_question', examples[i]['input'])
+        display = truncate(raw_q, 150)
+        part_len = len(f'Q: {display}\nA: {label}') + 2
+        if total_b + part_len > MAX_CHARS: continue
+        coverage_b.append(i); total_b += part_len; seen_b.add(label)
+    
+    true_in_a = true_label in seen_a
+    true_in_b = true_label in seen_b
+    
+    print(f'Q{qi}: A={len(seen_a)} labels ({true_in_a}), B={len(seen_b)} labels (anchors={len(anchors)}+coverage={len(coverage_b)}, {true_in_b}), true_label={true_label[:20]}')
+
+# Summary stats across all 10
+print()
+for approach, trunc in [('A_300', 300), ('B_150+anchors', 150)]:
+    label_counts = []
+    true_in_count = 0
+    for qi in test_indices:
+        query_text = examples[qi].get('raw_question', examples[qi]['input'])
+        true_label = examples[qi]['target']
+        query_terms = tokenize_set(query_text)
+        scores2 = [(bm25_score(query_terms, i), i) for i in range(len(examples)) if i != qi]
+        scores2.sort(reverse=True)
+        
+        if approach == 'A_300':
+            seen = set(); total = 0
+            for s, i in scores2:
+                label = examples[i]['target']
+                if label in seen: continue
+                raw_q = examples[i].get('raw_question', examples[i]['input'])
+                display = truncate(raw_q, 300)
+                part_len = len(f'Q: {display}\nA: {label}') + 2
+                if total + part_len > MAX_CHARS: continue
+                seen.add(label); total += part_len
+        else:
+            seen = set()
+            total = sum(len(f'Q: {examples[i].get(\"raw_question\", examples[i][\"input\"])}\nA: {examples[i][\"target\"]}') + 2 for _, i in scores2[:5])
+            seen = set(examples[i]['target'] for _, i in scores2[:5])
+            for s, i in scores2:
+                label = examples[i]['target']
+                if label in seen: continue
+                raw_q = examples[i].get('raw_question', examples[i]['input'])
+                display = truncate(raw_q, 150)
+                part_len = len(f'Q: {display}\nA: {label}') + 2
+                if total + part_len > MAX_CHARS: continue
+                seen.add(label); total += part_len
+        
+        label_counts.append(len(seen))
+        if true_label in seen: true_in_count += 1
+    
+    avg = sum(label_counts)/len(label_counts)
+    print(f'{approach}: avg_labels={avg:.0f}, true_label_found={true_in_count}/10')
+" 2>&1
+
+
+description: Compare label coverage: standard 300-char vs 5 anchors + 150-char compressed
+timeout: 120000
+
+--- output ---
+Q163: A=115 labels (True), B=143 labels (anchors=5+coverage=138, True), true_label=生产、销售假药
+Q28: A=115 labels (False), B=142 labels (anchors=5+coverage=137, False), true_label=提供侵入、非法控制计算机信息系统程序、工
+Q6: A=114 labels (True), B=143 labels (anchors=5+coverage=138, True), true_label=行贿
+
+A_300: avg_labels=114, true_label_found=6/10
+B_150+anchors: avg_labels=141, true_label_found=6/10

@@ -1,0 +1,22 @@
+Read: logs\lawbench-offline-20iter\LawBench\cot_exemplar_memory\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.48,
+3	  "correct": 24,
+4	  "total": 50,
+5	  "dataset": "LawBench",
+6	  "memory": "agents/cot_exemplar_memory.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "offline",
+10	  "num_epochs": 1,
+11	  "timestamp": "2026-10-21T03:57:10.624229",
+12	  "runtime_seconds": 115.6,
+13	  "memory_context_chars": 30252,
+14	  "llm_calls": 100,
+15	  "llm_input_tokens": 1262129,
+16	  "llm_output_tokens": 29366,
+17	  "llm_total_tokens": 1291495
+18	}

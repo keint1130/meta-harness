@@ -1,0 +1,18 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import sys; sys.stdout.reconfigure(encoding='utf-8')
+exec(open(r'C:\Users\keinf\AppData\Local\Temp\proto_voter.py', encoding='utf-8').read())
+" 2>&1
+
+description: Run voter prototype
+
+--- output ---
+All agree: 故意伤害
+2-1 split: 故意伤害
+All disagree (fallback): 故意伤害
+Multi-label: 故意伤害;盗窃
+
+Voting mechanism validated. Key risk: error correlation between perspectives.
+Mitigation: third prompt uses a fundamentally different framing (elimination).

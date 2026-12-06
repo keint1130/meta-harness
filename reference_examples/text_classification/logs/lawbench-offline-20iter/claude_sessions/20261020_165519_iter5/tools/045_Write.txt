@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 5,
+  "candidates": [
+    {
+      "name": "diversity_similarity",
+      "file": "agents/diversity_similarity.py",
+      "hypothesis": "A unified scoring function (similarity + diversity_bonus * new_labels) that greedily selects examples without fixed budget splits will outperform hybrid_retrieval's two-phase approach by naturally balancing query relevance and label coverage, improving accuracy by 2%+",
+      "axis": "exploitation",
+      "base_system": "hybrid_retrieval",
+      "components": ["unified_scoring", "diversity_bonus", "greedy_combined_selection", "no_budget_split"]
+    },
+    {
+      "name": "adaptive_context",
+      "file": "agents/adaptive_context.py",
+      "hypothesis": "Organizing examples into semantically labeled sections (reference cases + closely related cases) with similarity-ascending ordering that places the most relevant examples near the query will outperform flat example lists by leveraging LLM recency bias and structured attention",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["sectioned_prompt", "similarity_ordering", "recency_bias", "reference_vs_relevant_split"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

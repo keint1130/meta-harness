@@ -1,0 +1,9 @@
+Bash
+
+command:
+find "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" -name "memory_system.py" -not -path "*/logs/*" | head -3
+
+description: Find memory_system base class
+
+--- output ---
+C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/memory_system.py

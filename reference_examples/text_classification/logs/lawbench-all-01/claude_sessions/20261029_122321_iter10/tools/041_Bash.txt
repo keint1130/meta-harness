@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\llm_distilled_guide.py" "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\agents\keyword_guided_retrieval.py"
+
+description: Copy frontier system as base for candidate 3
+
+--- output ---
+(Bash completed with no output)

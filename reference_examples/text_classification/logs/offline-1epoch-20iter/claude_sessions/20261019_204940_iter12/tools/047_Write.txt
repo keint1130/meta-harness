@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 12,
+  "candidates": [
+    {
+      "name": "discriminative_prompt",
+      "file": "agents/discriminative_prompt.py",
+      "hypothesis": "Adding statistically-derived discriminative term features (terms concentrated in specific labels vs spread across many) per candidate label to the sparse-regime prompt will improve accuracy by giving the LLM explicit signal about what distinguishes each candidate category, especially on high-cardinality tasks where label boundaries are subtle",
+      "axis": "exploitation",
+      "base_system": "bm25_retrieval",
+      "components": ["discriminative_features", "per_label_term_stats", "feature_extraction", "bm25_scoring", "density_routing"]
+    },
+    {
+      "name": "adaptive_context_bm25",
+      "file": "agents/adaptive_context_bm25.py",
+      "hypothesis": "Dynamically adjusting context budget per query based on BM25 score concentration (smaller budget for confident matches to reduce noise, larger budget for uncertain matches to increase label coverage) will outperform the fixed 30000-char budget by optimizing the relevance-coverage tradeoff per query",
+      "axis": "exploration",
+      "base_system": "bm25_retrieval",
+      "components": ["adaptive_context_budget", "confidence_scoring", "per_query_sizing", "bm25_scoring", "density_routing"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

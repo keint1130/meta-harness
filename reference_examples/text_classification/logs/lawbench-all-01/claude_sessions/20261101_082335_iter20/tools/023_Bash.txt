@@ -1,0 +1,116 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, math, sys, random
+from collections import defaultdict, Counter
+sys.stdout.reconfigure(encoding='utf-8')
+
+# Load memory state
+mem = json.load(open('logs/lawbench-all-01/LawBench/top3_selftest_guide/gpt-oss-120b/memory.json', encoding='utf-8'))
+state = json.loads(mem) if isinstance(mem, str) else mem
+examples = state['examples']
+
+# Prototype: BM25-based ambiguity detection
+# For each training example, compute BM25 similarity to all other examples
+# An example is 'ambiguous' if its nearest neighbors have different labels
+
+def tokenize(text):
+    return [ch for ch in text if '一' <= ch <= '鿿' or ch.isalnum()]
+
+# Build index
+texts = [ex.get('raw_question', ex['input']) for ex in examples]
+n = len(texts)
+tf_docs = []
+doc_lens = []
+df = defaultdict(int)
+for text in texts:
+    tokens = tokenize(text)
+    doc_lens.append(len(tokens))
+    tf = Counter(tokens)
+    tf_docs.append(tf)
+    for t in set(tokens):
+        df[t] += 1
+
+avgdl = sum(doc_lens) / n
+idf = {t: math.log((n - f + 0.5) / (f + 0.5) + 1) for t, f in df.items()}
+
+def bm25(query_tokens, doc_idx):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    k1, b = 1.2, 0.75
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf: continue
+        term_tf = tf[t]
+        score += idf.get(t, 0) * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+# Find ambiguous examples: top-5 BM25 neighbors, check label diversity
+ambiguous = []
+for i in range(n):
+    qtok = tokenize(texts[i])
+    scores = [(j, bm25(qtok, j)) for j in range(n) if j != i]
+    scores.sort(key=lambda x: -x[1])
+    top5_labels = [examples[j]['target'] for j, _ in scores[:5]]
+    true_label = examples[i]['target']
+    different_count = sum(1 for l in top5_labels if l != true_label)
+    ambiguous.append((i, different_count, top5_labels))
+
+# Sort by ambiguity
+ambiguous.sort(key=lambda x: -x[1])
+print('Most ambiguous examples (top-5 neighbors with different labels):')
+for i, (idx, diff, top5) in enumerate(ambiguous[:10]):
+    true = examples[idx]['target']
+    print(f'  [{idx}] true={true}, {diff}/5 different neighbors')
+    
+print(f'\\nAmbiguity distribution:')
+from collections import Counter
+amb_dist = Counter(x[1] for x in ambiguous)
+for k in sorted(amb_dist):
+    print(f'  {k}/5 different: {amb_dist[k]} examples')
+
+# Compare: random 30 vs top-30 ambiguous
+rng = random.Random(42)
+random_30 = set(rng.sample(range(n), 30))
+ambiguous_30 = set(x[0] for x in ambiguous[:30])
+print(f'\\nRandom 30: avg ambiguity = {sum(ambiguous[i][1] for i in random_30)/30:.1f}')
+print(f'Top-30 ambiguous: avg ambiguity = {sum(x[1] for x in ambiguous[:30])/30:.1f}')
+
+# How many unique labels in each set
+random_labels = set()
+for i in random_30:
+    for l in examples[i]['target'].split(';'):
+        random_labels.add(l.strip())
+amb_labels = set()
+for x in ambiguous[:30]:
+    for l in examples[x[0]]['target'].split(';'):
+        amb_labels.add(l.strip())
+print(f'Random 30 covers {len(random_labels)} labels, Ambiguous 30 covers {len(amb_labels)} labels')
+"
+
+
+description: Prototype BM25-based ambiguity detection for self-test
+
+--- output ---
+Most ambiguous examples (top-5 neighbors with different labels):
+  [0] true=伪造、变造、买卖国家机关公文、证件、印章, 5/5 different neighbors
+  [1] true=破坏计算机信息系统, 5/5 different neighbors
+  [2] true=故意毁坏财物, 5/5 different neighbors
+  [3] true=拐骗儿童, 5/5 different neighbors
+  [4] true=拐卖妇女、儿童, 5/5 different neighbors
+  [5] true=非国家工作人员受贿, 5/5 different neighbors
+  [6] true=行贿, 5/5 different neighbors
+  [7] true=诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫, 5/5 different neighbors
+  [8] true=故意伤害;故意毁坏财物, 5/5 different neighbors
+  [9] true=非法获取公民个人信息, 5/5 different neighbors
+
+Ambiguity distribution:
+  2/5 different: 7 examples
+  3/5 different: 9 examples
+  4/5 different: 34 examples
+  5/5 different: 150 examples
+
+Random 30: avg ambiguity = 4.5
+Top-30 ambiguous: avg ambiguity = 5.0
+Random 30 covers 33 labels, Ambiguous 30 covers 32 labels

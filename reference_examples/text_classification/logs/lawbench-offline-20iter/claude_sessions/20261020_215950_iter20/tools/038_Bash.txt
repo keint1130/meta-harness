@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && cp agents/knn_label_boost_memory.py agents/label_priority_retrieval.py
+
+description: Copy base system for exploitation candidate
+
+--- output ---
+(Bash completed with no output)

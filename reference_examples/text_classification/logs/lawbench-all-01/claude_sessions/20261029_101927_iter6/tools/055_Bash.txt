@@ -1,0 +1,9 @@
+Bash
+
+command:
+rm -f "C:/tmp/proto_ngram.py" "C:/tmp/proto_ngram2.py" "C:/tmp/proto_extract.py" "C:/tmp/proto_knn_vote.py"
+
+description: Clean up prototype scripts
+
+--- output ---
+(Bash completed with no output)

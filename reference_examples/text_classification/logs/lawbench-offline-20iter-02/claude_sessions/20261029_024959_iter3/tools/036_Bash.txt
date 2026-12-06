@@ -1,0 +1,14 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "from text_classification.agents.bm25_retriever import *; print('bm25_retriever OK')" && uv run python -c "from text_classification.agents.label_anchor_retriever import *; print('label_anchor_retriever OK')" && uv run python -c "from text_classification.agents.tfidf_centroid_classifier import *; print('tfidf_centroid_classifier OK')"
+
+description: Validate all three candidate imports
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    from text_classification.agents.bm25_retriever import *; print('bm25_retriever OK')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'text_classification'

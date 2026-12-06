@@ -1,0 +1,38 @@
+Bash
+
+command:
+python -I -c "
+import json
+# Check val_epoch records
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'val_epoch':
+            # Print a subset of keys
+            keys = list(d.keys())
+            print('Keys:', keys[:15])
+            # Print accuracy info
+            print('Accuracy:', d.get('accuracy'))
+            print('Correct:', d.get('correct'))
+            print('Total:', d.get('total'))
+            # Print results if available
+            results = d.get('results', [])
+            print(f'Num results: {len(results)}')
+            if results:
+                wrong = [r for r in results if not r.get('was_correct')]
+                print(f'Wrong: {len(wrong)}')
+                for r in wrong[:10]:
+                    print(f\"  Pred: {r.get('prediction','')[:80]}\")
+                    print(f\"  GT:   {r.get('ground_truth','')[:80]}\")
+                    print()
+            break
+"
+
+description: Examine val_epoch records for error patterns
+
+--- output ---
+Keys: ['type', 't', 'epoch', 'val_acc', 'val_correct', 'val_total']
+Accuracy: None
+Correct: None
+Total: None
+Num results: 0

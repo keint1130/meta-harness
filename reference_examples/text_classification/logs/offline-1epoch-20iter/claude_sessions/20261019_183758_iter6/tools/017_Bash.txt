@@ -1,0 +1,26 @@
+Bash [ERROR]
+
+command:
+python3 -I -c "
+import json, os
+
+base = 'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter'
+systems = ['confusion_aware', 'contrastive_retrieval', 'tfidf_retrieval', 'similarity_retrieval', 'compact_retrieval', 'fewshot_all', 'no_memory', 'reflexion_learner', 'label_stratified', 'mmr_retrieval', 'taxonomy_similarity', 'two_stage_classifier']
+datasets = ['USPTO', 'Symptom2Disease', 'LawBench']
+
+for ds in datasets:
+    print(f'=== {ds} ===')
+    for sys in systems:
+        p = os.path.join(base, ds, sys, 'gpt-oss-120b', 'val.json')
+        if os.path.exists(p):
+            with open(p) as f:
+                d = json.load(f)
+            print(f'  {sys}: {d[\"accuracy\"]}')
+"
+
+
+description: Read per-dataset val accuracy for all systems
+
+--- output ---
+Exit code 49
+Python

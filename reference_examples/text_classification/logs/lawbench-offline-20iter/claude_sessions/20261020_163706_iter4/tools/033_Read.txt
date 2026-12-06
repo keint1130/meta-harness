@@ -1,0 +1,17 @@
+Read: ..\..\..\..\..\AppData\Local\Temp\claude\C--Users-keinf-vscode-MoHarness-meta-harness-main-clean-reference-examples-text-classification\7ce331b4-8d83-4f2d-a72b-4adb30d194a2\tasks\b7cvkx89s.output
+
+
+--- output ---
+1	bigrams only: top-10 precision=13.3% (hits=266/2000)
+2	2+3 grams: top-10 precision=12.2% (hits=243/2000)
+3	2+3+4 grams: top-10 precision=11.2% (hits=224/2000)
+4	3+4 grams: top-10 precision=9.4% (hits=188/2000)
+5	3-grams only: top-10 precision=10.6% (hits=212/2000)
+6	4-grams only: top-10 precision=7.9% (hits=158/2000)
+7	
+8	BM25 (2, 3): top-10 precision=11.3%
+9	BM25 (2, 3, 4): top-10 precision=10.2%
+10	BM25 (3, 4): top-10 precision=8.0%
+11	
+12	[exited with code 0]
+13	

@@ -1,0 +1,106 @@
+Read: agents\error_driven_resynthesize.py
+
+offset: 120
+limit: 100
+
+--- output ---
+120	        if not segment:
+121	            continue
+122	        for prefix in ["[罪名]", "[答案]"]:
+123	            if segment.startswith(prefix):
+124	                segment = segment[len(prefix):]
+125	        for suffix in ["<eoa>", "</eoa>"]:
+126	            if segment.endswith(suffix):
+127	                segment = segment[: -len(suffix)]
+128	        segment = segment.strip()
+129	        if not segment:
+130	            continue
+131	        if segment in known_labels:
+132	            parts.append(segment)
+133	            continue
+134	        if segment.endswith("罪") and segment[:-1] in known_labels:
+135	            parts.append(segment[:-1])
+136	            continue
+137	        parts.append(segment)
+138	    return ";".join(parts)
+139	
+140	
+141	class ErrorDrivenResynthesize(MemorySystem):
+142	
+143	    def __init__(self, llm: LLMCallable):
+144	        super().__init__(llm)
+145	        self.examples: list[dict[str, str]] = []
+146	        self._known_labels: set[str] = set()
+147	        self._label_descriptions: dict[str, str] = {}
+148	        self._label_examples: dict[str, list[str]] = defaultdict(list)
+149	        self._confused_labels: dict[str, str] = {}
+150	        self._distilled = False
+151	        self._index_dirty = True
+152	        self._tf_docs: list[dict[str, int]] = []
+153	        self._doc_lens: list[int] = []
+154	        self._idf: dict[str, float] = {}
+155	        self._avgdl: float = 1.0
+156	
+157	    def _rebuild_index(self) -> None:
+158	        if not self._index_dirty:
+159	            return
+160	        n = len(self.examples)
+161	        self._tf_docs = []
+162	        self._doc_lens = []
+163	        df: dict[str, int] = defaultdict(int)
+164	
+165	        for ex in self.examples:
+166	            text = ex.get("raw_question", ex["input"])
+167	            tokens = _tokenize(text)
+168	            self._doc_lens.append(len(tokens))
+169	            tf: dict[str, int] = {}
+170	            for t in tokens:
+171	                tf[t] = tf.get(t, 0) + 1
+172	            self._tf_docs.append(tf)
+173	            for t in set(tokens):
+174	                df[t] += 1
+175	
+176	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+177	        self._idf = {}
+178	        for t, freq in df.items():
+179	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+180	        self._index_dirty = False
+181	
+182	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+183	        tf = self._tf_docs[doc_idx]
+184	        dl = self._doc_lens[doc_idx]
+185	        k1, b = 1.2, 0.75
+186	        score = 0.0
+187	        for t in query_tokens:
+188	            if t not in tf:
+189	                continue
+190	            idf = self._idf.get(t, 0)
+191	            term_tf = tf[t]
+192	            score += idf * (term_tf * (k1 + 1)) / (
+193	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+194	            )
+195	        return score
+196	
+197	    def _self_test(self) -> dict[str, str]:
+198	        """Self-test on a sample of training data to find confused labels."""
+199	        if not self.examples:
+200	            return {}
+201	
+202	        label_list = "、".join(sorted(self._known_labels))
+203	        rng = random.Random(42)
+204	        sample_indices = rng.sample(
+205	            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+206	        )
+207	
+208	        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+209	
+210	        for idx in sample_indices:
+211	            ex = self.examples[idx]
+212	            input_text = ex.get("raw_question", ex["input"])
+213	            true_labels = {l.strip() for l in ex["target"].split(";")}
+214	
+215	            prompt = SELF_TEST_PROMPT.format(
+216	                label_list=label_list,
+217	                input=input_text[:300],
+218	            )
+219	            response = self.call_llm(prompt)

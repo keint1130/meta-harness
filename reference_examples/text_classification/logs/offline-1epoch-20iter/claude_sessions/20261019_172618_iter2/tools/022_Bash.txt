@@ -1,0 +1,37 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && uv run python -c "
+import json
+for ds in ['Symptom2Disease', 'LawBench', 'USPTO']:
+    for mem in ['fewshot_all', 'reflexion_learner', 'label_stratified']:
+        path = f'logs/offline-1epoch-20iter/{ds}/{mem}/gpt-oss-120b/log.jsonl'
+        try:
+            with open(path) as f:
+                lines = [json.loads(l) for l in f if l.strip()]
+            val_preds = [l for l in lines if l.get('type') == 'val_prediction']
+            errors = [p for p in val_preds if not p.get('was_correct', True)]
+            print(f'{ds}/{mem}: {len(val_preds)} val, {len(errors)} errors')
+            if errors[:2]:
+                for e in errors[:2]:
+                    pred = e.get('prediction','?')[:60]
+                    gt = e.get('ground_truth','?')[:60]
+                    print(f'  P:{pred} -> GT:{gt}')
+        except: pass
+    print()
+"
+
+description: Analyze error patterns across all datasets and systems
+
+--- output ---
+Symptom2Disease/fewshot_all: 0 val, 0 errors
+Symptom2Disease/reflexion_learner: 0 val, 0 errors
+Symptom2Disease/label_stratified: 0 val, 0 errors
+
+LawBench/fewshot_all: 0 val, 0 errors
+LawBench/reflexion_learner: 0 val, 0 errors
+LawBench/label_stratified: 0 val, 0 errors
+
+USPTO/fewshot_all: 0 val, 0 errors
+USPTO/reflexion_learner: 0 val, 0 errors
+USPTO/label_stratified: 0 val, 0 errors

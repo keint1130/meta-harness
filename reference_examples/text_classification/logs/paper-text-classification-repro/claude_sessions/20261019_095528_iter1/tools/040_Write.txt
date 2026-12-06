@@ -1,0 +1,29 @@
+Write: logs\paper-text-classification-repro\pending_eval.json
+
+content:
+{
+  "iteration": 1,
+  "candidates": [
+    {
+      "name": "lesson_memory",
+      "file": "agents/lesson_memory.py",
+      "hypothesis": "LLM-synthesized error lessons will improve accuracy over raw fewshot examples by providing compressed, generalizable correction rules that address systematic mistake patterns like label formatting and category confusion",
+      "axis": "exploitation",
+      "base_system": "fewshot_all",
+      "components": ["llm_lesson_synthesis", "error_batch_analysis", "guidelines_prompt_section", "hybrid_lessons_plus_examples"]
+    },
+    {
+      "name": "contrastive_error_memory",
+      "file": "agents/contrastive_error_memory.py",
+      "hypothesis": "Presenting past errors as contrastive wrong-to-correct pairs in the prompt will outperform uniform fewshot by teaching the model what specific mistakes to avoid rather than just showing correct examples",
+      "axis": "exploration",
+      "base_system": "fewshot_all",
+      "components": ["contrastive_pairs", "error_priority_retrieval", "dual_pool_storage", "wrong_prediction_tracking"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\pending_eval.json (file state is current in your context — no need to Read it back)

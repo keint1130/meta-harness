@@ -1,0 +1,29 @@
+Write: logs\lawbench-offline-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 6,
+  "candidates": [
+    {
+      "name": "role_format_hybrid",
+      "file": "agents/role_format_hybrid.py",
+      "hypothesis": "Formatting coverage-phase examples in compact form (200 chars) while keeping similarity-phase examples full will fit 80+ coverage examples (82% label coverage) instead of ~52 (54%), improving accuracy by 2%+ over hybrid_retrieval's 46%",
+      "axis": "exploitation",
+      "base_system": "hybrid_retrieval",
+      "components": ["role_adaptive_format", "compact_coverage", "full_similarity", "dual_format_prompt"]
+    },
+    {
+      "name": "compressed_full_coverage",
+      "file": "agents/compressed_full_coverage.py",
+      "hypothesis": "Including ALL 200 training examples in 120-char compressed form (no selection) will outperform selection-based approaches by eliminating selection bias and achieving 100% label coverage, improving accuracy by 2%+",
+      "axis": "exploration",
+      "base_system": "hybrid_retrieval",
+      "components": ["universal_compression", "zero_selection", "full_coverage", "similarity_ordering"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

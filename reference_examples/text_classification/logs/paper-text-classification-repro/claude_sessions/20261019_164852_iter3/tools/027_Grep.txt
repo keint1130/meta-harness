@@ -1,0 +1,53 @@
+Grep
+
+pattern: "type": "step".*"ok": false
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\LawBench\knn_retrieval_memory\gpt-oss-120b\log.jsonl
+
+output_mode: content
+head_limit: 40
+-o: True
+
+--- output ---
+2:[Omitted long matching line]
+5:[Omitted long matching line]
+7:[Omitted long matching line]
+9:[Omitted long matching line]
+11:[Omitted long matching line]
+13:[Omitted long matching line]
+17:[Omitted long matching line]
+19:[Omitted long matching line]
+21:[Omitted long matching line]
+23:[Omitted long matching line]
+25:[Omitted long matching line]
+27:[Omitted long matching line]
+29:[Omitted long matching line]
+31:[Omitted long matching line]
+33:[Omitted long matching line]
+35:[Omitted long matching line]
+39:[Omitted long matching line]
+45:[Omitted long matching line]
+47:[Omitted long matching line]
+49:[Omitted long matching line]
+55:[Omitted long matching line]
+57:[Omitted long matching line]
+59:[Omitted long matching line]
+61:[Omitted long matching line]
+63:[Omitted long matching line]
+65:[Omitted long matching line]
+67:[Omitted long matching line]
+69:[Omitted long matching line]
+71:[Omitted long matching line]
+73:[Omitted long matching line]
+77:[Omitted long matching line]
+83:[Omitted long matching line]
+85:[Omitted long matching line]
+87:[Omitted long matching line]
+89:[Omitted long matching line]
+91:[Omitted long matching line]
+95:[Omitted long matching line]
+97:[Omitted long matching line]
+99:[Omitted long matching line]
+101:[Omitted long matching line]
+
+[Showing results with pagination = limit: 40]

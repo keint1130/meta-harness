@@ -1,0 +1,34 @@
+Grep
+
+pattern: was_correct
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification
+
+glob: *.py
+output_mode: files_with_matches
+
+--- output ---
+Found 23 files
+agents\confusion_contrastive.py
+agents\reflexion_learner.py
+logs\lawbench-offline-20iter-02\agents_snapshot_20261029\contrastive_error_memory.py
+logs\lawbench-offline-20iter\agents_snapshot_20261021\stripped_unigram_memory.py
+logs\lawbench-offline-20iter\agents_snapshot_20261021\forced_reasoning_memory.py
+logs\lawbench-offline-20iter\agents_snapshot_20261021\corrective_cot_memory.py
+logs\lawbench-offline-20iter\agents_snapshot_20261021\frequency_stratified_retrieval.py
+logs\lawbench-offline-20iter\agents_snapshot_20261021\confusion_aware_prompt.py
+logs\lawbench-offline-20iter\agents_snapshot_20261021\cot_exemplar_memory.py
+logs\lawbench-offline-20iter\agents_snapshot_20261021\error_boosted_retrieval.py
+logs\lawbench-offline-20iter\agents_snapshot_20261021\error_rule_learner.py
+logs\lawbench-offline-20iter\agents_snapshot_20261021\confusion_contrastive.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\error_corrective_coverage.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\calibrated_coverage.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\difficulty_aware.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\confusion_aware.py
+logs\offline-1epoch-20iter\agents_snapshot_offline_20261021\reflexion_learner.py
+logs\paper-text-classification-repro\agents_snapshot_online_20261020\contrastive_error_memory.py
+logs\paper-text-classification-repro\agents_snapshot_online_20261020\lesson_memory.py
+inner_loop.py
+tests\test_data.py
+memory_system.py
+data\evaluators.py

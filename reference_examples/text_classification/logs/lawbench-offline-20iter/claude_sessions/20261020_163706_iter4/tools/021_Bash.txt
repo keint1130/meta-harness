@@ -1,0 +1,35 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "
+import json
+with open('logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+eval_entries = []
+for line in lines:
+    d = json.loads(line)
+    if d.get('type') == 'eval':
+        eval_entries.append(d)
+print(f'Total eval entries: {len(eval_entries)}')
+correct = sum(1 for e in eval_entries if e.get('was_correct'))
+print(f'Correct: {correct}/{len(eval_entries)} = {correct/len(eval_entries)*100:.1f}%')
+errors = [e for e in eval_entries if not e.get('was_correct')]
+print(f'\nErrors: {len(errors)}')
+for e in errors[:8]:
+    print(f'  Pred: {e.get(\"prediction\",\"?\")[:80]}')
+    print(f'  True: {e.get(\"ground_truth\",\"?\")[:80]}')
+    print()
+"
+
+
+description: Analyze validation errors from hybrid_retrieval
+timeout: 30000
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 12, in <module>
+    print(f'Correct: {correct}/{len(eval_entries)} = {correct/len(eval_entries)*100:.1f}%')
+                                                      ~~~~~~~^~~~~~~~~~~~~~~~~~
+ZeroDivisionError: division by zero
+Total eval entries: 0

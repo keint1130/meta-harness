@@ -1,0 +1,9 @@
+Bash
+
+command:
+find "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" -name "bm25_retrieval.py" 2>/dev/null
+
+description: Find bm25_retrieval implementation
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification/logs/offline-1epoch-20iter/agents_snapshot_offline_20261021/bm25_retrieval.py

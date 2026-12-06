@@ -1,0 +1,21 @@
+Bash
+
+command:
+# Check if individual val predictions are logged as separate entries
+python -c "
+import json
+with open(r'C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/llm_distilled_guide/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if 'prediction' in d or 'was_correct' in d:
+            print(json.dumps(d, ensure_ascii=False)[:200])
+            break
+    else:
+        print('No individual prediction entries found')
+# Also check the memory state for what labels/descriptions were synthesized
+"
+
+description: Check for individual prediction entries
+
+--- output ---
+No individual prediction entries found

@@ -1,0 +1,148 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import math, re
+from collections import defaultdict
+
+# Prototype 2: Contrastive pair retrieval
+# Instead of flat example listing, organize as contrastive pairs
+
+def tokenize(text):
+    tokens = set(re.findall(r'[a-zA-Z0-9]+', text.lower()))
+    return tokens
+
+def jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Simulated examples with labels
+examples = [
+    ('Patient has fever and cough', 'Flu'),
+    ('Patient has fever and rash', 'Measles'),
+    ('Patient has sore throat and fever', 'Flu'),
+    ('Patient has headache and rash', 'Measles'),
+    ('Patient has chest pain and breathing difficulty', 'Pneumonia'),
+    ('Patient has cough and chest pain', 'Pneumonia'),
+    ('Patient has runny nose and sneezing', 'Cold'),
+    ('Patient has mild cough and congestion', 'Cold'),
+]
+
+token_cache = [tokenize(ex[0]) for ex in examples]
+
+# Simulated query
+query = 'Patient has fever and mild cough'
+query_tokens = tokenize(query)
+
+# Step 1: Retrieve top-K similar examples
+scored = [(jaccard(query_tokens, token_cache[i]), i) for i in range(len(examples))]
+scored.sort(reverse=True)
+
+print('Top similar examples:')
+for sim, i in scored[:6]:
+    print(f'  sim={sim:.3f} label={examples[i][1]}: {examples[i][0]}')
+
+# Step 2: Group retrieved by label
+retrieved = scored[:6]
+by_label = defaultdict(list)
+for sim, i in retrieved:
+    by_label[examples[i][1]].append((sim, i))
+
+print(f'\nLabels in retrieved: {list(by_label.keys())}')
+
+# Step 3: Find contrastive pairs - for each pair of labels, find most similar examples
+import itertools
+contrastive_pairs = []
+labels = list(by_label.keys())
+for la, lb in itertools.combinations(labels, 2):
+    best_sim = -1
+    best_pair = None
+    for _, ia in by_label[la]:
+        for _, ib in by_label[lb]:
+            sim = jaccard(token_cache[ia], token_cache[ib])
+            if sim > best_sim:
+                best_sim = sim
+                best_pair = (ia, ib)
+    if best_pair:
+        contrastive_pairs.append((la, lb, best_pair[0], best_pair[1], best_sim))
+
+contrastive_pairs.sort(key=lambda x: -x[4])
+
+print('\nContrastive pairs (most similar cross-label):')
+for la, lb, ia, ib, sim in contrastive_pairs:
+    print(f'  {la} vs {lb} (sim={sim:.3f}):')
+    print(f'    {la}: {examples[ia][0]}')
+    print(f'    {lb}: {examples[ib][0]}')
+
+# Step 4: Format prompt section
+print('\n--- Prompt section ---')
+print('**Contrastive examples (note differences between similar cases):**')
+for la, lb, ia, ib, sim in contrastive_pairs[:3]:
+    print(f'')
+    print(f'Case: {examples[ia][0]}')
+    print(f'Answer: {la}')
+    print(f'vs.')
+    print(f'Case: {examples[ib][0]}')
+    print(f'Answer: {lb}')
+
+print('\nPrototype 2 works!')
+"
+
+
+description: Prototype contrastive pair retrieval mechanism
+timeout: 15000
+
+--- output ---
+Top similar examples:
+  sim=0.833 label=Flu: Patient has fever and cough
+  sim=0.714 label=Cold: Patient has mild cough and congestion
+  sim=0.571 label=Measles: Patient has fever and rash
+  sim=0.500 label=Pneumonia: Patient has cough and chest pain
+  sim=0.500 label=Flu: Patient has sore throat and fever
+  sim=0.375 label=Measles: Patient has headache and rash
+
+Labels in retrieved: ['Flu', 'Cold', 'Measles', 'Pneumonia']
+
+Contrastive pairs (most similar cross-label):
+  Flu vs Measles (sim=0.667):
+    Flu: Patient has fever and cough
+    Measles: Patient has fever and rash
+  Flu vs Cold (sim=0.571):
+    Flu: Patient has fever and cough
+    Cold: Patient has mild cough and congestion
+  Flu vs Pneumonia (sim=0.571):
+    Flu: Patient has fever and cough
+    Pneumonia: Patient has cough and chest pain
+  Cold vs Pneumonia (sim=0.500):
+    Cold: Patient has mild cough and congestion
+    Pneumonia: Patient has cough and chest pain
+  Cold vs Measles (sim=0.375):
+    Cold: Patient has mild cough and congestion
+    Measles: Patient has fever and rash
+  Measles vs Pneumonia (sim=0.375):
+    Measles: Patient has fever and rash
+    Pneumonia: Patient has cough and chest pain
+
+--- Prompt section ---
+**Contrastive examples (note differences between similar cases):**
+
+Case: Patient has fever and cough
+Answer: Flu
+vs.
+Case: Patient has fever and rash
+Answer: Measles
+
+Case: Patient has fever and cough
+Answer: Flu
+vs.
+Case: Patient has mild cough and congestion
+Answer: Cold
+
+Case: Patient has fever and cough
+Answer: Flu
+vs.
+Case: Patient has cough and chest pain
+Answer: Pneumonia
+
+Prototype 2 works!

@@ -1,0 +1,105 @@
+Read: inner_loop.py
+
+limit: 100
+
+--- output ---
+1	"""Inner Loop: Online and offline training with memory systems."""
+2	
+3	import json
+4	import threading
+5	import time
+6	from collections.abc import Callable
+7	from concurrent.futures import ThreadPoolExecutor, as_completed
+8	from datetime import datetime
+9	from pathlib import Path
+10	from typing import Any
+11	
+12	from .memory_system import MemorySystem
+13	
+14	
+15	class JSONLLogger:
+16	    """Append-only JSONL logger. Thread-safe."""
+17	
+18	    def __init__(
+19	        self, path: str | None = None, checkpoint_steps: set[int] | None = None
+20	    ):
+21	        self.path = Path(path) if path else None
+22	        self.start_time = time.time()
+23	        self.checkpoint_steps = checkpoint_steps or set()
+24	        self._lock = threading.Lock()
+25	        if self.path:
+26	            self.path.parent.mkdir(parents=True, exist_ok=True)
+27	            self.path.write_text("")
+28	
+29	    def log(self, type: str, **data):
+30	        """Write a log entry. All logging goes through this method."""
+31	        if not self.path:
+32	            return
+33	        entry = {"type": type, "t": round(time.time() - self.start_time, 2), **data}
+34	        with self._lock:
+35	            with open(self.path, "a") as f:
+36	                f.write(json.dumps(entry) + "\n")
+37	
+38	    def checkpoint(self, step: int, memory_state: str):
+39	        if step in self.checkpoint_steps:
+40	            self.log("checkpoint", step=step, memory_state=memory_state)
+41	
+42	
+43	def _get_eval_kwargs(ex: dict[str, Any]) -> dict[str, Any]:
+44	    """Extract evaluation kwargs from example, handling raw_input -> input_nums mapping."""
+45	    kwargs = {k: v for k, v in ex.items() if k not in ("input", "target")}
+46	    if "raw_input" in ex:
+47	        kwargs["input_nums"] = ex["raw_input"]
+48	    return kwargs
+49	
+50	
+51	def _unpack_eval_result(raw) -> tuple[bool, dict]:
+52	    """Normalize evaluator output to (ok, metrics).
+53	
+54	    Evaluators return either:
+55	    - bool: simple correct/incorrect
+56	    - dict: {"was_correct": bool, "metrics": {...}}
+57	    """
+58	    if isinstance(raw, dict):
+59	        return raw["was_correct"], raw.get("metrics", {})
+60	    return bool(raw), {}
+61	
+62	
+63	def compute_micro_f1(predictions: list[dict]) -> float:
+64	    """Compute Micro-F1 from predictions with tp/fp/fn metrics.
+65	
+66	    Sums tp/fp/fn across all predictions that have them, computes global F1.
+67	    Returns 0.0 if no tp/fp/fn data found.
+68	    """
+69	    total_tp = total_fp = total_fn = 0
+70	    has_data = False
+71	    for p in predictions:
+72	        m = p.get("metrics", {})
+73	        if "tp" in m:
+74	            total_tp += m["tp"]
+75	            total_fp += m["fp"]
+76	            total_fn += m["fn"]
+77	            has_data = True
+78	    if not has_data:
+79	        return 0.0
+80	    precision = total_tp / (total_tp + total_fp) if (total_tp + total_fp) > 0 else 0.0
+81	    recall = total_tp / (total_tp + total_fn) if (total_tp + total_fn) > 0 else 0.0
+82	    if precision + recall == 0:
+83	        return 0.0
+84	    return 2 * precision * recall / (precision + recall)
+85	
+86	
+87	def make_result(preds: list[dict]) -> dict:
+88	    """Build result dict from predictions, including micro_f1/avg_f1 when available."""
+89	    correct = sum(1 for p in preds if p["was_correct"])
+90	    result = {
+91	        "accuracy": correct / len(preds) if preds else 0.0,
+92	        "correct": correct,
+93	        "total": len(preds),
+94	    }
+95	    # Compute rich metrics if any prediction has them
+96	    f1_values = [
+97	        p["metrics"]["f1"] for p in preds if p.get("metrics", {}).get("f1") is not None
+98	    ]
+99	    if f1_values:
+100	        result["avg_f1"] = sum(f1_values) / len(f1_values)

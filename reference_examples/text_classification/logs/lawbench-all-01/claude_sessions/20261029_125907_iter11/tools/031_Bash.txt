@@ -1,0 +1,33 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification" && python -I "C:/Users/keinf/tmp/proto_self_optimized.py"
+
+description: Run self-optimized prompt prototype
+
+--- output ---
+Guideline generation prompt: 731 chars
+
+Prompt content:
+I tested a classifier on criminal case charge prediction. Here are the common errors:
+
+- True: 伪造公司、企业、事业单位、人民团体印章 → Predicted: 诈骗
+- True: 合同诈骗 → Predicted: 诈骗
+- True: 失火 → Predicted: 过失以危险方法危害公共安全
+- True: 寻衅滋事 → Predicted: 故意伤害
+- True: 故意伤害 → Predicted: 故意伤害、编造、故意传播虚假恐怖信息
+- True: 编造、故意传播虚假恐怖信息 → Predicted: 故意伤害、编造、故意传播虚假恐怖信息
+- True: 职务侵占 → Predicted: 盗窃
+- True: 虐待被监管人 → Predicted: 故意伤害
+- True: 违法发放贷款 → Predicted: 贷款诈骗
+- True: 非法携带枪支、弹药、管制刀具、危险物品危及公共安全 → Predicted: 故意伤害
+
+Based on these error patterns, write 3-5 concise classification guidelines (each under 40 characters, in Chinese) that would help avoid these mistakes. Focus on GENERAL principles, not specific charge pairs.
+
+Format each guideline as a numbered list item.
+
+Sample guidelines: 99 chars
+Context budget impact: minimal (~200 chars)
+
+Estimated full prompt overhead from guidelines: ~199 chars
+This is very efficient — minimal context cost for potentially high impact

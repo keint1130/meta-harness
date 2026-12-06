@@ -1,0 +1,51 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I C:/tmp/proto_bm25.py 2>&1
+
+description: Run BM25 vs Jaccard prototype comparison
+timeout: 30000
+
+--- output ---
+Loaded 200 examples
+
+Query target: 伪造、变造、买卖国家机关公文、证件、印章
+  BM25 top-5 labels: ['伪造、变造、买卖国家机关公文、证件、印章', '贪污', '伪造公司、企业、事业单位、人民团体印章', '非法吸收公众存款', '集资诈骗']
+  Jaccard top-5 labels: ['贪污', '掩饰、隐瞒犯罪所得、犯罪所得收益', '滥伐林木', '违法发放贷款', '伪造、变造、买卖国家机关公文、证件、印章']
+    K=5: BM25 label hit=True, Jaccard label hit=True
+    K=10: BM25 label hit=True, Jaccard label hit=True
+    K=20: BM25 label hit=True, Jaccard label hit=True
+
+Query target: 虐待被监管人
+  BM25 top-5 labels: ['故意伤害;组织、强迫、引诱、容留、介绍卖淫;强迫卖淫', '故意伤害;非法买卖制毒物品', '诽谤', '故意伤害', '故意伤害;编造、故意传播虚假恐怖信息']
+  Jaccard top-5 labels: ['故意伤害;组织、强迫、引诱、容留、介绍卖淫;强迫卖淫', '重大责任事故', '合同诈骗', '故意伤害', '虐待被监管人']
+    K=5: BM25 label hit=False, Jaccard label hit=True
+    K=10: BM25 label hit=False, Jaccard label hit=True
+    K=20: BM25 label hit=True, Jaccard label hit=True
+
+Query target: 故意伤害;虐待
+  BM25 top-5 labels: ['非法携带枪支、弹药、管制刀具、危险物品危及公共安全;寻衅滋事', '故意伤害', '故意伤害;绑架;寻衅滋事', '盗窃;非法持有毒品', '受贿;滥用职权']
+  Jaccard top-5 labels: ['故意伤害', '非法携带枪支、弹药、管制刀具、危险物品危及公共安全;寻衅滋事', '非法制造、买卖、运输、邮寄、储存枪支、弹药、爆炸物', '盗窃;非法狩猎', '虐待被监管人']
+    K=5: BM25 label hit=True, Jaccard label hit=True
+    K=10: BM25 label hit=True, Jaccard label hit=True
+    K=20: BM25 label hit=True, Jaccard label hit=True
+
+Query target: 非法拘禁
+  BM25 top-5 labels: ['盗窃;非法持有毒品', '非法携带枪支、弹药、管制刀具、危险物品危及公共安全;寻衅滋事', '非法行医;非法进行节育手术', '盗窃;开设赌场', '故意伤害;故意毁坏财物']
+  Jaccard top-5 labels: ['非国家工作人员受贿', '过失致人死亡;破坏生产经营', '非国家工作人员受贿', '诈骗;组织、强迫、引诱、容留、介绍卖淫;引诱、容留、介绍卖淫', '非法进行节育手术']
+    K=5: BM25 label hit=False, Jaccard label hit=False
+    K=10: BM25 label hit=False, Jaccard label hit=False
+    K=20: BM25 label hit=False, Jaccard label hit=False
+
+Query target: 受贿
+  BM25 top-5 labels: ['挪用资金', '单位行贿;利用影响力受贿', '受贿;滥用职权', '受贿;滥用职权', '受贿;滥用职权']
+  Jaccard top-5 labels: ['挪用资金', '职务侵占', '贪污', '非国家工作人员受贿', '非国家工作人员受贿']
+    K=5: BM25 label hit=True, Jaccard label hit=True
+    K=10: BM25 label hit=True, Jaccard label hit=True
+    K=20: BM25 label hit=True, Jaccard label hit=True
+
+--- Coverage Analysis ---
+Total unique labels: 134
+  K=20: BM25 labels=24, Jaccard labels=22
+  K=40: BM25 labels=43, Jaccard labels=42
+  K=60: BM25 labels=61, Jaccard labels=58

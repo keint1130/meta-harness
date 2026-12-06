@@ -1,0 +1,167 @@
+Read: agents\lesson_memory.py
+
+
+--- output ---
+1	"""Lesson Memory — LLM-synthesized error rules + raw examples.
+2	
+3	Instead of showing only raw Q/A pairs, this system uses the LLM to analyze
+4	batches of errors and synthesize concise correction rules (lessons).
+5	At prediction time, these lessons are injected as guidelines alongside
+6	a small set of raw examples for grounding.
+7	"""
+8	
+9	import hashlib
+10	import json
+11	import random
+12	import re
+13	from typing import Any
+14	
+15	from ..llm import LLMCallable
+16	from ..memory_system import MemorySystem, extract_json_field
+17	
+18	LESSON_GENERATION_PROMPT = """Analyze these prediction errors and extract 1-3 concise, general rules to avoid similar mistakes in the future.
+19	
+20	{errors_section}
+21	
+22	Write each rule as a single actionable sentence. Focus on PATTERNS across errors, not individual cases.
+23	Each rule must start on a new line with "Rule:" prefix.
+24	Do NOT reference specific examples. Write rules that generalize."""
+25	
+26	PREDICT_PROMPT = """{guidelines_section}Solve the problem below.
+27	
+28	{examples_section}
+29	
+30	**Problem:**
+31	{input}
+32	
+33	**Instructions:**
+34	- Apply any guidelines above to avoid known mistakes
+35	- Follow the patterns shown in the examples
+36	- Respond in JSON format
+37	
+38	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+39	
+40	MAX_CHARS = 30000
+41	LESSON_BATCH_SIZE = 5
+42	MAX_LESSONS = 30
+43	
+44	
+45	def _seed_for_input(text: str) -> int:
+46	    return int.from_bytes(hashlib.sha256(text.encode()).digest()[:8], "big")
+47	
+48	
+49	class LessonMemory(MemorySystem):
+50	    """Memory system that synthesizes error lessons via LLM."""
+51	
+52	    def __init__(self, llm: LLMCallable):
+53	        super().__init__(llm)
+54	        self.lessons: list[str] = []
+55	        self.examples: list[dict[str, str]] = []
+56	        self.error_buffer: list[dict[str, Any]] = []
+57	
+58	    def _format_guidelines(self) -> str:
+59	        if not self.lessons:
+60	            return ""
+61	        lines = "\n".join(f"- {lesson}" for lesson in self.lessons[-MAX_LESSONS:])
+62	        return f"**Guidelines (learned from past mistakes):**\n{lines}\n\n"
+63	
+64	    def _format_examples(self, seed: int | None = None) -> str:
+65	        if not self.examples:
+66	            return ""
+67	        to_use = list(self.examples)
+68	        if seed is not None:
+69	            rng = random.Random(seed)
+70	            rng.shuffle(to_use)
+71	
+72	        guidelines_budget = len(self._format_guidelines())
+73	        char_budget = MAX_CHARS - guidelines_budget
+74	
+75	        parts = []
+76	        total_chars = 0
+77	        for ex in to_use:
+78	            question = ex.get("raw_question", ex["input"])
+79	            part = f"Q: {question}\nA: {ex['target']}"
+80	            if total_chars + len(part) > char_budget:
+81	                break
+82	            parts.append(part)
+83	            total_chars += len(part) + 2
+84	        return "\n\n".join(parts)
+85	
+86	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+87	        seed = _seed_for_input(input_text)
+88	        guidelines = self._format_guidelines()
+89	        examples = self._format_examples(seed=seed)
+90	
+91	        prompt = PREDICT_PROMPT.format(
+92	            guidelines_section=guidelines,
+93	            examples_section=examples,
+94	            input=input_text,
+95	        )
+96	        response = self.call_llm(prompt)
+97	        answer = extract_json_field(response, "final_answer")
+98	        return answer, {
+99	            "full_response": response,
+100	            "num_lessons": len(self.lessons),
+101	            "num_examples": len(self.examples),
+102	        }
+103	
+104	    def _generate_lessons(self, error_batch: list[dict[str, Any]]) -> list[str]:
+105	        error_lines = []
+106	        for i, e in enumerate(error_batch, 1):
+107	            error_lines.append(f"Error {i}:")
+108	            error_lines.append(f"  Predicted: {e['prediction']}")
+109	            error_lines.append(f"  Correct:   {e['ground_truth']}")
+110	        errors_text = "\n".join(error_lines)
+111	
+112	        prompt = LESSON_GENERATION_PROMPT.format(errors_section=errors_text)
+113	        response = self.call_llm(prompt)
+114	
+115	        rules = []
+116	        for line in response.split("\n"):
+117	            line = line.strip()
+118	            if line.lower().startswith("rule:"):
+119	                rule_text = line[5:].strip()
+120	                if rule_text:
+121	                    rules.append(rule_text)
+122	
+123	        return rules if rules else []
+124	
+125	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+126	        for r in batch_results:
+127	            ex = {"input": r["input"], "target": r["ground_truth"]}
+128	            if "raw_question" in r:
+129	                ex["raw_question"] = r["raw_question"]
+130	            self.examples.append(ex)
+131	
+132	            if not r["was_correct"]:
+133	                self.error_buffer.append(r)
+134	
+135	        while len(self.error_buffer) >= LESSON_BATCH_SIZE:
+136	            batch = self.error_buffer[:LESSON_BATCH_SIZE]
+137	            self.error_buffer = self.error_buffer[LESSON_BATCH_SIZE:]
+138	            new_lessons = self._generate_lessons(batch)
+139	            self.lessons.extend(new_lessons)
+140	
+141	    def get_state(self) -> str:
+142	        return json.dumps(
+143	            {
+144	                "lessons": self.lessons,
+145	                "examples": self.examples,
+146	                "error_buffer": [
+147	                    {
+148	                        "input": e["input"],
+149	                        "prediction": e["prediction"],
+150	                        "ground_truth": e["ground_truth"],
+151	                    }
+152	                    for e in self.error_buffer
+153	                ],
+154	            },
+155	            indent=2,
+156	        )
+157	
+158	    def set_state(self, state: str) -> None:
+159	        data = json.loads(state)
+160	        self.lessons = data.get("lessons", [])
+161	        self.examples = data.get("examples", [])
+162	        self.error_buffer = data.get("error_buffer", [])
+163	

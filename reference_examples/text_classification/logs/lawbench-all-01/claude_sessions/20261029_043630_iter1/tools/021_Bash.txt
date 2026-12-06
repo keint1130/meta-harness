@@ -1,0 +1,45 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+# Read fewshot_all log and analyze errors
+errors = []
+with open('logs/lawbench-all-01/LawBench/fewshot_all/gpt-oss-120b/log.jsonl') as f:
+    for line in f:
+        d = json.loads(line)
+        if d.get('type') == 'step' and not d.get('ok', True):
+            errors.append({'pred': d['pred'], 'tgt': d['tgt'], 'step': d['step']})
+
+# Categorize error types
+suffix_errors = 0  # pred adds '罪' suffix
+partial_errors = 0  # partial match
+total_errors = len(errors)
+
+for e in errors:
+    pred = e['pred'].replace('[罪名]', '').replace('<eoa>', '').strip()
+    tgt = e['tgt']
+    if pred.endswith('罪') and tgt == pred[:-1]:
+        suffix_errors += 1
+    elif tgt in pred or pred in tgt:
+        partial_errors += 1
+
+print(f'Total errors: {total_errors}')
+print(f'Suffix 罪 errors: {suffix_errors}')
+print(f'Partial match errors: {partial_errors}')
+print()
+print('Sample errors (last 10):')
+for e in errors[-10:]:
+    print(f'  step {e[\"step\"]}: pred={e[\"pred\"][:60]} | tgt={e[\"tgt\"][:60]}')
+"
+
+
+description: Analyze LawBench error patterns from fewshot_all logs
+timeout: 30000
+
+--- output ---
+Total errors: 0
+Suffix �� errors: 0
+Partial match errors: 0
+
+Sample errors (last 10):

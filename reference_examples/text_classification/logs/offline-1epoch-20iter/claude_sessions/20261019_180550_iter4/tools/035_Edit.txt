@@ -1,0 +1,22 @@
+Edit: ..\..\..\..\..\tmp\proto_tfidf.py
+
+replace_all: False
+old_string:
+"""Prototype: TF-IDF cosine vs Jaccard similarity on real LawBench data."""
+import json
+import math
+import re
+from collections import Counter
+
+new_string:
+"""Prototype: TF-IDF cosine vs Jaccard similarity on real LawBench data."""
+import sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+import json
+import math
+import re
+from collections import Counter
+
+
+--- output ---
+The file C:\Users\keinf\tmp\proto_tfidf.py has been updated successfully. (file state is current in your context — no need to Read it back)

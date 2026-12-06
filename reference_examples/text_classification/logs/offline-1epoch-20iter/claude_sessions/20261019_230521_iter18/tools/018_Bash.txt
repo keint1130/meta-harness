@@ -1,0 +1,36 @@
+Bash [ERROR]
+
+command:
+python -c "
+import json
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\memory.json') as f:
+    d = json.load(f)
+    if isinstance(d, str):
+        d = json.loads(d)
+    examples = d.get('examples', [])
+    print(f'Total examples: {len(examples)}')
+    labels = set(e['target'] for e in examples)
+    print(f'Unique labels: {len(labels)}')
+    from collections import Counter
+    lc = Counter(e['target'] for e in examples)
+    print(f'Labels with 1 example: {sum(1 for v in lc.values() if v==1)}')
+    print(f'Labels with 2+ examples: {sum(1 for v in lc.values() if v>=2)}')
+    # Show an example
+    print('Sample example:')
+    print(json.dumps(examples[0], ensure_ascii=False)[:300])
+"
+
+description: Analyze LawBench label distribution
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 17, in <module>
+    print(json.dumps(examples[0], ensure_ascii=False)[:300])
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u8bf7' in position 11: illegal multibyte sequence
+Total examples: 200
+Unique labels: 143
+Labels with 1 example: 107
+Labels with 2+ examples: 36
+Sample example:

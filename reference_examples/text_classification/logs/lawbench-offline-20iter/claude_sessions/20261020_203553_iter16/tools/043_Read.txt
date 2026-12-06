@@ -1,0 +1,56 @@
+Read: agents\bm25_hybrid_memory.py
+
+limit: 50
+offset: 105
+
+--- output ---
+105	    def __init__(self, llm: LLMCallable):
+106	        super().__init__(llm)
+107	        self.examples: list[dict[str, str]] = []
+108	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+109	        self._all_labels: set[str] = set()
+110	        self._bm25 = _BM25Index()
+111	
+112	    def _rebuild_index(self):
+113	        self._label_to_indices = defaultdict(list)
+114	        self._all_labels = set()
+115	        self._bm25 = _BM25Index()
+116	        for i, ex in enumerate(self.examples):
+117	            labels = _parse_labels(ex["target"])
+118	            self._all_labels.update(labels)
+119	            for label in labels:
+120	                self._label_to_indices[label].append(i)
+121	            text = ex.get("raw_question", ex["input"])
+122	            self._bm25.add_document(_tokenize(text))
+123	
+124	    def _build_label_catalog(self) -> str:
+125	        if not self._all_labels:
+126	            return ""
+127	        labels_str = ", ".join(sorted(self._all_labels))
+128	        return CATALOG_PREFIX + labels_str
+129	
+130	    @staticmethod
+131	    def _ex_text_len(ex: dict) -> int:
+132	        q = ex.get("raw_question", ex["input"])
+133	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+134	
+135	    def _hybrid_select(self, query_text: str, seed: int, budget: int) -> list[dict[str, str]]:
+136	        if not self.examples:
+137	            return []
+138	
+139	        rng = random.Random(seed)
+140	        coverage_budget = int(budget * COVERAGE_BUDGET_RATIO)
+141	
+142	        uncovered = set(self._all_labels)
+143	        selected_idx = set()
+144	        selected_order = []
+145	        total_chars = 0
+146	        indices = list(range(len(self.examples)))
+147	
+148	        while uncovered:
+149	            best_idx = None
+150	            best_coverage = 0
+151	            best_len = float("inf")
+152	
+153	            rng.shuffle(indices)
+154	            for idx in indices:

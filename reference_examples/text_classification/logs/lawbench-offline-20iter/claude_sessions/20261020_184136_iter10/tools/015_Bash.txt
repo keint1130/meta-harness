@@ -1,0 +1,25 @@
+Bash
+
+command:
+python3 -c "
+import json
+# Read the log to find validation examples with predictions
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+val_lines = [l for l in lines if l.get('type') == 'val']
+print(f'Total val entries: {len(val_lines)}')
+if val_lines:
+    correct = sum(1 for l in val_lines if l.get('was_correct'))
+    wrong = [l for l in val_lines if not l.get('was_correct')]
+    print(f'Correct: {correct}, Wrong: {len(wrong)}')
+    # Show some wrong predictions
+    for w in wrong[:5]:
+        print(f\"\\nPredicted: {w.get('prediction', 'N/A')}\")
+        print(f\"Ground truth: {w.get('ground_truth', 'N/A')}\")
+" 2>/dev/null || echo "trying python..."
+
+
+description: Analyze validation errors in hybrid_retrieval
+
+--- output ---
+trying python...

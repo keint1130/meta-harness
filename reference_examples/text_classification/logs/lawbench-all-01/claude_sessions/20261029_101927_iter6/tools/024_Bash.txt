@@ -1,0 +1,38 @@
+Bash [ERROR]
+
+command:
+uv run python -I -c "
+import json
+# Read the memory state to see what training data looks like
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json') as f:
+    mem = json.load(f)
+state = json.loads(mem['state'])
+print(f'Num examples: {len(state[\"examples\"])}')
+print(f'Num known labels: {len(state[\"known_labels\"])}')
+print(f'Confusion pairs: {len(state.get(\"confusion\", {}))}')
+# Show a few examples
+for ex in state['examples'][:3]:
+    print(f'  TARGET: {ex[\"target\"]}')
+    print(f'  INPUT: {ex[\"input\"][:100]}')
+    print(f'  RAW_Q: {ex.get(\"raw_question\", \"\")[:100]}')
+    print()
+# Show label distribution
+from collections import Counter
+labels = Counter()
+for ex in state['examples']:
+    for l in ex['target'].split(';'):
+        labels[l.strip()] += 1
+print(f'Labels with 1 example: {sum(1 for c in labels.values() if c == 1)}')
+print(f'Labels with 2+ examples: {sum(1 for c in labels.values() if c >= 2)}')
+print(f'Top 10 labels: {labels.most_common(10)}')
+"
+
+description: Analyze training data distribution
+
+--- output ---
+Exit code 1
+Traceback (most recent call last):
+  File "<string>", line 6, in <module>
+    state = json.loads(mem['state'])
+                       ~~~^^^^^^^^^
+KeyError: 'state'

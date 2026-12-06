@@ -1,0 +1,29 @@
+Read: logs\lawbench-all-01\reports\iteration_2.md
+
+
+--- output ---
+1	# Iteration 2 Report
+2	
+3	## Results
+4	| System | Val Acc | Delta | Axis |
+5	|--------|---------|-------|------|
+6	| confusion_contrastive | 46.0% | +0.0 | exploration |
+7	| reflexion_learner | 44.0% | -2.0 | exploration |
+8	| label_vocab_bm25 | 40.0% | -6.0 | exploitation |
+9	| (frontier: exact_label_coverage) | 42.0% | baseline | — |
+10	
+11	## What changed
+12	- **label_vocab_bm25** listed all 134 labels + BM25 top-K examples (no coverage-first). Regressed vs exact_label_coverage.
+13	- **reflexion_learner** added LLM-generated lessons from errors. Lessons never fired: in offline mode, `was_correct` is always True.
+14	- **confusion_contrastive** tracked confusion matrix + contrastive pairs. Confusion matrix empty for same reason. But its BM25 top-K + full label vocab + classification prompt reached 46%.
+15	
+16	## Analysis
+17	- **Offline mode kills error-based learning**: `learn_from_batch` receives `was_correct=True` always, so reflexion lessons and confusion tracking produce nothing. Both systems' learning mechanisms are dead code.
+18	- **confusion_contrastive's 46% comes from prompt + BM25 top-K**: Its gains over exact_label_coverage (42%) are from switching coverage-first → BM25 top-K ranking. The contrastive mechanism contributes nothing.
+19	- **Full label vocabulary helps**: All three systems include the 134-label list, which the baseline lacked.
+20	
+21	## Takeaways
+22	- Error-based learning mechanisms are incompatible with offline mode — design for offline from the start.
+23	- BM25 top-K outperforms coverage-first by 4pp. Focus on retrieval quality, not coverage breadth.
+24	- With 80/134 labels having only 1 training example, helping the model understand rare labels is the key challenge.
+25	

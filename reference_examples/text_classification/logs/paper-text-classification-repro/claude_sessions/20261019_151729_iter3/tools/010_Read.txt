@@ -1,0 +1,183 @@
+Read: agents\knn_retrieval_memory.py
+
+
+--- output ---
+1	"""KNN Retrieval Memory — BM25-style similarity-based example selection.
+2	
+3	Instead of randomly sampling examples for the prompt, this system indexes
+4	all training examples by their token content and retrieves the most
+5	textually similar examples to each query using BM25-inspired scoring.
+6	This packs more relevant signal into the character budget.
+7	"""
+8	
+9	import hashlib
+10	import json
+11	import math
+12	import unicodedata
+13	from typing import Any
+14	
+15	from ..llm import LLMCallable
+16	from ..memory_system import MemorySystem, extract_json_field
+17	
+18	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+19	
+20	{examples_section}
+21	
+22	**Problem:**
+23	{input}
+24	
+25	**Instructions:**
+26	- Follow the patterns shown in the examples above
+27	- Respond in JSON format
+28	
+29	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+30	
+31	MAX_CHARS = 30000
+32	BM25_K = 1.5
+33	
+34	
+35	def _tokenize(text: str) -> list[str]:
+36	    """Tokenize handling both Latin words and CJK characters."""
+37	    tokens = []
+38	    text = text.lower()
+39	    buf: list[str] = []
+40	    for ch in text:
+41	        if unicodedata.category(ch).startswith("Lo"):
+42	            if buf:
+43	                word = "".join(buf)
+44	                if word:
+45	                    tokens.append(word)
+46	                buf = []
+47	            tokens.append(ch)
+48	        elif ch.isalnum():
+49	            buf.append(ch)
+50	        else:
+51	            if buf:
+52	                word = "".join(buf)
+53	                if word:
+54	                    tokens.append(word)
+55	                buf = []
+56	    if buf:
+57	        word = "".join(buf)
+58	        if word:
+59	            tokens.append(word)
+60	    return tokens
+61	
+62	
+63	def _seed_for_input(text: str) -> int:
+64	    return int.from_bytes(hashlib.sha256(text.encode()).digest()[:8], "big")
+65	
+66	
+67	class KNNRetrievalMemory(MemorySystem):
+68	    """Memory that retrieves most similar examples via BM25 scoring."""
+69	
+70	    def __init__(self, llm: LLMCallable):
+71	        super().__init__(llm)
+72	        self.examples: list[dict[str, str]] = []
+73	        self._doc_token_sets: list[set[str]] = []
+74	        self._token_df: dict[str, int] = {}
+75	
+76	    def _index_example(self, idx: int) -> None:
+77	        ex = self.examples[idx]
+78	        text = ex.get("raw_question", ex["input"])
+79	        toks = set(_tokenize(text))
+80	        self._doc_token_sets.append(toks)
+81	        for t in toks:
+82	            self._token_df[t] = self._token_df.get(t, 0) + 1
+83	
+84	    def _rebuild_index(self) -> None:
+85	        self._doc_token_sets = []
+86	        self._token_df = {}
+87	        for i in range(len(self.examples)):
+88	            ex = self.examples[i]
+89	            text = ex.get("raw_question", ex["input"])
+90	            toks = set(_tokenize(text))
+91	            self._doc_token_sets.append(toks)
+92	            for t in toks:
+93	                self._token_df[t] = self._token_df.get(t, 0) + 1
+94	
+95	    def _bm25_score(self, query_tokens: set[str], doc_idx: int) -> float:
+96	        n = len(self.examples)
+97	        if n == 0:
+98	            return 0.0
+99	        doc_toks = self._doc_token_sets[doc_idx]
+100	        score = 0.0
+101	        for qt in query_tokens:
+102	            if qt in doc_toks:
+103	                df = self._token_df.get(qt, 0)
+104	                idf = math.log((n - df + 0.5) / (df + 0.5) + 1.0)
+105	                score += max(idf, 0.0)
+106	        return score
+107	
+108	    def _retrieve_examples(self, query: str, seed: int) -> str:
+109	        if not self.examples:
+110	            return ""
+111	
+112	        query_tokens = set(_tokenize(query))
+113	        n = len(self.examples)
+114	
+115	        scored = []
+116	        for i in range(n):
+117	            s = self._bm25_score(query_tokens, i)
+118	            scored.append((i, s))
+119	
+120	        scored.sort(key=lambda x: (-x[1], x[0]))
+121	
+122	        # Tiebreaker: among zero-score examples, shuffle for diversity
+123	        rng_seed = seed
+124	        zero_start = None
+125	        for pos, (idx, s) in enumerate(scored):
+126	            if s <= 0.0 and zero_start is None:
+127	                zero_start = pos
+128	                break
+129	        if zero_start is not None:
+130	            import random
+131	            rng = random.Random(rng_seed)
+132	            tail = scored[zero_start:]
+133	            rng.shuffle(tail)
+134	            scored[zero_start:] = tail
+135	
+136	        parts = []
+137	        total_chars = 0
+138	        for idx, _ in scored:
+139	            ex = self.examples[idx]
+140	            question = ex.get("raw_question", ex["input"])
+141	            part = f"Q: {question}\nA: {ex['target']}"
+142	            if total_chars + len(part) > MAX_CHARS:
+143	                break
+144	            parts.append(part)
+145	            total_chars += len(part) + 2
+146	
+147	        return "\n\n".join(parts)
+148	
+149	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+150	        seed = _seed_for_input(input_text)
+151	        examples_section = self._retrieve_examples(input_text, seed)
+152	
+153	        prompt = PROMPT_TEMPLATE.format(
+154	            examples_section=examples_section,
+155	            input=input_text,
+156	        )
+157	        response = self.call_llm(prompt)
+158	        answer = extract_json_field(response, "final_answer")
+159	        return answer, {
+160	            "full_response": response,
+161	            "num_examples": len(self.examples),
+162	        }
+163	
+164	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+165	        for r in batch_results:
+166	            ex = {"input": r["input"], "target": r["ground_truth"]}
+167	            if "raw_question" in r:
+168	                ex["raw_question"] = r["raw_question"]
+169	            self.examples.append(ex)
+170	            self._index_example(len(self.examples) - 1)
+171	
+172	    def get_state(self) -> str:
+173	        return json.dumps({"examples": self.examples}, indent=2)
+174	
+175	    def set_state(self, state: str) -> None:
+176	        data = json.loads(state)
+177	        self.examples = data.get("examples", [])
+178	        self._rebuild_index()
+179	

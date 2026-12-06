@@ -1,0 +1,120 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io, random, hashlib
+from collections import defaultdict, Counter
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+# Load examples
+with open('logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    state = json.load(f)
+if isinstance(state, str):
+    state = json.loads(state)
+examples = state.get('examples', [])
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+# Simulate training: process examples one by one
+# For each, use character bigram similarity to existing examples to 'predict'
+# then record the confusion
+def char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def bigram_sim(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+confusion_pairs = Counter()  # (predicted_label_set, actual_label_set)
+accumulated = []
+
+for i, ex in enumerate(examples):
+    if i < 10:  # skip cold start
+        accumulated.append(ex)
+        continue
+    
+    # Simulate prediction: find most similar example
+    q = ex.get('raw_question', ex['input'])
+    q_bg = char_bigrams(q)
+    
+    best_sim = -1
+    best_idx = 0
+    for j, prev in enumerate(accumulated):
+        pq = prev.get('raw_question', prev['input'])
+        sim = bigram_sim(q_bg, char_bigrams(pq))
+        if sim > best_sim:
+            best_sim = sim
+            best_idx = j
+    
+    predicted_labels = parse_labels(accumulated[best_idx]['target'])
+    actual_labels = parse_labels(ex['target'])
+    
+    if predicted_labels != actual_labels:
+        for pl in predicted_labels:
+            for al in actual_labels:
+                if pl != al:
+                    confusion_pairs[(pl, al)] += 1
+    
+    accumulated.append(ex)
+
+print(f'Total confusion pairs: {len(confusion_pairs)}')
+print(f'Top 15 confusions (predicted -> actual):')
+for (pred, actual), count in confusion_pairs.most_common(15):
+    print(f'  {pred[:15]} -> {actual[:15]}: {count}')
+
+# How many unique labels are involved in confusions?
+confused_labels = set()
+for (p, a), _ in confusion_pairs.items():
+    confused_labels.add(p)
+    confused_labels.add(a)
+print(f'Labels involved in confusions: {len(confused_labels)}/134')
+
+# For each label, find its top confused-with labels
+label_confusions = defaultdict(Counter)
+for (pred, actual), count in confusion_pairs.items():
+    label_confusions[actual][pred] += count
+
+print(f'\nTop confused-for labels:')
+for label in sorted(label_confusions.keys(), key=lambda l: -sum(label_confusions[l].values()))[:10]:
+    top_confused = label_confusions[label].most_common(3)
+    total = sum(label_confusions[label].values())
+    print(f'  {label[:20]}: confused {total} times, top: {[(p[:15], c) for p, c in top_confused]}')
+"
+
+
+description: Prototype confusion tracking mechanism
+
+--- output ---
+Total confusion pairs: 306
+Top 15 confusions (predicted -> actual):
+  盗窃 -> 合同诈骗: 4
+  抢夺 -> 盗窃: 3
+  非法狩猎 -> 盗窃: 3
+  破坏计算机信息系统 -> 盗窃: 2
+  故意毁坏财物 -> 盗窃: 2
+  非国家工作人员受贿 -> 故意伤害: 2
+  侵犯著作权 -> 盗窃: 2
+  诈骗 -> 合同诈骗: 2
+  非法狩猎 -> 合同诈骗: 2
+  诈骗 -> 信用卡诈骗: 2
+  容留他人吸毒 -> 窝藏、包庇: 2
+  容留他人吸毒 -> 包庇毒品犯罪分子: 2
+  盗窃 -> 故意伤害: 2
+  伪造、变造、买卖国家机关公文、 -> 信用卡诈骗: 1
+  非法获取公民个人信息 -> 危险物品肇事: 1
+Labels involved in confusions: 134/134
+
+Top confused-for labels:
+  盗窃: confused 22 times, top: [('抢夺', 3), ('非法狩猎', 3), ('破坏计算机信息系统', 2)]
+  故意伤害: confused 15 times, top: [('非国家工作人员受贿', 2), ('盗窃', 2), ('故意毁坏财物', 1)]
+  合同诈骗: confused 13 times, top: [('盗窃', 4), ('诈骗', 2), ('非法狩猎', 2)]
+  受贿: confused 8 times, top: [('组织、强迫、引诱、容留、介绍卖', 1), ('诈骗', 1), ('引诱、容留、介绍卖淫', 1)]
+  信用卡诈骗: confused 7 times, top: [('诈骗', 2), ('伪造、变造、买卖国家机关公文、', 1), ('赌博', 1)]
+  诈骗: confused 6 times, top: [('合同诈骗', 1), ('组织、强迫、引诱、容留、介绍卖', 1), ('引诱、容留、介绍卖淫', 1)]
+  滥用职权: confused 5 times, top: [('组织、强迫、引诱、容留、介绍卖', 1), ('诈骗', 1), ('引诱、容留、介绍卖淫', 1)]
+  生产、销售假药: confused 5 times, top: [('组织、强迫、引诱、容留、介绍卖', 1), ('诈骗', 1), ('引诱、容留、介绍卖淫', 1)]
+  重大责任事故: confused 5 times, top: [('放火', 1), ('组织、强迫、引诱、容留、介绍卖', 1), ('诈骗', 1)]
+  窝藏、包庇: confused 5 times, top: [('容留他人吸毒', 2), ('爆炸', 1), ('非法狩猎', 1)]

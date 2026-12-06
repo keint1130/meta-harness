@@ -1,0 +1,26 @@
+{
+  "USPTO": {
+    "self_verify_predict": {
+      "accuracy": 0.16666666666666666,
+      "memory_context_chars": 1353.0,
+      "model": "gpt-oss-120b"
+    },
+    "knn_label_boost_memory": {
+      "accuracy": 0.2,
+      "memory_context_chars": 12110.0,
+      "model": "gpt-oss-120b"
+    }
+  },
+  "Symptom2Disease": {
+    "self_verify_predict": {
+      "accuracy": 0.78,
+      "memory_context_chars": 1760.0,
+      "model": "gpt-oss-120b"
+    },
+    "knn_label_boost_memory": {
+      "accuracy": 0.8,
+      "memory_context_chars": 30185.0,
+      "model": "gpt-oss-120b"
+    }
+  }
+}

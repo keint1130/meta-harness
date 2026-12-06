@@ -1,0 +1,25 @@
+Bash
+
+command:
+python -I -c "
+import json
+# Read val predictions
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\anchor_expand_retrieval\gpt-oss-120b\log.jsonl') as f:
+    lines = [json.loads(l) for l in f]
+# show types
+for l in lines:
+    t = l.get('type')
+    if t == 'predict':
+        print({k: str(v)[:80] for k,v in l.items() if k != 'memory_state'})
+        break
+# show all types
+types = set(l.get('type') for l in lines)
+print('Types:', types)
+print('Total lines:', len(lines))
+"
+
+description: Inspect log structure
+
+--- output ---
+Types: {'done', 'train_batch', 'meta', 'val_epoch', 'checkpoint'}
+Total lines: 205

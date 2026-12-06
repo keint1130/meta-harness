@@ -1,0 +1,11 @@
+Bash
+
+command:
+cd "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples" && uv run python -c "from text_classification.agents.multi_label_aware_guide import *; print('multi_label_aware_guide: OK')" && uv run python -c "from text_classification.agents.boundary_exemplar_guide import *; print('boundary_exemplar_guide: OK')"
+
+description: Validate remaining imports
+
+--- output ---
+multi_label_aware_guide: OK
+boundary_exemplar_guide: OK
+Shell cwd was reset to C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification

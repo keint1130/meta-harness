@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/focused_similarity.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/ilf_retrieval.py"
+
+description: Copy focused_similarity as base for ilf_retrieval
+
+--- output ---
+(Bash completed with no output)

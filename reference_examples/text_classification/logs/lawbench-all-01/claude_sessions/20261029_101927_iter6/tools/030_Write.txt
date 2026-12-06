@@ -1,0 +1,163 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_ngram.py
+
+content:
+"""Prototype: n-gram BM25 tokenization vs single-char tokenization"""
+import json
+import math
+from collections import defaultdict
+
+SENTENCE_ENDS = set("。！？；.!?;\n")
+
+def tokenize_unigram(text):
+    tokens = []
+    for ch in text:
+        if "一" <= ch <= "鿿":
+            tokens.append(ch)
+        elif ch.isalnum():
+            tokens.append(ch.lower())
+    return tokens
+
+def tokenize_ngram(text, ns=(1, 2)):
+    chars = []
+    for ch in text:
+        if "一" <= ch <= "鿿":
+            chars.append(ch)
+        elif ch.isalnum():
+            chars.append(ch.lower())
+        else:
+            chars.append(None)
+
+    tokens = []
+    for n in ns:
+        for i in range(len(chars)):
+            if n == 1:
+                if chars[i] is not None:
+                    tokens.append(chars[i])
+            else:
+                # n-gram: must be contiguous non-None chars
+                gram = []
+                ok = True
+                for j in range(n):
+                    if i + j >= len(chars) or chars[i + j] is None:
+                        ok = False
+                        break
+                    gram.append(chars[i + j])
+                if ok and len(gram) == n:
+                    tokens.append("".join(gram))
+    return tokens
+
+def build_bm25(examples, tokenizer):
+    n = len(examples)
+    tf_docs = []
+    doc_lens = []
+    df = defaultdict(int)
+
+    for ex in examples:
+        text = ex.get("raw_question", ex["input"])
+        tokens = tokenizer(text)
+        doc_lens.append(len(tokens))
+        tf = {}
+        for t in tokens:
+            tf[t] = tf.get(t, 0) + 1
+        tf_docs.append(tf)
+        for t in set(tokens):
+            df[t] += 1
+
+    avgdl = sum(doc_lens) / n if n else 1.0
+    idf = {}
+    for t, freq in df.items():
+        idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+
+    return tf_docs, doc_lens, idf, avgdl
+
+def bm25_score(query_tokens, doc_idx, tf_docs, doc_lens, idf, avgdl, k1=1.2, b=0.75):
+    tf = tf_docs[doc_idx]
+    dl = doc_lens[doc_idx]
+    score = 0.0
+    for t in query_tokens:
+        if t not in tf:
+            continue
+        iv = idf.get(t, 0)
+        term_tf = tf[t]
+        score += iv * (term_tf * (k1 + 1)) / (term_tf + k1 * (1 - b + b * dl / avgdl))
+    return score
+
+def rank_examples(query, examples, tokenizer, tf_docs, doc_lens, idf, avgdl):
+    qtok = tokenizer(query)
+    scores = [(i, bm25_score(qtok, i, tf_docs, doc_lens, idf, avgdl)) for i in range(len(examples))]
+    scores.sort(key=lambda x: -x[1])
+    return scores
+
+# Load data
+with open("C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-all-01/LawBench/confusion_contrastive/gpt-oss-120b/memory.json", encoding="utf-8") as f:
+    state = json.load(f)
+
+examples = state["examples"]
+print(f"Examples: {len(examples)}")
+
+# Build indexes for both
+tf1, dl1, idf1, avgdl1 = build_bm25(examples, tokenize_unigram)
+tf2, dl2, idf2, avgdl2 = build_bm25(examples, tokenize_ngram)
+
+print(f"Unigram vocab size: {len(idf1)}")
+print(f"Bigram+unigram vocab size: {len(idf2)}")
+
+# Test queries: use some training examples as queries (leave-one-out style)
+hits_uni = 0
+hits_ngram = 0
+test_indices = list(range(0, 200, 5))  # sample 40 examples
+
+for qi in test_indices:
+    query = examples[qi].get("raw_question", examples[qi]["input"])
+    target = examples[qi]["target"]
+
+    # Rank with unigram
+    scores_uni = rank_examples(query, examples, tokenize_unigram, tf1, dl1, idf1, avgdl1)
+    # Rank with ngram
+    scores_ng = rank_examples(query, examples, tokenize_ngram, tf2, dl2, idf2, avgdl2)
+
+    # Check: does the correct label appear in top-10 (excluding self)?
+    top10_uni = [examples[i]["target"] for i, _ in scores_uni if i != qi][:10]
+    top10_ng = [examples[i]["target"] for i, _ in scores_ng if i != qi][:10]
+
+    if target in top10_uni:
+        hits_uni += 1
+    if target in top10_ng:
+        hits_ngram += 1
+
+print(f"\nTarget label in top-10 (leave-one-out, {len(test_indices)} queries):")
+print(f"  Unigram: {hits_uni}/{len(test_indices)} = {hits_uni/len(test_indices)*100:.1f}%")
+print(f"  Bigram+unigram: {hits_ngram}/{len(test_indices)} = {hits_ngram/len(test_indices)*100:.1f}%")
+
+# More detailed: check rank of best same-label example
+rank_uni_sum = 0
+rank_ng_sum = 0
+for qi in test_indices:
+    query = examples[qi].get("raw_question", examples[qi]["input"])
+    target = examples[qi]["target"]
+
+    scores_uni = rank_examples(query, examples, tokenize_unigram, tf1, dl1, idf1, avgdl1)
+    scores_ng = rank_examples(query, examples, tokenize_ngram, tf2, dl2, idf2, avgdl2)
+
+    for rank, (i, _) in enumerate([x for x in scores_uni if x[0] != qi]):
+        if examples[i]["target"] == target:
+            rank_uni_sum += rank
+            break
+    else:
+        rank_uni_sum += 200
+
+    for rank, (i, _) in enumerate([x for x in scores_ng if x[0] != qi]):
+        if examples[i]["target"] == target:
+            rank_ng_sum += rank
+            break
+    else:
+        rank_ng_sum += 200
+
+print(f"\nAvg rank of first same-label example:")
+print(f"  Unigram: {rank_uni_sum/len(test_indices):.1f}")
+print(f"  Bigram+unigram: {rank_ng_sum/len(test_indices):.1f}")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_ngram.py (file state is current in your context — no need to Read it back)

@@ -1,0 +1,15 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\.." && cat "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\__init__.py" 2>/dev/null; echo "---"; ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples/"
+
+description: Check parent directory for package structure
+timeout: 10000
+
+--- output ---
+terminal_bench_2
+text_classification
+"""Online text classification reference example for Meta-Harness."""
+---
+terminal_bench_2
+text_classification

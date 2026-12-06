@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 14,
+  "candidates": [
+    {
+      "name": "interleaved_label_evidence",
+      "file": "agents/interleaved_label_evidence.py",
+      "hypothesis": "Interleaving guide descriptions with per-label best BM25 examples for the top 15 query-relevant labels (instead of separate guide and examples sections) will improve accuracy by 2-3% by reducing cross-referencing overhead — the model sees description + evidence co-located for each candidate label",
+      "axis": "exploitation",
+      "base_system": "universal_synth_guide",
+      "components": ["interleaved_prompt_architecture", "label_level_bm25", "per_label_evidence", "query_adaptive_top_labels", "universal_label_synthesis", "self_test_confusion"]
+    },
+    {
+      "name": "multi_perspective_voter",
+      "file": "agents/multi_perspective_voter.py",
+      "hypothesis": "Making 3 LLM predictions with different context configurations (guide+examples, guide-only, examples-only) and taking majority vote will improve accuracy by 3-5% because different context types produce partially uncorrelated errors that cancel out in ensemble voting",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["multi_perspective_ensemble", "majority_voting", "guide_only_prompt", "examples_only_prompt", "three_way_prediction", "universal_label_synthesis"]
+    },
+    {
+      "name": "exclusion_aware_guide",
+      "file": "agents/exclusion_aware_guide.py",
+      "hypothesis": "Adding LLM-synthesized negative disambiguation rules ('when X, it is NOT A but B') for confused label pairs as a separate 'confusion warnings' section will improve accuracy by 2-4% because explicit negative framing is more salient for borderline decisions than positive contrastive descriptions alone",
+      "axis": "exploration",
+      "base_system": "universal_synth_guide",
+      "components": ["negative_disambiguation", "exclusion_rule_synthesis", "confusion_warnings_section", "dual_positive_negative_guide", "universal_label_synthesis", "self_test_confusion"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

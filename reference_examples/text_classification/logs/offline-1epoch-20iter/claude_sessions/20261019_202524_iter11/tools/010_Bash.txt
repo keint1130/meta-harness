@@ -1,0 +1,25 @@
+Bash
+
+command:
+# Read last 10 entries from metric_router on LawBench log
+f="C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/LawBench/metric_router/gpt-oss-120b/log.jsonl"
+if [ -f "$f" ]; then
+  tail -5 "$f" | python -I -c "
+import sys, json
+for line in sys.stdin:
+    d = json.loads(line)
+    print(f\"correct={d.get('was_correct')}, pred={d.get('prediction','')[:60]}, truth={d.get('ground_truth','')[:60]}\")
+    if 'metadata' in d:
+        m = d['metadata']
+        print(f\"  strategy={m.get('strategy','')}, num_sel={m.get('num_selected','')}\")
+"
+fi
+
+description: Read LawBench prediction traces
+
+--- output ---
+correct=None, pred=, truth=
+correct=None, pred=, truth=
+correct=None, pred=, truth=
+correct=None, pred=, truth=
+correct=None, pred=, truth=

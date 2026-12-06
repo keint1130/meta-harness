@@ -1,0 +1,36 @@
+Read: agents\compact_retrieval.py
+
+offset: 1
+limit: 30
+
+--- output ---
+1	"""Compact Retrieval — truncate examples to maximize label coverage.
+2	
+3	Uses full example text for similarity computation but truncates examples
+4	in the prompt to fit dramatically more examples within the context budget.
+5	For high-cardinality tasks (many labels, few examples each), this increases
+6	label coverage from ~40% to ~60%+, giving the model more categories to
+7	match against.
+8	
+9	Similarity computation uses full text (preserving retrieval quality).
+10	Prompt injection uses truncated text (maximizing coverage).
+11	"""
+12	
+13	import json
+14	import re
+15	from typing import Any
+16	
+17	from ..llm import LLMCallable
+18	from ..memory_system import MemorySystem, extract_json_field
+19	
+20	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+21	
+22	{examples_section}
+23	
+24	**Problem:**
+25	{input}
+26	
+27	**Instructions:**
+28	- Follow the patterns shown in the examples above
+29	- Respond in JSON format
+30	

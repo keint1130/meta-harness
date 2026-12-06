@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.8962264150943396,
+  "correct": 190,
+  "total": 212,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/ensemble_predict.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-20T12:27:41.839472",
+  "runtime_seconds": 87.43,
+  "memory_context_chars": 11976,
+  "llm_calls": 424,
+  "llm_input_tokens": 663599,
+  "llm_output_tokens": 84511,
+  "llm_total_tokens": 748110
+}

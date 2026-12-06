@@ -1,0 +1,253 @@
+Read: agents\reflexion_learner.py
+
+
+--- output ---
+1	"""Reflexion-style learner: generates LLM lessons from errors during training.
+2	
+3	After each batch, for incorrect predictions, uses the LLM to generate a concise
+4	distinguishing rule between the predicted and actual label. These lessons are
+5	stored and included in the prediction prompt alongside BM25-retrieved examples
+6	and the full label vocabulary.
+7	
+8	Key mechanism: LLM is used during learn_from_batch (not just predict), producing
+9	compressed knowledge from errors that generalizes better than raw examples.
+10	"""
+11	
+12	import json
+13	import math
+14	from collections import defaultdict
+15	from typing import Any
+16	
+17	from ..llm import LLMCallable
+18	from ..memory_system import MemorySystem, extract_json_field
+19	
+20	MAX_CHARS = 30000
+21	TRUNC_CHARS = 300
+22	MAX_LESSONS = 30
+23	SENTENCE_ENDS = set("。！？；.!?;\n")
+24	
+25	LESSON_PROMPT = """I classified a criminal case as "{prediction}" but the correct charge was "{ground_truth}".
+26	
+27	Case summary (first 200 chars): {case_snippet}
+28	
+29	Write ONE short rule (under 80 characters, in Chinese) that distinguishes "{ground_truth}" from "{prediction}". Focus on the key legal element that differentiates them.
+30	
+31	Respond with just the rule, no explanation."""
+32	
+33	PREDICT_TEMPLATE = """You are classifying criminal cases. Study the lessons and examples, then classify the new case.
+34	
+35	**All possible charges (罪名):**
+36	{label_list}
+37	
+38	{lessons_section}
+39	
+40	{examples_section}
+41	
+42	**New case to classify:**
+43	{input}
+44	
+45	**Rules:**
+46	- Your answer MUST use EXACT charge names from the list above
+47	- If multiple charges apply, separate them with semicolons
+48	- Pay attention to the lessons from common mistakes above
+49	- Respond in JSON format
+50	
+51	{{"reasoning": "[your reasoning]", "final_answer": "[charge(s) exactly as listed above]"}}"""
+52	
+53	
+54	def _tokenize(text: str) -> list[str]:
+55	    tokens = []
+56	    for ch in text:
+57	        if "一" <= ch <= "鿿":
+58	            tokens.append(ch)
+59	        elif ch.isalnum():
+60	            tokens.append(ch.lower())
+61	    return tokens
+62	
+63	
+64	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+65	    if len(text) <= limit:
+66	        return text
+67	    for i in range(limit, max(limit - 80, 0), -1):
+68	        if text[i] in SENTENCE_ENDS:
+69	            return text[: i + 1]
+70	    return text[:limit]
+71	
+72	
+73	def _normalize_answer(answer: str, known_labels: set[str]) -> str:
+74	    parts = []
+75	    for segment in answer.split(";"):
+76	        segment = segment.strip()
+77	        if not segment:
+78	            continue
+79	        for prefix in ["[罪名]", "[答案]"]:
+80	            if segment.startswith(prefix):
+81	                segment = segment[len(prefix):]
+82	        for suffix in ["<eoa>", "</eoa>"]:
+83	            if segment.endswith(suffix):
+84	                segment = segment[: -len(suffix)]
+85	        segment = segment.strip()
+86	        if not segment:
+87	            continue
+88	        if segment in known_labels:
+89	            parts.append(segment)
+90	            continue
+91	        if segment.endswith("罪") and segment[:-1] in known_labels:
+92	            parts.append(segment[:-1])
+93	            continue
+94	        parts.append(segment)
+95	    return ";".join(parts)
+96	
+97	
+98	class ReflexionLearner(MemorySystem):
+99	
+100	    def __init__(self, llm: LLMCallable):
+101	        super().__init__(llm)
+102	        self.examples: list[dict[str, str]] = []
+103	        self._known_labels: set[str] = set()
+104	        self._lessons: list[str] = []
+105	        self._seen_confusion_pairs: set[tuple[str, str]] = set()
+106	        self._index_dirty = True
+107	        self._tf_docs: list[dict[str, int]] = []
+108	        self._doc_lens: list[int] = []
+109	        self._idf: dict[str, float] = {}
+110	        self._avgdl: float = 1.0
+111	
+112	    def _rebuild_index(self) -> None:
+113	        if not self._index_dirty:
+114	            return
+115	        n = len(self.examples)
+116	        self._tf_docs = []
+117	        self._doc_lens = []
+118	        df: dict[str, int] = defaultdict(int)
+119	
+120	        for ex in self.examples:
+121	            text = ex.get("raw_question", ex["input"])
+122	            tokens = _tokenize(text)
+123	            self._doc_lens.append(len(tokens))
+124	            tf: dict[str, int] = {}
+125	            for t in tokens:
+126	                tf[t] = tf.get(t, 0) + 1
+127	            self._tf_docs.append(tf)
+128	            for t in set(tokens):
+129	                df[t] += 1
+130	
+131	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+132	        self._idf = {}
+133	        for t, freq in df.items():
+134	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+135	        self._index_dirty = False
+136	
+137	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+138	        tf = self._tf_docs[doc_idx]
+139	        dl = self._doc_lens[doc_idx]
+140	        k1, b = 1.2, 0.75
+141	        score = 0.0
+142	        for t in query_tokens:
+143	            if t not in tf:
+144	                continue
+145	            idf = self._idf.get(t, 0)
+146	            term_tf = tf[t]
+147	            score += idf * (term_tf * (k1 + 1)) / (
+148	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+149	            )
+150	        return score
+151	
+152	    def _select_examples(self, query: str, budget: int) -> list[str]:
+153	        self._rebuild_index()
+154	        if not self.examples:
+155	            return []
+156	
+157	        query_tokens = _tokenize(query)
+158	        scores = [(i, self._bm25_score(query_tokens, i)) for i in range(len(self.examples))]
+159	        scores.sort(key=lambda x: -x[1])
+160	
+161	        parts = []
+162	        total = 0
+163	        for idx, _ in scores:
+164	            ex = self.examples[idx]
+165	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+166	            part = f"Case: {question}\nCharge: {ex['target']}"
+167	            if total + len(part) > budget:
+168	                break
+169	            parts.append(part)
+170	            total += len(part) + 2
+171	        return parts
+172	
+173	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+174	        label_list = "、".join(sorted(self._known_labels)) if self._known_labels else "（no labels learned yet）"
+175	
+176	        if self._lessons:
+177	            lessons_section = "**Lessons from past mistakes:**\n" + "\n".join(
+178	                f"- {l}" for l in self._lessons[-MAX_LESSONS:]
+179	            )
+180	        else:
+181	            lessons_section = ""
+182	
+183	        overhead = len(label_list) + len(lessons_section) + 500
+184	        example_budget = MAX_CHARS - overhead
+185	
+186	        parts = self._select_examples(input, example_budget)
+187	        if parts:
+188	            examples_section = "**Reference cases:**\n\n" + "\n\n".join(parts)
+189	        else:
+190	            examples_section = ""
+191	
+192	        prompt = PREDICT_TEMPLATE.format(
+193	            label_list=label_list,
+194	            lessons_section=lessons_section,
+195	            examples_section=examples_section,
+196	            input=input,
+197	        )
+198	        response = self.call_llm(prompt)
+199	        answer = extract_json_field(response, "final_answer")
+200	        answer = _normalize_answer(answer, self._known_labels)
+201	        return answer, {
+202	            "full_response": response,
+203	            "num_examples": len(parts),
+204	            "num_lessons": len(self._lessons),
+205	        }
+206	
+207	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+208	        for r in batch_results:
+209	            ex = {"input": r["input"], "target": r["ground_truth"]}
+210	            if "raw_question" in r:
+211	                ex["raw_question"] = r["raw_question"]
+212	            self.examples.append(ex)
+213	            for label in r["ground_truth"].split(";"):
+214	                self._known_labels.add(label.strip())
+215	
+216	            if not r["was_correct"] and r.get("prediction"):
+217	                pred = r["prediction"].strip()
+218	                truth = r["ground_truth"].strip()
+219	                pair = (pred, truth)
+220	                if pair not in self._seen_confusion_pairs and len(self._lessons) < MAX_LESSONS:
+221	                    self._seen_confusion_pairs.add(pair)
+222	                    case_text = r.get("raw_question", r["input"])[:200]
+223	                    lesson_prompt = LESSON_PROMPT.format(
+224	                        prediction=pred,
+225	                        ground_truth=truth,
+226	                        case_snippet=case_text,
+227	                    )
+228	                    lesson = self.call_llm(lesson_prompt).strip()
+229	                    if len(lesson) < 200:
+230	                        self._lessons.append(f"{truth} vs {pred}: {lesson}")
+231	
+232	        self._index_dirty = True
+233	
+234	    def get_state(self) -> str:
+235	        return json.dumps({
+236	            "examples": self.examples,
+237	            "known_labels": sorted(self._known_labels),
+238	            "lessons": self._lessons,
+239	            "seen_pairs": [list(p) for p in self._seen_confusion_pairs],
+240	        })
+241	
+242	    def set_state(self, state: str) -> None:
+243	        data = json.loads(state)
+244	        self.examples = data.get("examples", [])
+245	        self._known_labels = set(data.get("known_labels", []))
+246	        self._lessons = data.get("lessons", [])
+247	        self._seen_confusion_pairs = {tuple(p) for p in data.get("seen_pairs", [])}
+248	        self._index_dirty = True
+249	

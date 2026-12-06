@@ -1,0 +1,174 @@
+Read: agents\bm25_coverage.py
+
+
+--- output ---
+1	"""BM25 retrieval with coverage-first selection and sentence-boundary truncation."""
+2	
+3	import json
+4	import math
+5	from collections import defaultdict
+6	from typing import Any
+7	
+8	from ..llm import LLMCallable
+9	from ..memory_system import MemorySystem, extract_json_field
+10	
+11	MAX_CHARS = 30000
+12	TRUNC_CHARS = 300
+13	SENTENCE_ENDS = set("。！？；.!?;\n")
+14	
+15	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+16	
+17	{examples_section}
+18	
+19	**Problem:**
+20	{input}
+21	
+22	**Instructions:**
+23	- Follow the patterns shown in the examples above
+24	- Respond in JSON format
+25	
+26	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+27	
+28	
+29	def _tokenize(text: str) -> list[str]:
+30	    tokens = []
+31	    for ch in text:
+32	        if "一" <= ch <= "鿿":
+33	            tokens.append(ch)
+34	        elif ch.isalnum():
+35	            tokens.append(ch.lower())
+36	    return tokens
+37	
+38	
+39	def _truncate_sentence(text: str, limit: int = TRUNC_CHARS) -> str:
+40	    if len(text) <= limit:
+41	        return text
+42	    for i in range(limit, max(limit - 80, 0), -1):
+43	        if text[i] in SENTENCE_ENDS:
+44	            return text[: i + 1]
+45	    return text[:limit]
+46	
+47	
+48	class Bm25Coverage(MemorySystem):
+49	
+50	    def __init__(self, llm: LLMCallable):
+51	        super().__init__(llm)
+52	        self.examples: list[dict[str, str]] = []
+53	        self._index_dirty = True
+54	        self._tf_docs: list[dict[str, int]] = []
+55	        self._doc_lens: list[int] = []
+56	        self._df: dict[str, int] = {}
+57	        self._idf: dict[str, float] = {}
+58	        self._avgdl: float = 1.0
+59	        self._label_to_indices: dict[str, list[int]] = defaultdict(list)
+60	
+61	    def _rebuild_index(self) -> None:
+62	        if not self._index_dirty:
+63	            return
+64	        n = len(self.examples)
+65	        self._tf_docs = []
+66	        self._doc_lens = []
+67	        self._df = defaultdict(int)
+68	        self._label_to_indices = defaultdict(list)
+69	
+70	        for i, ex in enumerate(self.examples):
+71	            text = ex.get("raw_question", ex["input"])
+72	            tokens = _tokenize(text)
+73	            self._doc_lens.append(len(tokens))
+74	            tf: dict[str, int] = {}
+75	            for t in tokens:
+76	                tf[t] = tf.get(t, 0) + 1
+77	            self._tf_docs.append(tf)
+78	            for t in set(tokens):
+79	                self._df[t] += 1
+80	            for label in ex["target"].split(";"):
+81	                self._label_to_indices[label.strip()].append(i)
+82	
+83	        self._avgdl = sum(self._doc_lens) / n if n else 1.0
+84	        self._idf = {}
+85	        for t, freq in self._df.items():
+86	            self._idf[t] = math.log((n - freq + 0.5) / (freq + 0.5) + 1)
+87	        self._index_dirty = False
+88	
+89	    def _bm25_score(self, query_tokens: list[str], doc_idx: int) -> float:
+90	        tf = self._tf_docs[doc_idx]
+91	        dl = self._doc_lens[doc_idx]
+92	        k1, b = 1.2, 0.75
+93	        score = 0.0
+94	        for t in query_tokens:
+95	            if t not in tf:
+96	                continue
+97	            idf = self._idf.get(t, 0)
+98	            term_tf = tf[t]
+99	            score += idf * (term_tf * (k1 + 1)) / (
+100	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+101	            )
+102	        return score
+103	
+104	    def _select_examples(self, query: str) -> list[dict[str, str]]:
+105	        self._rebuild_index()
+106	        if not self.examples:
+107	            return []
+108	
+109	        query_tokens = _tokenize(query)
+110	        scores = [self._bm25_score(query_tokens, i) for i in range(len(self.examples))]
+111	
+112	        # Coverage-first: best example per label
+113	        selected_indices: list[int] = []
+114	        selected_set: set[int] = set()
+115	        label_best: dict[str, tuple[int, float]] = {}
+116	
+117	        for i, ex in enumerate(self.examples):
+118	            for label in ex["target"].split(";"):
+119	                label = label.strip()
+120	                if label not in label_best or scores[i] > label_best[label][1]:
+121	                    label_best[label] = (i, scores[i])
+122	
+123	        for label in sorted(label_best, key=lambda l: -label_best[l][1]):
+124	            idx = label_best[label][0]
+125	            if idx not in selected_set:
+126	                selected_indices.append(idx)
+127	                selected_set.add(idx)
+128	        remaining = sorted(range(len(self.examples)), key=lambda i: -scores[i])
+129	        for i in remaining:
+130	            if i not in selected_set:
+131	                selected_indices.append(i)
+132	                selected_set.add(i)
+133	
+134	        # Build prompt respecting char budget
+135	        parts = []
+136	        total = 0
+137	        for idx in selected_indices:
+138	            ex = self.examples[idx]
+139	            question = _truncate_sentence(ex.get("raw_question", ex["input"]))
+140	            part = f"Q: {question}\nA: {ex['target']}"
+141	            if total + len(part) > MAX_CHARS:
+142	                break
+143	            parts.append(part)
+144	            total += len(part) + 2
+145	        return parts
+146	
+147	    def predict(self, input: str) -> tuple[str, dict[str, Any]]:
+148	        parts = self._select_examples(input)
+149	        examples_section = "\n\n".join(parts)
+150	        prompt = PROMPT_TEMPLATE.format(examples_section=examples_section, input=input)
+151	        response = self.call_llm(prompt)
+152	        answer = extract_json_field(response, "final_answer")
+153	        return answer, {"full_response": response, "num_examples": len(parts)}
+154	
+155	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+156	        for r in batch_results:
+157	            ex = {"input": r["input"], "target": r["ground_truth"]}
+158	            if "raw_question" in r:
+159	                ex["raw_question"] = r["raw_question"]
+160	            self.examples.append(ex)
+161	        self._index_dirty = True
+162	
+163	    def get_state(self) -> str:
+164	        return json.dumps({"examples": self.examples})
+165	
+166	    def set_state(self, state: str) -> None:
+167	        data = json.loads(state)
+168	        self.examples = data.get("examples", [])
+169	        self._index_dirty = True
+170	

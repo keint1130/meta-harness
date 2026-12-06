@@ -1,0 +1,66 @@
+Read: agents\adaptive_context.py
+
+offset: 75
+limit: 60
+
+--- output ---
+75	    def _build_label_catalog(self) -> str:
+76	        if not self._all_labels:
+77	            return ""
+78	        labels_str = ", ".join(sorted(self._all_labels))
+79	        return CATALOG_PREFIX + labels_str
+80	
+81	    @staticmethod
+82	    def _ex_text_len(ex: dict) -> int:
+83	        q = ex.get("raw_question", ex["input"])
+84	        return len(f"Q: {q}\nA: {ex['target']}") + 2
+85	
+86	    def _build_organized_sections(self, query_text: str, seed: int, budget: int):
+87	        if not self.examples:
+88	            return "", ""
+89	
+90	        rng = random.Random(seed)
+91	        query_bigrams = _char_bigrams(query_text)
+92	        sims = [_bigram_similarity(query_bigrams, bg) for bg in self._bigram_cache]
+93	
+94	        relevant_budget = int(budget * RELEVANT_BUDGET_RATIO)
+95	        reference_budget = budget - relevant_budget
+96	
+97	        # Phase 1: Select relevant examples (top by similarity)
+98	        ranked = sorted(range(len(self.examples)), key=lambda i: -sims[i])
+99	        relevant_idx: set[int] = set()
+100	        relevant_order: list[int] = []
+101	        relevant_chars = 0
+102	
+103	        for idx in ranked:
+104	            if len(relevant_order) >= NUM_RELEVANT_TARGET:
+105	                break
+106	            elen = self._ex_text_len(self.examples[idx])
+107	            if relevant_chars + elen > relevant_budget:
+108	                continue
+109	            relevant_idx.add(idx)
+110	            relevant_order.append(idx)
+111	            relevant_chars += elen
+112	
+113	        # Phase 2: Greedy coverage for reference section
+114	        uncovered = set(self._all_labels)
+115	        for idx in relevant_idx:
+116	            uncovered -= _parse_labels(self.examples[idx]["target"])
+117	
+118	        reference_idx: set[int] = set()
+119	        reference_order: list[int] = []
+120	        reference_chars = 0
+121	        indices = list(range(len(self.examples)))
+122	
+123	        while uncovered:
+124	            best_idx = None
+125	            best_coverage = 0
+126	            best_len = float("inf")
+127	
+128	            rng.shuffle(indices)
+129	            for idx in indices:
+130	                if idx in relevant_idx or idx in reference_idx:
+131	                    continue
+132	                ex = self.examples[idx]
+133	                labels = _parse_labels(ex["target"])
+134	                new_cov = len(labels & uncovered)

@@ -1,0 +1,9 @@
+Bash
+
+command:
+grep '"type": "val_step"' "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/log.jsonl" | head -30
+
+description: Read val steps from cot_exemplar_memory log
+
+--- output ---
+(Bash completed with no output)

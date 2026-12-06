@@ -1,0 +1,9 @@
+Bash [ERROR]
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\LawBench\confusion_contrastive\openrouter__openai__gpt-oss-120b/" 2>/dev/null
+
+description: List confusion_contrastive log files
+
+--- output ---
+Exit code 2

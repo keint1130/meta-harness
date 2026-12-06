@@ -1,0 +1,156 @@
+Bash
+
+command:
+python -I -c "
+import json, re, math, sys
+sys.stdout.reconfigure(encoding='utf-8')
+from collections import Counter
+
+with open(r'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\LawBench\coverage_bm25\gpt-oss-120b\memory.json') as f:
+    data = json.load(f)
+if isinstance(data, str):
+    data = json.loads(data)
+examples = data['examples']
+
+# Prototype: chunk-based coverage
+# Split each example into overlapping chunks of ~300 chars
+CHUNK_SIZE = 300
+CHUNK_OVERLAP = 100
+
+chunks = []
+for idx, ex in enumerate(examples):
+    text = ex.get('raw_question', ex['input'])
+    if len(text) <= CHUNK_SIZE:
+        chunks.append({'text': text, 'label': ex['target'], 'src_idx': idx, 'chunk_id': 0})
+    else:
+        start = 0
+        chunk_id = 0
+        while start < len(text):
+            end = min(start + CHUNK_SIZE, len(text))
+            chunk_text = text[start:end]
+            chunks.append({'text': chunk_text, 'label': ex['target'], 'src_idx': idx, 'chunk_id': chunk_id})
+            start += CHUNK_SIZE - CHUNK_OVERLAP
+            chunk_id += 1
+
+print(f'Original examples: {len(examples)}')
+print(f'After chunking: {len(chunks)}')
+print(f'Expansion factor: {len(chunks)/len(examples):.1f}x')
+
+# Chunk count distribution
+chunk_counts = Counter(c['src_idx'] for c in chunks)
+print(f'\nChunks per example:')
+for n, freq in sorted(Counter(chunk_counts.values()).items()):
+    print(f'  {freq} examples produce {n} chunk(s)')
+
+# Build BM25 index on chunks
+def tokenize(text):
+    tokens = re.findall(r'[a-zA-Z0-9]+', text.lower())
+    chinese = re.findall(r'[\u4e00-\u9fff]', text)
+    bigrams = [chinese[i]+chinese[i+1] for i in range(len(chinese)-1)]
+    tf = Counter(tokens)
+    tf.update(chinese)
+    tf.update(bigrams)
+    return tf
+
+doc_freqs = Counter()
+chunk_tfs = []
+chunk_lens = []
+total_len = 0
+
+for c in chunks:
+    tf = tokenize(c['text'])
+    chunk_tfs.append(tf)
+    dl = sum(tf.values())
+    chunk_lens.append(dl)
+    total_len += dl
+    for t in tf:
+        doc_freqs[t] += 1
+
+n_docs = len(chunks)
+avgdl = total_len / n_docs
+
+# Test query: use first validation-like example
+query_text = examples[0].get('raw_question', examples[0]['input'])
+query_label = examples[0]['target']
+query_tokens = set()
+for t in re.findall(r'[a-zA-Z0-9]+', query_text.lower()):
+    query_tokens.add(t)
+chinese = re.findall(r'[\u4e00-\u9fff]', query_text)
+query_tokens.update(chinese)
+for i in range(len(chinese)-1):
+    query_tokens.add(chinese[i]+chinese[i+1])
+
+# Score all chunks
+scored = []
+for i in range(n_docs):
+    score = 0
+    for t in query_tokens:
+        if t not in chunk_tfs[i]:
+            continue
+        tf = chunk_tfs[i][t]
+        df = doc_freqs.get(t, 0)
+        idf = math.log(1 + (n_docs - df + 0.5) / (df + 0.5))
+        score += idf * (tf * 2.5) / (tf + 1.5 * (1 - 0.75 + 0.75 * chunk_lens[i] / avgdl))
+    scored.append((score, i))
+scored.sort(reverse=True)
+
+# Coverage-first on chunks: best chunk per label
+seen_labels = set()
+selected = []
+for score, i in scored:
+    label = chunks[i]['label']
+    if label in seen_labels:
+        continue
+    seen_labels.add(label)
+    selected.append((score, i))
+    if len(seen_labels) >= 143:
+        break
+
+# Compare: which chunk of a multi-chunk example gets selected?
+multi_chunk_selected = [(s, i) for s, i in selected if chunk_counts[chunks[i]['src_idx']] > 1]
+print(f'\nCoverage-first selected {len(selected)} labels')
+print(f'Of those, {len(multi_chunk_selected)} are from multi-chunk examples')
+for s, i in multi_chunk_selected[:5]:
+    c = chunks[i]
+    print(f'  Ex {c[\"src_idx\"]}: chunk {c[\"chunk_id\"]} of {chunk_counts[c[\"src_idx\"]]} (BM25={s:.2f})')
+
+# Compare to standard approach: how does chunk-0 (first 300 chars) compare to best chunk?
+improvements = 0
+for s, i in multi_chunk_selected:
+    c = chunks[i]
+    if c['chunk_id'] > 0:
+        improvements += 1
+print(f'\nChunked retrieval picked non-first chunk: {improvements}/{len(multi_chunk_selected)} times')
+" 2>&1
+
+description: Prototype chunked coverage approach
+timeout: 60000
+
+--- output ---
+Original examples: 200
+After chunking: 554
+Expansion factor: 2.8x
+
+Chunks per example:
+  83 examples produce 1 chunk(s)
+  37 examples produce 2 chunk(s)
+  42 examples produce 3 chunk(s)
+  12 examples produce 4 chunk(s)
+  11 examples produce 5 chunk(s)
+  5 examples produce 6 chunk(s)
+  3 examples produce 7 chunk(s)
+  3 examples produce 8 chunk(s)
+  1 examples produce 9 chunk(s)
+  1 examples produce 15 chunk(s)
+  1 examples produce 20 chunk(s)
+  1 examples produce 49 chunk(s)
+
+Coverage-first selected 143 labels
+Of those, 89 are from multi-chunk examples
+  Ex 0: chunk 0 of 2 (BM25=929.55)
+  Ex 134: chunk 2 of 4 (BM25=218.49)
+  Ex 179: chunk 1 of 3 (BM25=188.99)
+  Ex 106: chunk 0 of 2 (BM25=180.52)
+  Ex 118: chunk 0 of 2 (BM25=176.51)
+
+Chunked retrieval picked non-first chunk: 61/89 times

@@ -1,0 +1,37 @@
+Write: logs\lawbench-all-01\pending_eval.json
+
+content:
+{
+  "iteration": 7,
+  "candidates": [
+    {
+      "name": "self_verify_contrastive",
+      "file": "agents/self_verify_contrastive.py",
+      "hypothesis": "Using the LLM to self-verify 15 training examples during learning will build a real confusion matrix (currently empty in offline mode), activating the contrastive disambiguation mechanism and improving accuracy by 2-4% over the 46% frontier",
+      "axis": "exploitation",
+      "base_system": "confusion_contrastive",
+      "components": ["llm_self_verification", "active_confusion_detection", "contrastive_pair_retrieval", "disambiguation_notes", "bm25_ranking", "label_normalization"]
+    },
+    {
+      "name": "llm_distilled_guide",
+      "file": "agents/llm_distilled_guide.py",
+      "hypothesis": "LLM-synthesized per-label distinguishing descriptions (from multiple training examples) will provide richer semantic anchors than raw snippets, improving accuracy by 2-3% by helping the model distinguish similar charges",
+      "axis": "exploration",
+      "base_system": "label_anchor_compact",
+      "components": ["llm_label_synthesis", "multi_example_distillation", "classification_guide", "bm25_ranking", "label_normalization"]
+    },
+    {
+      "name": "predict_then_verify",
+      "file": "agents/predict_then_verify.py",
+      "hypothesis": "A two-stage predict-then-verify architecture (initial BM25 prediction followed by targeted contrastive verification) will correct 10-15% of initial misclassifications, improving accuracy by 3-5%",
+      "axis": "exploration",
+      "base_system": "confusion_contrastive",
+      "components": ["two_stage_prediction", "contrastive_verification", "similar_label_detection", "bm25_ranking", "label_normalization"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-all-01\pending_eval.json (file state is current in your context — no need to Read it back)

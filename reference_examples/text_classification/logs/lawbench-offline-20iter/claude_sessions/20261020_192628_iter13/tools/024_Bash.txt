@@ -1,0 +1,26 @@
+Bash
+
+command:
+uv run python -c "
+import json
+# Check val details in the inner loop output
+with open('C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/lawbench-offline-20iter/LawBench/cot_exemplar_memory/gpt-oss-120b/log.jsonl') as f:
+    lines = f.readlines()
+# Look at checkpoint entries to see the memory state size
+for l in lines:
+    d = json.loads(l)
+    if d.get('type') == 'checkpoint':
+        ms = json.loads(d.get('memory_state','{}'))
+        exs = ms.get('examples', [])
+        cot_count = sum(1 for e in exs if e.get('reasoning'))
+        print(f'Step {d[\"step\"]}: {len(exs)} examples, {cot_count} with CoT')
+        if len(exs) > 150:
+            break
+" 2>&1 | tail -20
+
+
+description: Check memory state growth in cot_exemplar_memory
+
+--- output ---
+Step 0: 1 examples, 0 with CoT
+Step 199: 200 examples, 0 with CoT

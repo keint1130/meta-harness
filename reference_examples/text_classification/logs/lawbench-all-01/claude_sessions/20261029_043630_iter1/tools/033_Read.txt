@@ -1,0 +1,46 @@
+Read: meta_harness.py
+
+offset: 220
+limit: 40
+
+--- output ---
+220	
+221	def validate_candidates(candidates):
+222	    """Import-check each candidate. Returns list of valid candidates."""
+223	    valid = []
+224	    for c in candidates:
+225	        name = c["name"]
+226	        result = run_cmd(
+227	            [
+228	                "uv",
+229	                "run",
+230	                "python",
+231	                "-c",
+232	                f"from text_classification.agents.{name} import *; print('OK')",
+233	            ],
+234	            cwd=str(EVOLVE_DIR.parent),
+235	            timeout=30,
+236	        )
+237	        if result.returncode == 0 and "OK" in result.stdout:
+238	            print(f"    {_green('OK')} {name}")
+239	            valid.append(c)
+240	        else:
+241	            print(f"    {_red('FAIL')} {name}")
+242	            if result.stderr:
+243	                print(f"      {_dim(result.stderr[:200])}")
+244	    return valid
+245	
+246	
+247	def update_evolution_summary(
+248	    iteration,
+249	    candidates,
+250	    val_scores,
+251	    propose_time=None,
+252	    bench_time=None,
+253	    wall_time=None,
+254	):
+255	    """Append one JSONL row per candidate to evolution_summary.jsonl."""
+256	    frontier = json.loads(FRONTIER_VAL.read_text()) if FRONTIER_VAL.exists() else {}
+257	    pareto = frontier.get("_pareto", [])
+258	    best_val = pareto[0].get("val_accuracy", 0) if pareto else 0
+259	

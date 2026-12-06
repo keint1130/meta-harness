@@ -1,0 +1,9 @@
+Bash
+
+command:
+ls 'C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\paper-text-classification-repro\reports' 2>/dev/null || echo "empty or not found"
+
+description: List existing reports
+
+--- output ---
+(Bash completed with no output)

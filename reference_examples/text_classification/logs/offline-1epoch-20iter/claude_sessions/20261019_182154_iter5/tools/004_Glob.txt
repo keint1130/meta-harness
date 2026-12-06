@@ -1,0 +1,11 @@
+Glob
+
+pattern: **/*
+path:
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\reports
+
+
+--- output ---
+logs\offline-1epoch-20iter\reports\iter1_report.md
+logs\offline-1epoch-20iter\reports\iter2_report.md
+logs\offline-1epoch-20iter\reports\iter3_report.md

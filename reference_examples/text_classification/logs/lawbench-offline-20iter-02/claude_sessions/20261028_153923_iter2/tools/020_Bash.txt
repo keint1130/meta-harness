@@ -1,0 +1,9 @@
+Bash
+
+command:
+wc -l "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\LawBench\decomposed_charge\gpt-oss-120b\log.jsonl"
+
+description: Count lines in decomposed_charge log
+
+--- output ---
+205 C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter-02\LawBench\decomposed_charge\gpt-oss-120b\log.jsonl

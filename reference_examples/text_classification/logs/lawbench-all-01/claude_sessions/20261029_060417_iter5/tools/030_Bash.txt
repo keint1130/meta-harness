@@ -1,0 +1,15 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I C:/tmp/proto_label_level_bm25.py 2>&1 | head -50
+
+description: Run label-level BM25 prototype
+timeout: 30000
+
+--- output ---
+Loaded 200 examples, 134 labels
+Traceback (most recent call last):
+  File "C:\tmp\proto_label_level_bm25.py", line 67, in <module>
+    print(f"\nQuery label: {examples[50]['target']}")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u76d1' in position 18: illegal multibyte sequence

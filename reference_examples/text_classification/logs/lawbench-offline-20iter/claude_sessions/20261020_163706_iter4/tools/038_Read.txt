@@ -1,0 +1,36 @@
+Read: agents\tfidf_retrieval.py
+
+offset: 126
+limit: 30
+
+--- output ---
+126	                if total_chars + elen > coverage_budget:
+127	                    continue
+128	
+129	                if new_cov > best_coverage or (
+130	                    new_cov == best_coverage and elen < best_len
+131	                ):
+132	                    best_idx = idx
+133	                    best_coverage = new_cov
+134	                    best_len = elen
+135	
+136	                if best_idx is None or best_coverage == 0:
+137	                    continue
+138	
+139	            if best_idx is None or best_coverage == 0:
+140	                break
+141	
+142	            selected_idx.add(best_idx)
+143	            selected_order.append(best_idx)
+144	            total_chars += self._ex_text_len(self.examples[best_idx])
+145	            uncovered -= _parse_labels(self.examples[best_idx]["target"])
+146	
+147	        query_ngrams = Counter(_extract_ngrams(query_text))
+148	        remaining = []
+149	        for i in range(len(self.examples)):
+150	            if i in selected_idx:
+151	                continue
+152	            sim = self._tfidf_similarity(query_ngrams, i)
+153	            remaining.append((i, sim))
+154	
+155	        remaining.sort(key=lambda x: -x[1])

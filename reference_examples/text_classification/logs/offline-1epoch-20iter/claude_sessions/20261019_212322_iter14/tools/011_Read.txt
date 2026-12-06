@@ -1,0 +1,22 @@
+Read: logs\offline-1epoch-20iter\USPTO\coverage_bm25\gpt-oss-120b\val.json
+
+
+--- output ---
+1	{
+2	  "accuracy": 0.26666666666666666,
+3	  "correct": 8,
+4	  "total": 30,
+5	  "dataset": "USPTO",
+6	  "memory": "agents/coverage_bm25.py",
+7	  "model": "openrouter/openai/gpt-oss-120b",
+8	  "seed": 42,
+9	  "mode": "offline",
+10	  "num_epochs": 1,
+11	  "timestamp": "2026-10-20T06:13:35.229851",
+12	  "runtime_seconds": 157.73,
+13	  "memory_context_chars": 9716,
+14	  "llm_calls": 60,
+15	  "llm_input_tokens": 156328,
+16	  "llm_output_tokens": 53434,
+17	  "llm_total_tokens": 209762
+18	}

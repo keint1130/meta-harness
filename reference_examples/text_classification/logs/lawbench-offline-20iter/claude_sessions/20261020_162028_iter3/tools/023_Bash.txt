@@ -1,0 +1,94 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -I -c "
+import json, sys, io
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+# Load examples
+with open('logs/lawbench-offline-20iter/LawBench/hybrid_retrieval/gpt-oss-120b/memory.json', 'r', encoding='utf-8') as f:
+    state = json.load(f)
+if isinstance(state, str):
+    state = json.loads(state)
+examples = state.get('examples', [])
+
+# Prototype 1: Dense+Sparse two-layer memory sizing
+from collections import defaultdict
+
+def parse_labels(target):
+    target = target.replace('\uff1b', ';')
+    return {c.strip() for c in target.split(';') if c.strip()}
+
+label_examples = defaultdict(list)
+for ex in examples:
+    for label in parse_labels(ex['target']):
+        label_examples[label].append(ex)
+
+# For each label, get the shortest example as the 'compact' representative
+compact_entries = []
+for label, exs in sorted(label_examples.items()):
+    # Pick the shortest example for compactness
+    shortest = min(exs, key=lambda e: len(e.get('raw_question', e['input'])))
+    q = shortest.get('raw_question', shortest['input'])
+    # Truncate question to key portion
+    truncated = q[:120] + '...' if len(q) > 120 else q
+    entry = f'[{label}] {truncated} -> {shortest[\"target\"]}'
+    compact_entries.append(entry)
+
+dense_layer_chars = sum(len(e) for e in compact_entries)
+print(f'Dense layer: {len(compact_entries)} labels, {dense_layer_chars} chars')
+print(f'Avg chars per entry: {dense_layer_chars / len(compact_entries):.0f}')
+
+# Budget for sparse layer
+remaining = 30000 - dense_layer_chars - 200  # overhead
+print(f'Remaining for sparse (full) examples: {remaining} chars')
+
+# How many full examples fit?
+avg_full = sum(len(ex.get('raw_question', ex['input'])) + len(ex['target']) + 10 for ex in examples) / len(examples)
+print(f'Avg full example size: {avg_full:.0f} chars')
+print(f'Full examples fitting in remaining: {remaining / avg_full:.0f}')
+
+print()
+# Show a few compact entries
+for e in compact_entries[:5]:
+    print(f'  {e[:100]}')
+print('...')
+
+# Now try alternative: shorter compact format
+print()
+compact_short = []
+for label, exs in sorted(label_examples.items()):
+    shortest = min(exs, key=lambda e: len(e.get('raw_question', e['input'])))
+    q = shortest.get('raw_question', shortest['input'])
+    truncated = q[:80] + '...' if len(q) > 80 else q
+    entry = f'[{label}] {truncated}'
+    compact_short.append(entry)
+
+dense_short_chars = sum(len(e) + 1 for e in compact_short)
+remaining_short = 30000 - dense_short_chars - 200
+print(f'Shorter dense layer: {dense_short_chars} chars, remaining: {remaining_short} chars')
+print(f'Full examples fitting: {remaining_short / avg_full:.0f}')
+"
+
+
+description: Prototype dense+sparse memory sizing
+
+--- output ---
+Dense layer: 134 labels, 19624 chars
+Avg chars per entry: 146
+Remaining for sparse (full) examples: 10176 chars
+Avg full example size: 528 chars
+Full examples fitting in remaining: 19
+
+  [介绍贿赂] 事实:莱西市人民检察院指控：
+1、2013年8月份的一天，被告人房秀某以其在莱西市公安局有关系，能帮助涉嫌强奸犯罪的在逃人员施某疏通处理关系、判处××为由，伙同骗取施某的父亲施某生现金
+  [传授犯罪方法] 事实:上海市浦东新区人民检察院指控：
+2016年8月底9月初，被告人倪某在获知金米袋的第三方支付平台存在漏洞，可利用fiddler软件抓包的方式无限提现的信息后，在上海锦米袋金融信
+  [传播性病] 事实:杭州市上城区人民检察院指控被告人查某明知自己患有梅毒，于2008年6月13日凌晨在杭州市中山大酒店8129房间与姜某发生性关系。离开时窃走姜某的笔记本电脑一台和现金人民币1450元
+  [伪造、变造、买卖国家机关公文、证件、印章] 事实:经审理查明，2014年10月9日下午，被告人黄某在珠海市香洲区汽车总站水晶堡附近路边，以人民币20元的价格，将一本《流动人口婚育证明》贩卖给黎某。同
+  [伪造、变造居民身份证] 事实:经审理查明，（一）盗窃部分
+1、2015年10月14日凌晨2时许，被告人俞某预谋实施盗窃后，窜至本区成洲工业区9号区新禾楼三楼即被害单位某某公司，采用砸破窗户进入该公
+...
+
+Shorter dense layer: 12573 chars, remaining: 17227 chars
+Full examples fitting: 33

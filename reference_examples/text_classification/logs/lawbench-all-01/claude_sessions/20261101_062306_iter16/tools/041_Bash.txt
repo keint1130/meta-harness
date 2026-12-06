@@ -1,0 +1,9 @@
+Bash
+
+command:
+cp "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/universal_synth_guide.py" "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/agents/taxonomy_grouped_guide.py"
+
+description: Copy base system for taxonomy guide
+
+--- output ---
+(Bash completed with no output)

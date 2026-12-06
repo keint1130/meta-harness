@@ -1,0 +1,86 @@
+Read: agents\self_optimized_prompt.py
+
+offset: 195
+limit: 80
+
+--- output ---
+195	        k1, b = 1.2, 0.75
+196	        score = 0.0
+197	        for t in query_tokens:
+198	            if t not in tf:
+199	                continue
+200	            idf = self._idf.get(t, 0)
+201	            term_tf = tf[t]
+202	            score += idf * (term_tf * (k1 + 1)) / (
+203	                term_tf + k1 * (1 - b + b * dl / self._avgdl)
+204	            )
+205	        return score
+206	
+207	    def _self_test(self) -> dict[str, str]:
+208	        if not self.examples:
+209	            return {}
+210	
+211	        label_list = "、".join(sorted(self._known_labels))
+212	        rng = random.Random(42)
+213	        sample_indices = rng.sample(
+214	            range(len(self.examples)), min(SELF_TEST_SAMPLE, len(self.examples))
+215	        )
+216	
+217	        confusion: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+218	        self._error_pairs: list[tuple[str, str]] = []
+219	
+220	        for idx in sample_indices:
+221	            ex = self.examples[idx]
+222	            input_text = ex.get("raw_question", ex["input"])
+223	            true_labels = {l.strip() for l in ex["target"].split(";")}
+224	
+225	            prompt = SELF_TEST_PROMPT.format(
+226	                label_list=label_list,
+227	                input=input_text[:300],
+228	            )
+229	            response = self.call_llm(prompt)
+230	            pred = extract_json_field(response, "final_answer")
+231	            pred = _normalize_answer(pred, self._known_labels)
+232	            pred_labels = {l.strip() for l in pred.split(";") if l.strip()}
+233	
+234	            if pred_labels != true_labels:
+235	                for tl in true_labels:
+236	                    for pl in pred_labels - true_labels:
+237	                        confusion[tl][pl] += 1
+238	                        self._error_pairs.append((tl, pl))
+239	
+240	        result: dict[str, str] = {}
+241	        for true_label, preds in confusion.items():
+242	            if preds:
+243	                most_confused = max(preds, key=preds.get)
+244	                result[true_label] = most_confused
+245	
+246	        return result
+247	
+248	    def _generate_guidelines(self) -> str:
+249	        if not self._error_pairs:
+250	            return ""
+251	
+252	        error_lines = []
+253	        seen = set()
+254	        for true_label, pred_label in self._error_pairs:
+255	            key = (true_label, pred_label)
+256	            if key not in seen:
+257	                seen.add(key)
+258	                error_lines.append(f"- True: {true_label} → Predicted: {pred_label}")
+259	
+260	        prompt = GUIDELINE_GEN_PROMPT.format(
+261	            error_list="\n".join(error_lines[:20]),
+262	        )
+263	        response = self.call_llm(prompt).strip()
+264	        lines = [l.strip() for l in response.split("\n") if l.strip()]
+265	        return "\n".join(lines[:5])
+266	
+267	    def _distill_labels(self) -> None:
+268	        if self._distilled:
+269	            return
+270	
+271	        self._confused_labels = self._self_test()
+272	        self._guidelines = self._generate_guidelines()
+273	
+274	        for label in sorted(self._known_labels):

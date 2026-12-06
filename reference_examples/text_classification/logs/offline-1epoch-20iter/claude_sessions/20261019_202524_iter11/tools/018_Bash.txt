@@ -1,0 +1,24 @@
+Bash
+
+command:
+# The training log doesn't have predictions. Let me check for val detail files
+for ds in USPTO Symptom2Disease LawBench; do
+  echo "=== $ds ==="
+  ls "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/$ds/metric_router/gpt-oss-120b/" 2>/dev/null
+done
+
+description: List files in metric_router log dirs
+
+--- output ---
+=== USPTO ===
+log.jsonl
+memory.json
+val.json
+=== Symptom2Disease ===
+log.jsonl
+memory.json
+val.json
+=== LawBench ===
+log.jsonl
+memory.json
+val.json

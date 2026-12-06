@@ -1,0 +1,85 @@
+Bash
+
+command:
+cat > /tmp/test_ensemble_predict.py << 'PYEOF'
+"""Prototype: test ensemble voting mechanism."""
+from collections import Counter
+
+def majority_vote(predictions, confidences=None):
+    """Take majority vote. Ties broken by first occurrence."""
+    if not predictions:
+        return ""
+    counts = Counter(predictions)
+    max_count = max(counts.values())
+    winners = [p for p, c in counts.items() if c == max_count]
+    if len(winners) == 1:
+        return winners[0]
+    # Tie-break: prefer the prediction from the similarity-based call (index 0)
+    for p in predictions:
+        if p in winners:
+            return p
+    return winners[0]
+
+# Test cases
+test_cases = [
+    (["theft", "theft", "robbery"], "theft"),       # Clear majority
+    (["theft", "robbery", "fraud"], "theft"),        # 3-way tie, use first (similarity call)
+    (["theft", "robbery", "theft"], "theft"),        # Majority
+    (["robbery", "robbery", "theft"], "robbery"),    # Majority
+    (["theft", "robbery", "robbery"], "robbery"),    # Majority for robbery
+]
+
+all_pass = True
+for preds, expected in test_cases:
+    result = majority_vote(preds)
+    status = "PASS" if result == expected else "FAIL"
+    if status == "FAIL":
+        all_pass = False
+    print(f"  {status}: {preds} -> {result} (expected {expected})")
+
+# Test that 3 different selection strategies produce different sets
+import random
+examples = list(range(50))
+query_scores = {i: random.random() for i in examples}
+
+# Strategy 1: Pure similarity (top-K)
+sim_selected = sorted(examples, key=lambda x: -query_scores[x])[:15]
+
+# Strategy 2: Pure coverage (just pick diverse)
+random.seed(42)
+cov_selected = random.sample(examples, 15)
+
+# Strategy 3: Hybrid
+hybrid_selected = sorted(examples, key=lambda x: -query_scores[x])[:8]
+remaining = [i for i in examples if i not in hybrid_selected]
+random.shuffle(remaining)
+hybrid_selected.extend(remaining[:7])
+
+overlap_12 = len(set(sim_selected) & set(cov_selected))
+overlap_13 = len(set(sim_selected) & set(hybrid_selected))
+overlap_23 = len(set(cov_selected) & set(hybrid_selected))
+print(f"\nDiversity check:")
+print(f"  Sim-Cov overlap: {overlap_12}/15")
+print(f"  Sim-Hybrid overlap: {overlap_13}/15")
+print(f"  Cov-Hybrid overlap: {overlap_23}/15")
+print(f"  {'PASS' if overlap_12 < 15 else 'FAIL'}: Strategies produce different sets")
+print(f"\nAll voting tests: {'PASS' if all_pass else 'FAIL'}")
+PYEOF
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -I /tmp/test_ensemble_predict.py
+
+description: Prototype ensemble voting mechanism
+
+--- output ---
+  PASS: ['theft', 'theft', 'robbery'] -> theft (expected theft)
+  PASS: ['theft', 'robbery', 'fraud'] -> theft (expected theft)
+  PASS: ['theft', 'robbery', 'theft'] -> theft (expected theft)
+  PASS: ['robbery', 'robbery', 'theft'] -> robbery (expected robbery)
+  PASS: ['theft', 'robbery', 'robbery'] -> robbery (expected robbery)
+
+Diversity check:
+  Sim-Cov overlap: 9/15
+  Sim-Hybrid overlap: 9/15
+  Cov-Hybrid overlap: 7/15
+  PASS: Strategies produce different sets
+
+All voting tests: PASS

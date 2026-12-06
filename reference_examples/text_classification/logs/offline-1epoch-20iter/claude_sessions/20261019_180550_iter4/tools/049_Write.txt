@@ -1,0 +1,29 @@
+Write: logs\offline-1epoch-20iter\pending_eval.json
+
+content:
+{
+  "iteration": 4,
+  "candidates": [
+    {
+      "name": "tfidf_retrieval",
+      "file": "agents/tfidf_retrieval.py",
+      "hypothesis": "TF-IDF cosine similarity will outperform Jaccard by downweighting common terms (shared legal boilerplate, frequent chemical groups) and amplifying rare distinctive vocabulary, producing more relevant retrievals for domain-specific tasks",
+      "axis": "exploitation",
+      "base_system": "similarity_retrieval",
+      "components": ["tfidf_weighting", "cosine_similarity", "idf_corpus_stats", "vector_space_retrieval", "label_diversity_pass"]
+    },
+    {
+      "name": "compact_retrieval",
+      "file": "agents/compact_retrieval.py",
+      "hypothesis": "Truncating examples to 200 chars in the prompt (while using full text for similarity) will improve accuracy on high-cardinality tasks by fitting 2.4x more examples and increasing label coverage from ~39% to ~46%",
+      "axis": "exploration",
+      "base_system": "similarity_retrieval",
+      "components": ["example_truncation", "sentence_boundary_cut", "coverage_maximization", "split_similarity_display", "jaccard_similarity"]
+    }
+  ]
+}
+
+
+
+--- output ---
+File created successfully at: C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\offline-1epoch-20iter\pending_eval.json (file state is current in your context — no need to Read it back)

@@ -1,0 +1,29 @@
+Bash [ERROR]
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -I "C:/tmp/proto_relevance_window.py"
+
+description: Run relevance window prototype with full path
+
+--- output ---
+Exit code 1
+=== Document ( 536 chars) ===
+This is a procedural header with case filing information. The court received the ...
+
+=== Query ===
+forged passport bank fraud identity theft
+
+=== First-N truncation (200 chars) ===
+This is a procedural header with case filing information. The court received the complaint on January 15, 2023. The defendant was charged with multiple offenses.
+  Query term overlap: 0
+
+=== Relevance window (200 chars) ===
+ passport to open bank accounts and transferred funds illegally through shell companies. The prosecution argues that the defendant committed fraud, money laundering, and identity theft.
+  Query term overlap: 5
+
+=== Chinese doc ( 206 chars) ===
+First-N: Traceback (most recent call last):
+  File "C:\tmp\proto_relevance_window.py", line 97, in <module>
+    print("First-N:", first_n_cn)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u9f99' in position 0: illegal multibyte sequence

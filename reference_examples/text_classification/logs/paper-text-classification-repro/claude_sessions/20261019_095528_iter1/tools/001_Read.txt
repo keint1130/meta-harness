@@ -1,0 +1,5 @@
+Read: logs\paper-text-classification-repro\evolution_summary.jsonl [ERROR]
+
+
+--- output ---
+File does not exist. Note: your current working directory is C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification.

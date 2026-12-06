@@ -1,0 +1,28 @@
+Read: logs\lawbench-offline-20iter\frontier_val.json
+
+
+--- output ---
+1	{
+2	  "LawBench": {
+3	    "best_system": "hybrid_retrieval",
+4	    "accuracy": 46.0,
+5	    "ctx_len": 30162.0
+6	  },
+7	  "_pareto": [
+8	    {
+9	      "system": "hybrid_retrieval",
+10	      "val_accuracy": 46.0,
+11	      "ctx_len": 30162
+12	    },
+13	    {
+14	      "system": "two_pass_classify",
+15	      "val_accuracy": 44.0,
+16	      "ctx_len": 6625
+17	    },
+18	    {
+19	      "system": "no_memory",
+20	      "val_accuracy": 4.0,
+21	      "ctx_len": 191
+22	    }
+23	  ]
+24	}

@@ -1,0 +1,9 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && cp agents/hybrid_retrieval.py agents/negative_label_memory.py
+
+description: Copy base system for exploration candidate
+
+--- output ---
+(Bash completed with no output)

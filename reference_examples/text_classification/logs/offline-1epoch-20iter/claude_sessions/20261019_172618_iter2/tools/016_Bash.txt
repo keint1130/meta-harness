@@ -1,0 +1,18 @@
+Bash
+
+command:
+head -10 "C:/Users/keinf/vscode/MoHarness/meta-harness-main-clean/reference_examples/text_classification/logs/offline-1epoch-20iter/Symptom2Disease/fewshot_all/gpt-oss-120b/log.jsonl"
+
+description: Sample Symptom2Disease training logs
+
+--- output ---
+{"type": "meta", "t": 0.0, "dataset": "Symptom2Disease", "memory": "fewshot_all", "model": "openrouter/openai/gpt-oss-120b", "seed": 42, "mode": "offline", "num_epochs": 1, "start_time": "2026-10-20T02:06:20.818127"}
+{"type": "train_batch", "t": 0.0, "step": 0, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "checkpoint", "t": 0.0, "step": 0, "memory_state": "{\n  \"examples\": [\n    {\n      \"input\": \"You are an expert medical diagnostician. Based on the patient's symptoms, provide a diagnosis.\\n\\nPossible diagnoses include: drug reaction, allergy, chicken pox, diabetes, psoriasis, hypertension, cervical spondylosis, bronchial asthma, varicose veins, malaria, dengue, arthritis, impetigo, fungal infection, common cold, gastroesophageal reflux disease, urinary tract infection, typhoid, pneumonia, peptic ulcer disease, jaundice, migraine.\\n\\nPlease analyze the symptoms step by step, then provide your final diagnosis in the format:\\n[DIAGNOSIS]diagnosis_name[/DIAGNOSIS]\\n\\nFor example:\\n[DIAGNOSIS]diabetes[/DIAGNOSIS]\\n\\n\\n## Patient Symptoms\\nI've been vomiting and having diarrhea for a few days, and I'm having a hard time staying hydrated. I also have a mild fever and stomach pain.\\n\\nPlease provide your reasoning and final diagnosis.\",\n      \"target\": \"typhoid\",\n      \"raw_question\": \"I've been vomiting and having diarrhea for a few days, and I'm having a hard time staying hydrated. I also have a mild fever and stomach pain.\"\n    }\n  ]\n}"}
+{"type": "train_batch", "t": 0.0, "step": 1, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.0, "step": 2, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.0, "step": 3, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.0, "step": 4, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.0, "step": 5, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.0, "step": 6, "epoch": 0, "batch_size": 1, "train_ms": 0}
+{"type": "train_batch", "t": 0.0, "step": 7, "epoch": 0, "batch_size": 1, "train_ms": 0}

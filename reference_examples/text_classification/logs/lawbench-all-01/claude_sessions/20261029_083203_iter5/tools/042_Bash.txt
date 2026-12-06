@@ -1,0 +1,10 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.grouped_by_label import *; print('grouped_by_label OK')" && uv run python -c "import sys; sys.path.insert(0, '..'); from text_classification.agents.adaptive_multi_label import *; print('adaptive_multi_label OK')"
+
+description: Validate remaining two imports
+
+--- output ---
+grouped_by_label OK
+adaptive_multi_label OK

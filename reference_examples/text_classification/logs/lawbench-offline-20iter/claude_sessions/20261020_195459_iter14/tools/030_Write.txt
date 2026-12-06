@@ -1,0 +1,143 @@
+Write: ..\..\..\..\..\..\..\tmp\proto_knn_prior.py
+
+content:
+"""Prototype: k-NN label prior mechanism."""
+import json
+import sys
+from collections import Counter
+
+# Load real training data from memory.json
+mem_path = sys.argv[1] if len(sys.argv) > 1 else r"C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\logs\lawbench-offline-20iter\LawBench\hybrid_retrieval\gpt-oss-120b\memory.json"
+with open(mem_path, encoding="utf-8") as f:
+    data = json.load(f)
+examples = data.get("examples", [])
+
+def _parse_labels(target):
+    target = target.replace("\uff1b", ";")
+    return {c.strip() for c in target.split(";") if c.strip()}
+
+def _char_bigrams(text):
+    return set(zip(text, text[1:]))
+
+def _bigram_similarity(a, b):
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+# Precompute bigrams for all examples
+bigrams = []
+for ex in examples:
+    text = ex.get("raw_question", ex["input"])
+    bigrams.append(_char_bigrams(text))
+
+# Test: pick a few query examples and compute k-NN prior
+K = 15
+test_queries = examples[:5]  # use first 5 examples as test queries
+
+for qi, query_ex in enumerate(test_queries):
+    query_text = query_ex.get("raw_question", query_ex["input"])
+    query_bigrams = _char_bigrams(query_text)
+    query_label = query_ex["target"]
+
+    # Compute similarity to all other examples
+    sims = []
+    for i, ex in enumerate(examples):
+        if i == qi:  # skip self
+            continue
+        sim = _bigram_similarity(query_bigrams, bigrams[i])
+        sims.append((i, sim))
+
+    sims.sort(key=lambda x: -x[1])
+    top_k = sims[:K]
+
+    # Extract label distribution
+    label_counts = Counter()
+    for idx, sim in top_k:
+        for label in _parse_labels(examples[idx]["target"]):
+            label_counts[label] += 1
+
+    # Format prior section
+    prior_parts = []
+    for label, count in label_counts.most_common(10):
+        prior_parts.append(f"{label} ({count}/{K})")
+    prior_section = "Based on similar past cases, likely charges include: " + ", ".join(prior_parts)
+
+    print(f"\n--- Query {qi} ---")
+    print(f"True label: {query_label}")
+    print(f"Top-K sim range: [{top_k[-1][1]:.3f}, {top_k[0][1]:.3f}]")
+    print(f"Prior section ({len(prior_section)} chars): {prior_section[:200]}")
+
+    # Check if true label is in the prior
+    true_labels = _parse_labels(query_label)
+    prior_labels = set(label_counts.keys())
+    recall = len(true_labels & prior_labels) / len(true_labels) if true_labels else 0
+    print(f"True label in prior: {recall:.0%} ({true_labels & prior_labels})")
+
+# Test broader coverage: for ALL examples, check recall of true label in k-NN prior
+print("\n\n=== Coverage analysis ===")
+recalls = []
+prior_sizes = []
+prior_section_lengths = []
+for qi in range(len(examples)):
+    query_text = examples[qi].get("raw_question", examples[qi]["input"])
+    query_bigrams = _char_bigrams(query_text)
+
+    sims = []
+    for i in range(len(examples)):
+        if i == qi:
+            continue
+        sim = _bigram_similarity(query_bigrams, bigrams[i])
+        sims.append((i, sim))
+    sims.sort(key=lambda x: -x[1])
+    top_k = sims[:K]
+
+    label_counts = Counter()
+    for idx, sim in top_k:
+        for label in _parse_labels(examples[idx]["target"]):
+            label_counts[label] += 1
+
+    true_labels = _parse_labels(examples[qi]["target"])
+    prior_labels = set(label_counts.keys())
+    recall = len(true_labels & prior_labels) / len(true_labels) if true_labels else 0
+    recalls.append(recall)
+    prior_sizes.append(len(prior_labels))
+
+    prior_parts = [f"{l} ({c}/{K})" for l, c in label_counts.most_common(10)]
+    prior_section = "Based on similar past cases, likely charges include: " + ", ".join(prior_parts)
+    prior_section_lengths.append(len(prior_section))
+
+avg_recall = sum(recalls) / len(recalls)
+full_recall = sum(1 for r in recalls if r == 1.0) / len(recalls)
+avg_prior_size = sum(prior_sizes) / len(prior_sizes)
+avg_prior_len = sum(prior_section_lengths) / len(prior_section_lengths)
+print(f"Average label recall in top-{K} prior: {avg_recall:.1%}")
+print(f"Full recall rate (all true labels in prior): {full_recall:.1%}")
+print(f"Average prior size (unique labels): {avg_prior_size:.1f}")
+print(f"Average prior section length: {avg_prior_len:.0f} chars")
+
+# Test with different K values
+for k in [5, 10, 15, 20, 30]:
+    recalls_k = []
+    for qi in range(len(examples)):
+        query_bigrams = _char_bigrams(examples[qi].get("raw_question", examples[qi]["input"]))
+        sims = [(i, _bigram_similarity(query_bigrams, bigrams[i])) for i in range(len(examples)) if i != qi]
+        sims.sort(key=lambda x: -x[1])
+        top_k = sims[:k]
+
+        label_counts = Counter()
+        for idx, sim in top_k:
+            for label in _parse_labels(examples[idx]["target"]):
+                label_counts[label] += 1
+
+        true_labels = _parse_labels(examples[qi]["target"])
+        recall = len(true_labels & set(label_counts.keys())) / len(true_labels) if true_labels else 0
+        recalls_k.append(recall)
+
+    avg = sum(recalls_k) / len(recalls_k)
+    full = sum(1 for r in recalls_k if r == 1.0) / len(recalls_k)
+    print(f"K={k:2d}: avg_recall={avg:.1%}, full_recall={full:.1%}")
+
+
+
+--- output ---
+File created successfully at: C:/tmp/proto_knn_prior.py (file state is current in your context — no need to Read it back)

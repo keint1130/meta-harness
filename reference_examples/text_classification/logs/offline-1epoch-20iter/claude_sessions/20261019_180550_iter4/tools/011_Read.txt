@@ -1,0 +1,175 @@
+Read: agents\mmr_retrieval.py
+
+
+--- output ---
+1	"""MMR Retrieval — Maximal Marginal Relevance example selection.
+2	
+3	Replaces the ad-hoc two-pass selection (one-per-label diversity then similarity
+4	fill) with a single-pass MMR algorithm that balances relevance to the query
+5	against redundancy with already-selected examples.
+6	
+7	MMR score = lambda * sim(query, candidate) - (1-lambda) * max_sim(candidate, selected)
+8	
+9	This naturally produces diverse-yet-relevant example sets without hard-coding
+10	per-label constraints, and handles high-cardinality label spaces gracefully.
+11	"""
+12	
+13	import json
+14	import re
+15	from typing import Any
+16	
+17	from ..llm import LLMCallable
+18	from ..memory_system import MemorySystem, extract_json_field
+19	
+20	PROMPT_TEMPLATE = """Solve the problem below based on the examples provided.
+21	
+22	{examples_section}
+23	
+24	**Problem:**
+25	{input}
+26	
+27	**Instructions:**
+28	- Follow the patterns shown in the examples above
+29	- Respond in JSON format
+30	
+31	{{"reasoning": "[your reasoning]", "final_answer": "[your answer]"}}"""
+32	
+33	MAX_CHARS = 30000
+34	MMR_LAMBDA = 0.7
+35	
+36	
+37	def _tokenize(text: str) -> set[str]:
+38	    tokens = set(re.findall(r"[a-zA-Z0-9]+", text.lower()))
+39	    chinese = re.findall(r"[一-鿿]", text)
+40	    tokens.update(chinese)
+41	    for i in range(len(chinese) - 1):
+42	        tokens.add(chinese[i] + chinese[i + 1])
+43	    return tokens
+44	
+45	
+46	def _jaccard(a: set[str], b: set[str]) -> float:
+47	    if not a or not b:
+48	        return 0.0
+49	    return len(a & b) / len(a | b)
+50	
+51	
+52	class MmrRetrieval(MemorySystem):
+53	    """Few-shot memory with MMR-based example selection."""
+54	
+55	    def __init__(self, llm: LLMCallable):
+56	        super().__init__(llm)
+57	        self.examples: list[dict[str, str]] = []
+58	        self._token_cache: list[set[str]] = []
+59	        self._pair_sim: dict[tuple[int, int], float] = {}
+60	
+61	    def _get_pair_sim(self, i: int, j: int) -> float:
+62	        if i == j:
+63	            return 1.0
+64	        key = (min(i, j), max(i, j))
+65	        return self._pair_sim.get(key, 0.0)
+66	
+67	    def _update_pairwise(self, new_idx: int) -> None:
+68	        new_tokens = self._token_cache[new_idx]
+69	        for j in range(new_idx):
+70	            sim = _jaccard(new_tokens, self._token_cache[j])
+71	            if sim > 0:
+72	                self._pair_sim[(j, new_idx)] = sim
+73	
+74	    def _select_examples_mmr(self, query_tokens: set[str]) -> list[dict[str, str]]:
+75	        if not self.examples:
+76	            return []
+77	
+78	        n = len(self.examples)
+79	        query_sims = [_jaccard(query_tokens, self._token_cache[i]) for i in range(n)]
+80	
+81	        selected_indices: list[int] = []
+82	        selected_set: set[int] = set()
+83	        total_chars = 0
+84	        max_redundancy = [0.0] * n
+85	
+86	        while True:
+87	            best_score = -float("inf")
+88	            best_idx = -1
+89	
+90	            for i in range(n):
+91	                if i in selected_set:
+92	                    continue
+93	                ex = self.examples[i]
+94	                raw_q = ex.get("raw_question", ex["input"])
+95	                part_len = len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+96	                if total_chars + part_len > MAX_CHARS:
+97	                    continue
+98	
+99	                score = MMR_LAMBDA * query_sims[i] - (1 - MMR_LAMBDA) * max_redundancy[i]
+100	                if score > best_score:
+101	                    best_score = score
+102	                    best_idx = i
+103	
+104	            if best_idx < 0:
+105	                break
+106	
+107	            for i in range(n):
+108	                if i in selected_set or i == best_idx:
+109	                    continue
+110	                sim_to_new = self._get_pair_sim(i, best_idx)
+111	                if sim_to_new > max_redundancy[i]:
+112	                    max_redundancy[i] = sim_to_new
+113	
+114	            ex = self.examples[best_idx]
+115	            raw_q = ex.get("raw_question", ex["input"])
+116	            total_chars += len(f"Q: {raw_q}\nA: {ex['target']}") + 2
+117	            selected_indices.append(best_idx)
+118	            selected_set.add(best_idx)
+119	
+120	        return [self.examples[i] for i in selected_indices]
+121	
+122	    def predict(self, input_text: str) -> tuple[str, dict[str, Any]]:
+123	        query_tokens = _tokenize(input_text)
+124	        selected = self._select_examples_mmr(query_tokens)
+125	
+126	        parts = []
+127	        for ex in selected:
+128	            raw_q = ex.get("raw_question", ex["input"])
+129	            parts.append(f"Q: {raw_q}\nA: {ex['target']}")
+130	        examples_section = "\n\n".join(parts)
+131	
+132	        prompt = PROMPT_TEMPLATE.format(
+133	            examples_section=examples_section,
+134	            input=input_text,
+135	        )
+136	        response = self.call_llm(prompt)
+137	        answer = extract_json_field(response, "final_answer")
+138	        return answer, {
+139	            "full_response": response,
+140	            "num_examples": len(self.examples),
+141	            "num_selected": len(selected),
+142	        }
+143	
+144	    def learn_from_batch(self, batch_results: list[dict[str, Any]]) -> None:
+145	        for r in batch_results:
+146	            ex = {"input": r["input"], "target": r["ground_truth"]}
+147	            if "raw_question" in r:
+148	                ex["raw_question"] = r["raw_question"]
+149	            self.examples.append(ex)
+150	            raw_q = ex.get("raw_question", ex["input"])
+151	            self._token_cache.append(_tokenize(raw_q))
+152	            self._update_pairwise(len(self.examples) - 1)
+153	
+154	    def get_state(self) -> str:
+155	        pair_sim_ser = {f"{k[0]},{k[1]}": v for k, v in self._pair_sim.items()}
+156	        return json.dumps(
+157	            {"examples": self.examples, "pair_sim": pair_sim_ser}, indent=2
+158	        )
+159	
+160	    def set_state(self, state: str) -> None:
+161	        data = json.loads(state)
+162	        self.examples = data.get("examples", [])
+163	        self._token_cache = [
+164	            _tokenize(ex.get("raw_question", ex["input"])) for ex in self.examples
+165	        ]
+166	        pair_sim_ser = data.get("pair_sim", {})
+167	        self._pair_sim = {}
+168	        for k, v in pair_sim_ser.items():
+169	            i, j = k.split(",")
+170	            self._pair_sim[(int(i), int(j))] = v
+171	

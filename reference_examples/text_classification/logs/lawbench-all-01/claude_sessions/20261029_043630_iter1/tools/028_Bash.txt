@@ -1,0 +1,71 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json, sys, os
+sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
+
+# Find all LawBench val.json files in offline-1epoch-20iter
+base = 'logs/offline-1epoch-20iter/LawBench'
+results = []
+for system_name in os.listdir(base):
+    val_file = os.path.join(base, system_name, 'gpt-oss-120b', 'val.json')
+    if os.path.exists(val_file):
+        with open(val_file) as f:
+            d = json.load(f)
+            results.append((system_name, d.get('accuracy', 0) * 100))
+
+results.sort(key=lambda x: -x[1])
+print('LawBench val accuracy (offline-1epoch-20iter):')
+for name, acc in results:
+    print(f'  {name:40s}: {acc:.1f}%')
+"
+
+
+description: Get LawBench-specific accuracy for all systems in offline run
+timeout: 30000
+
+--- output ---
+LawBench val accuracy (offline-1epoch-20iter):
+  calibrated_coverage                     : 46.0%
+  coverage_bm25                           : 46.0%
+  dual_strategy_coverage                  : 46.0%
+  self_consistency_coverage               : 46.0%
+  bm25_retrieval                          : 44.0%
+  predict_verify_coverage                 : 44.0%
+  chunked_coverage                        : 42.0%
+  tiered_context_retrieval                : 42.0%
+  candidate_rerank                        : 40.0%
+  centroid_retrieval                      : 40.0%
+  classification_guide                    : 40.0%
+  error_corrective_coverage               : 40.0%
+  focused_similarity                      : 40.0%
+  metric_router                           : 40.0%
+  min_rank_fuse                           : 40.0%
+  stepwise_coverage                       : 40.0%
+  confusion_aware                         : 38.0%
+  contrastive_retrieval                   : 38.0%
+  difficulty_aware                        : 38.0%
+  knn_discriminative                      : 38.0%
+  mmr_retrieval                           : 38.0%
+  tfidf_retrieval                         : 38.0%
+  two_stage_classifier                    : 38.0%
+  dual_budget                             : 36.0%
+  ensemble_predict                        : 36.0%
+  label_first_coverage                    : 36.0%
+  label_grounding_bm25                    : 36.0%
+  label_grouped                           : 36.0%
+  label_roster_bm25                       : 36.0%
+  relevance_window_coverage               : 36.0%
+  similarity_retrieval                    : 36.0%
+  adaptive_context_bm25                   : 34.0%
+  compact_retrieval                       : 34.0%
+  compressed_deep_coverage                : 34.0%
+  adaptive_coverage                       : 32.0%
+  discriminative_prompt                   : 32.0%
+  ilf_retrieval                           : 32.0%
+  taxonomy_similarity                     : 32.0%
+  fewshot_all                             : 28.0%
+  label_stratified                        : 26.0%
+  reflexion_learner                       : 24.0%
+  no_memory                               : 4.0%

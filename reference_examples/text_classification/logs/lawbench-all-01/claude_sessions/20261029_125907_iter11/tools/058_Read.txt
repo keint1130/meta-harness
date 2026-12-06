@@ -1,0 +1,76 @@
+Read: agents\selective_reverify.py
+
+offset: 310
+limit: 70
+
+--- output ---
+310	        self._distilled = True
+311	
+312	    def _build_guide_section(self) -> str:
+313	        if not self._label_descriptions:
+314	            return "（no labels learned yet）"
+315	        lines = []
+316	        for label in sorted(self._label_descriptions):
+317	            desc = self._label_descriptions[label]
+318	            if desc:
+319	                lines.append(f"{label}: {desc}")
+320	            else:
+321	                lines.append(label)
+322	        return "\n".join(lines)
+323	
+324	    def _find_best_examples_for_label(self, label: str, query_tokens: list[str], n: int = 2) -> list[str]:
+325	        texts = self._label_examples.get(label, [])
+326	        if not texts:
+327	            return []
+328	        label_indices = []
+329	        for i, ex in enumerate(self.examples):
+330	            if label in ex["target"]:
+331	                label_indices.append(i)
+332	        if not label_indices:
+333	            return [_truncate_sentence(t, 150) for t in texts[:n]]
+334	        scored = [(i, self._bm25_score(query_tokens, i)) for i in label_indices]
+335	        scored.sort(key=lambda x: -x[1])
+336	        result = []
+337	        for idx, _ in scored[:n]:
+338	            result.append(_truncate_sentence(
+339	                self.examples[idx].get("raw_question", self.examples[idx]["input"]), 150
+340	            ))
+341	        return result
+342	
+343	    def _reverify(self, initial_pred: str, input_text: str, query_tokens: list[str]) -> str:
+344	        pred_labels = [l.strip() for l in initial_pred.split(";") if l.strip()]
+345	
+346	        for pred_label in pred_labels:
+347	            if pred_label not in self._confused_labels:
+348	                continue
+349	
+350	            alternative = self._confused_labels[pred_label]
+351	            desc_a = self._label_descriptions.get(pred_label, pred_label)
+352	            desc_b = self._label_descriptions.get(alternative, alternative)
+353	
+354	            examples_a = self._find_best_examples_for_label(pred_label, query_tokens)
+355	            examples_b = self._find_best_examples_for_label(alternative, query_tokens)
+356	
+357	            examples_a_text = "\n".join(f"  {i+1}. {e}" for i, e in enumerate(examples_a)) if examples_a else "  (no examples)"
+358	            examples_b_text = "\n".join(f"  {i+1}. {e}" for i, e in enumerate(examples_b)) if examples_b else "  (no examples)"
+359	
+360	            prompt = REVERIFY_PROMPT.format(
+361	                initial_prediction=pred_label,
+362	                alternative=alternative,
+363	                label_a=pred_label,
+364	                label_b=alternative,
+365	                desc_a=desc_a,
+366	                desc_b=desc_b,
+367	                examples_a=examples_a_text,
+368	                examples_b=examples_b_text,
+369	                input=input_text[:500],
+370	            )
+371	            response = self.call_llm(prompt)
+372	            verified = extract_json_field(response, "final_answer")
+373	            verified = _normalize_answer(verified, self._known_labels)
+374	
+375	            if verified and verified in (pred_label, alternative):
+376	                pred_labels = [verified if l == pred_label else l for l in pred_labels]
+377	
+378	        return ";".join(pred_labels)
+379	

@@ -1,0 +1,10 @@
+Bash
+
+command:
+ls "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\__init__.py" 2>/dev/null && echo "exists" || echo "not found"
+
+description: Check package init
+
+--- output ---
+C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification\__init__.py
+exists

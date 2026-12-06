@@ -1,0 +1,30 @@
+Bash
+
+command:
+cd "C:\Users\keinf\vscode\MoHarness\meta-harness-main-clean\reference_examples\text_classification" && python -c "
+import json
+
+# Look at val_epoch entries for error info
+with open('logs/offline-1epoch-20iter/LawBench/tfidf_retrieval/gpt-oss-120b/log.jsonl', 'r', encoding='utf-8') as f:
+    for line in f:
+        obj = json.loads(line)
+        if obj.get('type') == 'val_epoch':
+            # Print keys
+            print('Keys:', list(obj.keys()))
+            if 'predictions' in obj:
+                preds = obj['predictions']
+                for p in preds[:5]:
+                    print(f\"Correct: {p.get('was_correct')}  Pred: {str(p.get('prediction',''))[:50]}  GT: {str(p.get('ground_truth',''))[:50]}\")
+            elif 'results' in obj:
+                results = obj['results']
+                for r in results[:5]:
+                    print(f\"Correct: {r.get('was_correct')}  Pred: {str(r.get('prediction',''))[:50]}  GT: {str(r.get('ground_truth',''))[:50]}\")
+            break
+"
+
+
+description: Look at val_epoch entry structure for error analysis
+timeout: 15000
+
+--- output ---
+Keys: ['type', 't', 'epoch', 'val_acc', 'val_correct', 'val_total']

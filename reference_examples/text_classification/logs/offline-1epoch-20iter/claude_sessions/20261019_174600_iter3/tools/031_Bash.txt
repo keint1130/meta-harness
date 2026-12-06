@@ -1,0 +1,12 @@
+Bash
+
+command: PYTHONIOENCODING=utf-8 python -I /tmp/proto_knn.py 2>&1 | head -40
+description: Re-run kNN prototype with UTF-8 encoding
+
+--- output ---
+=== LawBench (143 labels, 200 examples) ===
+Traceback (most recent call last):
+  File "C:\Users\keinf\AppData\Local\Temp\proto_knn.py", line 93, in <module>
+    print(f"  Query {qi} (true={true_label[:30]}): top5={in_top5} ({len(sel5)} exs, {chars5} chars), top10={in_top10} ({len(sel10)} exs, {chars10} chars)")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp932' codec can't encode character '\u4f2a' in position 16: illegal multibyte sequence

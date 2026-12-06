@@ -1,0 +1,29 @@
+{
+  "fixture": "Complete target of input-only nearest training source, without probe ground truth; protocol surrogate, not LLM semantic predictions.",
+  "variants": {
+    "original": {
+      "top6_hits": 37,
+      "top12_hits": 42,
+      "required_components": 82,
+      "unseen_components": 28,
+      "mean_ap": 0.37109181386327794
+    },
+    "answer_query_replacement": {
+      "top6_hits": 20,
+      "top12_hits": 26,
+      "required_components": 82,
+      "unseen_components": 28,
+      "mean_ap": 0.22776091865457468
+    },
+    "answer_query_fusion": {
+      "top6_hits": 38,
+      "top12_hits": 43,
+      "required_components": 82,
+      "unseen_components": 28,
+      "mean_ap": 0.31536374073055196
+    }
+  },
+  "empty_fallback_exact": true,
+  "selected": "answer_query_fusion",
+  "rationale": "Preserves original-query ranking signal and every candidate while allowing answer wording to reopen retrieval. Real generated-hypothesis accuracy remains untested."
+}

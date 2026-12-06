@@ -1,0 +1,80 @@
+{
+  "USPTO": {
+    "base": {
+      "probes": 11,
+      "whole_target_hits6": 0,
+      "reciprocal_rank6": 0,
+      "changed6": 0
+    },
+    "append": {
+      "probes": 11,
+      "whole_target_hits6": 0,
+      "reciprocal_rank6": 0,
+      "changed6": 4
+    },
+    "pool": {
+      "probes": 11,
+      "whole_target_hits6": 0,
+      "reciprocal_rank6": 0,
+      "changed6": 9
+    },
+    "grounded": {
+      "probes": 11,
+      "whole_target_hits6": 0,
+      "reciprocal_rank6": 0,
+      "changed6": 9
+    }
+  },
+  "Symptom2Disease": {
+    "base": {
+      "probes": 40,
+      "whole_target_hits6": 33,
+      "reciprocal_rank6": 27.6833,
+      "changed6": 0
+    },
+    "append": {
+      "probes": 40,
+      "whole_target_hits6": 33,
+      "reciprocal_rank6": 27.7333,
+      "changed6": 20
+    },
+    "pool": {
+      "probes": 40,
+      "whole_target_hits6": 31,
+      "reciprocal_rank6": 27.2,
+      "changed6": 36
+    },
+    "grounded": {
+      "probes": 40,
+      "whole_target_hits6": 31,
+      "reciprocal_rank6": 27.2,
+      "changed6": 36
+    }
+  },
+  "LawBench": {
+    "base": {
+      "probes": 40,
+      "whole_target_hits6": 9,
+      "reciprocal_rank6": 6.2833,
+      "changed6": 0
+    },
+    "append": {
+      "probes": 40,
+      "whole_target_hits6": 9,
+      "reciprocal_rank6": 6.2833,
+      "changed6": 32
+    },
+    "pool": {
+      "probes": 40,
+      "whole_target_hits6": 9,
+      "reciprocal_rank6": 6.2833,
+      "changed6": 36
+    },
+    "grounded": {
+      "probes": 40,
+      "whole_target_hits6": 9,
+      "reciprocal_rank6": 6.2833,
+      "changed6": 36
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "USPTO": {
+    "fit": 42,
+    "probes": 8,
+    "variants": {
+      "unfiltered": {
+        "aliases": 7,
+        "witnesses": 7
+      },
+      "shared": {
+        "aliases": 0,
+        "witnesses": 0
+      },
+      "confirmed": {
+        "aliases": 0,
+        "witnesses": 0
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "fit": 152,
+    "probes": 48,
+    "variants": {
+      "unfiltered": {
+        "aliases": 0,
+        "witnesses": 0
+      },
+      "shared": {
+        "aliases": 0,
+        "witnesses": 0
+      },
+      "confirmed": {
+        "aliases": 0,
+        "witnesses": 0
+      }
+    }
+  },
+  "LawBench": {
+    "fit": 165,
+    "probes": 35,
+    "variants": {
+      "unfiltered": {
+        "aliases": 504,
+        "probe_mentions": 8,
+        "matching_verified_component": 5,
+        "other_component": 3,
+        "witnesses": 530
+      },
+      "shared": {
+        "aliases": 132,
+        "probe_mentions": 5,
+        "matching_verified_component": 3,
+        "other_component": 2,
+        "witnesses": 151
+      },
+      "confirmed": {
+        "aliases": 9,
+        "probe_mentions": 3,
+        "matching_verified_component": 3,
+        "other_component": 0,
+        "witnesses": 23
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+# Iteration 16 post-evaluation
+- Setup: LawBench, 200 train / 50 val, seed 42; macro accuracy equals this dataset's accuracy.
+- evidence_tape_memory: 40% (20/50), ten points below the 50% frontier.
+- singleton_episode_memory: 36% (18/50), fourteen points below the frontier.
+- contrast_question_memory: 48% (24/50), two points below the frontier.
+- Changes: fact-first evidence/answer mappings; independent-support-triggered episode consolidation; contrastively induced diagnostic questions.
+- None improved the frontier; answer_bridge_memory remains best at 50% (25/50).
+- Possible causes: remote mappings burden answer alignment; intact episodes displace component breadth; generated questions add useful contrasts but may still miss decisive qualifications.
+- These are hypotheses: shipped traces have offline training checkpoints and aggregate validation, without individual validation predictions.
+- Offline train_acc=0 records skipped prediction, not observed solver errors.
+- Prototype packing and scripted teaching checks did not establish downstream accuracy gains.
+- Run-aggregate calls are 100 / 100 / 106; total tokens are 1024302 / 1207286 / 925723 respectively.
+- These counters cover multiple evaluation phases and learning, so they do not establish validation-only cost per example.
+- Takeaway: retain local verified answer mappings and broad factor coverage; investigate component specificity and structured qualification without replacing the bridge control.
+- No benchmarks or held-out test artifacts were accessed.

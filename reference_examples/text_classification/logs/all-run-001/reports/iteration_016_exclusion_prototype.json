@@ -1,0 +1,65 @@
+{
+  "LawBench": {
+    "fit": 161,
+    "probes": 39,
+    "variants": {
+      "unseen": {
+        "pairs": 6163,
+        "verified_probe_reviews": 6,
+        "confirmed_pair_perturbations_detected": 19
+      },
+      "reused": {
+        "pairs": 1158,
+        "verified_probe_reviews": 4,
+        "confirmed_pair_perturbations_detected": 19
+      },
+      "confirmed": {
+        "pairs": 19,
+        "verified_probe_reviews": 0,
+        "confirmed_pair_perturbations_detected": 19
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "fit": 158,
+    "probes": 42,
+    "variants": {
+      "unseen": {
+        "pairs": 0,
+        "verified_probe_reviews": 0,
+        "confirmed_pair_perturbations_detected": 0
+      },
+      "reused": {
+        "pairs": 0,
+        "verified_probe_reviews": 0,
+        "confirmed_pair_perturbations_detected": 0
+      },
+      "confirmed": {
+        "pairs": 0,
+        "verified_probe_reviews": 0,
+        "confirmed_pair_perturbations_detected": 0
+      }
+    }
+  },
+  "USPTO": {
+    "fit": 44,
+    "probes": 6,
+    "variants": {
+      "unseen": {
+        "pairs": 2051,
+        "verified_probe_reviews": 0,
+        "confirmed_pair_perturbations_detected": 0
+      },
+      "reused": {
+        "pairs": 3,
+        "verified_probe_reviews": 0,
+        "confirmed_pair_perturbations_detected": 0
+      },
+      "confirmed": {
+        "pairs": 0,
+        "verified_probe_reviews": 0,
+        "confirmed_pair_perturbations_detected": 0
+      }
+    }
+  }
+}

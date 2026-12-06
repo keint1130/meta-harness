@@ -1,0 +1,68 @@
+{
+  "LawBench": {
+    "fit": 165,
+    "probes": 35,
+    "components": 41,
+    "variants": {
+      "base": {
+        "exact": 10,
+        "component_recall": 14.0,
+        "changed": 0
+      },
+      "hebbian": {
+        "exact": 9,
+        "component_recall": 12.5,
+        "changed": 33
+      },
+      "ridge": {
+        "exact": 9,
+        "component_recall": 12.5,
+        "changed": 33
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "fit": 152,
+    "probes": 48,
+    "components": 22,
+    "variants": {
+      "base": {
+        "exact": 43,
+        "component_recall": 43.0,
+        "changed": 0
+      },
+      "hebbian": {
+        "exact": 43,
+        "component_recall": 43.0,
+        "changed": 42
+      },
+      "ridge": {
+        "exact": 43,
+        "component_recall": 43.0,
+        "changed": 40
+      }
+    }
+  },
+  "USPTO": {
+    "fit": 42,
+    "probes": 8,
+    "components": 3,
+    "variants": {
+      "base": {
+        "exact": 0,
+        "component_recall": 1.0,
+        "changed": 0
+      },
+      "hebbian": {
+        "exact": 0,
+        "component_recall": 1.0,
+        "changed": 7
+      },
+      "ridge": {
+        "exact": 0,
+        "component_recall": 1.0,
+        "changed": 6
+      }
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "LawBench": {
+    "fit": 161,
+    "probes": 39,
+    "variants": {
+      "ids_only": {
+        "accepted_valid": 39,
+        "accepted_corrupt": 117,
+        "max_chars": 8914
+      },
+      "literal": {
+        "accepted_valid": 39,
+        "accepted_corrupt": 39,
+        "max_chars": 8914
+      },
+      "paired": {
+        "accepted_valid": 39,
+        "accepted_corrupt": 0,
+        "max_chars": 8914
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "fit": 158,
+    "probes": 42,
+    "variants": {
+      "ids_only": {
+        "accepted_valid": 42,
+        "accepted_corrupt": 126,
+        "max_chars": 3728
+      },
+      "literal": {
+        "accepted_valid": 42,
+        "accepted_corrupt": 42,
+        "max_chars": 3728
+      },
+      "paired": {
+        "accepted_valid": 42,
+        "accepted_corrupt": 0,
+        "max_chars": 3728
+      }
+    }
+  },
+  "USPTO": {
+    "fit": 44,
+    "probes": 6,
+    "variants": {
+      "ids_only": {
+        "accepted_valid": 6,
+        "accepted_corrupt": 18,
+        "max_chars": 2168
+      },
+      "literal": {
+        "accepted_valid": 6,
+        "accepted_corrupt": 6,
+        "max_chars": 2168
+      },
+      "paired": {
+        "accepted_valid": 6,
+        "accepted_corrupt": 0,
+        "max_chars": 2168
+      }
+    }
+  }
+}

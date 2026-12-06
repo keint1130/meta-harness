@@ -1,0 +1,26 @@
+{
+  "joint_only": {
+    "relations": 4,
+    "activated_panels": 240,
+    "joint_witnesses": 240,
+    "exception_witnesses": 0,
+    "fully_grounded_comparisons": 0,
+    "automatic_component_additions": 0
+  },
+  "exceptions_only": {
+    "relations": 2,
+    "activated_panels": 120,
+    "joint_witnesses": 0,
+    "exception_witnesses": 120,
+    "fully_grounded_comparisons": 0,
+    "automatic_component_additions": 0
+  },
+  "paired_witnesses": {
+    "relations": 2,
+    "activated_panels": 120,
+    "joint_witnesses": 120,
+    "exception_witnesses": 120,
+    "fully_grounded_comparisons": 120,
+    "automatic_component_additions": 0
+  }
+}

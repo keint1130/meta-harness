@@ -1,0 +1,21 @@
+{
+  "centroid": {
+    "top12_component_hits": 34,
+    "top6_component_hits": 27
+  },
+  "nearest_source": {
+    "top12_component_hits": 35,
+    "top6_component_hits": 26
+  },
+  "mode_max": {
+    "top12_component_hits": 35,
+    "top6_component_hits": 28
+  },
+  "rank_fusion": {
+    "top12_component_hits": 35,
+    "top6_component_hits": 27
+  },
+  "num_multimode_components": 38,
+  "probe_count": 60,
+  "required_components": 82
+}

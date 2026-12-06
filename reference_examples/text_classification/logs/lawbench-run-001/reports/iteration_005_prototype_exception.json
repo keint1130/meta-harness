@@ -1,0 +1,21 @@
+{
+  "train": 140,
+  "probes": 60,
+  "source_capacity": 8,
+  "consensus_events": 14,
+  "nearest_error_events": 128,
+  "variants": {
+    "nearest_sources": {
+      "component_hits": 33,
+      "complete_probes": 19
+    },
+    "nearest_error_bank": {
+      "component_hits": 34,
+      "complete_probes": 20
+    },
+    "consensus_error_bank": {
+      "component_hits": 16,
+      "complete_probes": 6
+    }
+  }
+}

@@ -1,0 +1,207 @@
+{
+  "split": {
+    "memory_sources": 140,
+    "probe_sources": 60,
+    "exact_raw_source_overlap": 0,
+    "required_probe_components": 82
+  },
+  "systems": {
+    "ModePrototypeMemory": {
+      "140": {
+        "max_memory_chars": 30000,
+        "answer_components": 109,
+        "restoration_equal": true,
+        "top12_component_hits": 35,
+        "top6_component_hits": 28,
+        "modes": 147
+      },
+      "200": {
+        "max_memory_chars": 30000,
+        "answer_components": 134,
+        "restoration_equal": true
+      }
+    },
+    "BundleCounterexampleMemory": {
+      "140": {
+        "max_memory_chars": 29999,
+        "answer_components": 109,
+        "restoration_equal": true,
+        "top12_component_hits": 34,
+        "top6_component_hits": 27,
+        "learned_counterexamples": 2,
+        "rendered_pairs": 120
+      },
+      "200": {
+        "max_memory_chars": 30000,
+        "answer_components": 134,
+        "restoration_equal": true
+      }
+    },
+    "CardinalityWitnessMemory": {
+      "140": {
+        "max_memory_chars": 29999,
+        "answer_components": 109,
+        "restoration_equal": true,
+        "top12_component_hits": 34,
+        "top6_component_hits": 27,
+        "count_hints": 59,
+        "correct_count_hints": 46,
+        "abstentions": 1,
+        "complete_count_witnesses": 117
+      },
+      "200": {
+        "max_memory_chars": 30000,
+        "answer_components": 134,
+        "restoration_equal": true
+      }
+    }
+  },
+  "trace_inventory": {
+    "logs": 20,
+    "event_counts": {
+      "answer_factor_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "attributed_span_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "component_boundary_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "contrastive_pair_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "discriminative_cue_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "episode_panel_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "evidence_audit_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "facet_plan_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "fewshot_all": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "grounded_lesson_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "label_evidence_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "no_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "query_cover_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "quoted_decision_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "rehearsal_route_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "retrieval_exception_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "sequence_analogy_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "shared_witness_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "source_graph_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "witness_cover_memory": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      }
+    },
+    "prediction_events": 0,
+    "checkpoint_mistakes": 0
+  },
+  "scope": "Offline retrieval/structure diagnostics only; no solver or benchmark calls. The 200-source checks use learned inputs and score no task accuracy."
+}

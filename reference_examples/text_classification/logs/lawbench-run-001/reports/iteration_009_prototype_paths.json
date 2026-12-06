@@ -1,0 +1,24 @@
+{
+  "sources": 140,
+  "probes": 60,
+  "candidate_features": 600,
+  "variants": {
+    "component_stump": {
+      "brier_observed_components": 0.008271,
+      "top6_component_hits": 12,
+      "mean_path_depth": 1.0
+    },
+    "bundle_tree": {
+      "brier_observed_components": 0.009333,
+      "top6_component_hits": 12,
+      "mean_path_depth": 3.9166666666666665
+    },
+    "component_tree": {
+      "brier_observed_components": 0.009818,
+      "top6_component_hits": 10,
+      "mean_path_depth": 3.966666666666667
+    }
+  },
+  "selected": "component_stump",
+  "note": "Training-only diagnostics; not solver accuracy."
+}

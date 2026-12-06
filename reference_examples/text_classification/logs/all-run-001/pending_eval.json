@@ -1,0 +1,57 @@
+{
+  "iteration": 21,
+  "candidates": [
+    {
+      "name": "kernel_residual_memory",
+      "file": "agents/kernel_residual_memory.py",
+      "hypothesis": "A source-deduplicated centered kernel-ridge association from input geometry to verified output components, used only to condition determinant retrieval relevance, will increase mean validation accuracy above determinant_memory's 54.4%, with two protected raw-input anchors, no learning-time LLM calls, and at most two prediction calls including inherited shape repair.",
+      "axis": "exploitation",
+      "base_system": "determinant_memory",
+      "components": [
+        "C_multivariate_associative_retrieval",
+        "source_deduplicated_unambiguous_kernel_fit",
+        "centered_output_component_incidence_regression",
+        "regularized_source_gram_inverse_decorrelation",
+        "positive_component_activation_to_episode_affinity",
+        "lexical_overlap_gate_and_protected_raw_anchors",
+        "unchanged_exact_source_rendering_open_inventory_and_shape_repair"
+      ]
+    },
+    {
+      "name": "cue_certificate_memory",
+      "file": "agents/cue_certificate_memory.py",
+      "hypothesis": "Adding minimal positive literal cue certificates screened against every stored component counterexample, independently confirmed across source partitions, and grounded in the current source plus two actually supplied supporting sources will increase mean validation accuracy above determinant_memory's 54.4%, with unchanged case selection, no learning-time LLM calls, and at most two prediction calls.",
+      "axis": "exploitation",
+      "base_system": "determinant_memory",
+      "components": [
+        "B_counterexample_screened_literal_certificate_memory",
+        "E_new_source_counterexample_revocation",
+        "minimal_singleton_negative_difference_hitting_sets",
+        "two_distinct_positive_sources_per_stable_confirmation_partition",
+        "ambiguous_source_exclusion_and_distinct_source_support",
+        "current_query_and_two_supplied_source_exact_offset_witnesses",
+        "one_certificate_per_component_atomic_remaining_budget_injection",
+        "unchanged_determinant_selection_global_output_inventory_and_open_solver_protocol"
+      ]
+    },
+    {
+      "name": "semantic_slot_memory",
+      "file": "agents/semantic_slot_memory.py",
+      "hypothesis": "Learning a shared semantic source-fact questionnaire and indexing literal-grounded canonical role-value annotations on both stored sources and current queries will increase mean validation accuracy above determinant_memory's 54.4%, with protected raw-input anchors, generated annotations isolated from solver evidence, logarithmically scheduled learning calls, and at most three prediction calls including one projection and inherited shape repair.",
+      "axis": "exploration",
+      "base_system": "determinant_memory",
+      "components": [
+        "F_learned_shared_semantic_questionnaire",
+        "B_role_bound_canonical_fact_index",
+        "answer_conditioned_schema_induction_with_source_fact_only_questions",
+        "source_diverse_incremental_annotation_at_doubling_checkpoints",
+        "atomic_slot_schema_case_id_and_unique_literal_quote_validation",
+        "target_hidden_query_projection_into_the_same_schema",
+        "role_specific_sparse_similarity_conditioned_determinant_retrieval",
+        "generated_annotation_retrieval_only_isolation_and_optional_failure_backoff",
+        "serialized_grounding_offsets_schedule_and_learning_call_history",
+        "thread_local_projection_and_cumulative_memory_accounting"
+      ]
+    }
+  ]
+}

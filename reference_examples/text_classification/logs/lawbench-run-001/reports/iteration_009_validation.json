@@ -1,0 +1,75 @@
+{
+  "tests_passed": 9,
+  "required_imports": "3 passed with local PYTHONPATH and UV cache",
+  "train_sources": 140,
+  "training_derived_probes": 60,
+  "raw_source_overlap": 0,
+  "model_calls": 0,
+  "systems": {
+    "DecisionPartitionMemory": {
+      "maximum_memory_chars": 29994,
+      "mean_memory_chars": 29925.63,
+      "packed_cards_total": 4866,
+      "required_components": 82,
+      "required_components_in_context": 52,
+      "baseline_required_components_in_context": 52,
+      "restored_contexts_identical": 1,
+      "scripted_prediction_calls": 1,
+      "scripted_prediction_memory_chars": 29846,
+      "partition_gain": 3.8226764058622393,
+      "cohort_sizes": [
+        27,
+        113
+      ],
+      "full_checkpoint_components": 134,
+      "full_checkpoint_sample_context_chars": [
+        29880,
+        29920,
+        29808
+      ]
+    },
+    "BundleSymbolMemory": {
+      "maximum_memory_chars": 30000,
+      "mean_memory_chars": 29930.87,
+      "packed_cards_total": 5403,
+      "required_components": 82,
+      "required_components_in_context": 52,
+      "baseline_required_components_in_context": 52,
+      "restored_contexts_identical": 1,
+      "scripted_prediction_calls": 1,
+      "scripted_prediction_memory_chars": 29969,
+      "symbol_table_active_probes": 60,
+      "full_checkpoint_components": 134,
+      "full_checkpoint_sample_context_chars": [
+        29904,
+        29933,
+        29966
+      ]
+    },
+    "IndependentViewsMemory": {
+      "maximum_memory_chars": 29998,
+      "mean_memory_chars": 29919.82,
+      "packed_cards_total": 5313,
+      "required_components": 82,
+      "required_components_in_context": 52,
+      "baseline_required_components_in_context": 52,
+      "restored_contexts_identical": 1,
+      "scripted_prediction_calls": 3,
+      "scripted_prediction_memory_chars": 29945,
+      "duplicated_source_groups": 0,
+      "cards_dropped_by_view_caps": 0,
+      "stage_prompt_chars": [
+        11509,
+        11645,
+        31588
+      ],
+      "total_prompt_chars": 54742,
+      "full_checkpoint_components": 134,
+      "full_checkpoint_sample_context_chars": [
+        29809,
+        29817,
+        29884
+      ]
+    }
+  }
+}

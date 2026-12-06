@@ -1,0 +1,27 @@
+{
+  "memory_sources": 140,
+  "probes": 60,
+  "variants": {
+    "flat": {
+      "hits": 52,
+      "cards": 5313,
+      "chars": 1795189,
+      "source_chars": 672090
+    },
+    "shared_fragments": {
+      "hits": 54,
+      "cards": 6540,
+      "chars": 1645020,
+      "source_chars": 802860,
+      "complete_sources": 0
+    },
+    "shared_expanded": {
+      "hits": 54,
+      "cards": 6540,
+      "chars": 1798360,
+      "source_chars": 962940,
+      "complete_sources": 674
+    }
+  },
+  "note": "Total grounded component hits and unique source characters across 60 training probes; expansion never removes a selected component."
+}

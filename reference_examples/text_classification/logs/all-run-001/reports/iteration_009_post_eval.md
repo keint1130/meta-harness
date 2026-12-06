@@ -1,0 +1,12 @@
+# Iteration 9: post-evaluation
+- Changes: reciprocal source-neighbor diffusion, learned episode rehearsal priors, and input-only LLM retrieval planning.
+- Mean validation: graph 49.1%, rehearsal 50.2%, planner 49.1%, versus metric windows at 52.7%.
+- USPTO: graph/planner fall from 30.0% to 23.3%; rehearsal falls to 26.7%.
+- Symptom2Disease: graph/planner fall from 88.0% to 84.0%; rehearsal rises to 90.0%, tying the dataset frontier.
+- LawBench: graph/planner retain 40.0%; rehearsal falls to 34.0%, below the 42.0% evidence-window frontier.
+- Context characters in dataset order: graph 2345/3918/7981; rehearsal 2316/3887/8238; planner 2345/3934/8151.
+- Planning doubles prediction calls without improving accuracy. Source neighborhoods and learned episode priors do not reliably transfer across tasks.
+- Plausible causes are neighborhood hub bias, objective mismatch between retrieval rehearsals and solving, and planner-generated distracting retrieval terms; aggregate scores cannot identify individual causes.
+- Offline traces contain source/target checkpoints and aggregate validation events, without individual validation predictions or training prediction errors.
+- Takeaway: test decision-preserving source excerpts, query-local boilerplate subtraction, and learned output-structure checking instead of another graph, episode-prior optimizer, or query planner.
+- No benchmark or held-out result was accessed for this report.

@@ -1,0 +1,56 @@
+{
+  "iteration": 20,
+  "candidates": [
+    {
+      "name": "prototype_prune_memory",
+      "file": "agents/prototype_prune_memory.py",
+      "hypothesis": "On the fixed model and split, consolidating source prototypes only when deletion preserves all raw-source-excluded nearest-neighbor answer decisions and component coverage, while retaining full-archive IDF, will exceed the 50% validation frontier under a 30000-character memory cap by reducing redundant source mass in component evidence; prediction uses one LLM call and learning uses none.",
+      "axis": "exploitation",
+      "base_system": "answer_bridge_memory",
+      "components": [
+        "global_behavior_preserving_source_consolidation",
+        "entire_raw_source_group_exclusion",
+        "nearest_complete_target_decision_invariance",
+        "last_component_witness_protection",
+        "full_archive_idf_with_compacted_component_prototypes",
+        "reversible_archive_and_lazy_post_batch_reconsolidation",
+        "axis_E"
+      ]
+    },
+    {
+      "name": "source_patch_memory",
+      "file": "agents/source_patch_memory.py",
+      "hypothesis": "On the fixed model and split, packing verified source evidence as reversible literal-copy and multi-block slice programs, admitting component breadth before residual-budget complete-source upgrades, will exceed the 50% validation frontier under a 30000-character memory cap by retaining more grounded evidence; patches are used only when shorter, bridge ordering is preserved, prediction uses one LLM call and learning uses none.",
+      "axis": "exploitation",
+      "base_system": "answer_bridge_memory; combines source sharing with lossless evidence delta coding",
+      "components": [
+        "reversible_source_quotation_delta_programs",
+        "single_literal_anchor_multiblock_copy_and_literal_runs",
+        "strict_roundtrip_and_half_open_slice_validation",
+        "earlier_admitted_literal_reference_closure",
+        "measured_length_literal_fallback",
+        "breadth_first_cards_then_complete_source_upgrades",
+        "bridge_order_and_exact_answer_provenance_preserved",
+        "axis_D"
+      ]
+    },
+    {
+      "name": "anonymous_review_memory",
+      "file": "agents/anonymous_review_memory.py",
+      "hypothesis": "On the fixed model and split, reviewing applicability with anonymous component target fields before a named final solver will exceed the 50% validation frontier by reducing answer-name anchoring; accepted reviews must cover every admitted record ID and quote exact current facts for support, the final solver can overturn every judgment or produce unseen answers, each call's memory is capped at 30000 characters, learned prediction normally uses two calls, cold start one, and learning none.",
+      "axis": "exploration",
+      "base_system": "answer_bridge_memory",
+      "components": [
+        "deferred_canonical_target_field_exposure",
+        "anonymous_component_id_applicability_ballot",
+        "complete_unique_record_id_schema_validation",
+        "exact_current_fact_support_quotes_with_wrapper_exclusion",
+        "unverified_named_review_advice_without_label_veto",
+        "invalid_or_failed_review_full_bridge_fallback",
+        "per_call_memory_and_total_prompt_character_accounting",
+        "axis_A",
+        "axis_F"
+      ]
+    }
+  ]
+}

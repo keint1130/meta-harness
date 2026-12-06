@@ -1,0 +1,111 @@
+{
+  "split_parity": {
+    "USPTO": {
+      "probes": 6,
+      "pairs": [
+        "()",
+        "[]"
+      ],
+      "scope_inventory_and_cases": true,
+      "stack_parser_and_context": true,
+      "alternate_panels": true
+    },
+    "Symptom2Disease": {
+      "probes": 42,
+      "pairs": [],
+      "scope_inventory_and_cases": true,
+      "stack_parser_and_context": true,
+      "alternate_panels": true
+    },
+    "LawBench": {
+      "probes": 39,
+      "pairs": [],
+      "scope_inventory_and_cases": true,
+      "stack_parser_and_context": true,
+      "alternate_panels": true
+    }
+  },
+  "full_trace_replay": {
+    "USPTO/ProvenanceScopeMemory": {
+      "episodes": 50,
+      "learning_calls": 0,
+      "stubbed_prediction_calls": 1,
+      "state_unchanged": true,
+      "restored_context_equal": true
+    },
+    "USPTO/StackInvariantMemory": {
+      "episodes": 50,
+      "learning_calls": 0,
+      "stubbed_prediction_calls": 1,
+      "state_unchanged": true,
+      "restored_context_equal": true
+    },
+    "USPTO/WitnessPanelMemory": {
+      "episodes": 50,
+      "learning_calls": 0,
+      "stubbed_prediction_calls": 2,
+      "state_unchanged": true,
+      "restored_context_equal": true
+    },
+    "Symptom2Disease/ProvenanceScopeMemory": {
+      "episodes": 200,
+      "learning_calls": 0,
+      "stubbed_prediction_calls": 1,
+      "state_unchanged": true,
+      "restored_context_equal": true
+    },
+    "Symptom2Disease/StackInvariantMemory": {
+      "episodes": 200,
+      "learning_calls": 0,
+      "stubbed_prediction_calls": 1,
+      "state_unchanged": true,
+      "restored_context_equal": true
+    },
+    "Symptom2Disease/WitnessPanelMemory": {
+      "episodes": 200,
+      "learning_calls": 0,
+      "stubbed_prediction_calls": 1,
+      "state_unchanged": true,
+      "restored_context_equal": true
+    },
+    "LawBench/ProvenanceScopeMemory": {
+      "episodes": 200,
+      "learning_calls": 0,
+      "stubbed_prediction_calls": 1,
+      "state_unchanged": true,
+      "restored_context_equal": true
+    },
+    "LawBench/StackInvariantMemory": {
+      "episodes": 200,
+      "learning_calls": 0,
+      "stubbed_prediction_calls": 1,
+      "state_unchanged": true,
+      "restored_context_equal": true
+    },
+    "LawBench/WitnessPanelMemory": {
+      "episodes": 200,
+      "learning_calls": 0,
+      "stubbed_prediction_calls": 2,
+      "state_unchanged": true,
+      "restored_context_equal": true
+    }
+  },
+  "changed_methods": {
+    "ProvenanceScopeMemory": [
+      "_context",
+      "predict"
+    ],
+    "StackInvariantMemory": [
+      "_balanced",
+      "_valid_answer",
+      "_get_contract",
+      "predict"
+    ],
+    "WitnessPanelMemory": [
+      "_panel",
+      "_panel_context",
+      "_prompt",
+      "predict"
+    ]
+  }
+}

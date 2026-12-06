@@ -1,0 +1,14 @@
+# Iteration 8 post-evaluation
+- Setup: LawBench only; 200 train / 50 val, seed 42, one offline epoch. Macro accuracy equals this dataset's accuracy.
+- ridge_factor_memory: 44% (22/50), 4 percentage points below the preceding 48% frontier.
+- resolution_knapsack_memory: 40% (20/50), down 8 points.
+- semantic_rank_memory: 48% (24/50), tied the frontier; no dataset improved.
+- Changes: signed supervised retrieval with rank fusion; joint quotation-depth allocation; an independent semantic reranking pass.
+- answer_factor_memory remains the recorded best at 48% with one solver call per learned prediction.
+- Possible explanations: ridge suppresses useful rare support; allocating longer quotations reduces component coverage; semantic ordering helps relevance but not applicability or complete answer assembly.
+- These explanations are hypotheses: shipped logs contain training batches, checkpoints and aggregates, without individual prediction traces.
+- The local retrieval and allocation objectives did not establish task accuracy; reranking protocol tests did not measure semantic quality.
+- Aggregate calls / input / output / total tokens: ridge 100 / 891294 / 21959 / 913253; allocation 100 / 1086050 / 24965 / 1111015; reranking 200 / 1145979 / 149916 / 1295895.
+- Counters cover two validation passes. Reranking tied accuracy while increasing aggregate calls and tokens; memory characters alone do not measure cost.
+- Takeaway: preserve broad factor evidence while testing learned conditional summaries, compact answer references, and independent reasoning over separate evidence views.
+- No benchmark was run and no held-out test artifact was read while writing this report.

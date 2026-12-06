@@ -1,0 +1,39 @@
+{
+  "variants": {
+    "centroid": {
+      "all_at_8": 17,
+      "atoms_at_8": 30,
+      "all_at_16": 21,
+      "atoms_at_16": 36,
+      "probe_components": 82,
+      "observed_components": 54,
+      "probes": 60,
+      "memory_sources": 140,
+      "valid_boundary_pairs": 60
+    },
+    "component_precision": {
+      "all_at_8": 20,
+      "atoms_at_8": 35,
+      "all_at_16": 24,
+      "atoms_at_16": 40,
+      "probe_components": 82,
+      "observed_components": 54,
+      "probes": 60,
+      "memory_sources": 140,
+      "valid_boundary_pairs": 60
+    },
+    "near_miss_residual": {
+      "all_at_8": 21,
+      "atoms_at_8": 36,
+      "all_at_16": 24,
+      "atoms_at_16": 40,
+      "probe_components": 82,
+      "observed_components": 54,
+      "probes": 60,
+      "memory_sources": 140,
+      "valid_boundary_pairs": 60
+    }
+  },
+  "selection": "near_miss_residual",
+  "note": "Ranking diagnostics only; explicit absent-component witnesses are the new prompt content."
+}

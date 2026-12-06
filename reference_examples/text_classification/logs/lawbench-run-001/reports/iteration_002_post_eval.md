@@ -1,0 +1,16 @@
+# Iteration 2 post-evaluation
+- Setup: LawBench only, 200 train / 50 val, seed 42, one offline epoch; macro average equals this dataset's accuracy.
+- answer_factor_memory: 48% (24/50), +6 percentage points over the previous 42% frontier; new frontier.
+- discriminative_cue_memory: 46% (23/50), +4 points over the previous frontier.
+- query_cover_memory: 40% (20/50), -2 points against the previous frontier.
+- All three exceed fewshot_all's 28%; no_memory remains at 4%.
+- Changes: reusable answer components with complete-source provenance; supervised cue prevalence/precision; complementary query-conditioned fragments, respectively.
+- Factoring may reduce omissions and preserve exact component spellings; supervised cue support may better distinguish plausible answers.
+- Query coverage may prioritize incidental overlapping fragments or separate evidence from decisive context.
+- These are hypotheses, not diagnosed errors: all eight shipped training logs contain batch/checkpoint/epoch summaries, without individual solver predictions.
+- The final factor checkpoint supplies 200 verified training examples; offline learning receives ground truth as the prediction, so was_correct is not an error signal.
+- Summary deltas (-8/-2/0) are relative to the updated 48% frontier, not the previous 42% frontier used in the hypotheses.
+- Validation counters show 100 calls for one-call systems and 200 for the audit system; the loop evaluates validation during training and again afterward.
+- Context characters are not token cost; baseline token counters are zero, so cost savings cannot be inferred from these counters.
+- Takeaway: build on component/source provenance, explore distinguishing evidence and graph traversal, and test source-grounded learned lessons rather than repeat fragment coverage or another draft audit.
+- No benchmark was run and no held-out test result was inspected for this report.

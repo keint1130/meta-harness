@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.23333333333333334,
+  "correct": 7,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/reciprocal_walk_memory.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-22T13:12:15.151400",
+  "runtime_seconds": 220.56,
+  "memory_context_chars": 2345,
+  "llm_calls": 60,
+  "llm_input_tokens": 26408,
+  "llm_output_tokens": 41445,
+  "llm_total_tokens": 67853
+}

@@ -1,0 +1,12 @@
+# Iteration 12: post-evaluation
+- Changes: explicit component-incidence tables, answer-linked excerpt expansion, and provenance-triggered review.
+- Mean validation: tables 51.3%, anchors 53.8%, citation gate 52.2%; output-contract control 53.8%.
+- USPTO: tables 30.0% and citation gate 26.7% regress from 33.3%; anchors tie 33.3%.
+- Symptom2Disease: tables and citation gate reach 86.0%, below the control's 88.0% and frontier's 90.0%; anchors tie the control.
+- LawBench: tables regress to 38.0%, anchors tie 40.0%, and citation gate improves to 44.0%, advancing the frontier.
+- Tables add context on every corpus (3508/4632/9124 characters versus 2290/3904/8013); explicit incidence comparisons did not repay that cost.
+- Anchors change little observed context (2290/3904/8033); their narrow prototype activation is consistent with unchanged accuracy.
+- Citation review costs 70/104/128 calls versus 62/100/100; extra applicability checks help one corpus while harming the other two.
+- These causal explanations are hypotheses: training logs expose checkpoints and aggregate evaluation, without individual prediction/error traces.
+- Takeaway: keep global output vocabulary and strong initial prompts; investigate conditional evidence arbitration, competing-hypothesis retrieval, and behaviorally audited learning.
+- All older evaluated iterations already have reports. No benchmark or held-out test access was needed for this report.

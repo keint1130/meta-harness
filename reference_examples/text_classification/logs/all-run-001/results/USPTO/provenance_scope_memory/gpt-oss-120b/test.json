@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.18,
+  "correct": 18,
+  "total": 100,
+  "dataset": "USPTO",
+  "memory": "agents/provenance_scope_memory.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-22T23:15:57.948543",
+  "runtime_seconds": 214.0,
+  "memory_context_chars": 2259,
+  "llm_calls": 101,
+  "llm_input_tokens": 115463,
+  "llm_output_tokens": 227210,
+  "llm_total_tokens": 342673
+}

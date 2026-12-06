@@ -1,0 +1,15 @@
+# Iteration 5 post-evaluation
+- Setup: LawBench only; 200 train / 50 val, seed 42, one offline epoch; macro accuracy equals this dataset's accuracy.
+- attributed_span_memory: 44% (22/50), down 4 percentage points from the preceding 48% frontier.
+- episode_panel_memory: 30% (15/50), down 18 points.
+- retrieval_exception_memory: 44% (22/50), down 4 points.
+- Changes: competing span attribution; current-text block panels; a corrective bank triggered by nearest-earlier-source component disagreement.
+- None improved the sole dataset; answer_factor_memory remains best at 48% (24/50).
+- All remain above fewshot_all's 28%, but the panel system loses nine correct answers relative to the frontier.
+- Plausible causes: attributed quotations can remove qualifications; mechanical panels can fragment related facts; novelty-heavy correction banks can distract from reusable components.
+- These are hypotheses: all 17 training logs contain batch/checkpoint/aggregate events, without individual prediction traces or stored mistakes.
+- Training-only lexical prototype gains from iteration 5 did not establish solver gains; stronger evidence organization can still harm generation.
+- Aggregate calls / input / output / total tokens: attribution 100 / 730581 / 20417 / 750998; panels 100 / 811171 / 20443 / 831614; exceptions 100 / 912970 / 20604 / 933574.
+- Counters cover two validation passes, not just the 50 saved outcomes; context characters alone do not measure inference cost.
+- Takeaway: preserve component vocabulary and global context; test rehearsal-based routing, shared provenance with context expansion, and explicit source/current-fact alignment separately.
+- No benchmark was run and no held-out test artifact was read.

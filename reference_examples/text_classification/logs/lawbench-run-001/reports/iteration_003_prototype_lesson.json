@@ -1,0 +1,23 @@
+{
+  "variants": {
+    "unbound_notes": {
+      "valid_accepted": 12,
+      "invalid_accepted": 7,
+      "quote_characters": 2178
+    },
+    "exact_quote": {
+      "valid_accepted": 12,
+      "invalid_accepted": 3,
+      "quote_characters": 1868
+    },
+    "batch_bound_schema": {
+      "valid_accepted": 12,
+      "invalid_accepted": 0,
+      "quote_characters": 1570
+    }
+  },
+  "selection": "batch_bound_schema",
+  "source_examples": 12,
+  "generated_text": "controlled fixtures only",
+  "note": "This tests exact provenance and rejection behavior, not factual entailment or LLM lesson quality."
+}

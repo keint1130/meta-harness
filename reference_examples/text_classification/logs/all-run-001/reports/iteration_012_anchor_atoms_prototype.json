@@ -1,0 +1,92 @@
+{
+  "USPTO": {
+    "train": 44,
+    "probes": 6,
+    "variants": {
+      "query_only": {
+        "source_chars": 4183,
+        "rendered_chars": 6986,
+        "atoms": 132,
+        "missing_atoms": 0,
+        "changed_cases": 0,
+        "cases": 36
+      },
+      "first_occurrence": {
+        "source_chars": 4183,
+        "rendered_chars": 6986,
+        "atoms": 132,
+        "missing_atoms": 0,
+        "changed_cases": 0,
+        "cases": 36
+      },
+      "minimum_added_span": {
+        "source_chars": 4183,
+        "rendered_chars": 6986,
+        "atoms": 132,
+        "missing_atoms": 0,
+        "changed_cases": 0,
+        "cases": 36
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "train": 158,
+    "probes": 42,
+    "variants": {
+      "query_only": {
+        "source_chars": 38634,
+        "rendered_chars": 47887,
+        "atoms": 4,
+        "missing_atoms": 0,
+        "changed_cases": 0,
+        "cases": 252
+      },
+      "first_occurrence": {
+        "source_chars": 38634,
+        "rendered_chars": 47887,
+        "atoms": 4,
+        "missing_atoms": 0,
+        "changed_cases": 0,
+        "cases": 252
+      },
+      "minimum_added_span": {
+        "source_chars": 38634,
+        "rendered_chars": 47887,
+        "atoms": 4,
+        "missing_atoms": 0,
+        "changed_cases": 0,
+        "cases": 252
+      }
+    }
+  },
+  "LawBench": {
+    "train": 161,
+    "probes": 39,
+    "variants": {
+      "query_only": {
+        "source_chars": 83708,
+        "rendered_chars": 94471,
+        "atoms": 127,
+        "missing_atoms": 5,
+        "changed_cases": 0,
+        "cases": 234
+      },
+      "first_occurrence": {
+        "source_chars": 83971,
+        "rendered_chars": 94857,
+        "atoms": 127,
+        "missing_atoms": 0,
+        "changed_cases": 3,
+        "cases": 234
+      },
+      "minimum_added_span": {
+        "source_chars": 83835,
+        "rendered_chars": 94754,
+        "atoms": 127,
+        "missing_atoms": 0,
+        "changed_cases": 3,
+        "cases": 234
+      }
+    }
+  }
+}

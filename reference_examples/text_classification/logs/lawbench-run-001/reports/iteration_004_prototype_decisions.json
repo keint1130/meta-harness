@@ -1,0 +1,14 @@
+{
+  "unchecked": {
+    "valid_accepted": 20,
+    "invalid_accepted": 120
+  },
+  "typed_ids": {
+    "valid_accepted": 20,
+    "invalid_accepted": 40
+  },
+  "quote_complete": {
+    "valid_accepted": 20,
+    "invalid_accepted": 0
+  }
+}

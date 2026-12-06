@@ -1,0 +1,80 @@
+{
+  "USPTO": {
+    "withheld": 6,
+    "variants": {
+      "counts": {
+        "pairs": [
+          "()",
+          "[]"
+        ],
+        "valid_rejected": 0,
+        "corruptions": 18,
+        "detected": 6
+      },
+      "per_kind": {
+        "pairs": [
+          "()",
+          "[]"
+        ],
+        "valid_rejected": 0,
+        "corruptions": 18,
+        "detected": 12
+      },
+      "nested_quotes": {
+        "pairs": [
+          "()",
+          "[]"
+        ],
+        "valid_rejected": 0,
+        "corruptions": 18,
+        "detected": 18
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "withheld": 42,
+    "variants": {
+      "counts": {
+        "pairs": [],
+        "valid_rejected": 0,
+        "corruptions": 0,
+        "detected": 0
+      },
+      "per_kind": {
+        "pairs": [],
+        "valid_rejected": 0,
+        "corruptions": 0,
+        "detected": 0
+      },
+      "nested_quotes": {
+        "pairs": [],
+        "valid_rejected": 0,
+        "corruptions": 0,
+        "detected": 0
+      }
+    }
+  },
+  "LawBench": {
+    "withheld": 39,
+    "variants": {
+      "counts": {
+        "pairs": [],
+        "valid_rejected": 0,
+        "corruptions": 0,
+        "detected": 0
+      },
+      "per_kind": {
+        "pairs": [],
+        "valid_rejected": 0,
+        "corruptions": 0,
+        "detected": 0
+      },
+      "nested_quotes": {
+        "pairs": [],
+        "valid_rejected": 0,
+        "corruptions": 0,
+        "detected": 0
+      }
+    }
+  }
+}

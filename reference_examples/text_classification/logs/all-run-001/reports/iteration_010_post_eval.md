@@ -1,0 +1,13 @@
+# Iteration 10: post-evaluation
+- Changes: output-conditioned decision spans, query-local background subtraction, and conditional output-shape repair.
+- Mean validation: decision spans 52.0%, local innovation 50.9%, output contracts 53.8%; metric-window control 52.7%.
+- USPTO: spans retain 30.0%; innovation drops to 26.7%; contracts improve to 33.3%, a new frontier.
+- Symptom2Disease: spans/contracts retain 88.0%; innovation drops to 84.0%, below the 90.0% frontier.
+- LawBench: spans drop from 40.0% to 38.0%; innovation improves to 42.0%, tying the frontier; contracts retain 40.0%.
+- Contracts preserve the initial solver prompt and add two recorded calls on USPTO, with no extra calls on the other datasets.
+- That pattern is consistent with useful serialization repair, but aggregate events do not prove which answers changed or why.
+- Spans slightly increase long-source context (8013 to 8065 characters); extra context may dilute relevance rather than preserve decisive evidence.
+- Background subtraction may remove useful common cues; its opposing dataset results argue against applying it globally.
+- Shipped offline traces contain verified source/target checkpoints and aggregate evaluations, without individual prediction errors.
+- Takeaway: preserve successful retrieval and test source-grounded output content, independently confirmed syntax invariants, and independent evidence views.
+- No benchmark was run and no held-out test result was accessed.

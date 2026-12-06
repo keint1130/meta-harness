@@ -1,0 +1,29 @@
+# Iteration 1 proposal — pending evaluation
+- History: evolution_summary.jsonl is absent; no past evaluated iterations need reports.
+- State: read config.yaml, frontier_val.json, baseline val.json files and both training logs.
+- LawBench validation baseline: no_memory 2/50 (4%); fewshot_all 14/50 (28%). No candidate scores exist yet.
+- Logs contain train_batch/checkpoint/val_epoch summaries, with no individual prediction traces.
+- The last fewshot_all training checkpoint supplies 200 examples and 143 distinct complete target strings.
+- Offline training supplies ground truth as prediction with was_correct=True; it provides no error signal.
+- No results/ or test artifacts were opened. History from other runs was not used.
+- Prototypes ran in the OS temporary directory (the Windows equivalent of /tmp), then were deleted.
+- All comparisons below are retrieval/representation diagnostics: first 140 training examples as memory, last 60 as probes; no solver calls or benchmarks.
+- Pair variants: query-only / joint query-plus-pair similarity / pair matching inside the retrieved pool retained a probe's target in 17/13/17 of 60 evidence sets.
+- Pool matching raised mean within-pair cosine similarity from 0.0231 to 0.0329 while retaining the same eight retrieved examples; selected over joint scoring, which lost coverage.
+- An initial anchor-only rival selection had pair similarity 0.0512 but retained the probe target in only 12/60 evidence sets; rejected.
+- Card variants: prefix / IDF / supervised-discriminative fragments retained a probe's target among eight retrieved cards in 8/11/6 of 60 cases.
+- All card variants represented 111 memory labels; serialized card sizes were 13479/18908/15220 characters. Selected IDF despite supervised extraction's greater retained discriminative mass.
+- Audit variants: draft-only / query-only / independent-plus-draft evidence retained the probe target in 5/17/17 of 60 cases.
+- Audit drafts were simulated from the second nearest training label, without probe-label access. The selected audit preserves eight query anchors, then adds witnesses and novel labels up to twelve items.
+- The audit's mean distinct evidence labels rose from 7.60 to 11.17; this uses extra evidence and is not a same-size quality comparison.
+- H1 (A/C, exploitation): contrastive_pair_memory will exceed 28% validation accuracy through explicit comparisons between similar inputs with different targets.
+- H2 (B, exploitation): label_evidence_memory will exceed 28% through a broad exact-answer catalogue plus compact verbatim evidence, bounded to 30000 characters.
+- H3 (A/F, exploration): evidence_audit_memory will exceed 28% by correcting unsupported components and omissions in a second inference pass.
+- Self-critique: these change pair topology/prompt organization, memory representation, and inference control flow respectively; none is a constants-only variant of the base.
+- Risks: retrieval may miss rare targets; fragments omit context or favor incidental names; an audit may reinforce a wrong draft. These remain falsifiable hypotheses, not observed solver improvements.
+- Validation: all three required uv import commands passed; the actual loader and auto-discovery select the intended classes.
+- Stub-only checks passed for cold start, 200 one-item learning batches, deduplication, state round trips, concurrent prediction, reset, oversize packing, two-pass correction and malformed-audit fallback.
+- Full-memory card checks verified all 143 canonical labels in the catalogue and exact source provenance for each card; evidence cards still obey the prompt budget.
+- One real training query injected 3666/29990/5403 memory characters for pairs/cards/audit; these are examples, not dataset averages or total cost estimates.
+- Learned prediction calls are 1/1/2 respectively (cold start: 1 each); no candidate calls the solver during learning. Report actual calls and input/output/total tokens after outer-loop evaluation.
+- Takeaway: preserve independently retrieved evidence and canonical answer coverage; reject compression or draft conditioning that loses useful evidence in local diagnostics.

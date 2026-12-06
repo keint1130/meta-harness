@@ -1,0 +1,25 @@
+# Iteration 2: hypotheses, prototypes, and implementation
+- History: read all three evolution entries, frontier_val.json, config.yaml, all 15 training-log event summaries, and all 15 validation summaries. No per-query prediction records exist; genuine error analysis is unavailable.
+- Added the missing iteration-1 post-eval report. Prior deltas use a 46.0% reference, while saved fewshot_all validation files average 42.7%; history was not rewritten.
+- H1, exploitation/C: relevance-weighted residual query coverage will beat the 46.0% boundary-pair mean by retrieving complementary evidence instead of forcing different-target rivals.
+- H2, exploitation/A+B: a minimum-description-length output grammar with reusable components and intact source cases will beat 46.0% by avoiding unsupported transfer of whole compound outputs.
+- H3, exploration/B+E: reversible source-bound edit ledgers and edit-anchor-aware retrieval will beat 46.0% by improving copy-heavy transformations, with ordinary episodic fallback for opaque outputs.
+- All three files were copied from the top-performing boundary_pair_memory before modification; six source cases and the 30000-character cap were retained to isolate mechanisms.
+- Prototypes used separate scripts in Windows %TEMP%, the local /tmp equivalent, and real examples decoded from final training checkpoints in log.jsonl. No held-out results were opened.
+- Coverage variants: nearest neighbors, pairwise redundancy suppression, and relevance-weighted residual coverage. Twelve spaced training queries per task excluded themselves from retrieval; the shared feature index was label-free but included their text.
+- LawBench soft feature coverage: nearest .1735, redundancy .1696, residual .1808; repeated-target presence in six cases: 4/6, 4/6, 5/6.
+- Symptom2Disease coverage: .7433, .7947, .8361; repeated-target presence: 11/12, 12/12, 11/12. USPTO coverage: .6025, .6594, .6901; no repeated targets support that proxy.
+- Chose residual coverage for consistently better coverage, not a claim of accuracy. Mean relevance falls versus nearest neighbors, and redundancy suppression wins one repeated-target proxy; these are explicit risks.
+- Output variants: exact-string units, delimiter-blind factorization, and minimum-description-length grammar selection. Blind and MDL tie on the shipped examples; MDL additionally rejects unsupported synthetic fragmentation.
+- LawBench description cost falls 2050 to 1850 characters, vocabulary 143 to 134; cases with reusable full component support rise 93 to 123, including 63 compound answers.
+- Symptom2Disease stays at 22 whole-label units and cost 339. USPTO selects a period-separated grammar, cost 2700 to 2589, but no complete answer has reusable component support; it remains open-output, not closed-label classification.
+- Edit variants: unanchored replacement, anchored replacement, and source-offset programs. Four of 50 USPTO episodes pass the generic copy-overlap guard; the other tasks produce no programs and retain verified cases.
+- Unanchored replacements reconstruct only 1/4 verified outputs; anchored and positional programs reconstruct 4/4. Duplicated-source ambiguity is rejected for all anchored programs, whereas blind source-offset transfer accepts all four.
+- Chose positional reconstruction ONLY for validating a program against its own source, with unique anchors for retrieval hints. Programs never execute on the query or become unverified answer candidates.
+- Self-critique after rereading all files: residual coverage changes the retrieval objective, not just similarity constants; composition learns a factored output dictionary/grammar rather than log-odds label cards; edits learn reversible input/output programs and anchor-conditioned retrieval rather than label contrasts.
+- None is a constants-only base variant. Axes diversify into prompt architecture, output representation, and deterministic learning instead of repeating prior LLM lesson consolidation.
+- All three required uv import checks passed. Thirty-five focused unit tests passed, including 18 new tests covering cold start, model-call counts, discovery, budgets, provenance, learning, deduplication, concurrency, grammar invalidation, and edit reconstruction.
+- Stub-only smoke replay passed all nine task/system combinations with all 450 source examples learned one at a time, prototype/implementation parity, deterministic checkpoint restoration, and bounded context. No accuracy was measured.
+- Replay memory contexts ranged 1085-2998 characters for coverage, 1617-8017 for composition, and 1117-3519 for edits; these are three training-input smoke queries per task, not validation context estimates.
+- Risks: sparse overlap misses semantic matches; component grammars can overfactor opaque strings; only four observed episodes activate edit learning. Actual usefulness and regressions remain for the outer evaluation.
+- No benchmarks, live model predictions, configuration changes, or held-out test inspection occurred. Temporary scripts were deleted after use; pending_eval.json requests exactly these three candidates.

@@ -1,0 +1,26 @@
+{
+  "fit": 140,
+  "probes": 60,
+  "variants": {
+    "sequential": {
+      "pairs": 720,
+      "nearest_in_leaf": 128,
+      "items": 720,
+      "mean_sibling_similarity": 0.041309
+    },
+    "nearest_chain": {
+      "pairs": 720,
+      "nearest_in_leaf": 313,
+      "items": 720,
+      "mean_sibling_similarity": 0.076571
+    },
+    "binary_farthest": {
+      "pairs": 501,
+      "nearest_in_leaf": 257,
+      "items": 720,
+      "mean_sibling_similarity": 0.095348
+    }
+  },
+  "selected": "binary_farthest",
+  "limitation": "Geometry diagnostic only; no solver model or semantic confusion labels."
+}

@@ -1,0 +1,41 @@
+{
+  "bridge": {
+    "known_components": 54,
+    "unknown_components": 28,
+    "hits6": 37,
+    "hits12": 42,
+    "mean_ap_known": 0.5635166032248552
+  },
+  "variants": {
+    "perceptron": {
+      "known_components": 54,
+      "unknown_components": 28,
+      "hits6": 35,
+      "hits12": 38,
+      "mean_ap_known": 0.45015213964825607,
+      "updates": 165,
+      "nonzero_coefficients": 330
+    },
+    "passive_aggressive": {
+      "known_components": 54,
+      "unknown_components": 28,
+      "hits6": 34,
+      "hits12": 38,
+      "mean_ap_known": 0.4739938834211563,
+      "updates": 186,
+      "nonzero_coefficients": 372
+    },
+    "aggregate": {
+      "known_components": 54,
+      "unknown_components": 28,
+      "hits6": 38,
+      "hits12": 42,
+      "mean_ap_known": 0.498193731793297,
+      "updates": 19990,
+      "nonzero_coefficients": 15260
+    }
+  },
+  "fit_examples": 140,
+  "probe_examples": 60,
+  "raw_source_overlap": 0
+}

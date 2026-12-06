@@ -1,0 +1,27 @@
+{
+  "source": "training log checkpoint only",
+  "full_sources": 200,
+  "plain_quote_chars": 103533,
+  "variants": {
+    "exact": {
+      "encoded_chars": 103533,
+      "patches": 0,
+      "cross_quote_patches": 0,
+      "roundtrips": 200
+    },
+    "one_block": {
+      "encoded_chars": 103515,
+      "patches": 2,
+      "cross_quote_patches": 2,
+      "roundtrips": 200
+    },
+    "multi_block": {
+      "encoded_chars": 103491,
+      "patches": 4,
+      "cross_quote_patches": 4,
+      "roundtrips": 200
+    }
+  },
+  "chosen": "multi_block",
+  "limitation": "Lossless byte savings do not measure model comprehension or validation accuracy."
+}

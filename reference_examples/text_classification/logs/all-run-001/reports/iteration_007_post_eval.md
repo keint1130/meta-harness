@@ -1,0 +1,12 @@
+# Iteration 7: post-evaluation
+- Changes: complete-answer source grouping, cross-fitted retrieval-policy regret, and independently witnessed off-diagonal cue associations.
+- Mean validation: answer groups 52.0%, policy routing 52.7%, associations 52.0%, versus metric windows at 52.7%.
+- USPTO: all three retain 30.0%; groups and routing use the same 2344-character context as the base. There is no measured gain on the short structured inputs.
+- Symptom2Disease: groups and routing retain 88.0%; associations regress to 86.0% (one additional error). The associations can change analogies without providing reliable solver evidence.
+- LawBench: groups regress from 40.0% to 38.0% (one additional error); routing and associations retain 40.0%. Answer equivalence alone does not ensure useful organization of long, fact-dependent sources.
+- These are aggregate comparisons; shipped training traces contain verified-example checkpoints and offline events, not individual validation predictions. The explanations above are plausible mechanisms, not established causes.
+- Context characters in dataset order above: groups 2344/4211/8140; routing 2344/3904/8039; associations 2344/3902/8013. Grouping increases total context despite shortening some case renderings in prototypes.
+- Routing ties the base without establishing an accuracy benefit. Independent retrieval utility remains an imperfect surrogate for solver success.
+- Frontier remains metric windows on USPTO (30.0%), role structure on Symptom2Disease (90.0%), and lexical evidence windows on LawBench (42.0%); the uniform-system leader remains metric windows at 52.7%.
+- Takeaway: test explicit query/source differences, assignment of distinct query facets to witnesses, and a learned hierarchy with a description-length gate; avoid another pooled association or answer-grouping variant.
+- History, frontier, configuration, aggregate validation summaries, and training traces were inspected. No benchmark or held-out test results were accessed.

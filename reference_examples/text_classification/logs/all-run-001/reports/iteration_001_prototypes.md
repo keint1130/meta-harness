@@ -1,0 +1,24 @@
+# Iteration 1: design and prototype record (pre-evaluation)
+- History audit: evolution_summary.jsonl is absent; no evaluated evolution iterations require post-eval reports. No candidate performance is claimed here.
+- Read config.yaml, frontier_val.json, baseline val summaries, and all six baseline training traces; no held-out test results were read.
+- Fewshot-all versus no-memory validation: USPTO 20.0% vs 16.7%; Symptom2Disease 80.0% vs 62.0%; LawBench 28.0% vs 4.0%.
+- Training is offline with one epoch and single-example batches: feedback is always marked correct; traces contain checkpoints, not individual prediction records. Error-specific explanations are therefore unavailable.
+- Frontier uses fewshot_all everywhere, but shuffled examples reach the context cap on two tasks; relevance and output organization are plausible bottlenecks, not established causes.
+- Exactly three candidates: boundary_pair_memory (exploitation, selection), label_evidence_cards (exploitation, content), source_lesson_memory (exploration, LLM learning).
+- All candidates were copied from fewshot_all before modification; all retain verified examples, shared answer extraction, cold start, state round trips, and the original 30000-character memory cap.
+- Temporary prototype scripts in Windows %TEMP% (the /tmp equivalent) used real examples decoded from the latest training checkpoints. Diagnostics use 18 spaced training queries per task, excluding the query from retrieved cases/profiles; these are retrieval proxies, not benchmark accuracies.
+- Boundary variants: independent neighbors, anchor-nearest rival, query-local rival. Selected query-local pairing because it retains greater query relevance than anchor-only pairing across all tasks while still exposing different-target boundaries.
+- With word/phrase and character 2/3/4-grams, query-local vs anchor-only mean query overlap: LawBench .0379/.0337, Symptom2Disease .2114/.1913, USPTO .2572/.2490.
+- Boundary caveat: repeated-target support is 3/6 and 14/18, versus independent retrieval's 4/6 and 14/18; contrasts must earn their displaced context in the outer evaluation. Unique structured outputs have no repeated-target proxy.
+- Card variants: centroid, log odds, support-shrunken log odds. Selected the latter: LawBench top-six repeated-target support 5/6 vs 4/6 for both alternatives; all variants give 16/18 for Symptom2Disease.
+- Character bigrams were retained after comparing representations with and without them; they improve the unsegmented-text card diagnostic without encoding any task-specific vocabulary.
+- Lesson source variants: recent window, label-balanced, diversity/coverage selection. Diversity-selected 12-source weighted feature coverage: LawBench .1380, Symptom2Disease .1824, USPTO .4907, versus recency .0597/.1677/.4351.
+- Lesson update variants: replace batch, unchecked merge, source-bound merge. Only source-bound merge both preserves prior lessons and rejects invented evidence; malformed responses preserve the previous memory.
+- Lesson prototypes use controlled stub responses to isolate selection, validation, and consolidation. Semantic quality of real LLM-generated lessons remains untested until the outer evaluation.
+- Self-critique: boundary pairing changes retrieval and prompt structure; cards compile cross-example discriminative profiles; lessons add source-validated abstraction during learning. None is a constants-only variant.
+- Risks: lexical retrieval may miss semantic equivalents; rare targets provide weak class statistics; a source citation validates provenance, not the truth of an induced generalization.
+- Validation: all three required uv import checks passed; 17 focused unit tests pass, including loader discovery, concurrency, cold start, deduplication, malformed updates, checkpoint resumption, and bounded context.
+- A failing oversized-lesson test exposed suppressed raw evidence; packing now tracks actually injected lessons before excluding already-grounded source cases.
+- Real-trace smoke replay passed all nine system/task combinations using stub LLM responses, including single-example training batches, deterministic prediction context, state restoration, and memory budget checks; no model accuracy was measured.
+- Prototype scripts were deleted after comparison and smoke validation; their diagnostic results and selection rationale are preserved here.
+- No benchmarks or live model prediction evaluations were run. pending_eval.json requests evaluation of exactly these three candidates; config.yaml remains unchanged.

@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.1,
+  "correct": 3,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/crossfit_rule_memory.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-22T02:30:11.220027",
+  "runtime_seconds": 90.15,
+  "memory_context_chars": 2662,
+  "llm_calls": 61,
+  "llm_input_tokens": 38004,
+  "llm_output_tokens": 48545,
+  "llm_total_tokens": 86549
+}

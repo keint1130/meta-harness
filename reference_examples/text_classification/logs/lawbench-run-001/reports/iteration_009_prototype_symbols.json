@@ -1,0 +1,27 @@
+{
+  "sources": 140,
+  "components": 109,
+  "bundles": 111,
+  "variants": {
+    "duplicated": {
+      "uncapped_chars": 35781,
+      "registry_chars": 1402,
+      "packed_cards": 89,
+      "context_chars": 29958
+    },
+    "bundle_table": {
+      "uncapped_chars": 35188,
+      "registry_chars": 1847,
+      "packed_cards": 90,
+      "context_chars": 29912
+    },
+    "factor_table": {
+      "uncapped_chars": 35381,
+      "registry_chars": 2750,
+      "packed_cards": 89,
+      "context_chars": 29932
+    }
+  },
+  "selected": "bundle_table",
+  "note": "Exact canonical strings stored once; raw problem/evidence text unchanged."
+}

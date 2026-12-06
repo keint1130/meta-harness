@@ -1,0 +1,49 @@
+\begin{tabular}{l|c|cc}
+    \toprule
+        & \multicolumn{1}{c|}{Datasets}
+        & \multicolumn{2}{c}{Avg.} \\
+    \cmidrule(lr){2-2}
+    \cmidrule(l){3-4}
+    Harness
+        & Law
+        & Acc & Ctx$\downarrow$ \\
+    \midrule
+    % LawBench-only optimization; context in 1,000 characters
+    \texttt{no\_memory}
+        & 6.0 & 6.0 & 0.2 \\
+    \texttt{fewshot\_all}
+        & 26.0 & 26.0 & 29.6 \\
+    \texttt{label\_evidence\_memory}
+        & \textbf{48.0} & \textbf{48.0} & \textbf{30.5} \\
+    \texttt{answer\_bridge\_memory}
+        & 46.0 & 46.0 & 31.1 \\
+    \texttt{resolution\_knapsack\_memory}
+        & 44.0 & 44.0 & 30.2 \\
+    \texttt{discriminative\_cue\_memory}
+        & 41.0 & 41.0 & 30.6 \\
+    \texttt{answer\_factor\_memory}
+        & 41.0 & 41.0 & 30.9 \\
+    \texttt{contrastive\_pair\_memory}
+        & 34.0 & 34.0 & 4.9 \\
+    \midrule
+    % LawBench slice of the three-dataset optimization
+    \texttt{conformal\_review\_memory}
+        & \textbf{41.0} & \textbf{41.0} & \textbf{8.0} \\
+    \texttt{determinant\_memory}
+        & \textbf{41.0} & \textbf{41.0} & \textbf{8.0} \\
+    \texttt{exclusion\_review\_memory}
+        & \textbf{41.0} & \textbf{41.0} & \textbf{8.0} \\
+    \texttt{surface\_form\_memory}
+        & \textbf{41.0} & \textbf{41.0} & \textbf{8.0} \\
+    \texttt{semantic\_slot\_memory}
+        & \textbf{41.0} & \textbf{41.0} & 8.0 \\
+    \texttt{provenance\_scope\_memory}
+        & 38.0 & 38.0 & 4.2 \\
+    \texttt{kernel\_residual\_memory}
+        & 36.0 & 36.0 & 8.1 \\
+    \texttt{determinant\_panel\_memory}
+        & 35.0 & 35.0 & 5.1 \\
+    \texttt{residual\_cover\_memory}
+        & 32.0 & 32.0 & 4.1 \\
+    \bottomrule
+\end{tabular}

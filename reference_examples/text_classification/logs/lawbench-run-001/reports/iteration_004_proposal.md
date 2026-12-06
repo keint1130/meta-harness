@@ -1,0 +1,31 @@
+# Iteration 4 proposal — pending evaluation
+- History: read all nine evolution rows, current frontier, config, all eleven training logs, and recent validation counters; no other run history or held-out results used.
+- Added the missing iteration_003_post_eval.md (under 30 lines); post-evaluation reports for iterations 1 and 2 already existed.
+- Setup: LawBench only, 200 train / 50 val, seed 42, one offline epoch. Frontier remains answer_factor_memory at 48% (24/50).
+- Iteration 3 boundary/graph/lesson results were 40/36/44%; their retrieval gains did not establish better solver accuracy.
+- Logs contain training batch/checkpoint/epoch summaries, without individual predictions. Failure explanations are hypotheses, not diagnosed solver mistakes.
+- Exactly three candidates copied from answer_factor_memory.py before targeted edits. Existing candidates and config.yaml were not edited.
+- H1, exploitation: witness_cover_memory exceeds 48% by allocating the evidence budget to complete sources with diminishing component coverage credit per source cost (new sizing mechanism, D/C).
+- H2, exploitation: quoted_decision_memory exceeds 48% by compiling typed component decisions with exact current-fact quotes, retaining a freeform answer when the decision program is incomplete or invalid (F).
+- H3, exploration: facet_plan_memory exceeds 48% by planning complementary exact fact spans before retrieval and reserving their best source witnesses (F).
+- These emphasize source-budget allocation and new uses of inference calls rather than repeating the prior three iterations' component content, cue, boundary, and graph changes.
+- Three separate temporary prototype scripts and a shared checkpoint loader exercised real examples from the final factor-system training log; each compared three mechanism variants before implementation.
+- Diagnostics use the first 140 training examples as memory and last 60 as probes, with zero exact raw-source overlap; probe answers only score diagnostics, never retrieval.
+- There are 82 required probe components, of which 54 occur in memory. These are training-only retrieval/fixture diagnostics, not validation accuracy or a source-grouped evaluation split.
+- Source-rank / source-facility / component-cover allocation recovered 45/46/48 components, with all components in 27/28/29 probes at an approximate 22000-character source budget; chose component cover.
+- That prototype estimated record overhead as 100 characters. Exact production record sizes retained the same 48 component hits and 29 complete probes at 22000 characters.
+- Max-facet / reciprocal-rank-fusion / per-facet-quota retrieval recovered 35/32/37 components at twelve sources, with full coverage in 21/19/22 probes; chose per-facet quotas.
+- Raw-query reference retrieval recovered 36 components and full coverage in 21 probes; the quota gain is small and requires outer-loop evaluation.
+- Facet fixtures were deterministic exact sentence/window spans ranked by input rarity; no live planning model was queried, so planner quality is unmeasured.
+- Unchecked / typed-ID / quote-and-completeness decoders accepted 120/40/0 of 120 malformed fixtures while all accepted 20 valid fixtures built from real source text; chose strict validation.
+- Exact quotations establish text provenance, not entailment. A mistaken include decision can still pass; a falsely complete panel can omit an unseen answer component.
+- Self-critique H1: replaces independent partial atom cards with cost-constrained whole-source set cover and source-centric prompting; it changes allocation units and utility, not a pool-size constant.
+- Self-critique H2: changes the solver output into an executable component ledger with host-side validation and canonical assembly; invalid ledgers use the same call's freeform answer, without another draft audit.
+- Self-critique H3: adds a dedicated answer-free fact-selection call and per-facet source reservations; it changes the retrieval workflow and preserves a whole-query fallback on planner failure.
+- All three files were reread after implementation; they retain the shared interface, canonical answer extraction helper, thread-local prompt tracking, cold start, deduplication, and checkpoint restoration.
+- All three required uv imports and ten focused stub-only contract tests passed, including discovery, concurrent predictions, source budgeting, canonical assembly, malformed programs, exact-span filtering, and planner failure.
+- Production facet ordering matched fixtures on all 60 probes. The decision panel covered all components in only 24/60 probes, making its freeform fallback essential. Full 200-example integration retained 143 complete spellings and 134 components, with identical restored contexts.
+- All candidates preserve a 30000-character injected-memory cap; this excludes the current problem and task instructions. No dollar-cost or accuracy improvement is inferred from character counts.
+- Learned-memory inference calls are 1/1/2 for cover/decisions/planning; all use one call cold and no learning-time LLM calls. Provider counters are needed for input/output/total tokens per example.
+- Remaining risks: whole-source packing can lose vocabulary coverage; decision panels may miss required components; planning may focus on irrelevant spans or add latency without gains.
+- pending_eval.json names iteration 4 and exactly these three candidates. Structured diagnostics are beside this report. No benchmark or live solver request was run.

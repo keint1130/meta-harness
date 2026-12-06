@@ -1,0 +1,26 @@
+{
+  "train": 140,
+  "probes": 60,
+  "exact_source_overlap": 0,
+  "required_components": 82,
+  "observed_required_components": 54,
+  "variants": {
+    "centroid": {
+      "top6_hits": 27,
+      "top12_hits": 34,
+      "mean_average_precision": 0.271134
+    },
+    "dual_ridge": {
+      "top6_hits": 27,
+      "top12_hits": 33,
+      "mean_average_precision": 0.23828
+    },
+    "rank_fusion": {
+      "top6_hits": 25,
+      "top12_hits": 34,
+      "mean_average_precision": 0.277063
+    }
+  },
+  "ridge_training_residual": 4.845662678565856e-15,
+  "note": "Training-only retrieval diagnostic, not solver accuracy. Targets of probes never enter retrieval."
+}

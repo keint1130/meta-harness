@@ -1,0 +1,80 @@
+{
+  "LawBench": {
+    "probes": 35,
+    "policies": {
+      "append": {
+        "requests": 31,
+        "granted": 31,
+        "chars": 258798,
+        "lost_original_cases": 0,
+        "lost_inventory": 0
+      },
+      "rebuild": {
+        "requests": 31,
+        "granted": 31,
+        "chars": 116933,
+        "lost_original_cases": 0,
+        "lost_inventory": 1470
+      },
+      "replace": {
+        "requests": 31,
+        "granted": 31,
+        "chars": 238048,
+        "lost_original_cases": 0,
+        "lost_inventory": 0
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "probes": 48,
+    "policies": {
+      "append": {
+        "requests": 0,
+        "granted": 0,
+        "chars": 152871,
+        "lost_original_cases": 0,
+        "lost_inventory": 0
+      },
+      "rebuild": {
+        "requests": 0,
+        "granted": 0,
+        "chars": 59631,
+        "lost_original_cases": 0,
+        "lost_inventory": 1056
+      },
+      "replace": {
+        "requests": 0,
+        "granted": 0,
+        "chars": 152871,
+        "lost_original_cases": 0,
+        "lost_inventory": 0
+      }
+    }
+  },
+  "USPTO": {
+    "probes": 8,
+    "policies": {
+      "append": {
+        "requests": 0,
+        "granted": 0,
+        "chars": 13214,
+        "lost_original_cases": 0,
+        "lost_inventory": 0
+      },
+      "rebuild": {
+        "requests": 0,
+        "granted": 0,
+        "chars": 9979,
+        "lost_original_cases": 0,
+        "lost_inventory": 32
+      },
+      "replace": {
+        "requests": 0,
+        "granted": 0,
+        "chars": 13214,
+        "lost_original_cases": 0,
+        "lost_inventory": 0
+      }
+    }
+  }
+}

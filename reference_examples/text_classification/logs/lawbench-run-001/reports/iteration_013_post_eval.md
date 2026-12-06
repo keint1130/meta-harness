@@ -1,0 +1,13 @@
+# Iteration 13 post-evaluation
+- Setup: LawBench only, 200 train / 50 val, seed 42, one offline epoch; macro accuracy equals this dataset's accuracy.
+- fragment_assignment_memory: 48% (24/50), two percentage points below the 50% frontier.
+- empirical_recall_memory: 46% (23/50), four points below the frontier.
+- hypothesis_search_memory: 46% (23/50), four points below the frontier.
+- Changes: capacity-one fragment matching; source-group-excluded retrieval breadth calibration; preliminary-answer inverse retrieval.
+- No candidate improved the frontier; answer_bridge_memory remains best at 50% (25/50).
+- Possible explanations: fragment matches emphasize incidental wording; broad inspection bands dilute attention; tentative answers bias auxiliary retrieval.
+- These explanations are hypotheses: available logs contain training checkpoints and aggregate validation, without individual validation predictions.
+- Prototype retrieval and packing measurements were useful correctness checks but did not establish solver gains.
+- Assignment recorded 100 calls, 891956 input tokens, 20723 output tokens and 912679 total tokens across two 50-example validation passes.
+- Takeaway: preserve original-query retrieval and test cross-view learned associations, independent positive corroboration, and learning-time task abstraction.
+- No benchmark or held-out test artifacts were accessed to write this report.

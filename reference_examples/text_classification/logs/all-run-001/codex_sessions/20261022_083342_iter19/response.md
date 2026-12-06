@@ -1,0 +1,1 @@
+CANDIDATES: confusion_cluster_memory, determinant_panel_memory, surface_form_memory

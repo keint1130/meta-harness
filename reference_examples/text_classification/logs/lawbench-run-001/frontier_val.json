@@ -1,0 +1,44 @@
+{
+  "LawBench": {
+    "best_system": "answer_bridge_memory",
+    "accuracy": 50.0,
+    "ctx_len": 31116.0
+  },
+  "_pareto": [
+    {
+      "system": "answer_bridge_memory",
+      "val_accuracy": 50.0,
+      "ctx_len": 31116
+    },
+    {
+      "system": "answer_factor_memory",
+      "val_accuracy": 48.0,
+      "ctx_len": 30927
+    },
+    {
+      "system": "discriminative_cue_memory",
+      "val_accuracy": 46.0,
+      "ctx_len": 30618
+    },
+    {
+      "system": "label_evidence_memory",
+      "val_accuracy": 42.0,
+      "ctx_len": 30500
+    },
+    {
+      "system": "resolution_knapsack_memory",
+      "val_accuracy": 40.0,
+      "ctx_len": 30247
+    },
+    {
+      "system": "contrastive_pair_memory",
+      "val_accuracy": 34.0,
+      "ctx_len": 5599
+    },
+    {
+      "system": "no_memory",
+      "val_accuracy": 4.0,
+      "ctx_len": 191
+    }
+  ]
+}

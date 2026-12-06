@@ -1,0 +1,11 @@
+# Iteration 1: post-evaluation
+- Changes: query-local contrasting case pairs, target evidence cards, and source-bound LLM lessons replaced shuffled demonstrations.
+- Mean validation: pairs 46.0%, cards 42.2%, lessons 42.7%; baseline fewshot_all 42.7% from the three saved val.json files.
+- Summary caveat: evolution_summary.jsonl reports deltas against 46.0%, whereas baseline val.json files average 42.7%; preserve both sources rather than interpreting the summary delta as the baseline delta.
+- USPTO: pairs and lessons tie baseline at 20.0%; cards regress to 16.7%. All 50 training outputs are distinct, so label aggregation offers little reusable support.
+- Symptom2Disease: pairs improve 80.0% to 86.0%; lessons reach 84.0%; cards tie 80.0%. Repeated labels and short related inputs plausibly favor concrete contrasts.
+- LawBench: pairs improve 28.0% to 32.0%, cards reach 30.0%, lessons regress to 24.0%. Long inputs and compound answers make compression and overgeneralization plausible risks.
+- Reasons above are hypotheses, not causal findings: training is offline, and logs contain no per-query validation predictions or genuine error feedback.
+- Lesson consolidation adds model calls without a mean gain over the baseline; prioritize source-preserving, deterministic learning this iteration.
+- Takeaway: preserve exact episodes, replace forced rivals with complementary query evidence, represent reusable output components, and explore grounded edit analogies for nonrepeating outputs.
+- Only training checkpoints, validation summaries, shipped evolution history, and the frontier were inspected; held-out results remain unread.

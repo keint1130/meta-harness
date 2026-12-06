@@ -1,0 +1,13 @@
+# Iteration 14: post-evaluation
+- Changes: anchor-conditioned geometric evidence selection, source-linked worked traces, and independent output-component ballots.
+- Mean validation: determinant 54.4%, worked traces 53.3%, ballots 47.1%; prior output-contract control 53.8%.
+- USPTO: determinant ties 33.3%; worked traces fall to 30.0%; ballots fall to 13.3%.
+- Symptom2Disease: determinant improves from 88.0% to 90.0%; worked traces and ballots tie 88.0%.
+- LawBench: determinant and ballots tie 40.0%; worked traces improve to 42.0%, below the 44.0% frontier.
+- Determinant selection adds one correct validation answer on the middle corpus while preserving the other two scores, consistent with useful relevance-aware diversity.
+- Its recorded context is 2237/3901/8010 characters, versus the control's 2290/3904/8013; context volume alone does not explain the gain.
+- Worked traces add context on every corpus and five learning calls on the latter two, with mixed outcomes; literal provenance does not guarantee a useful explanation.
+- Ballots lose six correct answers on the first corpus despite complete protocol validation. Independent judgments may disrupt structured whole-answer generation.
+- These explanations are hypotheses: shipped logs contain training checkpoints and aggregate evaluations, without individual prediction-error traces.
+- Takeaway: retain the determinant control, test neighborhood representation rather than more geometric novelty, preserve contiguous source context, and isolate generated learning content in retrieval.
+- All evaluated iterations (1-14) now have reports. No benchmark or held-out test results were accessed.

@@ -1,0 +1,21 @@
+{
+  "LawBench": {
+    "probes": 35,
+    "complete_answer_witnesses": 9,
+    "component_witnesses": 11,
+    "changed_panels": 33
+  },
+  "Symptom2Disease": {
+    "probes": 48,
+    "complete_answer_witnesses": 43,
+    "component_witnesses": 43,
+    "changed_panels": 48
+  },
+  "USPTO": {
+    "probes": 8,
+    "complete_answer_witnesses": 0,
+    "component_witnesses": 0,
+    "changed_panels": 3
+  },
+  "normalization_property": "identical cue order has ratio one"
+}

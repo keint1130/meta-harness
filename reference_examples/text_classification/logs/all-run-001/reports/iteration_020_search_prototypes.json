@@ -1,0 +1,80 @@
+{
+  "LawBench": {
+    "fit": 165,
+    "probes": 35,
+    "variants": {
+      "base": {
+        "exact": 10,
+        "component_recall": 14.0,
+        "new_cases": 0
+      },
+      "literal": {
+        "exact": 10,
+        "component_recall": 14.5,
+        "new_cases": 35
+      },
+      "expanded": {
+        "exact": 10,
+        "component_recall": 14.0,
+        "new_cases": 35
+      },
+      "novelty": {
+        "exact": 10,
+        "component_recall": 14.5,
+        "new_cases": 35
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "fit": 152,
+    "probes": 48,
+    "variants": {
+      "base": {
+        "exact": 43,
+        "component_recall": 43.0,
+        "new_cases": 0
+      },
+      "literal": {
+        "exact": 43,
+        "component_recall": 43.0,
+        "new_cases": 48
+      },
+      "expanded": {
+        "exact": 43,
+        "component_recall": 43.0,
+        "new_cases": 48
+      },
+      "novelty": {
+        "exact": 43,
+        "component_recall": 43.0,
+        "new_cases": 48
+      }
+    }
+  },
+  "USPTO": {
+    "fit": 42,
+    "probes": 8,
+    "variants": {
+      "base": {
+        "exact": 0,
+        "component_recall": 1.0,
+        "new_cases": 0
+      },
+      "literal": {
+        "exact": 0,
+        "component_recall": 1.0,
+        "new_cases": 8
+      },
+      "expanded": {
+        "exact": 0,
+        "component_recall": 1.0,
+        "new_cases": 8
+      },
+      "novelty": {
+        "exact": 0,
+        "component_recall": 1.0,
+        "new_cases": 8
+      }
+    }
+  }
+}

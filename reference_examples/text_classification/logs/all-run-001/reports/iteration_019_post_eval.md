@@ -1,0 +1,13 @@
+# Iteration 19 post-evaluation
+- Control: determinant_memory, 54.4% mean validation (USPTO 33.3%, Symptom2Disease 90.0%, LawBench 40.0%).
+- confusion_cluster_memory organized selected evidence into learned confusion pairs: 49.8%, down 4.6 points.
+- USPTO regressed to 23.3% and Symptom2Disease to 84.0%; LawBench improved to 42.0%.
+- Highlighting rival outputs may help fine distinctions but can distract from source applicability; these are hypotheses without individual prediction traces.
+- determinant_panel_memory combined geometric selection with contract-admitted disjoint panels: 53.3%, down 1.1 points.
+- USPTO fell to 30.0%; Symptom2Disease and LawBench tied the control at 90.0% and 40.0%.
+- Independent panels reduced recorded memory context to 2224/2589/4900 characters, but extra inference did not improve these scores.
+- surface_form_memory learned source-attested naming correspondences and optional spelling review: 54.4%, tying all three control scores.
+- Its recorded context also matched the control (2237/3901/8010). Zero recorded new tokens are consistent with cache reuse, not proof that naming review repaired errors.
+- The frontier now names surface_form_memory for USPTO and determinant_panel_memory for Symptom2Disease, with citation_gate_memory retaining LawBench at 44.0%.
+- Takeaway: test local passage alignment and targeted acquisition of absent evidence; avoid further rearrangement into confusion pairs or unconditional panel expansion.
+- Shipped history supports aggregate comparisons and checkpoint analysis only; it cannot establish per-example causal explanations.

@@ -1,0 +1,68 @@
+{
+  "exact_raw_source_overlap": 0,
+  "fit_examples": 140,
+  "probe_examples": 60,
+  "prototype_equivalence": {
+    "translation_lexicon_and_60_packed_orders": true,
+    "all_packed_positive_pairs": true,
+    "teaching_selection_and_budget": true
+  },
+  "real_source_scripted_induction": {
+    "learning_calls": 5,
+    "failures": 0,
+    "last_attempt_components": 128,
+    "has_rubric": true
+  },
+  "full_checkpoint": {
+    "TranslationBridgeMemory": {
+      "components": 134,
+      "context_chars": [
+        29904,
+        29953,
+        29897
+      ],
+      "roundtrip_readonly": true
+    },
+    "IntersectionWitnessMemory": {
+      "components": 134,
+      "context_chars": [
+        29997,
+        29996,
+        29868
+      ],
+      "roundtrip_readonly": true
+    },
+    "InducedRubricMemory": {
+      "components": 134,
+      "context_chars": [
+        29995,
+        29871,
+        29833
+      ],
+      "roundtrip_readonly": true
+    }
+  },
+  "packing": {
+    "TranslationBridgeMemory": {
+      "cards": 5328,
+      "known_component_hits": 54,
+      "max_context_chars": 30000,
+      "paired_witnesses": 0
+    },
+    "IntersectionWitnessMemory": {
+      "cards": 4782,
+      "known_component_hits": 54,
+      "max_context_chars": 30000,
+      "paired_witnesses": 364
+    },
+    "InducedRubricMemory": {
+      "cards": 5318,
+      "known_component_hits": 54,
+      "max_context_chars": 29998,
+      "paired_witnesses": 0
+    }
+  },
+  "focused_tests_passed": 10,
+  "required_imports_passed": 3,
+  "manifest_valid": true
+}

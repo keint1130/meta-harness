@@ -1,0 +1,30 @@
+# Iteration 2 proposal — pending evaluation
+- Read run-specific evolution_summary.jsonl, frontier_val.json, config.yaml, all five training logs, and val.json summaries; no other run history or held-out test scores used.
+- Wrote iteration_001_post_eval.md: cards lead at 42%, versus pairs 34%, audit 32%, fewshot_all 28%, no_memory 4%.
+- Logs contain checkpointed training examples, not individual solver prediction traces; failure explanations remain hypotheses.
+- Current setup: one dataset, 200 train / 50 val, seed 42, one offline epoch; scalar average equals the one dataset's validation accuracy.
+- Each candidate was copied from label_evidence_memory.py before targeted edits; config.yaml was not edited.
+- Prototypes: three separate scripts in the OS temporary directory, each comparing three mechanisms using real examples from the last training-log checkpoint; all temporary scripts and the local driver were deleted.
+- Memory/probe partition: first 140 / last 60 training examples, with zero exact source-text overlap; probes were never inserted into prototype memories.
+- Prototype targets were read only for diagnostic scoring; selection uses query text and memory-side targets. No solver calls or benchmarks ran.
+- Of 60 probes, 26 have an observed complete target; target retrieval is only a diagnostic, not predicted accuracy.
+- Query cards: static IDF / single query-peak / greedy complementary coverage recovered targets in top eight for 11/8/13 probes and top sixteen for 13/14/15.
+- Selected greedy coverage: each label retains multiple source fragments; per-query marginal feature coverage selects complementary quotations, rather than a permanent salience winner.
+- Selected top-eight evidence used 62203 total fragment characters across probes, versus static 71514 and single-peak 27375; representation sizes differ.
+- Cue learners: class centroid / prevalence-times-precision-IDF / smoothed odds recovered targets in top eight for 16/19/18 probes and top sixteen for 19/22/19.
+- Selected prevalence-times-precision-IDF: source document counts learn cue reliability against competing targets; the prompt exposes matched cues and positive/other-target counts.
+- Answer structures: whole strings / all-punctuation splitting / recurrent list-separator factorization recovered every required component in top sixteen for 19/20/21 probes.
+- Recurrent factorization produced 109 memory atoms, versus 111 whole answers and 153 aggressive punctuation fragments; it retained internal punctuation in all 35 affected memory labels.
+- The recurrent variant recovered 36/82 probe components in top sixteen, of which 54/82 occurred in memory; aggressive splitting changes the component definition, so raw component counts are not directly comparable.
+- H1, exploitation, selection: query_cover_memory will exceed 42% validation by selecting complementary query evidence per canonical answer under the same 30000-character memory cap.
+- H2, exploitation, supervised association: discriminative_cue_memory will exceed 42% by learning answer-specific cue prevalence and precision and exposing competing-target support.
+- H3, exploration, memory structure: answer_factor_memory will exceed 42% by reusing answer components across observed bundles while retaining complete-answer provenance.
+- Self-critique H1: changes static storage and per-query selection into a fragment pool with greedy marginal coverage; this is not a retrieval-count change.
+- Self-critique H2: replaces unsupervised card similarity with supervised class-conditional cue vectors and explicit counter-support; this is not a similarity constant change.
+- Self-critique H3: changes whole-answer groups into component nodes linked to complete source bundles and adds an assembly instruction; this is not a context-budget change.
+- All three use one solver call per prediction, including cold start, and zero solver calls during learning; actual token/call measurements belong to outer-loop evaluation.
+- Validation: three required uv import commands passed; six focused stub-only unit tests passed, including loader selection, reset/restore, deduplication, concurrency, packing, negative evidence, complementarity and component provenance.
+- Full 200-example stub integration preserved all 143 complete labels in each catalogue and verified verbatim source provenance and deterministic state restores; the factor memory produced 134 components.
+- One training query used 29887/29588/29927 memory characters for coverage/cues/factors; these are neither dataset averages nor token costs.
+- Risks: coverage may favor shared incidental phrases; singleton cue associations can overfit; inferred output syntax and weak component attribution can be wrong. The outer loop must test all three hypotheses.
+- Structured diagnostics: iteration_002_prototype_metrics.json and iteration_002_validation.json; pending_eval.json names exactly three candidates for the outer loop.

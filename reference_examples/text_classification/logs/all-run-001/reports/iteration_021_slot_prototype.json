@@ -1,0 +1,63 @@
+{
+  "LawBench": {
+    "probes": 35,
+    "variants": {
+      "quote": {
+        "exact": 9,
+        "component_recall": 13.0,
+        "changed": 21
+      },
+      "value": {
+        "exact": 9,
+        "component_recall": 13.0,
+        "changed": 21
+      },
+      "role": {
+        "exact": 10,
+        "component_recall": 14.0,
+        "changed": 26
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "probes": 48,
+    "variants": {
+      "quote": {
+        "exact": 43,
+        "component_recall": 43.0,
+        "changed": 31
+      },
+      "value": {
+        "exact": 43,
+        "component_recall": 43.0,
+        "changed": 31
+      },
+      "role": {
+        "exact": 43,
+        "component_recall": 43.0,
+        "changed": 36
+      }
+    }
+  },
+  "USPTO": {
+    "probes": 8,
+    "variants": {
+      "quote": {
+        "exact": 0,
+        "component_recall": 1.0,
+        "changed": 3
+      },
+      "value": {
+        "exact": 0,
+        "component_recall": 1.0,
+        "changed": 3
+      },
+      "role": {
+        "exact": 0,
+        "component_recall": 1.0,
+        "changed": 3
+      }
+    }
+  },
+  "role_swap_test": "passed"
+}

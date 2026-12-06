@@ -1,0 +1,221 @@
+{
+  "parity": {
+    "LawBench": {
+      "query_rankings": 39,
+      "source_windows": 234,
+      "decision_spans": 13,
+      "contract": "single_token"
+    },
+    "Symptom2Disease": {
+      "query_rankings": 42,
+      "source_windows": 252,
+      "decision_spans": 0,
+      "contract": "single_line"
+    },
+    "USPTO": {
+      "query_rankings": 6,
+      "source_windows": 36,
+      "decision_spans": 0,
+      "contract": "single_token"
+    }
+  },
+  "replay": {
+    "LawBench/DecisionSpanMemory": {
+      "episodes": 200,
+      "prediction_calls": 1,
+      "context_chars": 6497,
+      "restored_context_equal": true
+    },
+    "LawBench/LocalInnovationMemory": {
+      "episodes": 200,
+      "prediction_calls": 1,
+      "context_chars": 6649,
+      "restored_context_equal": true
+    },
+    "LawBench/OutputContractMemory": {
+      "episodes": 200,
+      "prediction_calls": 1,
+      "context_chars": 6497,
+      "restored_context_equal": true
+    },
+    "Symptom2Disease/DecisionSpanMemory": {
+      "episodes": 200,
+      "prediction_calls": 1,
+      "context_chars": 3119,
+      "restored_context_equal": true
+    },
+    "Symptom2Disease/LocalInnovationMemory": {
+      "episodes": 200,
+      "prediction_calls": 1,
+      "context_chars": 3119,
+      "restored_context_equal": true
+    },
+    "Symptom2Disease/OutputContractMemory": {
+      "episodes": 200,
+      "prediction_calls": 1,
+      "context_chars": 3119,
+      "restored_context_equal": true
+    },
+    "USPTO/DecisionSpanMemory": {
+      "episodes": 50,
+      "prediction_calls": 1,
+      "context_chars": 1707,
+      "restored_context_equal": true
+    },
+    "USPTO/LocalInnovationMemory": {
+      "episodes": 50,
+      "prediction_calls": 1,
+      "context_chars": 1828,
+      "restored_context_equal": true
+    },
+    "USPTO/OutputContractMemory": {
+      "episodes": 50,
+      "prediction_calls": 1,
+      "context_chars": 1707,
+      "restored_context_equal": true
+    }
+  },
+  "integrity": {
+    "DecisionSpanMemory": {
+      "unchanged_base_methods": [
+        "_get_index",
+        "_get_schema",
+        "_split_spans",
+        "_get_passage_index",
+        "_case",
+        "_get_metric",
+        "_metric_vector",
+        "_rank",
+        "_context",
+        "get_context_length",
+        "get_state"
+      ],
+      "no_dataset_literals_or_untracked_calls": true
+    },
+    "LocalInnovationMemory": {
+      "unchanged_base_methods": [
+        "_get_index",
+        "_get_schema",
+        "_split_spans",
+        "_get_passage_index",
+        "_windows",
+        "_case",
+        "_get_metric",
+        "_metric_vector",
+        "_context",
+        "get_context_length",
+        "get_state"
+      ],
+      "no_dataset_literals_or_untracked_calls": true
+    },
+    "OutputContractMemory": {
+      "unchanged_base_methods": [
+        "_get_index",
+        "_get_schema",
+        "_split_spans",
+        "_get_passage_index",
+        "_windows",
+        "_case",
+        "_get_metric",
+        "_metric_vector",
+        "_rank",
+        "_context",
+        "get_context_length",
+        "get_state"
+      ],
+      "no_dataset_literals_or_untracked_calls": true
+    }
+  },
+  "recent_trace_inventory": {
+    "LawBench/reciprocal_walk_memory": {
+      "event_types": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "checkpoint_examples": 200
+    },
+    "LawBench/rehearsal_rank_memory": {
+      "event_types": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "checkpoint_examples": 200
+    },
+    "LawBench/planned_query_memory": {
+      "event_types": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "checkpoint_examples": 200
+    },
+    "Symptom2Disease/reciprocal_walk_memory": {
+      "event_types": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "checkpoint_examples": 200
+    },
+    "Symptom2Disease/rehearsal_rank_memory": {
+      "event_types": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "checkpoint_examples": 200
+    },
+    "Symptom2Disease/planned_query_memory": {
+      "event_types": {
+        "meta": 1,
+        "train_batch": 200,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "checkpoint_examples": 200
+    },
+    "USPTO/reciprocal_walk_memory": {
+      "event_types": {
+        "meta": 1,
+        "train_batch": 50,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "checkpoint_examples": 50
+    },
+    "USPTO/rehearsal_rank_memory": {
+      "event_types": {
+        "meta": 1,
+        "train_batch": 50,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "checkpoint_examples": 50
+    },
+    "USPTO/planned_query_memory": {
+      "event_types": {
+        "meta": 1,
+        "train_batch": 50,
+        "checkpoint": 2,
+        "val_epoch": 1,
+        "done": 1
+      },
+      "checkpoint_examples": 50
+    }
+  }
+}

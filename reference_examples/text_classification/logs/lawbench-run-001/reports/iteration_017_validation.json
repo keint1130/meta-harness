@@ -1,0 +1,164 @@
+{
+  "systems": {
+    "DensityCalibratedMemory": {
+      "components": 134,
+      "max_context_chars": 29999,
+      "min_context_chars": 29780,
+      "min_cards": 83,
+      "max_cards": 90,
+      "restored_contexts_checked": 60,
+      "concurrent_scripted_predictions": 8,
+      "exact_static_source_provenance": true
+    },
+    "AnswerSiblingMemory": {
+      "components": 134,
+      "max_context_chars": 30000,
+      "min_context_chars": 29771,
+      "min_cards": 56,
+      "max_cards": 62,
+      "restored_contexts_checked": 60,
+      "concurrent_scripted_predictions": 8,
+      "exact_static_source_provenance": true
+    },
+    "RelationFrameMemory": {
+      "components": 134,
+      "max_context_chars": 29999,
+      "min_context_chars": 29794,
+      "min_cards": 61,
+      "max_cards": 67,
+      "restored_contexts_checked": 60,
+      "concurrent_scripted_predictions": 8,
+      "exact_static_source_provenance": true,
+      "scripted_learning_calls": 12,
+      "accepted_relations": 192,
+      "attempted_sources": 192,
+      "learning_failures": 0,
+      "max_packed_relation_sources": 19
+    }
+  },
+  "checks": "scripted structural validation only, no solver benchmark",
+  "role_fixture": "deliberately arbitrary distinct-character roles; validates anchors/packing, not semantics",
+  "training_examples": 200,
+  "recent_trace_summaries": {
+    "evidence_tape_memory": {
+      "event_types": [
+        "checkpoint",
+        "done",
+        "meta",
+        "train_batch",
+        "val_epoch"
+      ],
+      "examples": 200,
+      "questions": 0,
+      "done": {
+        "type": "done",
+        "t": 51.79,
+        "train_acc": 0.0,
+        "train_correct": 0,
+        "train_total": 200,
+        "val_acc": 0.4,
+        "test_acc": null,
+        "runtime_seconds": 51.79,
+        "memory_context_chars": 31461,
+        "llm_calls": 100,
+        "llm_input_tokens": 1002733,
+        "llm_output_tokens": 21569
+      }
+    },
+    "singleton_episode_memory": {
+      "event_types": [
+        "checkpoint",
+        "done",
+        "meta",
+        "train_batch",
+        "val_epoch"
+      ],
+      "examples": 200,
+      "questions": 0,
+      "done": {
+        "type": "done",
+        "t": 38.18,
+        "train_acc": 0.0,
+        "train_correct": 0,
+        "train_total": 200,
+        "val_acc": 0.36,
+        "test_acc": null,
+        "runtime_seconds": 38.18,
+        "memory_context_chars": 31551,
+        "llm_calls": 100,
+        "llm_input_tokens": 1185603,
+        "llm_output_tokens": 21683
+      }
+    },
+    "contrast_question_memory": {
+      "event_types": [
+        "checkpoint",
+        "done",
+        "meta",
+        "train_batch",
+        "val_epoch"
+      ],
+      "examples": 200,
+      "questions": 24,
+      "done": {
+        "type": "done",
+        "t": 503.11,
+        "train_acc": 0.0,
+        "train_correct": 0,
+        "train_total": 200,
+        "val_acc": 0.48,
+        "test_acc": null,
+        "runtime_seconds": 503.11,
+        "memory_context_chars": 31540,
+        "llm_calls": 106,
+        "llm_input_tokens": 886914,
+        "llm_output_tokens": 38809
+      }
+    }
+  },
+  "post_eval_reports_complete": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "required_uv_imports_passed": 3,
+  "focused_unit_tests_passed": 8,
+  "candidate_ast_comparison": {
+    "density_calibrated_memory": {
+      "_ensure_cards": true,
+      "_context": true,
+      "predict": true,
+      "learn_from_batch": false
+    },
+    "answer_sibling_memory": {
+      "_ensure_cards": true,
+      "_context": true,
+      "predict": true,
+      "learn_from_batch": false
+    },
+    "relation_frame_memory": {
+      "_ensure_cards": false,
+      "_context": true,
+      "predict": true,
+      "learn_from_batch": true
+    }
+  },
+  "manifest_names": [
+    "density_calibrated_memory",
+    "answer_sibling_memory",
+    "relation_frame_memory"
+  ]
+}

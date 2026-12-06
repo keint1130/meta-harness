@@ -1,0 +1,32 @@
+{
+  "bridge": {
+    "hits6": 37,
+    "hits12": 42,
+    "known": 54,
+    "mean_ap": 0.563517
+  },
+  "conditional": {
+    "hits6": 38,
+    "hits12": 42,
+    "known": 54,
+    "mean_ap": 0.440073,
+    "source_terms": 6720,
+    "translation_edges": 149232
+  },
+  "ppmi": {
+    "hits6": 38,
+    "hits12": 42,
+    "known": 54,
+    "mean_ap": 0.429896,
+    "source_terms": 6720,
+    "translation_edges": 149232
+  },
+  "inverse_frequency": {
+    "hits6": 37,
+    "hits12": 42,
+    "known": 54,
+    "mean_ap": 0.428562,
+    "source_terms": 6720,
+    "translation_edges": 149232
+  }
+}

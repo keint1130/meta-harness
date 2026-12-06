@@ -1,0 +1,13 @@
+# Iteration 6: post-evaluation
+- Changes: metric-selected exact source windows, corroborated local competence regions, and an anonymous recurrent-variable structure index.
+- Mean validation: windows 52.7%, regions 51.6%, structure 48.7%, versus the metric base's 51.3%. Summary deltas reference the evolving frontier, not necessarily the named base.
+- USPTO: windows retain 30.0%; regions fall to 26.7%; structure falls to 20.0%. The short sources do not activate windows; structural analogy and region promotion can displace useful lexical examples.
+- Symptom2Disease: windows retain the base's 88.0%; regions and structure reach 90.0%, matching the best previous result. Local corroboration and recurrence may help some distinctions, but individual validation traces are unavailable.
+- LawBench: windows improve 36.0% to 40.0%; regions reach 38.0%; structure ties 36.0%. Plain lexical windows still lead at 42.0%, suggesting supervised retrieval and excerpting interact rather than contribute independently.
+- Window context is 2344/3904/8013 characters in the dataset order above, versus 2344/3904/9224 for the metric base: a 13.1% reduction on LawBench.
+- Regions use 2344/3903/9253 characters; structure uses 2348/3893/9715. Neither improves context efficiency on long sources.
+- Calls remain 60/100/100 per system; zero reported token counts for cached window runs must not be interpreted as zero model usage.
+- Current frontier: metric windows on USPTO (30.0%), structure on Symptom2Disease (90.0%), lexical windows on LawBench (42.0%). Metric windows lead the uniform-system mean.
+- Training traces contain offline batch events and verified-example checkpoints, not genuine online prediction failures. Aggregate results cannot establish causal explanations for individual errors.
+- Takeaway: preserve exact source evidence and raw-input anchors; test answer-oriented prompt organization, independent calibration of retrieval policy, and off-diagonal associations rather than another diagonal weight or anonymous-shape variant.
+- Only shipped evolution history, frontier, training traces, and aggregate validation summaries were examined. No benchmark or held-out test evaluation was run.

@@ -1,0 +1,15 @@
+# Iteration 19 post-evaluation
+- Setup: LawBench, 200 train / 50 val, seed 42; one dataset, so macro equals dataset accuracy.
+- local_simplex_memory: 46% (23/50), four points below the 50% frontier.
+- bundle_lattice_memory: 44% (22/50), six points below the frontier.
+- order_consensus_memory: 46% (23/50), four points below the frontier.
+- Changes: convex source reconstruction, observed-answer subset diagrams, and agreement across reversed evidence orders.
+- No dataset improved the frontier; answer_bridge_memory remains best at 50% (25/50).
+- Possible causes: reconstructing lexical similarity need not improve applicability; subset diagrams can favor observed bundles; order agreement can preserve shared errors.
+- These causes are hypotheses: shipped logs expose training checkpoints and aggregate validation scores, without individual validation predictions.
+- Offline train_acc=0 reflects skipped training predictions, not observed training errors.
+- Run-aggregate calls: 100 / 100 / 224; input tokens: 892134 / 890942 / 1106215.
+- Output tokens: 19740 / 25918 / 44834; total tokens: 911874 / 916860 / 1151049.
+- Counters span multiple phases; they are not validation-only calls or tokens per example.
+- Takeaway: explore behavior-preserving memory consolidation, reversible source compression, and delayed answer-name exposure instead of another similarity fusion.
+- No benchmarks or held-out test artifacts were accessed to write this report.

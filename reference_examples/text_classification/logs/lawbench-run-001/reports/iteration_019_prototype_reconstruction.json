@@ -1,0 +1,31 @@
+{
+  "fit": 140,
+  "probes": 60,
+  "raw_overlap": 0,
+  "known": 50,
+  "unknown": 30,
+  "variants": {
+    "bridge": {
+      "known_mrr": 0.6281163852823799,
+      "known_top20": 42
+    },
+    "simplex": {
+      "known_mrr": 0.6321990312724961,
+      "known_top20": 44,
+      "mean_active_sources": 16.0,
+      "mean_reconstruction_loss": 0.9702657620399697
+    },
+    "positive_cone": {
+      "known_mrr": 0.6210554906026398,
+      "known_top20": 43,
+      "mean_active_sources": 15.983333333333333,
+      "mean_reconstruction_loss": 0.9728400606428735
+    },
+    "affine": {
+      "known_mrr": 0.6321990312724961,
+      "known_top20": 44,
+      "mean_active_sources": 16.0,
+      "mean_reconstruction_loss": 0.9702657620399697
+    }
+  }
+}

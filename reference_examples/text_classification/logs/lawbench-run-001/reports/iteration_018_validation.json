@@ -1,0 +1,69 @@
+{
+  "SupportSignatureMemory": {
+    "examples": 200,
+    "components": 134,
+    "context_max": 30000,
+    "context_min": 29795,
+    "card_range": [
+      84,
+      88
+    ],
+    "scripted_call_counts": {
+      "teach": 0,
+      "exam": 0,
+      "predict": 8
+    },
+    "roundtrip_exact": true,
+    "parallel_state_unchanged": true,
+    "seconds": 4.28,
+    "signature_count": 9748
+  },
+  "RehearsedQuoteMemory": {
+    "examples": 200,
+    "components": 134,
+    "context_max": 30000,
+    "context_min": 29799,
+    "card_range": [
+      96,
+      101
+    ],
+    "scripted_call_counts": {
+      "teach": 0,
+      "exam": 0,
+      "predict": 8
+    },
+    "roundtrip_exact": true,
+    "parallel_state_unchanged": true,
+    "seconds": 16.3,
+    "rehearsed_cards": 54
+  },
+  "CrossExaminedMemory": {
+    "examples": 200,
+    "components": 134,
+    "context_max": 29997,
+    "context_min": 29781,
+    "card_range": [
+      71,
+      79
+    ],
+    "scripted_call_counts": {
+      "teach": 9,
+      "exam": 9,
+      "predict": 8
+    },
+    "roundtrip_exact": true,
+    "parallel_state_unchanged": true,
+    "seconds": 3.57,
+    "accepted": 9,
+    "attempted": 9,
+    "cursor": 192,
+    "failures": 0
+  },
+  "implemented_signature_rehearsal": {
+    "known_mrr": 0.5157010090127824,
+    "known_top20": 47,
+    "known_occurrences": 54,
+    "unknown_occurrences": 28
+  },
+  "note": "Full training-checkpoint structural checks with scripted oracle decisions. No live teacher quality, solver accuracy, or benchmark cost is measured."
+}

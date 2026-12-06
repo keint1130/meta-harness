@@ -1,0 +1,110 @@
+{
+  "parity": {
+    "USPTO": {
+      "queries": 6,
+      "table_rows": 39,
+      "anchor_changed_cases": 0,
+      "certificate_cases": 24,
+      "selected_case_changes": 0
+    },
+    "Symptom2Disease": {
+      "queries": 42,
+      "table_rows": 144,
+      "anchor_changed_cases": 0,
+      "certificate_cases": 168,
+      "selected_case_changes": 0
+    },
+    "LawBench": {
+      "queries": 39,
+      "table_rows": 224,
+      "anchor_changed_cases": 3,
+      "certificate_cases": 156,
+      "selected_case_changes": 0
+    }
+  },
+  "replay": {
+    "USPTO": [
+      {
+        "system": "ComponentTableMemory",
+        "episodes": 50,
+        "learning_calls": 0,
+        "prediction_calls": 1,
+        "roundtrip": true,
+        "context_chars": 2775
+      },
+      {
+        "system": "AnswerAnchorMemory",
+        "episodes": 50,
+        "learning_calls": 0,
+        "prediction_calls": 1,
+        "roundtrip": true,
+        "context_chars": 1707
+      },
+      {
+        "system": "CitationGateMemory",
+        "episodes": 50,
+        "learning_calls": 0,
+        "prediction_calls": 1,
+        "roundtrip": true,
+        "context_chars": 1707
+      }
+    ],
+    "Symptom2Disease": [
+      {
+        "system": "ComponentTableMemory",
+        "episodes": 200,
+        "learning_calls": 0,
+        "prediction_calls": 1,
+        "roundtrip": true,
+        "context_chars": 3119
+      },
+      {
+        "system": "AnswerAnchorMemory",
+        "episodes": 200,
+        "learning_calls": 0,
+        "prediction_calls": 1,
+        "roundtrip": true,
+        "context_chars": 3119
+      },
+      {
+        "system": "CitationGateMemory",
+        "episodes": 200,
+        "learning_calls": 0,
+        "prediction_calls": 1,
+        "roundtrip": true,
+        "context_chars": 3119
+      }
+    ],
+    "LawBench": [
+      {
+        "system": "ComponentTableMemory",
+        "episodes": 200,
+        "learning_calls": 0,
+        "prediction_calls": 1,
+        "roundtrip": true,
+        "context_chars": 7121
+      },
+      {
+        "system": "AnswerAnchorMemory",
+        "episodes": 200,
+        "learning_calls": 0,
+        "prediction_calls": 1,
+        "roundtrip": true,
+        "context_chars": 6497
+      },
+      {
+        "system": "CitationGateMemory",
+        "episodes": 200,
+        "learning_calls": 0,
+        "prediction_calls": 1,
+        "roundtrip": true,
+        "context_chars": 6497
+      }
+    ]
+  },
+  "self_critique": {
+    "component_table_memory": "New component-incidence prompt representation; case ranking, cases, global output inventory and repair are preserved, not numerical tuning.",
+    "answer_anchor_memory": "New learned output-atom to source-offset relation and minimum-added-passage coverage obligations; this changes source representation, not window-size constants.",
+    "citation_gate_memory": "New generated evidence-link format, literal provenance validator and conditional semantic review; neither the syntax-only repair base nor the prior fixed second-panel policy performs this mechanism."
+  }
+}

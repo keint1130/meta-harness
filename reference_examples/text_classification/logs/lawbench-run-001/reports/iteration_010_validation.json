@@ -1,0 +1,131 @@
+{
+  "source": "training log checkpoints only",
+  "memory_sources": 140,
+  "training_probes": 60,
+  "required_components": 82,
+  "observed_components": 109,
+  "systems": {
+    "ResidualPursuitMemory": {
+      "max_memory_context_chars": 29998,
+      "selected_card_total": 5313,
+      "required_components_in_card_context": 52,
+      "full_checkpoint_components": 134,
+      "full_checkpoint_context_chars": [
+        29927,
+        29974,
+        29816
+      ]
+    },
+    "ConjunctionCueMemory": {
+      "max_memory_context_chars": 29998,
+      "selected_card_total": 5274,
+      "required_components_in_card_context": 52,
+      "num_learned_conjunctions": 38,
+      "full_checkpoint_components": 134,
+      "full_checkpoint_context_chars": [
+        29829,
+        29974,
+        29816
+      ]
+    },
+    "AddressableArchiveMemory": {
+      "max_memory_context_chars": 29998,
+      "selected_card_total": 5313,
+      "required_components_in_card_context": 52,
+      "scripted_expansion_samples": [
+        {
+          "memory_context_chars": 29945,
+          "archive_directory_chars": 7911,
+          "archive_expansion_chars": 4606,
+          "requested_source_ids": [
+            122,
+            137,
+            32,
+            34,
+            21,
+            36,
+            136,
+            25
+          ],
+          "expanded_source_ids": [
+            122,
+            137,
+            32,
+            34,
+            21,
+            36,
+            136,
+            25
+          ],
+          "omitted_requested_source_ids": [],
+          "llm_calls": 2,
+          "total_prompt_chars": 40294
+        },
+        {
+          "memory_context_chars": 29971,
+          "archive_directory_chars": 7984,
+          "archive_expansion_chars": 5902,
+          "requested_source_ids": [
+            19,
+            80,
+            62,
+            31,
+            9,
+            33,
+            135,
+            92
+          ],
+          "expanded_source_ids": [
+            19,
+            80,
+            62,
+            31,
+            9,
+            33,
+            135,
+            92
+          ],
+          "omitted_requested_source_ids": [],
+          "llm_calls": 2,
+          "total_prompt_chars": 40417
+        },
+        {
+          "memory_context_chars": 29989,
+          "archive_directory_chars": 7992,
+          "archive_expansion_chars": 6764,
+          "requested_source_ids": [
+            136,
+            47,
+            110,
+            62,
+            80,
+            92,
+            32,
+            21
+          ],
+          "expanded_source_ids": [
+            136,
+            47,
+            110,
+            62,
+            80,
+            92,
+            32,
+            21
+          ],
+          "omitted_requested_source_ids": [],
+          "llm_calls": 2,
+          "total_prompt_chars": 40755
+        }
+      ],
+      "full_checkpoint_components": 134,
+      "full_checkpoint_context_chars": [
+        29927,
+        29974,
+        29816
+      ]
+    }
+  },
+  "protocol_tests": "10 focused unittest cases; see test_run_iteration_ten_memory.py",
+  "limits": "Context and scripted-response checks only; no live model calls, benchmark, validation probes, or held-out test artifacts."
+}

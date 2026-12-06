@@ -1,0 +1,71 @@
+{
+  "LawBench": {
+    "probes": 39,
+    "variants": {
+      "line_only": {
+        "contract": "single_line",
+        "heldout_valid_rejected": 0,
+        "synthetic_corruptions_detected": 78,
+        "synthetic_corruptions_total": 117
+      },
+      "intersection": {
+        "contract": "single_token",
+        "heldout_valid_rejected": 0,
+        "synthetic_corruptions_detected": 117,
+        "synthetic_corruptions_total": 117
+      },
+      "cross_source": {
+        "contract": "single_token",
+        "heldout_valid_rejected": 0,
+        "synthetic_corruptions_detected": 117,
+        "synthetic_corruptions_total": 117
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "probes": 42,
+    "variants": {
+      "line_only": {
+        "contract": "single_line",
+        "heldout_valid_rejected": 0,
+        "synthetic_corruptions_detected": 84,
+        "synthetic_corruptions_total": 126
+      },
+      "intersection": {
+        "contract": "single_line",
+        "heldout_valid_rejected": 0,
+        "synthetic_corruptions_detected": 84,
+        "synthetic_corruptions_total": 126
+      },
+      "cross_source": {
+        "contract": "single_line",
+        "heldout_valid_rejected": 0,
+        "synthetic_corruptions_detected": 84,
+        "synthetic_corruptions_total": 126
+      }
+    }
+  },
+  "USPTO": {
+    "probes": 6,
+    "variants": {
+      "line_only": {
+        "contract": "single_line",
+        "heldout_valid_rejected": 0,
+        "synthetic_corruptions_detected": 12,
+        "synthetic_corruptions_total": 18
+      },
+      "intersection": {
+        "contract": "single_token",
+        "heldout_valid_rejected": 0,
+        "synthetic_corruptions_detected": 18,
+        "synthetic_corruptions_total": 18
+      },
+      "cross_source": {
+        "contract": "single_token",
+        "heldout_valid_rejected": 0,
+        "synthetic_corruptions_detected": 18,
+        "synthetic_corruptions_total": 18
+      }
+    }
+  }
+}

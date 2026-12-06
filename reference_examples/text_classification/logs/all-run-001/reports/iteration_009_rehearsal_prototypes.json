@@ -1,0 +1,116 @@
+{
+  "USPTO": {
+    "base": {
+      "probes": 11,
+      "whole_target_hits6": 0,
+      "reciprocal_rank6": 0,
+      "changed6": 0
+    },
+    "vote": {
+      "probes": 11,
+      "whole_target_hits6": 0,
+      "reciprocal_rank6": 0,
+      "changed6": 11,
+      "weight_range": [
+        0.2885,
+        1.758
+      ]
+    },
+    "pairwise": {
+      "probes": 11,
+      "whole_target_hits6": 0,
+      "reciprocal_rank6": 0,
+      "changed6": 11,
+      "weight_range": [
+        0.1597,
+        5.8317
+      ]
+    },
+    "balanced": {
+      "probes": 11,
+      "whole_target_hits6": 0,
+      "reciprocal_rank6": 0,
+      "changed6": 11,
+      "weight_range": [
+        0.1597,
+        5.8317
+      ]
+    }
+  },
+  "Symptom2Disease": {
+    "base": {
+      "probes": 40,
+      "whole_target_hits6": 33,
+      "reciprocal_rank6": 27.6833,
+      "changed6": 0
+    },
+    "vote": {
+      "probes": 40,
+      "whole_target_hits6": 29,
+      "reciprocal_rank6": 26.7,
+      "changed6": 39,
+      "weight_range": [
+        0.322,
+        3.18
+      ]
+    },
+    "pairwise": {
+      "probes": 40,
+      "whole_target_hits6": 33,
+      "reciprocal_rank6": 28.0,
+      "changed6": 40,
+      "weight_range": [
+        0.1757,
+        5.3849
+      ]
+    },
+    "balanced": {
+      "probes": 40,
+      "whole_target_hits6": 35,
+      "reciprocal_rank6": 28.5333,
+      "changed6": 40,
+      "weight_range": [
+        0.163,
+        12.2596
+      ]
+    }
+  },
+  "LawBench": {
+    "base": {
+      "probes": 40,
+      "whole_target_hits6": 9,
+      "reciprocal_rank6": 6.2833,
+      "changed6": 0
+    },
+    "vote": {
+      "probes": 40,
+      "whole_target_hits6": 9,
+      "reciprocal_rank6": 6.2833,
+      "changed6": 39,
+      "weight_range": [
+        0.5153,
+        1.368
+      ]
+    },
+    "pairwise": {
+      "probes": 40,
+      "whole_target_hits6": 7,
+      "reciprocal_rank6": 5.6667,
+      "changed6": 40,
+      "weight_range": [
+        0.1727,
+        13.0088
+      ]
+    },
+    "balanced": {
+      "probes": 40,
+      "whole_target_hits6": 7,
+      "reciprocal_rank6": 5.7,
+      "changed6": 40,
+      "weight_range": [
+        0.161,
+        7.5801
+      ]
+    }
+  }
+}

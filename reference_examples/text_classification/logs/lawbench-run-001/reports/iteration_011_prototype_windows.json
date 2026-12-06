@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "static": {
+      "quotes": 720,
+      "chars": 117685,
+      "query_mass": 553.308438421519,
+      "query_features": 25003
+    },
+    "fragment": {
+      "quotes": 720,
+      "chars": 76555,
+      "query_mass": 1379.7927329316703,
+      "query_features": 57093
+    },
+    "anchor_window": {
+      "quotes": 720,
+      "chars": 211571,
+      "query_mass": 1680.7556189121312,
+      "query_features": 64416
+    }
+  },
+  "selected": "anchor_window",
+  "note": "Selects contiguous multi-anchor context; coverage proxies do not measure decision correctness.",
+  "fit_sources": 140,
+  "probe_sources": 60,
+  "raw_source_overlap": 0,
+  "prototypes_only": true
+}

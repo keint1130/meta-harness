@@ -1,0 +1,134 @@
+{
+  "USPTO": {
+    "train": 44,
+    "probes": 6,
+    "variants": {
+      "id_only": {
+        "valid_total": 6,
+        "valid_accepted": 6,
+        "invented_source_total": 6,
+        "invented_source_accepted": 6,
+        "invented_query_total": 6,
+        "invented_query_accepted": 6,
+        "wrong_id_total": 6,
+        "wrong_id_accepted": 0,
+        "wrapper_only_total": 6,
+        "wrapper_only_accepted": 6
+      },
+      "full_input_quotes": {
+        "valid_total": 6,
+        "valid_accepted": 6,
+        "invented_source_total": 6,
+        "invented_source_accepted": 0,
+        "invented_query_total": 6,
+        "invented_query_accepted": 0,
+        "wrong_id_total": 6,
+        "wrong_id_accepted": 0,
+        "wrapper_only_total": 6,
+        "wrapper_only_accepted": 6
+      },
+      "visible_payload_quotes": {
+        "valid_total": 6,
+        "valid_accepted": 6,
+        "invented_source_total": 6,
+        "invented_source_accepted": 0,
+        "invented_query_total": 6,
+        "invented_query_accepted": 0,
+        "wrong_id_total": 6,
+        "wrong_id_accepted": 0,
+        "wrapper_only_total": 6,
+        "wrapper_only_accepted": 0
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "train": 158,
+    "probes": 42,
+    "variants": {
+      "id_only": {
+        "valid_total": 42,
+        "valid_accepted": 42,
+        "invented_source_total": 42,
+        "invented_source_accepted": 42,
+        "invented_query_total": 42,
+        "invented_query_accepted": 42,
+        "wrong_id_total": 42,
+        "wrong_id_accepted": 0,
+        "wrapper_only_total": 42,
+        "wrapper_only_accepted": 42
+      },
+      "full_input_quotes": {
+        "valid_total": 42,
+        "valid_accepted": 42,
+        "invented_source_total": 42,
+        "invented_source_accepted": 0,
+        "invented_query_total": 42,
+        "invented_query_accepted": 0,
+        "wrong_id_total": 42,
+        "wrong_id_accepted": 0,
+        "wrapper_only_total": 42,
+        "wrapper_only_accepted": 42
+      },
+      "visible_payload_quotes": {
+        "valid_total": 42,
+        "valid_accepted": 42,
+        "invented_source_total": 42,
+        "invented_source_accepted": 0,
+        "invented_query_total": 42,
+        "invented_query_accepted": 0,
+        "wrong_id_total": 42,
+        "wrong_id_accepted": 0,
+        "wrapper_only_total": 42,
+        "wrapper_only_accepted": 0
+      }
+    }
+  },
+  "LawBench": {
+    "train": 161,
+    "probes": 39,
+    "variants": {
+      "id_only": {
+        "valid_total": 39,
+        "valid_accepted": 39,
+        "invented_source_total": 39,
+        "invented_source_accepted": 39,
+        "invented_query_total": 39,
+        "invented_query_accepted": 39,
+        "wrong_id_total": 39,
+        "wrong_id_accepted": 0,
+        "wrapper_only_total": 39,
+        "wrapper_only_accepted": 39,
+        "omitted_source_total": 1,
+        "omitted_source_accepted": 1
+      },
+      "full_input_quotes": {
+        "valid_total": 39,
+        "valid_accepted": 39,
+        "invented_source_total": 39,
+        "invented_source_accepted": 0,
+        "invented_query_total": 39,
+        "invented_query_accepted": 0,
+        "wrong_id_total": 39,
+        "wrong_id_accepted": 0,
+        "wrapper_only_total": 39,
+        "wrapper_only_accepted": 39,
+        "omitted_source_total": 1,
+        "omitted_source_accepted": 1
+      },
+      "visible_payload_quotes": {
+        "valid_total": 39,
+        "valid_accepted": 39,
+        "invented_source_total": 39,
+        "invented_source_accepted": 0,
+        "invented_query_total": 39,
+        "invented_query_accepted": 0,
+        "wrong_id_total": 39,
+        "wrong_id_accepted": 0,
+        "wrapper_only_total": 39,
+        "wrapper_only_accepted": 0,
+        "omitted_source_total": 1,
+        "omitted_source_accepted": 0
+      }
+    }
+  }
+}

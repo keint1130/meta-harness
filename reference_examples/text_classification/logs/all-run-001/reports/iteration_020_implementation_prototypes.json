@@ -1,0 +1,125 @@
+{
+  "LawBench": {
+    "PassageTransportMemory": {
+      "probes": 35,
+      "max_per_call_memory": 7487,
+      "max_cumulative_memory": 7487,
+      "max_calls": 1,
+      "acquisitions": 0,
+      "pointer_roundtrips": 0,
+      "exact_witness_probes": 7,
+      "component_recall_sum": 12.5
+    },
+    "ActiveSearchMemory": {
+      "probes": 35,
+      "max_per_call_memory": 7719,
+      "max_cumulative_memory": 15038,
+      "max_calls": 2,
+      "acquisitions": 35,
+      "pointer_roundtrips": 0,
+      "exact_witness_probes": 10,
+      "component_recall_sum": 14.5
+    },
+    "CaseReferenceMemory": {
+      "probes": 35,
+      "max_per_call_memory": 7319,
+      "max_cumulative_memory": 7319,
+      "max_calls": 1,
+      "acquisitions": 0,
+      "pointer_roundtrips": 35,
+      "exact_witness_probes": 10,
+      "component_recall_sum": 14.0
+    }
+  },
+  "Symptom2Disease": {
+    "PassageTransportMemory": {
+      "probes": 48,
+      "max_per_call_memory": 3582,
+      "max_cumulative_memory": 3582,
+      "max_calls": 1,
+      "acquisitions": 0,
+      "pointer_roundtrips": 0,
+      "exact_witness_probes": 44,
+      "component_recall_sum": 44.0
+    },
+    "ActiveSearchMemory": {
+      "probes": 48,
+      "max_per_call_memory": 3903,
+      "max_cumulative_memory": 7440,
+      "max_calls": 2,
+      "acquisitions": 48,
+      "pointer_roundtrips": 0,
+      "exact_witness_probes": 43,
+      "component_recall_sum": 43.0
+    },
+    "CaseReferenceMemory": {
+      "probes": 48,
+      "max_per_call_memory": 3542,
+      "max_cumulative_memory": 3542,
+      "max_calls": 1,
+      "acquisitions": 0,
+      "pointer_roundtrips": 48,
+      "exact_witness_probes": 43,
+      "component_recall_sum": 43.0
+    }
+  },
+  "USPTO": {
+    "PassageTransportMemory": {
+      "probes": 8,
+      "max_per_call_memory": 1831,
+      "max_cumulative_memory": 1831,
+      "max_calls": 1,
+      "acquisitions": 0,
+      "pointer_roundtrips": 0,
+      "exact_witness_probes": 0,
+      "component_recall_sum": 1.0
+    },
+    "ActiveSearchMemory": {
+      "probes": 8,
+      "max_per_call_memory": 2067,
+      "max_cumulative_memory": 3898,
+      "max_calls": 2,
+      "acquisitions": 8,
+      "pointer_roundtrips": 0,
+      "exact_witness_probes": 0,
+      "component_recall_sum": 1.0
+    },
+    "CaseReferenceMemory": {
+      "probes": 8,
+      "max_per_call_memory": 1831,
+      "max_cumulative_memory": 1831,
+      "max_calls": 1,
+      "acquisitions": 0,
+      "pointer_roundtrips": 8,
+      "exact_witness_probes": 0,
+      "component_recall_sum": 1.0
+    }
+  },
+  "mechanism_changes": {
+    "PassageTransportMemory": [
+      "__init__",
+      "_matching_score",
+      "_transport_scores",
+      "_rank",
+      "predict",
+      "learn_from_batch",
+      "get_context_length",
+      "set_state"
+    ],
+    "ActiveSearchMemory": [
+      "_acquire",
+      "_solver_prompt",
+      "predict",
+      "learn_from_batch",
+      "get_context_length",
+      "set_state"
+    ],
+    "CaseReferenceMemory": [
+      "_decode_reference",
+      "predict",
+      "learn_from_batch",
+      "get_context_length",
+      "set_state"
+    ]
+  }
+}

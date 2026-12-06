@@ -1,0 +1,14 @@
+# Iteration 11: post-evaluation
+- Changes: supplied-source output inventories, learned nesting checks, and source-disjoint solver panels.
+- Mean validation: provenance inventories 47.1%, stack invariants 53.8%, witness panels 52.0%; output-contract control 53.8%.
+- USPTO: inventories regress from 33.3% to 23.3%; stack checks tie 33.3%; panels reach 30.0%.
+- Symptom2Disease: inventories regress from 88.0% to 86.0%; stack checks tie 88.0%; panels improve to 90.0%, tying the frontier.
+- LawBench: inventories regress from 40.0% to 32.0%; stack checks tie 40.0%; panels regress to 36.0%.
+- Inventory context shrinks from 2290/3904/8013 to 2163/2433/4192 characters in the dataset order above.
+- Removing globally learned output names may remove useful answer vocabulary; smaller context alone did not improve accuracy.
+- Stack checks use the same aggregate call counts as the control (62/100/100); extra syntax coverage produced no measured gain.
+- Panels use 60/210/236 calls, versus the control's 62/100/100; extra evidence helps one corpus but does not generalize across all three.
+- Source-disjoint panels are not statistically independent and may amplify alternative weak analogies; this is a hypothesis, not a proven error diagnosis.
+- Recent logs contain offline training events, verified source/target checkpoints, and aggregate evaluations, without individual prediction traces.
+- Takeaway: retain global output vocabulary; test explicit component comparisons, answer-linked excerpt coverage, and narrowly triggered provenance reviews.
+- No benchmark was run and no held-out test result was accessed.

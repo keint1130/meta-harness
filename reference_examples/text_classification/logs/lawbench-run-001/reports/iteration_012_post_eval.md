@@ -1,0 +1,16 @@
+# Iteration 12 post-evaluation
+- Setup: LawBench only; 200 train / 50 val, seed 42, one offline epoch. Macro accuracy equals the single dataset accuracy.
+- hierarchical_panel_memory: 46% (23/50), four percentage points below the 50% frontier.
+- admission_gate_memory: 46% (23/50), four points below the frontier.
+- semantic_rewrite_memory: 48% (24/50), two points below the frontier.
+- Changes: recursive component-comparison outlines; causal source admission before indexing; answer-free generated search descriptions fused with original retrieval.
+- None improved the frontier; answer_bridge_memory remains best at 50% (25/50).
+- Possible explanations: hierarchy adds navigation burden; rejecting repeated-answer sources removes useful context; semantic reformulation may introduce drift or dilute strong original matches.
+- These are hypotheses, not trace-established causes: logs contain training checkpoints and aggregate validation, without individual validation predictions.
+- Prior prototypes measured geometry, retrieval ranks and protocol behavior; those proxies did not predict a validation improvement.
+- Hierarchy calls / input / output / total tokens: 100 / 884782 / 24418 / 909200.
+- Admission calls / input / output / total tokens: 100 / 892435 / 29402 / 921837.
+- Rewrite calls / input / output / total tokens: 200 / 924411 / 68235 / 992646.
+- Counts cover two validation passes over 50 examples, not a single pass. Extra retrieval calls increased measured token use; context characters alone do not measure cost.
+- Takeaway: preserve the full source archive and original-query bridge; test constrained evidence matching, empirical retrieval uncertainty and answer-conditioned search as distinct mechanisms.
+- No benchmarks or held-out test artifacts were used for this report.

@@ -1,0 +1,104 @@
+{
+  "LawBench": {
+    "fit": 161,
+    "probes": 39,
+    "variants": {
+      "base": {
+        "truth_hits": 17,
+        "truth_total": 54,
+        "exact_hits": 7,
+        "changed_panels": 0,
+        "mean_pair_similarity": 0.0243
+      },
+      "novelty": {
+        "truth_hits": 15,
+        "truth_total": 54,
+        "exact_hits": 5,
+        "changed_panels": 39,
+        "mean_pair_similarity": 0.0033
+      },
+      "unconditional": {
+        "truth_hits": 17,
+        "truth_total": 54,
+        "exact_hits": 7,
+        "changed_panels": 0,
+        "mean_pair_similarity": 0.0243
+      },
+      "conditional": {
+        "truth_hits": 17,
+        "truth_total": 54,
+        "exact_hits": 7,
+        "changed_panels": 0,
+        "mean_pair_similarity": 0.0243
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "fit": 158,
+    "probes": 42,
+    "variants": {
+      "base": {
+        "truth_hits": 41,
+        "truth_total": 42,
+        "exact_hits": 41,
+        "changed_panels": 0,
+        "mean_pair_similarity": 0.1427
+      },
+      "novelty": {
+        "truth_hits": 37,
+        "truth_total": 42,
+        "exact_hits": 37,
+        "changed_panels": 42,
+        "mean_pair_similarity": 0.0283
+      },
+      "unconditional": {
+        "truth_hits": 41,
+        "truth_total": 42,
+        "exact_hits": 41,
+        "changed_panels": 19,
+        "mean_pair_similarity": 0.1341
+      },
+      "conditional": {
+        "truth_hits": 41,
+        "truth_total": 42,
+        "exact_hits": 41,
+        "changed_panels": 25,
+        "mean_pair_similarity": 0.1322
+      }
+    }
+  },
+  "USPTO": {
+    "fit": 44,
+    "probes": 6,
+    "variants": {
+      "base": {
+        "truth_hits": 1,
+        "truth_total": 12,
+        "exact_hits": 0,
+        "changed_panels": 0,
+        "mean_pair_similarity": 0.1966
+      },
+      "novelty": {
+        "truth_hits": 1,
+        "truth_total": 12,
+        "exact_hits": 0,
+        "changed_panels": 6,
+        "mean_pair_similarity": 0.0415
+      },
+      "unconditional": {
+        "truth_hits": 1,
+        "truth_total": 12,
+        "exact_hits": 0,
+        "changed_panels": 2,
+        "mean_pair_similarity": 0.1834
+      },
+      "conditional": {
+        "truth_hits": 1,
+        "truth_total": 12,
+        "exact_hits": 0,
+        "changed_panels": 2,
+        "mean_pair_similarity": 0.1834
+      }
+    }
+  }
+}

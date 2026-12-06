@@ -1,0 +1,92 @@
+{
+  "LawBench": {
+    "base": {
+      "probes": 35,
+      "complete_answer_witnesses": 10,
+      "component_witnesses": 12,
+      "changed_panels": 0
+    },
+    "unique_bag": {
+      "probes": 35,
+      "complete_answer_witnesses": 6,
+      "component_witnesses": 9,
+      "changed_panels": 35
+    },
+    "chain_coverage": {
+      "probes": 35,
+      "complete_answer_witnesses": 6,
+      "component_witnesses": 9,
+      "changed_panels": 35
+    },
+    "chain_coherence": {
+      "probes": 35,
+      "complete_answer_witnesses": 10,
+      "component_witnesses": 12,
+      "changed_panels": 34
+    },
+    "order_property": {
+      "forward_mass": 9.0,
+      "reversed_mass": 1.0
+    }
+  },
+  "Symptom2Disease": {
+    "base": {
+      "probes": 48,
+      "complete_answer_witnesses": 43,
+      "component_witnesses": 43,
+      "changed_panels": 0
+    },
+    "unique_bag": {
+      "probes": 48,
+      "complete_answer_witnesses": 45,
+      "component_witnesses": 45,
+      "changed_panels": 43
+    },
+    "chain_coverage": {
+      "probes": 48,
+      "complete_answer_witnesses": 42,
+      "component_witnesses": 42,
+      "changed_panels": 46
+    },
+    "chain_coherence": {
+      "probes": 48,
+      "complete_answer_witnesses": 42,
+      "component_witnesses": 42,
+      "changed_panels": 47
+    },
+    "order_property": {
+      "forward_mass": 9.0,
+      "reversed_mass": 1.0
+    }
+  },
+  "USPTO": {
+    "base": {
+      "probes": 8,
+      "complete_answer_witnesses": 0,
+      "component_witnesses": 0,
+      "changed_panels": 0
+    },
+    "unique_bag": {
+      "probes": 8,
+      "complete_answer_witnesses": 0,
+      "component_witnesses": 0,
+      "changed_panels": 6
+    },
+    "chain_coverage": {
+      "probes": 8,
+      "complete_answer_witnesses": 0,
+      "component_witnesses": 0,
+      "changed_panels": 7
+    },
+    "chain_coherence": {
+      "probes": 8,
+      "complete_answer_witnesses": 0,
+      "component_witnesses": 0,
+      "changed_panels": 7
+    },
+    "order_property": {
+      "forward_mass": 9.0,
+      "reversed_mass": 1.0
+    }
+  }
+}

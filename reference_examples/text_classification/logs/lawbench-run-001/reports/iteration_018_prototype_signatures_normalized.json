@@ -1,0 +1,33 @@
+{
+  "fit": 140,
+  "probe": 60,
+  "raw_overlap": 0,
+  "feature_count": 112316,
+  "signature_count": 6700,
+  "variants": {
+    "bridge": {
+      "known_mrr": 0.5179313426057293,
+      "known_top20": 46,
+      "known_occurrences": 54,
+      "unknown_occurrences": 28
+    },
+    "max": {
+      "known_mrr": 0.5157010090127824,
+      "known_top20": 47,
+      "known_occurrences": 54,
+      "unknown_occurrences": 28
+    },
+    "mean": {
+      "known_mrr": 0.5109614592599347,
+      "known_top20": 47,
+      "known_occurrences": 54,
+      "unknown_occurrences": 28
+    },
+    "binary": {
+      "known_mrr": 0.4737229177900184,
+      "known_top20": 46,
+      "known_occurrences": 54,
+      "unknown_occurrences": 28
+    }
+  }
+}

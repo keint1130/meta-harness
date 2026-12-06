@@ -1,0 +1,98 @@
+{
+  "USPTO": {
+    "resolution_knapsack_memory": {
+      "accuracy": 0.16666666666666666,
+      "memory_context_chars": 18944.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_evidence_memory": {
+      "accuracy": 0.1,
+      "memory_context_chars": 12114.0,
+      "model": "gpt-oss-120b"
+    },
+    "discriminative_cue_memory": {
+      "accuracy": 0.16666666666666666,
+      "memory_context_chars": 28720.0,
+      "model": "gpt-oss-120b"
+    },
+    "contrastive_pair_memory": {
+      "accuracy": 0.23333333333333334,
+      "memory_context_chars": 2194.0,
+      "model": "gpt-oss-120b"
+    },
+    "answer_factor_memory": {
+      "accuracy": 0.1,
+      "memory_context_chars": 19210.0,
+      "model": "gpt-oss-120b"
+    },
+    "answer_bridge_memory": {
+      "accuracy": 0.06666666666666667,
+      "memory_context_chars": 19388.0,
+      "model": "gpt-oss-120b"
+    }
+  },
+  "Symptom2Disease": {
+    "resolution_knapsack_memory": {
+      "accuracy": 0.76,
+      "memory_context_chars": 7817.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_evidence_memory": {
+      "accuracy": 0.66,
+      "memory_context_chars": 4946.0,
+      "model": "gpt-oss-120b"
+    },
+    "discriminative_cue_memory": {
+      "accuracy": 0.68,
+      "memory_context_chars": 12468.0,
+      "model": "gpt-oss-120b"
+    },
+    "contrastive_pair_memory": {
+      "accuracy": 0.82,
+      "memory_context_chars": 2192.0,
+      "model": "gpt-oss-120b"
+    },
+    "answer_factor_memory": {
+      "accuracy": 0.68,
+      "memory_context_chars": 7525.0,
+      "model": "gpt-oss-120b"
+    },
+    "answer_bridge_memory": {
+      "accuracy": 0.72,
+      "memory_context_chars": 7703.0,
+      "model": "gpt-oss-120b"
+    }
+  },
+  "LawBench": {
+    "resolution_knapsack_memory": {
+      "accuracy": 0.4,
+      "memory_context_chars": 30247.0,
+      "model": "gpt-oss-120b"
+    },
+    "label_evidence_memory": {
+      "accuracy": 0.42,
+      "memory_context_chars": 30500.0,
+      "model": "gpt-oss-120b"
+    },
+    "discriminative_cue_memory": {
+      "accuracy": 0.46,
+      "memory_context_chars": 30618.0,
+      "model": "gpt-oss-120b"
+    },
+    "contrastive_pair_memory": {
+      "accuracy": 0.34,
+      "memory_context_chars": 5599.0,
+      "model": "gpt-oss-120b"
+    },
+    "answer_factor_memory": {
+      "accuracy": 0.48,
+      "memory_context_chars": 30927.0,
+      "model": "gpt-oss-120b"
+    },
+    "answer_bridge_memory": {
+      "accuracy": 0.5,
+      "memory_context_chars": 31116.0,
+      "model": "gpt-oss-120b"
+    }
+  }
+}

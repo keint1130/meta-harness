@@ -1,0 +1,3 @@
+{"type": "thread.started", "thread_id": "01a1616f-7aff-7040-9cbd-156bbacda3dc"}
+{"type": "item.completed", "item": {"id": "item_0", "type": "error", "message": "Model metadata for `gpt-6.1-sol` not found. Defaulting to fallback metadata; this can degrade performance and cause issues."}}
+{"type": "turn.started"}

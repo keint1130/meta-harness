@@ -1,0 +1,58 @@
+{
+  "scope": "Local mechanical checks only, without solver requests or benchmark execution.",
+  "source": "Last training-log checkpoint of the run-specific frontier system",
+  "systems": {
+    "ComponentBoundaryMemory": {
+      "final_retrieval_matches_prototype": {
+        "all_at_8": 21,
+        "atoms_at_8": 36,
+        "all_at_16": 24,
+        "atoms_at_16": 40,
+        "probe_components": 82,
+        "observed_components": 54,
+        "probes": 60,
+        "memory_sources": 140
+      },
+      "examples": 200,
+      "catalogue_labels": 143,
+      "components": 134,
+      "one_training_query_context_chars": 29716,
+      "learning_calls_with_stub": 0,
+      "prediction_calls": 1,
+      "deterministic_roundtrip": true,
+      "source_provenance_verified": true
+    },
+    "SourceGraphMemory": {
+      "final_retrieval_matches_prototype": {
+        "all_at_8": 18,
+        "atoms_at_8": 28,
+        "all_at_16": 21,
+        "atoms_at_16": 34,
+        "probe_components": 82,
+        "observed_components": 54,
+        "probes": 60,
+        "memory_sources": 140
+      },
+      "examples": 200,
+      "catalogue_labels": 143,
+      "components": 134,
+      "one_training_query_context_chars": 29965,
+      "learning_calls_with_stub": 0,
+      "prediction_calls": 1,
+      "deterministic_roundtrip": true,
+      "source_provenance_verified": true
+    },
+    "GroundedLessonMemory": {
+      "examples": 200,
+      "catalogue_labels": 143,
+      "components": 134,
+      "one_training_query_context_chars": 29884,
+      "learning_calls_with_stub": 16,
+      "prediction_calls": 1,
+      "deterministic_roundtrip": true,
+      "source_provenance_verified": true,
+      "lessons_with_stub": 192,
+      "pending_raw_examples": 8
+    }
+  }
+}

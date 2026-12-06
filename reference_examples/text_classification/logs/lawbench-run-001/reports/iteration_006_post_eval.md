@@ -1,0 +1,14 @@
+# Iteration 6 post-evaluation
+- Setup: LawBench only; 200 train / 50 val, seed 42, one offline epoch. Macro accuracy equals the sole dataset's accuracy.
+- rehearsal_route_memory: 44% (22/50), down 4 percentage points from the preceding 48% frontier.
+- shared_witness_memory: 42% (21/50), down 6 points.
+- sequence_analogy_memory: 40% (20/50), down 8 points.
+- Changes: local source-excluded retrieval routing; shared source references with complete-context expansion; monotone current/source fragment analogy panels.
+- None improved the sole dataset. answer_factor_memory remains best at 48% (24/50).
+- Plausible causes: local rehearsal decisions can be noisy; references add indirection; lexical sequence alignment can encourage misleading analogy and displace useful evidence.
+- These explanations are hypotheses: the 20 training logs contain batch/checkpoint/aggregate events, without individual predictions or stored mistakes.
+- Small training-only retrieval gains in iteration 6 did not translate into higher solver accuracy.
+- Aggregate calls / input / output / total tokens: routing 100 / 891966 / 21123 / 913089; references 100 / 968433 / 21695 / 990128; analogy 100 / 909462 / 22056 / 931518.
+- Counters span two validation passes; memory characters alone do not measure inference cost.
+- Takeaway: preserve the factor representation while testing a multimodal retrieval model, explicit association caveats, and an auxiliary answer-size model independently.
+- No benchmark was run and no held-out test artifact was read.

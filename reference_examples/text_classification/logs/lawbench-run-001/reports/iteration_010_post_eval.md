@@ -1,0 +1,16 @@
+# Iteration 10 post-evaluation
+- Setup: LawBench only; 200 train / 50 val, seed 42, one offline epoch. Macro accuracy equals the sole dataset accuracy.
+- residual_pursuit_memory: 42% (21/50), 6 percentage points below the preceding 48% frontier.
+- conjunction_cue_memory: 48% (24/50), ties the frontier.
+- addressable_archive_memory: 40% (20/50), down 8 points. No dataset improved.
+- Changes: sequential query residual retrieval; supervised conjunction annotations; model-addressed complete source expansion.
+- answer_factor_memory remains the recorded frontier; semantic_rank_memory and conjunction_cue_memory also tie its accuracy.
+- Possible causes: residual subtraction suppresses useful overlapping evidence; conjunction notes preserve baseline order; expansion displaces broad factor evidence and depends on optional model read requests.
+- These are hypotheses: shipped logs expose training batches, checkpoints and aggregate validation, without individual solver predictions.
+- Prototype retrieval coverage, rule precision and evidence transport were diagnostics, not end-task accuracy measurements.
+- residual_pursuit_memory: aggregate calls / input / output / total tokens = 100 / 891737 / 24259 / 915996.
+- conjunction_cue_memory: aggregate calls / input / output / total tokens = 100 / 891458 / 22398 / 913856.
+- addressable_archive_memory: aggregate calls / input / output / total tokens = 200 / 1176669 / 64584 / 1241253.
+- Counters span two validation passes over 50 examples; archive expansion adds inference calls. Final context characters alone do not measure cost.
+- Takeaway: test a new searchable representation, query-conditioned contiguous evidence, and compositional answer compression while preserving verified provenance.
+- No benchmarks or held-out test artifacts were used to prepare this report.

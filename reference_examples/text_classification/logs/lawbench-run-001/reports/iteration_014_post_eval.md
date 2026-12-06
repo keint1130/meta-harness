@@ -1,0 +1,14 @@
+# Iteration 14 post-evaluation
+- Setup: LawBench, 200 train / 50 val, seed 42; macro accuracy equals this dataset's accuracy.
+- translation_bridge_memory: 46% (23/50), four points below the 50% frontier.
+- intersection_witness_memory: 48% (24/50), two points below the frontier.
+- induced_rubric_memory: 46% (23/50), four points below the frontier.
+- Changes: learned input-to-answer feature translation; independent positive witness pairs; vocabulary-triggered global procedure induction.
+- No candidate improved the frontier; answer_bridge_memory remains best at 50% (25/50).
+- Possible causes: weak translation edges dilute direct matches; extra paired evidence displaces answer coverage; generated global advice overgeneralizes.
+- These explanations remain hypotheses: shipped logs contain aggregate validation and training checkpoints, without individual validation predictions.
+- The training checkpoints contain verified targets; offline train_acc=0 does not establish solver errors because offline training skips prediction.
+- Prototype retrieval gains and source-pair statistics did not translate into aggregate validation improvements.
+- Validation artifacts report translation/intersection/rubric calls of 100/100/105 and total tokens of 912499/905787/923500 respectively; these are run aggregates, not per-example costs.
+- Takeaway: test explicit answer transformations, mistake-driven ranking updates, and answer-blind learned source indexing while preserving verified source evidence.
+- No benchmark or held-out test artifact was accessed for this report.

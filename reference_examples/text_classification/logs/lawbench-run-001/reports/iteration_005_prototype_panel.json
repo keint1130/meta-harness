@@ -1,0 +1,25 @@
+{
+  "train": 140,
+  "probes": 60,
+  "panel_capacity": 24,
+  "variants": {
+    "flat_query": {
+      "component_hits": 41,
+      "complete_probes": 24,
+      "covered_blocks": 76,
+      "represented_blocks": 78
+    },
+    "block_owned": {
+      "component_hits": 40,
+      "complete_probes": 24,
+      "covered_blocks": 76,
+      "represented_blocks": 78
+    },
+    "block_round_robin": {
+      "component_hits": 41,
+      "complete_probes": 24,
+      "covered_blocks": 78,
+      "represented_blocks": 78
+    }
+  }
+}

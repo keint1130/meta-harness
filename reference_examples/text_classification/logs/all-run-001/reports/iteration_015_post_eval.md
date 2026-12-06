@@ -1,0 +1,13 @@
+# Iteration 15: post-evaluation
+- Changed mechanisms: query-weighted facility coverage, connected source intervals, and supervised literal evidence-key retrieval.
+- Mean validation: facility 50.9%, intervals 53.1%, keys 52.4%; determinant control remains 54.4%.
+- USPTO: facility falls from 33.3% to 26.7%; intervals and keys tie 33.3%.
+- Symptom2Disease: facility and keys fall from 90.0% to 84.0%; intervals tie 90.0%.
+- LawBench: facility improves from 40.0% to 42.0%; intervals fall to 36.0%; keys tie 40.0%. The frontier remains 44.0%.
+- Facility coverage changes which witnesses are supplied; representative neighborhoods appear less useful than conditional independence on the first two corpora.
+- Interval expansion preserves source text but adds intervening material; the two-answer regression on the last corpus is consistent with distraction or altered interpretation.
+- Keys preserve first/last corpus accuracy but lose three answers on the middle corpus; literal provenance alone does not ensure better retrieval relevance.
+- Retrieval prototypes preserved target coverage, yet solver accuracy regressed: coverage is insufficient to select a final prompt mechanism.
+- These explanations are hypotheses. Shipped traces contain checkpoint states and aggregate evaluation, without individual solver-error traces.
+- Takeaway: retain determinant selection and exact case content; explore answer-blind comparison, structural output memory, and semantic review triggers instead of another coverage objective.
+- No benchmark or held-out test results were accessed.

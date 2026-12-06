@@ -1,0 +1,39 @@
+{
+  "variants": {
+    "and": {
+      "learned_rules": 38,
+      "probe_firings": 26,
+      "correct_component_firings": 4,
+      "firing_precision": 0.153846,
+      "mean_training_precision": 0.931961
+    },
+    "and_gain": {
+      "learned_rules": 38,
+      "probe_firings": 34,
+      "correct_component_firings": 4,
+      "firing_precision": 0.117647,
+      "mean_training_precision": 0.935031
+    },
+    "and_precision": {
+      "learned_rules": 38,
+      "probe_firings": 24,
+      "correct_component_firings": 3,
+      "firing_precision": 0.125,
+      "mean_training_precision": 0.943803
+    }
+  },
+  "selected": "and",
+  "earlier_controls": {
+    "single": {
+      "firing_precision": 0.212766,
+      "correct_component_firings": 10
+    },
+    "or": {
+      "firing_precision": 0.06875,
+      "correct_component_firings": 11
+    }
+  },
+  "selection_reason": "Compare support-weighted, interaction-gain and precision-first pair selection; select the best pair mechanism by probe firing precision, using counts only as fallible annotations rather than automatic labels.",
+  "scope": "Training checkpoint only: first 140 memory sources, last 60 probes; no benchmark or live LLM calls.",
+  "limits": "Retrieval and protocol diagnostics do not establish solver accuracy; exact raw-source disjointness is not semantic independence."
+}

@@ -1,0 +1,1 @@
+The best aggregate validation score is 54.4%. Iteration 16’s exclusion review tied it; syntax notes and answer-blind comparison both regressed to 49.3%. I’m checking the saved records for repeatable failure signals and source-context gaps to guide this iteration’s mechanisms.

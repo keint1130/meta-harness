@@ -1,0 +1,37 @@
+{
+  "fit_sources": 140,
+  "probe_sources": 60,
+  "raw_overlap": 0,
+  "systems": {
+    "HierarchicalPanelMemory": {
+      "max_memory_chars": 30000,
+      "packed_cards": 5149,
+      "required_component_hits": 54,
+      "active_outlines": 60,
+      "fit_active_sources": 140,
+      "prototype_equivalence": true,
+      "full_checkpoint_active_sources": 200,
+      "full_checkpoint_components": 134
+    },
+    "AdmissionGateMemory": {
+      "max_memory_chars": 30000,
+      "packed_cards": 5321,
+      "required_component_hits": 54,
+      "active_outlines": 0,
+      "fit_active_sources": 130,
+      "prototype_equivalence": true,
+      "full_checkpoint_active_sources": 178,
+      "full_checkpoint_components": 134
+    },
+    "SemanticRewriteMemory": {
+      "max_memory_chars": 29998,
+      "packed_cards": 5325,
+      "required_component_hits": 54,
+      "active_outlines": 0,
+      "fit_active_sources": 140,
+      "prototype_equivalence": true,
+      "full_checkpoint_active_sources": 200,
+      "full_checkpoint_components": 134
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "bridge": {
+    "known_components": 54,
+    "unknown_components": 28,
+    "hits6": 37,
+    "hits12": 42,
+    "mean_ap_known": 0.5635166032248552
+  },
+  "extractive_stand_ins": true,
+  "generated_semantics_tested": false,
+  "variants": {
+    "keys_only": {
+      "known_components": 54,
+      "unknown_components": 28,
+      "hits6": 18,
+      "hits12": 22,
+      "mean_ap_known": 0.25186245915236
+    },
+    "concatenated": {
+      "known_components": 54,
+      "unknown_components": 28,
+      "hits6": 28,
+      "hits12": 35,
+      "mean_ap_known": 0.41593876790341483
+    },
+    "rank_fusion": {
+      "known_components": 54,
+      "unknown_components": 28,
+      "hits6": 34,
+      "hits12": 42,
+      "mean_ap_known": 0.4692997079713625
+    }
+  },
+  "fit_examples": 140,
+  "probe_examples": 60,
+  "raw_source_overlap": 0
+}

@@ -1,0 +1,89 @@
+{
+  "LawBench": {
+    "distance": {
+      "fit_labels": 15,
+      "calibration_scores": 7,
+      "known_probes": 0,
+      "covered_targets": 0,
+      "total_set_size_on_known_probes": 0,
+      "alternative_labels": 0,
+      "alternative_flags": 0
+    },
+    "margin": {
+      "fit_labels": 15,
+      "calibration_scores": 7,
+      "known_probes": 0,
+      "covered_targets": 0,
+      "total_set_size_on_known_probes": 0,
+      "alternative_labels": 0,
+      "alternative_flags": 0
+    },
+    "rank": {
+      "fit_labels": 15,
+      "calibration_scores": 7,
+      "known_probes": 0,
+      "covered_targets": 0,
+      "total_set_size_on_known_probes": 0,
+      "alternative_labels": 0,
+      "alternative_flags": 0
+    }
+  },
+  "Symptom2Disease": {
+    "distance": {
+      "fit_labels": 22,
+      "calibration_scores": 43,
+      "known_probes": 48,
+      "covered_targets": 41,
+      "total_set_size_on_known_probes": 218,
+      "alternative_labels": 1008,
+      "alternative_flags": 831
+    },
+    "margin": {
+      "fit_labels": 22,
+      "calibration_scores": 43,
+      "known_probes": 48,
+      "covered_targets": 41,
+      "total_set_size_on_known_probes": 270,
+      "alternative_labels": 1008,
+      "alternative_flags": 779
+    },
+    "rank": {
+      "fit_labels": 22,
+      "calibration_scores": 43,
+      "known_probes": 48,
+      "covered_targets": 39,
+      "total_set_size_on_known_probes": 197,
+      "alternative_labels": 1008,
+      "alternative_flags": 850
+    }
+  },
+  "USPTO": {
+    "distance": {
+      "fit_labels": 0,
+      "calibration_scores": 0,
+      "known_probes": 0,
+      "covered_targets": 0,
+      "total_set_size_on_known_probes": 0,
+      "alternative_labels": 0,
+      "alternative_flags": 0
+    },
+    "margin": {
+      "fit_labels": 0,
+      "calibration_scores": 0,
+      "known_probes": 0,
+      "covered_targets": 0,
+      "total_set_size_on_known_probes": 0,
+      "alternative_labels": 0,
+      "alternative_flags": 0
+    },
+    "rank": {
+      "fit_labels": 0,
+      "calibration_scores": 0,
+      "known_probes": 0,
+      "covered_targets": 0,
+      "total_set_size_on_known_probes": 0,
+      "alternative_labels": 0,
+      "alternative_flags": 0
+    }
+  }
+}

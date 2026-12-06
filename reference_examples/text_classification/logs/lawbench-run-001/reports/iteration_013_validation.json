@@ -1,0 +1,39 @@
+{
+  "iteration": 13,
+  "scripted_models_only": true,
+  "benchmarks_run": false,
+  "imports_passed": 3,
+  "focused_unit_tests_passed": 10,
+  "training_sources": 140,
+  "probe_sources": 60,
+  "exact_raw_source_overlap": 0,
+  "assignment_scores_and_orders_match_independent_prototype": 60,
+  "hypothesis_orders_match_independent_prototype": 60,
+  "source_excluded_audits_match_independent_prototype": true,
+  "results": {
+    "FragmentAssignmentMemory": {
+      "probe_count": 60,
+      "max_memory_chars": 30000,
+      "packed_cards": 5311,
+      "packed_required_occurrences": 54,
+      "full_checkpoint_components": 134,
+      "full_checkpoint_max_memory_chars": 29993
+    },
+    "EmpiricalRecallMemory": {
+      "probe_count": 60,
+      "max_memory_chars": 29997,
+      "packed_cards": 5230,
+      "packed_required_occurrences": 54,
+      "full_checkpoint_components": 134,
+      "full_checkpoint_max_memory_chars": 29991
+    },
+    "HypothesisSearchMemory": {
+      "probe_count": 60,
+      "max_memory_chars": 29995,
+      "packed_cards": 5319,
+      "packed_required_occurrences": 54,
+      "full_checkpoint_components": 134,
+      "full_checkpoint_max_memory_chars": 29989
+    }
+  }
+}

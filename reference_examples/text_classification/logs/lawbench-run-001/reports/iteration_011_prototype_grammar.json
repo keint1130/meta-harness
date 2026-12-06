@@ -1,0 +1,29 @@
+{
+  "variants": {
+    "plain": {
+      "table_chars": 84000,
+      "cards": 5301,
+      "context_chars": 1795023,
+      "required_components_in_cards": 52
+    },
+    "bundle_symbols": {
+      "table_chars": 110700,
+      "cards": 5388,
+      "context_chars": 1795901,
+      "required_components_in_cards": 53
+    },
+    "adaptive_grammar": {
+      "table_chars": 120840,
+      "cards": 5413,
+      "context_chars": 1794747,
+      "required_components_in_cards": 52
+    }
+  },
+  "selected": "adaptive_grammar",
+  "learned_phrases": 27,
+  "all_bundle_roundtrips": true,
+  "fit_sources": 140,
+  "probe_sources": 60,
+  "raw_source_overlap": 0,
+  "prototypes_only": true
+}

@@ -1,0 +1,24 @@
+{
+  "source": "training log checkpoint only",
+  "component_count": 134,
+  "variants": {
+    "partial": {
+      "valid_accepted": true,
+      "invalid_rejected": 1,
+      "adversarial_cases": 4
+    },
+    "complete": {
+      "valid_accepted": true,
+      "invalid_rejected": 3,
+      "adversarial_cases": 4
+    },
+    "quoted": {
+      "valid_accepted": true,
+      "invalid_rejected": 4,
+      "adversarial_cases": 4
+    }
+  },
+  "chosen": "quoted",
+  "anonymous_records": 134,
+  "limitation": "Only target fields are anonymous; source quotations can contain target words. Mocked protocol checks do not measure prediction quality."
+}

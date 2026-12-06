@@ -1,0 +1,14 @@
+# Iteration 9 post-evaluation
+- Setup: LawBench only; 200 train / 50 val, seed 42, one offline epoch. Macro accuracy equals this dataset's accuracy.
+- decision_partition_memory: 40% (20/50), 8 percentage points below the preceding 48% frontier.
+- bundle_symbol_memory: 46% (23/50), down 2 points.
+- independent_views_memory: 38% (19/50), down 10 points. No dataset improved.
+- Changes: shared supervised cohort summaries; lossless complete-answer references; independent source-disjoint proposals followed by reconciliation.
+- answer_factor_memory remains the recorded frontier at 48%; semantic_rank_memory also tied that accuracy in iteration 8.
+- Possible causes: cohort summaries displace useful evidence; symbol resolution adds indirection for modest savings; independent proposals may anchor reconciliation to incomplete answers.
+- These are hypotheses. Shipped training traces contain batches and checkpoints, not individual solver predictions that identify error causes.
+- Prototype Brier scores, context coverage and source separation did not establish end-task accuracy.
+- Aggregate calls / input / output / total tokens: partition 100 / 885944 / 20581 / 906525; symbols 100 / 878510 / 22660 / 901170; independent views 300 / 1632736 / 90225 / 1722961.
+- Counters cover two validation passes over 50 examples. Independent views increased calls and tokens while regressing; final context length alone does not measure cost.
+- Takeaway: test complementary evidence selection, nonlinear cue interactions and selective expansion of source context rather than additional answer proposals.
+- No benchmark was run and no held-out test artifact was read to write this report.

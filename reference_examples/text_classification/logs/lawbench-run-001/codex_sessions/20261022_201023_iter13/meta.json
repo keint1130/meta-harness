@@ -1,0 +1,13 @@
+{
+  "model": "gpt-6.1-sol",
+  "reasoning_effort": "high",
+  "session_id": "01a16533-31b7-79e1-987b-82ce6878bff3",
+  "exit_code": 0,
+  "duration_seconds": 608.3,
+  "token_usage": {
+    "input_tokens": 2316014,
+    "cached_input_tokens": 2219008,
+    "output_tokens": 28533
+  },
+  "stderr": "Reading additional input from stdin...\n2026-10-22T20:08:49.295897Z ERROR codex_core::tools::router: error=apply_patch verification failed: Failed to read C:\\Users\\keinf\\vscode\\MoHarness\\meta-harness-codex-sol\\reference_examples\\text_classification\\logs\\lawbench-run-001\\pending_eval.json: \u6307\u5b9a\u3055\u308c\u305f\u30d5\u30a1\u30a4\u30eb\u304c\u898b\u3064\u304b\u308a\u307e\u305b\u3093\u3002 (os error 2)\n"
+}

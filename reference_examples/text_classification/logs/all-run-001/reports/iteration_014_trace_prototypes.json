@@ -1,0 +1,71 @@
+{
+  "LawBench": {
+    "cases": 32,
+    "variants": {
+      "free": {
+        "valid_accepted": 32,
+        "bad_source_accepted": 32,
+        "bad_target_accepted": 32,
+        "mixed_chain_accepted": 32
+      },
+      "source": {
+        "valid_accepted": 32,
+        "bad_source_accepted": 0,
+        "bad_target_accepted": 32,
+        "mixed_chain_accepted": 32
+      },
+      "linked": {
+        "valid_accepted": 32,
+        "bad_source_accepted": 0,
+        "bad_target_accepted": 0,
+        "mixed_chain_accepted": 0
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "cases": 32,
+    "variants": {
+      "free": {
+        "valid_accepted": 32,
+        "bad_source_accepted": 32,
+        "bad_target_accepted": 32,
+        "mixed_chain_accepted": 32
+      },
+      "source": {
+        "valid_accepted": 32,
+        "bad_source_accepted": 0,
+        "bad_target_accepted": 32,
+        "mixed_chain_accepted": 32
+      },
+      "linked": {
+        "valid_accepted": 32,
+        "bad_source_accepted": 0,
+        "bad_target_accepted": 0,
+        "mixed_chain_accepted": 0
+      }
+    }
+  },
+  "USPTO": {
+    "cases": 32,
+    "variants": {
+      "free": {
+        "valid_accepted": 32,
+        "bad_source_accepted": 32,
+        "bad_target_accepted": 32,
+        "mixed_chain_accepted": 32
+      },
+      "source": {
+        "valid_accepted": 32,
+        "bad_source_accepted": 0,
+        "bad_target_accepted": 32,
+        "mixed_chain_accepted": 32
+      },
+      "linked": {
+        "valid_accepted": 32,
+        "bad_source_accepted": 0,
+        "bad_target_accepted": 0,
+        "mixed_chain_accepted": 0
+      }
+    }
+  }
+}

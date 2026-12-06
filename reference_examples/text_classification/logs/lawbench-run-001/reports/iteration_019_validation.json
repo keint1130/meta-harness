@@ -1,0 +1,92 @@
+{
+  "LocalSimplexMemory": {
+    "sources": 200,
+    "components": 134,
+    "context_min": 29792,
+    "context_max": 30000,
+    "card_range": [
+      84,
+      89
+    ],
+    "roundtrip_exact": true,
+    "parallel_state_unchanged": true,
+    "scripted_prediction_call_counts": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "seconds": 6.184
+  },
+  "BundleLatticeMemory": {
+    "sources": 200,
+    "components": 134,
+    "context_min": 29793,
+    "context_max": 29998,
+    "card_range": [
+      77,
+      82
+    ],
+    "roundtrip_exact": true,
+    "parallel_state_unchanged": true,
+    "scripted_prediction_call_counts": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "seconds": 2.403,
+    "total_cover_edges": 40,
+    "packed_cover_edge_range": [
+      40,
+      40
+    ]
+  },
+  "OrderConsensusMemory": {
+    "sources": 200,
+    "components": 134,
+    "context_min": 29792,
+    "context_max": 30000,
+    "card_range": [
+      84,
+      89
+    ],
+    "roundtrip_exact": true,
+    "parallel_state_unchanged": true,
+    "scripted_prediction_call_counts": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "seconds": 5.052
+  },
+  "implemented_reconstruction_probe": {
+    "known_mrr": 0.6321990312724961,
+    "known_top20": 44,
+    "known": 50,
+    "unknown": 30
+  },
+  "note": "Training-checkpoint structural tests and scripted LLMs only; no benchmark or live model accuracy/cost measured.",
+  "focused_unit_tests": {
+    "passed": 11,
+    "module": "text_classification.tests.test_run_iteration_nineteen_memory"
+  },
+  "required_uv_imports": {
+    "local_simplex_memory": "OK",
+    "bundle_lattice_memory": "OK",
+    "order_consensus_memory": "OK"
+  }
+}

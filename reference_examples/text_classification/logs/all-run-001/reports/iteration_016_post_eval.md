@@ -1,0 +1,13 @@
+# Iteration 16 post-evaluation
+- Base: determinant_memory, 54.4% mean validation (USPTO 33.3%, Symptom2Disease 90.0%, LawBench 40.0%).
+- syntax_path_memory added independently supported abstract output-transition notes: 49.3% mean, a 5.1-point regression.
+- Its USPTO score fell to 20.0% and LawBench to 38.0%; Symptom2Disease stayed at 90.0%.
+- Typed adjacency notes plausibly distracted from semantic solving; they do not establish valid complete structures or correct values.
+- exclusion_review_memory added a supplied-witness gate for historically unobserved component combinations: 54.4%, tying the base.
+- All three dataset scores matched the base. The prototype found few supported triggers; a tie does not establish review usefulness.
+- deferred_binding_memory compared answer-hidden source/query quotations before solving: 49.3%, a 5.1-point regression.
+- USPTO fell to 20.0%, Symptom2Disease to 88.0%; LawBench stayed at 40.0%.
+- Literal quotation validity evidently does not guarantee useful analogy selection; comparison framing may bias subsequent solving.
+- These causal explanations are hypotheses: shipped logs contain aggregate evaluations and source checkpoints, not per-prediction errors.
+- Takeaway: retain intact verified cases and output inventory; test mechanisms that change information access or retrieval reliability rather than adding abstract syntax or another comparison note.
+- No completed iteration-17 results occur in evolution_summary.jsonl, so no iteration-17 post-evaluation report is warranted.

@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.86,
+  "correct": 43,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/citation_gate_memory.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-22T14:22:23.713426",
+  "runtime_seconds": 39.77,
+  "memory_context_chars": 4644,
+  "llm_calls": 104,
+  "llm_input_tokens": 65831,
+  "llm_output_tokens": 36743,
+  "llm_total_tokens": 102574
+}

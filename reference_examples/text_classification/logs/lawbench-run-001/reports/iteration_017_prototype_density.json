@@ -1,0 +1,35 @@
+{
+  "variants": {
+    "bridge": {
+      "known": 54,
+      "top20": 46,
+      "changed": 0,
+      "mrr": 0.517931342605729
+    },
+    "global_center": {
+      "known": 54,
+      "top20": 45,
+      "changed": 60,
+      "mrr": 0.5211927572723467
+    },
+    "local_scale": {
+      "known": 54,
+      "top20": 45,
+      "changed": 60,
+      "mrr": 0.5208557093896824
+    },
+    "standardize": {
+      "known": 54,
+      "top20": 45,
+      "changed": 60,
+      "mrr": 0.5211129236958766
+    }
+  },
+  "unknown_occurrences": 28,
+  "neighborhood": 12,
+  "fit_sources": 140,
+  "probe_sources": 60,
+  "raw_source_overlap": 0,
+  "source": "training checkpoint inside log.jsonl; no validation predictions",
+  "limitation": "Diagnostics only; no solver benchmark or live teaching quality measurement."
+}

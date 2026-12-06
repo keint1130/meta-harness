@@ -1,0 +1,13 @@
+# Iteration 13: post-evaluation
+- Changes: signed competing-output retrieval, contract-aware witness arbitration, and replay-audited procedural notebooks.
+- Mean validation: rival likelihood 47.6%, contract panels 53.3%, notebooks 50.4%; output-contract control remains 53.8%.
+- USPTO: all regress from the control's 33.3%: rivals 26.7%, panels 30.0%, notebooks 23.3%.
+- Symptom2Disease: rivals and notebooks tie 88.0%; panels improve to 90.0%, matching the prior frontier and becoming its recorded best system.
+- LawBench: rivals regress from 40.0% to 28.0%; panels and notebooks tie 40.0%, below the citation gate's 44.0% frontier.
+- Rival retrieval changes context little but loses accuracy on two corpora; signed target evidence likely overrules useful analogies. Retrieval coverage prototypes did not predict solver performance.
+- Panels cut recorded context from 3904/8013 to 2617/4884 characters on the latter two corpora, while increasing calls from 100/100 to 210/236. Independent evidence helps only one corpus.
+- Notebooks raise USPTO context from 2290 to 5181 characters and calls from 62 to 89 while losing three validation answers; small replay audits may admit brittle procedural advice.
+- On the other two corpora notebooks retain the control's recorded context and accuracy, with learning overhead (143/133 calls).
+- Explanations are hypotheses: recent logs contain checkpoints and aggregate evaluations, without individual prediction-error traces.
+- Takeaway: test source-only geometric diversity, local worked-case content rather than global procedures, and a compositional decision protocol rather than another full-answer debate.
+- Reports now cover every evaluated iteration (1-13). No benchmark or held-out test results were accessed.

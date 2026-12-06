@@ -1,0 +1,30 @@
+{
+  "global": {
+    "correct_count": 40,
+    "mean_absolute_count_error": 0.36666666666666664,
+    "multiclass_brier": 0.46547619047619015,
+    "mean_max_probability": 0.692857142857143
+  },
+  "nearest": {
+    "correct_count": 47,
+    "mean_absolute_count_error": 0.25,
+    "multiclass_brier": 0.43333333333333335,
+    "mean_max_probability": 1.0
+  },
+  "similarity_histogram": {
+    "correct_count": 40,
+    "mean_absolute_count_error": 0.36666666666666664,
+    "multiclass_brier": 0.42205037136932544,
+    "mean_max_probability": 0.7047883017904285
+  },
+  "training_histogram": {
+    "1": 97,
+    "3": 3,
+    "2": 40
+  },
+  "probe_histogram": {
+    "1": 40,
+    "2": 18,
+    "3": 2
+  }
+}

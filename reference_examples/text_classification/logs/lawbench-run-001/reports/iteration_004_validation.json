@@ -1,0 +1,61 @@
+{
+  "live_solver_calls": 0,
+  "benchmark_run": false,
+  "probe_count": 60,
+  "production": {
+    "whole_source_exact_render_22000": {
+      "hits": 48,
+      "complete": 29
+    },
+    "facet_quota_at_12_sources": {
+      "hits": 37,
+      "complete": 22,
+      "prototype_order_matches": 60,
+      "planner": "deterministic exact-span fixtures, not live model output"
+    },
+    "decision_panel_at_24_components": {
+      "hits": 41,
+      "complete": 24,
+      "caveat": "Use freeform fallback for missing panel components; panel coverage is not answer accuracy."
+    },
+    "probe_context_ranges": {
+      "WitnessCoverMemory": [
+        29829,
+        29998
+      ],
+      "QuotedDecisionMemory": [
+        29802,
+        30000
+      ],
+      "FacetPlanMemory": [
+        29854,
+        29999
+      ]
+    },
+    "WitnessCoverMemory": {
+      "examples": 200,
+      "complete_answer_spellings": 143,
+      "components": 134,
+      "context_chars": 29868,
+      "stub_inference_calls": 1,
+      "checkpoint_restore_matches": true
+    },
+    "QuotedDecisionMemory": {
+      "examples": 200,
+      "complete_answer_spellings": 143,
+      "components": 134,
+      "context_chars": 29988,
+      "stub_inference_calls": 1,
+      "checkpoint_restore_matches": true
+    },
+    "FacetPlanMemory": {
+      "examples": 200,
+      "complete_answer_spellings": 143,
+      "components": 134,
+      "context_chars": 29923,
+      "stub_inference_calls": 2,
+      "checkpoint_restore_matches": true
+    }
+  },
+  "unit_tests_passed": 10
+}

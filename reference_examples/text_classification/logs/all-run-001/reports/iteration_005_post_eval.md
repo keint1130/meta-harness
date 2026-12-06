@@ -1,0 +1,12 @@
+# Iteration 5: post-evaluation
+- Changes: supervised residual feature geometry, lossless shared-source dictionaries, and target-blind learned retrieval aliases extended the compositional base.
+- Mean validation: metric 51.3%, dictionary 43.8%, aliases 47.8%, versus composition's 49.6%. Recorded deltas use the evolving frontier; metric's +0.0 does not mean no improvement over its base.
+- USPTO: metric improves 26.7% to 30.0%; dictionary falls to 13.3%; aliases reach 23.3%. Learned lexical associations may help selection, while decoded representations may distract; these are hypotheses, not measured causes.
+- Symptom2Disease: metric ties composition at 88.0%, below windows' 90.0%; dictionary and aliases regress to 84.0%. Raw-input anchors limit but do not eliminate retrieval interference.
+- LawBench: metric and aliases improve 34.0% to 36.0%; dictionary ties 34.0%; all remain below windows' 42.0%. Exact contextual excerpts remain a promising complement to metric retrieval.
+- Dictionary context falls 2346 to 2152 characters on USPTO and 3904 to 3847 on Symptom2Disease, but stays 9231 on LawBench; modest compression does not justify the accuracy loss.
+- Metric context is 2344/3904/9224 characters in task order above, with 60/100/100 model calls. Aliases require 63/105/105 calls without a mean gain over their base.
+- Recent traces contain offline train-batch events, verified-example checkpoints, and aggregate validation, not individual validation predictions. Zero training accuracy is not genuine prediction-error feedback.
+- Frontier: metric on USPTO (30.0%), windows on Symptom2Disease (90.0%) and LawBench (42.0%); no single candidate dominates all three.
+- Takeaway: prototype metric/window composition, independently learned local competence regions, and a structural analogy index; avoid further learning-time alias/rule calls and dictionary decoding burdens.
+- Only shipped history, frontier, training traces, and validation summaries were read; no benchmarks or held-out results were used.

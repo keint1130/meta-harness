@@ -1,0 +1,68 @@
+{
+  "unchanged_base_methods_per_candidate": 9,
+  "datasets": {
+    "USPTO": {
+      "parity_queries_per_candidate": 5,
+      "source_renderings_compared": 90,
+      "replay": {
+        "ReciprocalWalkMemory": {
+          "learned_episodes": 50,
+          "stub_prediction_calls": 1,
+          "context_chars": 1637
+        },
+        "RehearsalRankMemory": {
+          "learned_episodes": 50,
+          "stub_prediction_calls": 1,
+          "context_chars": 1690
+        },
+        "PlannedQueryMemory": {
+          "learned_episodes": 50,
+          "stub_prediction_calls": 2,
+          "context_chars": 1637
+        }
+      }
+    },
+    "Symptom2Disease": {
+      "parity_queries_per_candidate": 5,
+      "source_renderings_compared": 90,
+      "replay": {
+        "ReciprocalWalkMemory": {
+          "learned_episodes": 200,
+          "stub_prediction_calls": 1,
+          "context_chars": 3115
+        },
+        "RehearsalRankMemory": {
+          "learned_episodes": 200,
+          "stub_prediction_calls": 1,
+          "context_chars": 3134
+        },
+        "PlannedQueryMemory": {
+          "learned_episodes": 200,
+          "stub_prediction_calls": 2,
+          "context_chars": 3077
+        }
+      }
+    },
+    "LawBench": {
+      "parity_queries_per_candidate": 5,
+      "source_renderings_compared": 90,
+      "replay": {
+        "ReciprocalWalkMemory": {
+          "learned_episodes": 200,
+          "stub_prediction_calls": 1,
+          "context_chars": 6818
+        },
+        "RehearsalRankMemory": {
+          "learned_episodes": 200,
+          "stub_prediction_calls": 1,
+          "context_chars": 6927
+        },
+        "PlannedQueryMemory": {
+          "learned_episodes": 200,
+          "stub_prediction_calls": 2,
+          "context_chars": 6633
+        }
+      }
+    }
+  }
+}

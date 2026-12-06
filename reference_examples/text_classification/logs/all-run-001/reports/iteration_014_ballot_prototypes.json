@@ -1,0 +1,64 @@
+{
+  "LawBench": {
+    "separator": ";",
+    "known_components": 49,
+    "probes": 39,
+    "variants": {
+      "partial": {
+        "complete_valid_accepted": 39,
+        "missing_decision_accepted": 39,
+        "duplicate_accepted": 0,
+        "novel_accepted": 39,
+        "valid_nonextractive_rejected": 0
+      },
+      "complete": {
+        "complete_valid_accepted": 39,
+        "missing_decision_accepted": 0,
+        "duplicate_accepted": 0,
+        "novel_accepted": 39,
+        "valid_nonextractive_rejected": 0
+      },
+      "quoted": {
+        "complete_valid_accepted": 39,
+        "missing_decision_accepted": 0,
+        "duplicate_accepted": 0,
+        "novel_accepted": 39,
+        "valid_nonextractive_rejected": 39
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "separator": "",
+    "known_components": 22,
+    "probes": 42,
+    "variants": {}
+  },
+  "USPTO": {
+    "separator": ".",
+    "known_components": 3,
+    "probes": 6,
+    "variants": {
+      "partial": {
+        "complete_valid_accepted": 6,
+        "missing_decision_accepted": 5,
+        "duplicate_accepted": 0,
+        "novel_accepted": 6,
+        "valid_nonextractive_rejected": 0
+      },
+      "complete": {
+        "complete_valid_accepted": 6,
+        "missing_decision_accepted": 0,
+        "duplicate_accepted": 0,
+        "novel_accepted": 6,
+        "valid_nonextractive_rejected": 0
+      },
+      "quoted": {
+        "complete_valid_accepted": 6,
+        "missing_decision_accepted": 0,
+        "duplicate_accepted": 0,
+        "novel_accepted": 6,
+        "valid_nonextractive_rejected": 6
+      }
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "USPTO": {
+    "train": 44,
+    "withheld": 6,
+    "variants": {
+      "global": {
+        "probes": 6,
+        "entries": 18,
+        "dangling_entries": 12,
+        "vocabulary_chars": 378,
+        "schema_changes": 0,
+        "independently_witnessed_entries": 3
+      },
+      "source_join": {
+        "probes": 6,
+        "entries": 6,
+        "dangling_entries": 0,
+        "vocabulary_chars": 126,
+        "schema_changes": 0,
+        "independently_witnessed_entries": 3
+      },
+      "local_schema": {
+        "probes": 6,
+        "entries": 3,
+        "dangling_entries": 0,
+        "vocabulary_chars": 59,
+        "schema_changes": 3,
+        "independently_witnessed_entries": 3
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "train": 158,
+    "withheld": 42,
+    "variants": {
+      "global": {
+        "probes": 42,
+        "entries": 924,
+        "dangling_entries": 776,
+        "vocabulary_chars": 11466,
+        "schema_changes": 0,
+        "independently_witnessed_entries": 52
+      },
+      "source_join": {
+        "probes": 42,
+        "entries": 148,
+        "dangling_entries": 0,
+        "vocabulary_chars": 1699,
+        "schema_changes": 0,
+        "independently_witnessed_entries": 52
+      },
+      "local_schema": {
+        "probes": 42,
+        "entries": 52,
+        "dangling_entries": 0,
+        "vocabulary_chars": 653,
+        "schema_changes": 0,
+        "independently_witnessed_entries": 52
+      }
+    }
+  },
+  "LawBench": {
+    "train": 161,
+    "withheld": 39,
+    "variants": {
+      "global": {
+        "probes": 39,
+        "entries": 1911,
+        "dangling_entries": 1713,
+        "vocabulary_chars": 12129,
+        "schema_changes": 0,
+        "independently_witnessed_entries": 34
+      },
+      "source_join": {
+        "probes": 39,
+        "entries": 198,
+        "dangling_entries": 0,
+        "vocabulary_chars": 1035,
+        "schema_changes": 0,
+        "independently_witnessed_entries": 34
+      },
+      "local_schema": {
+        "probes": 39,
+        "entries": 25,
+        "dangling_entries": 0,
+        "vocabulary_chars": 152,
+        "schema_changes": 31,
+        "independently_witnessed_entries": 25
+      }
+    }
+  }
+}

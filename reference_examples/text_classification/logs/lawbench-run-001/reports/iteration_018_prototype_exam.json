@@ -1,0 +1,19 @@
+{
+  "eligible_trials": 16,
+  "variants": {
+    "unaudited": {
+      "accepted": 16,
+      "accepted_exam_accuracy": 0.5
+    },
+    "majority": {
+      "accepted": 3,
+      "accepted_exam_accuracy": 0.75
+    },
+    "unanimous": {
+      "accepted": 0,
+      "accepted_exam_accuracy": null
+    }
+  },
+  "all_raw_disjoint": true,
+  "note": "Lexical surrogate rules test rejection mechanics. These are the same exam cases used for admission, not independent accuracy estimates."
+}

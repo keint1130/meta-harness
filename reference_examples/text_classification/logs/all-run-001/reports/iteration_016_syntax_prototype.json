@@ -1,0 +1,62 @@
+{
+  "LawBench": {
+    "literal": {
+      "edges": 14,
+      "edge_chars": 244,
+      "known_probe_edges": 13,
+      "probe_edges": 162
+    },
+    "characters": {
+      "edges": 7,
+      "edge_chars": 134,
+      "known_probe_edges": 167,
+      "probe_edges": 167
+    },
+    "runs": {
+      "edges": 6,
+      "edge_chars": 112,
+      "known_probe_edges": 128,
+      "probe_edges": 128
+    }
+  },
+  "Symptom2Disease": {
+    "literal": {
+      "edges": 41,
+      "edge_chars": 988,
+      "known_probe_edges": 68,
+      "probe_edges": 109
+    },
+    "characters": {
+      "edges": 3,
+      "edge_chars": 66,
+      "known_probe_edges": 126,
+      "probe_edges": 126
+    },
+    "runs": {
+      "edges": 3,
+      "edge_chars": 66,
+      "known_probe_edges": 99,
+      "probe_edges": 99
+    }
+  },
+  "USPTO": {
+    "literal": {
+      "edges": 73,
+      "edge_chars": 940,
+      "known_probe_edges": 110,
+      "probe_edges": 181
+    },
+    "characters": {
+      "edges": 33,
+      "edge_chars": 555,
+      "known_probe_edges": 97,
+      "probe_edges": 107
+    },
+    "runs": {
+      "edges": 32,
+      "edge_chars": 533,
+      "known_probe_edges": 91,
+      "probe_edges": 101
+    }
+  }
+}

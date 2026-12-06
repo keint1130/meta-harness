@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "independent": {
+      "component_hits_at_6": 27,
+      "component_hits_at_12": 34,
+      "mean_average_precision": 0.329005,
+      "changed_queries": 0
+    },
+    "signed": {
+      "component_hits_at_6": 28,
+      "component_hits_at_12": 35,
+      "mean_average_precision": 0.32974,
+      "changed_queries": 56
+    },
+    "clipped": {
+      "component_hits_at_6": 28,
+      "component_hits_at_12": 35,
+      "mean_average_precision": 0.32974,
+      "changed_queries": 56
+    }
+  },
+  "selected": "signed",
+  "scope": "Training checkpoint only: first 140 memory sources, last 60 probes; no benchmark or live LLM calls.",
+  "limits": "Retrieval and protocol diagnostics do not establish solver accuracy; exact raw-source disjointness is not semantic independence."
+}

@@ -1,0 +1,92 @@
+{
+  "USPTO": {
+    "train": 44,
+    "probes": 6,
+    "variants": {
+      "query_only": {
+        "source_chars": 4183,
+        "rendered_chars": 6986,
+        "links": 50,
+        "missing_links": 0,
+        "changed_cases": 0,
+        "cases": 36
+      },
+      "anchor_union": {
+        "source_chars": 4183,
+        "rendered_chars": 6986,
+        "links": 50,
+        "missing_links": 0,
+        "changed_cases": 0,
+        "cases": 36
+      },
+      "full_on_missing": {
+        "source_chars": 4183,
+        "rendered_chars": 6986,
+        "links": 50,
+        "missing_links": 0,
+        "changed_cases": 0,
+        "cases": 36
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "train": 158,
+    "probes": 42,
+    "variants": {
+      "query_only": {
+        "source_chars": 38634,
+        "rendered_chars": 47887,
+        "links": 1,
+        "missing_links": 0,
+        "changed_cases": 0,
+        "cases": 252
+      },
+      "anchor_union": {
+        "source_chars": 38634,
+        "rendered_chars": 47887,
+        "links": 1,
+        "missing_links": 0,
+        "changed_cases": 0,
+        "cases": 252
+      },
+      "full_on_missing": {
+        "source_chars": 38634,
+        "rendered_chars": 47887,
+        "links": 1,
+        "missing_links": 0,
+        "changed_cases": 0,
+        "cases": 252
+      }
+    }
+  },
+  "LawBench": {
+    "train": 161,
+    "probes": 39,
+    "variants": {
+      "query_only": {
+        "source_chars": 83708,
+        "rendered_chars": 94471,
+        "links": 11,
+        "missing_links": 1,
+        "changed_cases": 0,
+        "cases": 234
+      },
+      "anchor_union": {
+        "source_chars": 83739,
+        "rendered_chars": 94530,
+        "links": 11,
+        "missing_links": 0,
+        "changed_cases": 1,
+        "cases": 234
+      },
+      "full_on_missing": {
+        "source_chars": 85296,
+        "rendered_chars": 95938,
+        "links": 11,
+        "missing_links": 0,
+        "changed_cases": 1,
+        "cases": 234
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+# Iteration 11 post-evaluation
+- Setup: LawBench only; 200 train / 50 val, seed 42, one offline epoch. Macro accuracy equals the sole dataset accuracy.
+- answer_bridge_memory: 50% (25/50), improves the previous 48% frontier by 2 percentage points.
+- anchor_window_memory: 40% (20/50), regresses 8 points against the preceding frontier.
+- phrase_grammar_memory: 38% (19/50), regresses 10 points against the preceding frontier.
+- Changes: dual source/answer-wording retrieval; contiguous multi-anchor source quotations; exact compositional answer compression.
+- The frontier is now answer_bridge_memory. The evolution rows report deltas against the updated frontier, so bridge's recorded zero delta is not its gain over iteration 10.
+- Possible causes: answer wording opens useful retrieval paths; longer windows displace broader evidence; grammar symbols require extra decoding and can obscure canonical wording.
+- These explanations are hypotheses: recent logs contain training batches, checkpoints, and aggregate validation, without individual prediction traces.
+- Prototype retrieval hits, quotation coverage, and compression gains did not establish solver accuracy; the compression candidate especially illustrates this gap.
+- Bridge: aggregate calls / input / output / total tokens = 100 / 890399 / 36444 / 926843.
+- Windows: aggregate calls / input / output / total tokens = 100 / 912007 / 19559 / 931566.
+- Grammar: aggregate calls / input / output / total tokens = 100 / 871625 / 30195 / 901820.
+- Logs record two validation passes over 50 examples, hence 100 inference calls per candidate. Final context length alone does not measure cost.
+- Takeaway: build on the answer bridge; change prompt organization, source admission, and semantic query formulation rather than repeating content/sizing changes.
+- No benchmarks or held-out test artifacts were used to prepare this report.

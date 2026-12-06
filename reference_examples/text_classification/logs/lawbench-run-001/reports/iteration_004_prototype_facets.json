@@ -1,0 +1,14 @@
+{
+  "max_facet": {
+    "hits_at_12": 35,
+    "complete_at_12": 21
+  },
+  "rrf_facets": {
+    "hits_at_12": 32,
+    "complete_at_12": 19
+  },
+  "facet_quota": {
+    "hits_at_12": 37,
+    "complete_at_12": 22
+  }
+}

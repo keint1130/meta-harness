@@ -1,0 +1,30 @@
+{
+  "training_sources": 140,
+  "probe_sources": 60,
+  "audits": 140,
+  "unknown_training_components": 79,
+  "case_cutoff": 0.4845360824742268,
+  "pooled_cutoff": 0.42696629213483145,
+  "variants": {
+    "fixed_six": {
+      "mean_band_width": 6.0,
+      "known_component_hits": 37,
+      "known_case_coverage": 33,
+      "known_cases": 47
+    },
+    "pooled_components": {
+      "mean_band_width": 47.0,
+      "known_component_hits": 51,
+      "known_case_coverage": 44,
+      "known_cases": 47
+    },
+    "case_worst": {
+      "mean_band_width": 53.0,
+      "known_component_hits": 52,
+      "known_case_coverage": 45,
+      "known_cases": 47
+    }
+  },
+  "selected": "case_worst",
+  "rationale": "Case-wise maximum rank calibrates inspection breadth for complete known bundles; unknown components are recorded separately. Empirical diagnostics do not confer a statistical coverage guarantee."
+}

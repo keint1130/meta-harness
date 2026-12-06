@@ -1,0 +1,63 @@
+{
+  "split": {
+    "train": 140,
+    "probe": 60,
+    "exact_text_overlap": 0
+  },
+  "portfolio": {
+    "source_rank": {
+      "component_hits": 45,
+      "all_components_covered": 27,
+      "mean_sources": 34.28333333333333,
+      "mean_chars": 21953.233333333334
+    },
+    "source_facility": {
+      "component_hits": 46,
+      "all_components_covered": 28,
+      "mean_sources": 44.5,
+      "mean_chars": 21953.35
+    },
+    "component_cover": {
+      "component_hits": 48,
+      "all_components_covered": 29,
+      "mean_sources": 45.75,
+      "mean_chars": 21938.9
+    }
+  },
+  "facet_retrieval": {
+    "raw_query": {
+      "component_hits_at_12_sources": 36,
+      "all_components_at_12_sources": 21
+    },
+    "max_facet": {
+      "component_hits_at_12_sources": 35,
+      "all_components_at_12_sources": 21
+    },
+    "rrf_facets": {
+      "component_hits_at_12_sources": 32,
+      "all_components_at_12_sources": 19
+    }
+  },
+  "decision_decoder": {
+    "unchecked": {
+      "valid_accepted": 20,
+      "invalid_accepted": 120,
+      "valid_fixtures": 20,
+      "invalid_fixtures": 120
+    },
+    "typed_ids": {
+      "valid_accepted": 20,
+      "invalid_accepted": 40,
+      "valid_fixtures": 20,
+      "invalid_fixtures": 120
+    },
+    "quote_complete": {
+      "valid_accepted": 20,
+      "invalid_accepted": 0,
+      "valid_fixtures": 20,
+      "invalid_fixtures": 120
+    }
+  },
+  "required_components": 82,
+  "components_seen_in_memory": 54
+}

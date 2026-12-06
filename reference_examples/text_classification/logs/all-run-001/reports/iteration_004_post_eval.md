@@ -1,0 +1,12 @@
+# Iteration 4: post-evaluation
+- Changes: competence-triggered admission, query-local source windows, and independently checked literal rules extended the compositional system.
+- Mean validation: competence 48.9%, windows 49.6%, rules 46.0%, versus composition's 49.6%; a tie overall hides task-specific shifts.
+- USPTO: competence ties composition at 26.7%; windows fall to 16.7%, rules to 10.0%. Short sources offer little compression benefit; prompt framing and rule interference are possible causes, not measured explanations.
+- Symptom2Disease: competence and rules score 86.0% versus composition's 88.0%; windows improve to 90.0%. Nearby qualifications may help, but individual evaluation predictions are unavailable.
+- LawBench: competence ties composition at 34.0%; windows and rules improve to 42.0%. Exact excerpts may focus attention; rule contributions cannot be isolated from the changed prompt and context.
+- Window context is 8187 versus composition's 9231 characters on LawBench (11.3% less), but increases from 3904 to 4234 on Symptom2Disease and 2346 to 2676 on USPTO. Compression is not universal.
+- Rules require 61/104/104 model calls versus 60/100/100 for composition in the task order above; learning calls do not produce an aggregate accuracy gain.
+- Frontier: composition on USPTO, windows on Symptom2Disease and LawBench; retain both bases rather than replacing one everywhere.
+- Traces contain offline training checkpoints and aggregate validation, not per-query predictions or genuine incorrect-answer feedback. Causal explanations remain hypotheses.
+- Takeaway: preserve exact sources and one prediction call; test supervised retrieval, lossless shared-source encoding, and target-blind retrieval paraphrases rather than pool-size sweeps or answer-conditioned drafts.
+- Only shipped history, training checkpoints, validation summaries, and frontier state were read; no held-out results or benchmarks were used.

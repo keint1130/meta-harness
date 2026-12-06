@@ -1,0 +1,18 @@
+{
+  "status": "complete",
+  "started_at": "2026-10-22T22:54:32.099072",
+  "systems": [
+    "conformal_review_memory",
+    "determinant_memory",
+    "determinant_panel_memory",
+    "exclusion_review_memory",
+    "fewshot_all",
+    "kernel_residual_memory",
+    "no_memory",
+    "provenance_scope_memory",
+    "residual_cover_memory",
+    "semantic_slot_memory",
+    "surface_form_memory"
+  ],
+  "completed_at": "2026-10-22T23:23:57.704853"
+}

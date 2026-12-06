@@ -1,0 +1,31 @@
+# Iteration 5 proposal — pending evaluation
+- Setup: LawBench only, 200 train / 50 val, seed 42, one offline epoch; macro validation accuracy equals the sole dataset's accuracy. Frontier: answer_factor_memory, 48% (24/50).
+- Reviewed all 12 evolution rows, frontier, config, and all 14 training logs. Filled the missing iteration_004_post_eval.md; reports for earlier evaluated iterations already existed.
+- Training logs have checkpoints and aggregate validation events, without individual predictions. Mechanism failure explanations remain hypotheses. No held-out test artifact or other run history was used.
+- H1, exploitation/B: attributed_span_memory exceeds 48% by learning span responsibilities competing within source-answer bundles, then choosing query-matched quotations while retaining document-centroid answer ranking.
+- H2, exploitation/A: episode_panel_memory exceeds 48% by grouping evidence under verbatim current-text blocks, allocating cards round-robin, and reconciling requirements across blocks in the solver prompt.
+- H3, exploration/E: retrieval_exception_memory exceeds 48% by promoting complete corrective cases when an earlier-source retrieval proxy predicts incorrect components, recalling them alongside factor cards.
+- These target content learning, prompt organization, and a corrective-memory trigger rather than repeating the selection-algorithm axis present in iterations 2–4.
+- Each candidate was physically copied from answer_factor_memory.py before targeted edits. Existing agents and config.yaml were not changed.
+- Three separate prototype scripts exercised real examples recovered from the final answer-factor training-log checkpoint, with a shared loader. Each compared three mechanism variants before final implementation.
+- C:\tmp was not writable; scripts ran in the Windows temporary directory instead. All prototype and integration scripts were deleted after verification; structured diagnostics remain beside this report.
+- Diagnostics use the first 140 training examples as memory and last 60 as probes, with zero exact raw-source overlap; probe answers score diagnostics only and never enter retrieval or learning.
+- There are 82 required probe components, 54 observed in memory. This is a training-only diagnostic partition, not a source-grouped evaluation split or a benchmark.
+- H1 component hits at rank 12: document centroids 34, independently attended span vectors 31, competitively attributed span vectors 30. Replacing answer-ranking vectors regressed, so production retains document centroids.
+- H1 quotation variants, over 720 selected quotes: static salience / query-only / query-times-responsibility gave mean query cosine .02344/.10186/.10043 and mean within-bundle component margin .25538/.20419/.24209. Chose responsibility-weighted quotations for their relevance/specificity tradeoff.
+- These quotation metrics are lexical diagnostics, not evidence of causal attribution, entailment, or solver accuracy. Singleton sources do not require a component-attribution decision.
+- H2 flat-query / strongest-block / round-robin block ordering at 24 cards recovered 41/40/41 components, with 24/24/24 complete probes and 76/76/78 represented blocks out of 78. Chose round-robin panels.
+- Production block partition preserves every current-text character, including whitespace; block boundaries are mechanical, not semantic event or actor labels. Prompt-architecture effectiveness remains unmeasured.
+- H3 nearest-source / nearest-error-bank / consensus-error-bank retrieval at eight sources recovered 33/34/16 components and fully covered 19/20/6 probes. Chose the nearest-error bank; its gain is only one component and one complete probe.
+- H3 promotes 128/139 audited training sources and 178/199 with all 200 examples. Many errors reflect target novelty, so the bank is not a selective estimate of solver failure.
+- H3 retrieves only earlier sources during its audit, but fits IDF and answer-list syntax on all learned examples. This is a training-order retrieval audit, not a strictly prequential feature fit, LLM trace, or held-out error estimate.
+- With exact production packing, the correction bank alone covered 35 probe components under its 8000-character share; full factor-plus-bank memory stays within 30000 characters. Eight-source diagnostics do not model this character allocation exactly.
+- Self-critique H1: replaces fixed salience quotations with latent within-bundle attribution and query-conditioned span selection; it changes learned memory content rather than constants or retrieval-count tuning.
+- Self-critique H2: replaces a flat component list with current-text-owned evidence panels, fair representation, and cross-block reasoning. It uses no planning call or deterministic answer compiler.
+- Self-critique H3: adds a supervision-triggered corrective-case bank with missing/spurious component feedback and loss-weighted recall; it does not treat untrusted predictions as verified evidence.
+- Reread all three systems after implementation. Seven focused stub-only contract tests passed: discovery/cold start, incremental learning/deduplication/restoration/concurrency, span responsibilities, exact block partition/panel coverage, correction promotion, unrelated queries, and oversized records.
+- All three required uv imports passed. Production reproduced prototype quote cosine, block coverage, and exception-bank counts; 60 real probes respected the context cap for every system.
+- Full 200-example integration retained 134 components in every system and restored identical contexts. All use one inference call, no learning-time LLM calls, canonical answer extraction, and thread-local prompt tracking.
+- The 30000-character limit covers injected memory, including repeated current-text panels; current input and task instructions add prompt length. Calls and provider input/output/total token counters are needed to assess cost.
+- Remaining risks: latent attribution can reinforce nuisance correlations; mechanical panels may separate dependent facts or waste context; retrieval exceptions may mostly store novelty and distract with rejected answers.
+- pending_eval.json names iteration 5 and exactly these three candidates. No benchmark or live model request was run; improvement over 48% awaits the outer loop.

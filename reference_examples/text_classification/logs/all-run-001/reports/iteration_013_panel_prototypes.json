@@ -1,0 +1,80 @@
+{
+  "USPTO": {
+    "kind": "single_token",
+    "variants": {
+      "raw": {
+        "scenarios": 24,
+        "adjudications": 18,
+        "calls": 66,
+        "primary_matches_truth_after_shape_stage": 12,
+        "failed_repair_adjudications": 6
+      },
+      "repair_both": {
+        "scenarios": 24,
+        "adjudications": 0,
+        "calls": 72,
+        "primary_matches_truth_after_shape_stage": 24,
+        "failed_repair_adjudications": 6
+      },
+      "shared_admissibility": {
+        "scenarios": 24,
+        "adjudications": 0,
+        "calls": 66,
+        "primary_matches_truth_after_shape_stage": 24,
+        "failed_repair_adjudications": 0
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "kind": "single_line",
+    "variants": {
+      "raw": {
+        "scenarios": 168,
+        "adjudications": 126,
+        "calls": 462,
+        "primary_matches_truth_after_shape_stage": 84,
+        "failed_repair_adjudications": 42
+      },
+      "repair_both": {
+        "scenarios": 168,
+        "adjudications": 0,
+        "calls": 504,
+        "primary_matches_truth_after_shape_stage": 168,
+        "failed_repair_adjudications": 42
+      },
+      "shared_admissibility": {
+        "scenarios": 168,
+        "adjudications": 0,
+        "calls": 462,
+        "primary_matches_truth_after_shape_stage": 168,
+        "failed_repair_adjudications": 0
+      }
+    }
+  },
+  "LawBench": {
+    "kind": "single_token",
+    "variants": {
+      "raw": {
+        "scenarios": 156,
+        "adjudications": 117,
+        "calls": 429,
+        "primary_matches_truth_after_shape_stage": 78,
+        "failed_repair_adjudications": 39
+      },
+      "repair_both": {
+        "scenarios": 156,
+        "adjudications": 0,
+        "calls": 468,
+        "primary_matches_truth_after_shape_stage": 156,
+        "failed_repair_adjudications": 39
+      },
+      "shared_admissibility": {
+        "scenarios": 156,
+        "adjudications": 0,
+        "calls": 429,
+        "primary_matches_truth_after_shape_stage": 156,
+        "failed_repair_adjudications": 0
+      }
+    }
+  }
+}

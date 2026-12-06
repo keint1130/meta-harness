@@ -1,0 +1,89 @@
+{
+  "LawBench": {
+    "probes": 39,
+    "variants": {
+      "positive_affinity": {
+        "admitted_long_sources": 15,
+        "supplied": 12,
+        "recovered_decision_spans": 5,
+        "added_source_characters": 973,
+        "base_source_characters": 4749,
+        "mean_positive_attribution": 0.09906159261213038
+      },
+      "standalone_margin": {
+        "admitted_long_sources": 13,
+        "supplied": 11,
+        "recovered_decision_spans": 6,
+        "added_source_characters": 1002,
+        "base_source_characters": 4471,
+        "mean_positive_attribution": 0.05770597182643973
+      },
+      "ablation": {
+        "admitted_long_sources": 15,
+        "supplied": 12,
+        "recovered_decision_spans": 5,
+        "added_source_characters": 1352,
+        "base_source_characters": 4749,
+        "mean_positive_attribution": 0.009488962580691786
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "probes": 42,
+    "variants": {
+      "positive_affinity": {
+        "admitted_long_sources": 0,
+        "supplied": 0,
+        "recovered_decision_spans": 0,
+        "added_source_characters": 0,
+        "base_source_characters": 0,
+        "mean_positive_attribution": 0.0
+      },
+      "standalone_margin": {
+        "admitted_long_sources": 0,
+        "supplied": 0,
+        "recovered_decision_spans": 0,
+        "added_source_characters": 0,
+        "base_source_characters": 0,
+        "mean_positive_attribution": 0.0
+      },
+      "ablation": {
+        "admitted_long_sources": 0,
+        "supplied": 0,
+        "recovered_decision_spans": 0,
+        "added_source_characters": 0,
+        "base_source_characters": 0,
+        "mean_positive_attribution": 0.0
+      }
+    }
+  },
+  "USPTO": {
+    "probes": 6,
+    "variants": {
+      "positive_affinity": {
+        "admitted_long_sources": 0,
+        "supplied": 0,
+        "recovered_decision_spans": 0,
+        "added_source_characters": 0,
+        "base_source_characters": 0,
+        "mean_positive_attribution": 0.0
+      },
+      "standalone_margin": {
+        "admitted_long_sources": 0,
+        "supplied": 0,
+        "recovered_decision_spans": 0,
+        "added_source_characters": 0,
+        "base_source_characters": 0,
+        "mean_positive_attribution": 0.0
+      },
+      "ablation": {
+        "admitted_long_sources": 0,
+        "supplied": 0,
+        "recovered_decision_spans": 0,
+        "added_source_characters": 0,
+        "base_source_characters": 0,
+        "mean_positive_attribution": 0.0
+      }
+    }
+  }
+}

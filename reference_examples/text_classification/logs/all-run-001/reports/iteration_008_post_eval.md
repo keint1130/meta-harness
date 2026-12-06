@@ -1,0 +1,12 @@
+# Iteration 8: post-evaluation
+- Changes: literal query/source difference ledgers; exact passage-to-source assignment; a description-length-gated lexical hierarchy.
+- Mean validation: alignment 50.7%, assignment 50.0%, hierarchy 51.3%, versus metric windows at 52.7%.
+- USPTO: all three retain 30.0%. More elaborate applicability or retrieval machinery gives no measured accuracy gain.
+- Symptom2Disease: alignment and assignment fall from 88.0% to 86.0%; hierarchy rises to 90.0% (one additional correct answer).
+- LawBench: alignment falls from 40.0% to 36.0%; assignment and hierarchy fall to 34.0%. Lexical evidence windows remain the dataset leader at 42.0%.
+- Context characters in dataset order: alignment 3490/5210/9433; assignment 2341/3897/7955; hierarchy 2344/3883/7972, versus 2344/3904/8013 for metric windows.
+- Plausible explanations: literal differences add distracting context, passage matching displaces global analogies, and supervised tree routing can exploit incidental lexical distinctions on long narratives.
+- These explanations are hypotheses: shipped offline training logs contain source/target checkpoints and aggregate validation events, without individual validation predictions or training prediction errors.
+- The hierarchy's short-source gain does not transfer uniformly. Retrieval coverage in prototypes was an imperfect surrogate for downstream solver accuracy.
+- Takeaway: avoid another hierarchy, output-content structure, or forced passage assignment. Explore source-only graph propagation, explicit optimization of episode utility from retrieval mistakes, and input-only retrieval planning.
+- No benchmark or held-out result was accessed for this report.

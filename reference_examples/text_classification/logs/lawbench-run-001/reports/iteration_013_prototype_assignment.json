@@ -1,0 +1,38 @@
+{
+  "training_sources": 140,
+  "probe_sources": 60,
+  "distinct_fragments": 1305,
+  "variants": {
+    "bridge": {
+      "top6_hits": 37,
+      "top12_hits": 42,
+      "required_components": 82,
+      "unseen_components": 28,
+      "mean_ap": 0.37109181386327794
+    },
+    "independent_maxima_fusion": {
+      "top6_hits": 35,
+      "top12_hits": 38,
+      "required_components": 82,
+      "unseen_components": 28,
+      "mean_ap": 0.3117432865805007
+    },
+    "exclusive_assignment_fusion": {
+      "top6_hits": 36,
+      "top12_hits": 38,
+      "required_components": 82,
+      "unseen_components": 28,
+      "mean_ap": 0.30638485903756335
+    },
+    "source_coherent_exclusive_fusion": {
+      "top6_hits": 35,
+      "top12_hits": 38,
+      "required_components": 82,
+      "unseen_components": 28,
+      "mean_ap": 0.2994590413395664
+    }
+  },
+  "exclusive_vs_max_changed": 60,
+  "selected": "exclusive_assignment_fusion",
+  "rationale": "Pooled exclusive matching recovers the most top-six required occurrences among the three fragment variants (36 versus 35 each). It does not improve the bridge control, and its mean AP is lower than independent maxima; downstream benefit is unproven."
+}

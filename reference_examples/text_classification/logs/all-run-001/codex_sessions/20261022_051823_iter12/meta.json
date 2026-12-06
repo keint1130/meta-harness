@@ -1,0 +1,13 @@
+{
+  "model": "gpt-6.1-sol",
+  "reasoning_effort": "high",
+  "session_id": "01a161fc-7372-75b2-b5a5-61d838d13925",
+  "exit_code": 0,
+  "duration_seconds": 1007.34,
+  "token_usage": {
+    "input_tokens": 2349049,
+    "cached_input_tokens": 2218624,
+    "output_tokens": 34759
+  },
+  "stderr": "Reading additional input from stdin...\n2026-10-22T05:09:52.833728Z ERROR codex_core::tools::router: error=apply_patch verification failed: Failed to find expected lines in C:\\Users\\keinf\\vscode\\MoHarness\\meta-harness-codex-sol\\reference_examples\\text_classification\\agents\\component_table_memory.py:\n\"\"\"Infer source-confirmed output shapes and conditionally repair serialization.\"\"\"\n"
+}

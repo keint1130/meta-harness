@@ -1,0 +1,29 @@
+{
+  "LawBench": {
+    "streamed_sources": 165,
+    "learning_calls": 5,
+    "annotated_sources": 40,
+    "schema_slots": 3,
+    "next_checkpoint": 256,
+    "accepted_query_projections": 3,
+    "note": "Scripted, grounded annotations test the actual learning pipeline, not model annotation quality."
+  },
+  "Symptom2Disease": {
+    "streamed_sources": 152,
+    "learning_calls": 5,
+    "annotated_sources": 40,
+    "schema_slots": 3,
+    "next_checkpoint": 256,
+    "accepted_query_projections": 3,
+    "note": "Scripted, grounded annotations test the actual learning pipeline, not model annotation quality."
+  },
+  "USPTO": {
+    "streamed_sources": 42,
+    "learning_calls": 3,
+    "annotated_sources": 24,
+    "schema_slots": 3,
+    "next_checkpoint": 64,
+    "accepted_query_projections": 3,
+    "note": "Scripted, grounded annotations test the actual learning pipeline, not model annotation quality."
+  }
+}

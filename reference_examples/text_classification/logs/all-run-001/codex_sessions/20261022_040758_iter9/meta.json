@@ -1,0 +1,13 @@
+{
+  "model": "gpt-6.1-sol",
+  "reasoning_effort": "high",
+  "session_id": "01a161b9-0959-7a13-95b9-015ad6bad1b0",
+  "exit_code": 0,
+  "duration_seconds": 1200.96,
+  "token_usage": {
+    "input_tokens": 4165753,
+    "cached_input_tokens": 4096000,
+    "output_tokens": 33310
+  },
+  "stderr": "Reading additional input from stdin...\n"
+}

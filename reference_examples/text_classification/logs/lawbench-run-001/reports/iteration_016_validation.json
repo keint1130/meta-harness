@@ -1,0 +1,35 @@
+{
+  "EvidenceTapeMemory": {
+    "known_required": 54,
+    "retained_required": 54,
+    "maximum_context_chars": 26490,
+    "packed_items": 6540,
+    "intact_sources": 0,
+    "full_training_components": 134,
+    "checkpoint_and_concurrency": "passed"
+  },
+  "SingletonEpisodeMemory": {
+    "known_required": 54,
+    "retained_required": 52,
+    "maximum_context_chars": 30000,
+    "packed_items": 3403,
+    "intact_sources": 1822,
+    "full_training_components": 134,
+    "checkpoint_and_concurrency": "passed"
+  },
+  "ContrastQuestionMemory": {
+    "known_required": 54,
+    "retained_required": 54,
+    "maximum_context_chars": 29998,
+    "packed_items": 5318,
+    "intact_sources": 0,
+    "full_training_components": 134,
+    "checkpoint_and_concurrency": "passed",
+    "scripted_teacher_calls": 6,
+    "scripted_teacher_questions": 24,
+    "scripted_teacher_failures": 0,
+    "question_cursor": 192,
+    "maximum_context_with_questions": 30000
+  },
+  "scope": "Training-only mechanism checks. Scripted teacher; generated semantics and solver accuracy untested."
+}

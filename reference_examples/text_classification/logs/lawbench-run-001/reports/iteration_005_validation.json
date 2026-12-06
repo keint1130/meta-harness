@@ -1,0 +1,67 @@
+{
+  "training_examples": 140,
+  "training_probes": 60,
+  "unique_raw_overlap": 0,
+  "required_probe_components": 82,
+  "known_probe_components": 54,
+  "systems": {
+    "attributed_span_memory": {
+      "train_index_seconds": 1.214,
+      "components": 109,
+      "diagnostic_component_hits": 34,
+      "diagnostic_complete_probes": 21,
+      "min_context_chars": 29775,
+      "max_context_chars": 30000,
+      "mean_selected_quote_query_cosine": 0.10043275745479087,
+      "full_training_examples": 200,
+      "full_components": 134,
+      "full_context_chars": 29937,
+      "restored_context_identical": true,
+      "inference_calls": 1,
+      "learning_calls": 0
+    },
+    "episode_panel_memory": {
+      "train_index_seconds": 0.603,
+      "components": 109,
+      "diagnostic_component_hits": 41,
+      "diagnostic_complete_probes": 24,
+      "min_context_chars": 23351,
+      "max_context_chars": 28788,
+      "represented_blocks_at_24_cards": 78,
+      "full_training_examples": 200,
+      "full_components": 134,
+      "full_context_chars": 29999,
+      "restored_context_identical": true,
+      "inference_calls": 1,
+      "learning_calls": 0
+    },
+    "retrieval_exception_memory": {
+      "train_index_seconds": 1.126,
+      "components": 109,
+      "diagnostic_component_hits": 34,
+      "diagnostic_complete_probes": 20,
+      "min_context_chars": 29795,
+      "max_context_chars": 30000,
+      "exception_events": 128,
+      "budgeted_exception_component_hits": 35,
+      "full_training_examples": 200,
+      "full_components": 134,
+      "full_context_chars": 29984,
+      "restored_context_identical": true,
+      "inference_calls": 1,
+      "learning_calls": 0,
+      "full_exception_events": 178
+    }
+  },
+  "required_uv_imports": {
+    "attributed_span_memory": "OK",
+    "episode_panel_memory": "OK",
+    "retrieval_exception_memory": "OK"
+  },
+  "focused_tests": {
+    "command": "uv run python -m unittest tests.test_run_iteration_five_memory -v",
+    "passed": 7
+  },
+  "benchmarks_run": false,
+  "live_model_requests": 0
+}

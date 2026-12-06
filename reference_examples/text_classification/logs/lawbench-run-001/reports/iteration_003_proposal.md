@@ -1,0 +1,28 @@
+# Iteration 3 proposal — pending evaluation
+- History: read this run's six evolution rows, frontier, config, all eight training logs and validation summaries; no other run history or held-out test results used.
+- Wrote the missing iteration_002_post_eval.md; iteration 1 already had a post-evaluation report.
+- One dataset: LawBench, 200 train / 50 val, seed 42, one offline epoch; frontier answer_factor_memory 48%, then discriminative_cue_memory 46%, label_evidence_memory 42%.
+- Logs have checkpointed training examples, not individual solver predictions; explanations of gains and regressions remain hypotheses.
+- Exactly three candidates, each copied from answer_factor_memory.py before edits; config.yaml and existing candidates were not edited.
+- H1 (exploitation, B/A): component_boundary_memory will exceed 48% by learning component cues against nearby component-absent sources and exposing both complete-answer witnesses.
+- H2 (exploration, C): source_graph_memory will exceed 48% by traversing a source/component graph from query matches, with degree correction, restart and explicit provenance paths.
+- H3 (exploration, E/F): grounded_lesson_memory will exceed 48% by inducing conditional applicability notes every twelve new verified examples, validating exact supplied quotes, and retaining raw factor evidence.
+- Prototypes: three separate scripts plus a shared loader in C:/tmp, each comparing three variants before implementation; scripts removed after validation.
+- Retrieval diagnostics: first 140 / last 60 checkpoint examples; zero exact raw-source-text overlap; probe labels used only to score rankings, never in retrieval or memory construction.
+- Of 82 required probe components, 54 occur in memory; top-k component retrieval is not predicted accuracy and does not model context packing or solver reasoning.
+- Boundary variants centroid / component precision / near-miss residual recovered all required components at top eight in 17/20/21 probes, and top sixteen in 21/24/24; chose residual boundaries.
+- Corresponding component hits at top eight were 30/35/36 and at top sixteen 36/40/40; all 60 top-ranked boundary pairs had valid positive/absent-component provenance.
+- Graph variants centroid / shared-component walk / degree-corrected walk recovered all components at top eight in 17/16/18 probes and top sixteen in 21/20/21; chose degree-corrected traversal.
+- Graph atomic recall was mixed: 30/28/28 hits at eight and 36/34/34 at sixteen; this is a mechanism exploration, not an established retrieval improvement.
+- Lesson variants unbound notes / exact-quote notes / batch-bound schema accepted all 12 valid fixtures but also accepted 7/3/0 invalid fixtures; chose the strict batch-bound schema.
+- Lesson responses were controlled fixtures using real source quotations, not live model generations; grounding checks do not establish entailment, usefulness or generalization of the generated conditions.
+- Self-critique H1: replaces centroid storage with supervised component boundary models and query-selected with/without witnesses; unlike earlier whole-answer pairs, it tests individual weakly supervised components.
+- Self-critique H2: replaces independent component ranking with two alternating source/component propagation rounds; the graph can retrieve a component with zero direct query/source overlap.
+- Self-critique H3: changes learn_from_batch into batched LLM induction with source validation, persistent lessons/cursor and raw fallback; this is not a prompt-budget or retrieval-count variant.
+- Validation: all three required uv imports and eight focused stub-only tests passed, covering loader choice, cold start, deduplication, concurrency, restoration, boundary validity, graph reachability, lesson rejection/failure and packing.
+- Final production retrieval reproduced the selected prototype metrics exactly on all 60 probes.
+- Full 200-example stub integration preserved 143 complete answer spellings and 134 components per candidate, with deterministic state restoration and verified source provenance.
+- Lesson integration made 16 stub teaching calls, retained 192 fixture lessons and 8 pending raw examples; real models may return fewer usable lessons. All candidates use one inference call per prediction.
+- One training-query context used 29716/29965/29884 characters for boundaries/graph/lessons; these are not validation averages or token costs. The shared memory-context cap is 30000 characters.
+- Risks: near misses are observational, not controlled counterfactuals; graph bridges may spread irrelevant co-occurrences; lesson generalizations may be unsupported despite exact quotes; output-list inference remains inherited.
+- pending_eval.json contains iteration 3 and exactly these three candidates. Structured prototype and validation diagnostics are beside this report. No benchmark or live solver request was run.

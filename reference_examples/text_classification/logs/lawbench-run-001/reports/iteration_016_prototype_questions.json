@@ -1,0 +1,24 @@
+{
+  "selection": "two_positive_nearest_absent",
+  "variants": {
+    "first_absent": {
+      "eligible_questions": 38,
+      "mean_positive_absent_cosine": 0.016736,
+      "independent_positive_anchors": 38,
+      "teaching_chars": 9958
+    },
+    "nearest_absent": {
+      "eligible_questions": 38,
+      "mean_positive_absent_cosine": 0.055513,
+      "independent_positive_anchors": 38,
+      "teaching_chars": 11089
+    },
+    "two_positive_nearest_absent": {
+      "eligible_questions": 38,
+      "mean_positive_absent_cosine": 0.055513,
+      "independent_positive_anchors": 76,
+      "teaching_chars": 14810
+    }
+  },
+  "scope": "contrast selection and exact anchor integrity; generated question semantics require later evaluation"
+}

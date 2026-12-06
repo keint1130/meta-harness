@@ -1,0 +1,42 @@
+{
+  "train": 140,
+  "probes": 60,
+  "panel_size": 24,
+  "panel_required_hits": 41,
+  "all_candidate_identity_checks": 60,
+  "protocol_variants": {
+    "partial_shortlist": {
+      "complete": true,
+      "omission": true,
+      "duplicate": false,
+      "unknown_id": false,
+      "boolean_id": false,
+      "malformed": false,
+      "complete_scores": false,
+      "nan_scores": false
+    },
+    "complete_permutation": {
+      "complete": true,
+      "omission": false,
+      "duplicate": false,
+      "unknown_id": false,
+      "boolean_id": false,
+      "malformed": false,
+      "complete_scores": false,
+      "nan_scores": false
+    },
+    "complete_score_table": {
+      "complete": false,
+      "omission": false,
+      "duplicate": false,
+      "unknown_id": false,
+      "boolean_id": false,
+      "malformed": false,
+      "complete_scores": true,
+      "nan_scores": false
+    }
+  },
+  "selected": "complete_permutation",
+  "selection_reason": "Complete identity preservation without score calibration; a partial shortlist silently accepts omissions.",
+  "note": "Scripted responses exercise protocol/packing only. No live LLM calls, task answers, or semantic ranking measurement."
+}

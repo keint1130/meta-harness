@@ -1,0 +1,14 @@
+# Iteration 17 post-evaluation
+- Setup: LawBench, 200 train / 50 val, seed 42; macro accuracy equals dataset accuracy.
+- density_calibrated_memory: 46% (23/50), four points below the 50% frontier.
+- answer_sibling_memory: 48% (24/50), two points below the frontier.
+- relation_frame_memory: 48% (24/50), two points below the frontier.
+- Changes: population-centered retrieval, exact neighboring-answer edit spans, and learned source-anchored relation records.
+- No candidate improved the frontier; answer_bridge_memory remains best at 50% (25/50).
+- Possible causes: background correction can demote specific valid answers; wording comparisons and relation tables can displace useful component evidence.
+- These explanations remain hypotheses: traces provide training checkpoints and aggregate validation, without individual validation predictions.
+- Offline train_acc=0 means predictions were skipped, not that observed training answers were wrong.
+- Run-aggregate calls: 100 / 100 / 112; input tokens: 890439 / 778058 / 921955; output tokens: 25670 / 23221 / 125295.
+- Total tokens: 916109 / 801279 / 1047250. These aggregate counters include multiple phases and are not validation-only costs per example.
+- Takeaway: investigate correlated lexical evidence, independent-source quotation quality, and falsification of generated advice while retaining verified bridge evidence.
+- No benchmarks or held-out test artifacts were accessed while writing this report.

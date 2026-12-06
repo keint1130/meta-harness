@@ -1,0 +1,26 @@
+{
+  "source": "training log checkpoint only",
+  "n": 200,
+  "variants": {
+    "coverage_only": {
+      "active": 112,
+      "archived": 88,
+      "neighbor_behavior_agreement": 0.51,
+      "component_coverage": 134
+    },
+    "currently_correct_only": {
+      "active": 128,
+      "archived": 72,
+      "neighbor_behavior_agreement": 0.69,
+      "component_coverage": 134
+    },
+    "all_behavior": {
+      "active": 152,
+      "archived": 48,
+      "neighbor_behavior_agreement": 1.0,
+      "component_coverage": 134
+    }
+  },
+  "chosen": "all_behavior",
+  "limitation": "Fidelity to full training nearest-neighbor behavior is not accuracy or validation evidence."
+}

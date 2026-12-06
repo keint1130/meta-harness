@@ -1,0 +1,43 @@
+{
+  "fit_examples": 140,
+  "probe_examples": 60,
+  "scripted_model_only": true,
+  "benchmarks_run": false,
+  "margin_coefficients_match_independent_prototype": true,
+  "margin_violations": 19990,
+  "systems": {
+    "MarginRepairMemory": {
+      "packed_cards": 5318,
+      "known_required_occurrences_packed": 54,
+      "max_memory_chars": 29998,
+      "min_memory_chars": 29760,
+      "packed_edit_panels": 0,
+      "full_checkpoint_components": 134,
+      "restore_and_readonly_parallel_prediction": true
+    },
+    "TargetEditMemory": {
+      "packed_cards": 4564,
+      "known_required_occurrences_packed": 54,
+      "max_memory_chars": 29999,
+      "min_memory_chars": 29779,
+      "packed_edit_panels": 179,
+      "full_checkpoint_components": 134,
+      "restore_and_readonly_parallel_prediction": true
+    },
+    "SemanticKeyMemory": {
+      "packed_cards": 5322,
+      "known_required_occurrences_packed": 54,
+      "max_memory_chars": 29998,
+      "min_memory_chars": 29757,
+      "packed_edit_panels": 0,
+      "full_checkpoint_components": 134,
+      "restore_and_readonly_parallel_prediction": true
+    }
+  },
+  "key_replay": {
+    "learning_calls": 25,
+    "keys": 200,
+    "failures": 0,
+    "generated_semantics_tested": false
+  }
+}

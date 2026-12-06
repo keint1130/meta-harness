@@ -1,0 +1,155 @@
+{
+  "LawBench": {
+    "probes": 39,
+    "facility_parity": 39,
+    "interval_parity": 39,
+    "evidence_parity": 39,
+    "context_max": {
+      "FacilityCoverMemory": 7731,
+      "IntervalFocusMemory": 9300,
+      "EvidenceKeyMemory": 7791
+    },
+    "restored": {
+      "FacilityCoverMemory": true,
+      "IntervalFocusMemory": true,
+      "EvidenceKeyMemory": true
+    },
+    "learned": {
+      "episodes": 200,
+      "keys": 30,
+      "calls": 5,
+      "max_prompt_chars": 6937
+    },
+    "partial_key_variants": {
+      "keys": 30,
+      "variants": {
+        "base": {
+          "hits": 17,
+          "components": 54,
+          "exact": 7,
+          "changed": 0
+        },
+        "key_only": {
+          "hits": 15,
+          "components": 54,
+          "exact": 6,
+          "changed": 39
+        },
+        "union_rank": {
+          "hits": 15,
+          "components": 54,
+          "exact": 6,
+          "changed": 39
+        },
+        "conjunctive_rank": {
+          "hits": 17,
+          "components": 54,
+          "exact": 7,
+          "changed": 39
+        }
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "probes": 42,
+    "facility_parity": 42,
+    "interval_parity": 42,
+    "evidence_parity": 42,
+    "context_max": {
+      "FacilityCoverMemory": 3497,
+      "IntervalFocusMemory": 3434,
+      "EvidenceKeyMemory": 3450
+    },
+    "restored": {
+      "FacilityCoverMemory": true,
+      "IntervalFocusMemory": true,
+      "EvidenceKeyMemory": true
+    },
+    "learned": {
+      "episodes": 200,
+      "keys": 30,
+      "calls": 5,
+      "max_prompt_chars": 1964
+    },
+    "partial_key_variants": {
+      "keys": 30,
+      "variants": {
+        "base": {
+          "hits": 41,
+          "components": 42,
+          "exact": 41,
+          "changed": 0
+        },
+        "key_only": {
+          "hits": 39,
+          "components": 42,
+          "exact": 39,
+          "changed": 42
+        },
+        "union_rank": {
+          "hits": 41,
+          "components": 42,
+          "exact": 41,
+          "changed": 42
+        },
+        "conjunctive_rank": {
+          "hits": 39,
+          "components": 42,
+          "exact": 39,
+          "changed": 42
+        }
+      }
+    }
+  },
+  "USPTO": {
+    "probes": 6,
+    "facility_parity": 6,
+    "interval_parity": 6,
+    "evidence_parity": 6,
+    "context_max": {
+      "FacilityCoverMemory": 1872,
+      "IntervalFocusMemory": 1872,
+      "EvidenceKeyMemory": 1852
+    },
+    "restored": {
+      "FacilityCoverMemory": true,
+      "IntervalFocusMemory": true,
+      "EvidenceKeyMemory": true
+    },
+    "learned": {
+      "episodes": 50,
+      "keys": 18,
+      "calls": 3,
+      "max_prompt_chars": 2057
+    },
+    "partial_key_variants": {
+      "keys": 18,
+      "variants": {
+        "base": {
+          "hits": 1,
+          "components": 12,
+          "exact": 0,
+          "changed": 0
+        },
+        "key_only": {
+          "hits": 1,
+          "components": 12,
+          "exact": 0,
+          "changed": 6
+        },
+        "union_rank": {
+          "hits": 1,
+          "components": 12,
+          "exact": 0,
+          "changed": 6
+        },
+        "conjunctive_rank": {
+          "hits": 1,
+          "components": 12,
+          "exact": 0,
+          "changed": 6
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "LawBench": {
+    "long_cases": 18,
+    "variants": {
+      "base": {
+        "chars": 6797,
+        "score": 4.23795,
+        "discontinuous": 18,
+        "peak_lost": 0,
+        "changed": 0
+      },
+      "hull": {
+        "chars": 13786,
+        "score": 6.15114,
+        "discontinuous": 0,
+        "peak_lost": 0,
+        "changed": 18
+      },
+      "majority": {
+        "chars": 15570,
+        "score": 7.19305,
+        "discontinuous": 0,
+        "peak_lost": 6,
+        "changed": 18
+      },
+      "anchored_majority": {
+        "chars": 16880,
+        "score": 7.32511,
+        "discontinuous": 0,
+        "peak_lost": 0,
+        "changed": 18
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "long_cases": 0,
+    "variants": {
+      "base": {
+        "chars": 0,
+        "score": 0,
+        "discontinuous": 0,
+        "peak_lost": 0,
+        "changed": 0
+      },
+      "hull": {
+        "chars": 0,
+        "score": 0,
+        "discontinuous": 0,
+        "peak_lost": 0,
+        "changed": 0
+      },
+      "majority": {
+        "chars": 0,
+        "score": 0,
+        "discontinuous": 0,
+        "peak_lost": 0,
+        "changed": 0
+      },
+      "anchored_majority": {
+        "chars": 0,
+        "score": 0,
+        "discontinuous": 0,
+        "peak_lost": 0,
+        "changed": 0
+      }
+    }
+  },
+  "USPTO": {
+    "long_cases": 0,
+    "variants": {
+      "base": {
+        "chars": 0,
+        "score": 0,
+        "discontinuous": 0,
+        "peak_lost": 0,
+        "changed": 0
+      },
+      "hull": {
+        "chars": 0,
+        "score": 0,
+        "discontinuous": 0,
+        "peak_lost": 0,
+        "changed": 0
+      },
+      "majority": {
+        "chars": 0,
+        "score": 0,
+        "discontinuous": 0,
+        "peak_lost": 0,
+        "changed": 0
+      },
+      "anchored_majority": {
+        "chars": 0,
+        "score": 0,
+        "discontinuous": 0,
+        "peak_lost": 0,
+        "changed": 0
+      }
+    }
+  }
+}

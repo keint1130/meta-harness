@@ -1,0 +1,59 @@
+{
+  "USPTO": {
+    "best_system": "surface_form_memory",
+    "accuracy": 24.0,
+    "ctx_len": 2326.0
+  },
+  "Symptom2Disease": {
+    "best_system": "residual_cover_memory",
+    "accuracy": 91.0377358490566,
+    "ctx_len": 1846.0
+  },
+  "LawBench": {
+    "best_system": "surface_form_memory",
+    "accuracy": 41.0,
+    "ctx_len": 7996.0
+  },
+  "_pareto": [
+    {
+      "system": "surface_form_memory",
+      "test_accuracy": 50.8,
+      "ctx_len": 4745
+    },
+    {
+      "system": "exclusion_review_memory",
+      "test_accuracy": 50.8,
+      "ctx_len": 4745
+    },
+    {
+      "system": "determinant_memory",
+      "test_accuracy": 50.8,
+      "ctx_len": 4745
+    },
+    {
+      "system": "conformal_review_memory",
+      "test_accuracy": 50.8,
+      "ctx_len": 4745
+    },
+    {
+      "system": "determinant_panel_memory",
+      "test_accuracy": 48.7,
+      "ctx_len": 3361
+    },
+    {
+      "system": "provenance_scope_memory",
+      "test_accuracy": 47.6,
+      "ctx_len": 2965
+    },
+    {
+      "system": "residual_cover_memory",
+      "test_accuracy": 46.0,
+      "ctx_len": 2601
+    },
+    {
+      "system": "no_memory",
+      "test_accuracy": 27.7,
+      "ctx_len": 191
+    }
+  ]
+}

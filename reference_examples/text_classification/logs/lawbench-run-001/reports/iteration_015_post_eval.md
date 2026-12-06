@@ -1,0 +1,15 @@
+# Iteration 15 post-evaluation
+- Setup: LawBench, 200 train / 50 val, seed 42; macro accuracy equals this dataset's accuracy.
+- target_edit_memory: 46% (23/50), four points below the 50% frontier.
+- margin_repair_memory: 46% (23/50), four points below the frontier.
+- semantic_key_memory: 46% (23/50), four points below the frontier.
+- Changes: directed source-answer edit records; mistake-driven pairwise ranking updates; answer-blind generated source search keys.
+- None improved the frontier; answer_bridge_memory remains best at 50% (25/50).
+- Possible causes: observational edits overstate weak source analogies; ranking repairs dilute useful bridge order; generated keys lose qualifiers or promote incidental similarities.
+- These are hypotheses, not diagnosed validation errors: shipped traces contain aggregate validation and offline training checkpoints, without individual validation predictions.
+- Offline train_acc=0 records skipped training prediction and must not be treated as solver failure.
+- Prototype retrieval/packing diagnostics did not establish downstream solver gains.
+- Validation artifacts report edit/repair/key run-aggregate calls of 100/100/125 and total tokens of 892829/917024/1004167 respectively.
+- These aggregates include multiple evaluation phases and learning; dividing them by 50 would misstate validation-only cost.
+- Takeaway: preserve the bridge retrieval control while changing evidence presentation, singleton consolidation, and contrastive learning objects.
+- No benchmark or held-out test artifact was accessed for this report.

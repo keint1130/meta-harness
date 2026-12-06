@@ -1,0 +1,13 @@
+# Iteration 18 post-evaluation
+- Base: determinant_memory, 54.4% mean validation: USPTO 33.3%, Symptom2Disease 90.0%, LawBench 40.0%.
+- monotone_cue_memory conditioned retrieval on noncrossing literal cue order: 49.6%, down 4.8 points.
+- USPTO fell to 26.7%, Symptom2Disease to 84.0%, and LawBench to 38.0%.
+- Order agreement may suppress semantically relevant paraphrases; isolated order consistency did not translate to solver gains.
+- source_request_memory allowed validated requests to expand supplied excerpts: 54.4%, tying every base dataset score.
+- LawBench context increased from 8010 to 8184 characters without an accuracy gain; the other datasets retained 2237 and 3901 characters.
+- More source access alone did not resolve the observed aggregate errors. Request correctness cannot be inferred from these aggregate traces.
+- conformal_review_memory added a source-disjoint retrieval-atypicality trigger: 54.4%, also tying every dataset score.
+- Its conservative known-answer gate and limited calibration support may restrict useful activation; the tie does not establish error detection quality.
+- Shipped logs provide aggregate evaluations and source checkpoints, not per-example predictions. These causal explanations remain hypotheses.
+- Takeaway: preserve the proven evidence core; investigate how conflicting cases are presented, compose complementary proven mechanisms, and learn grounded answer spellings rather than adjusting retrieval constants.
+- All evaluated iterations in evolution_summary.jsonl now have post-evaluation reports; no iteration-17 results are shipped.

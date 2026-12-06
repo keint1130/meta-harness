@@ -1,0 +1,27 @@
+{
+  "selection": "facts_first",
+  "variants": {
+    "interleaved": {
+      "cards": 6540,
+      "facts_before_first_answer_mapping": 0,
+      "known_required_components": 54,
+      "retained_required_components": 54,
+      "max_chars": 26308
+    },
+    "answers_first": {
+      "cards": 6540,
+      "facts_before_first_answer_mapping": 0,
+      "known_required_components": 54,
+      "retained_required_components": 54,
+      "max_chars": 26460
+    },
+    "facts_first": {
+      "cards": 6540,
+      "facts_before_first_answer_mapping": 6540,
+      "known_required_components": 54,
+      "retained_required_components": 54,
+      "max_chars": 26490
+    }
+  },
+  "scope": "mechanical ordering and atomic paired-record packing, not solver accuracy"
+}

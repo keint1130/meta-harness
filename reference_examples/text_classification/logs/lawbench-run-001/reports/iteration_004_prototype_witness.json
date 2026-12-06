@@ -1,0 +1,20 @@
+{
+  "source_rank": {
+    "hits": 45,
+    "complete": 27,
+    "mean_sources": 34.28333333333333,
+    "mean_chars": 21953.233333333334
+  },
+  "source_facility": {
+    "hits": 46,
+    "complete": 28,
+    "mean_sources": 44.5,
+    "mean_chars": 21953.35
+  },
+  "component_cover": {
+    "hits": 48,
+    "complete": 29,
+    "mean_sources": 45.75,
+    "mean_chars": 21938.9
+  }
+}

@@ -1,0 +1,16 @@
+# Iteration 3 post-evaluation
+- Setup: LawBench only, 200 train / 50 val, seed 42, one offline epoch; macro accuracy equals this dataset's accuracy.
+- component_boundary_memory: 40% (20/50), -8 percentage points against the preceding 48% frontier.
+- source_graph_memory: 36% (18/50), -12 points against that frontier.
+- grounded_lesson_memory: 44% (22/50), -4 points against that frontier.
+- All three exceed fewshot_all's 28%; answer_factor_memory remains best at 48% (24/50).
+- Changes: component-specific near-miss boundaries; source/component graph propagation; batch-induced conditional lessons with exact-quote validation.
+- No candidate improved the sole dataset's frontier; losses correspond to four, six, and two additional incorrect validation answers.
+- Boundary comparisons may distract with observational differences; graph bridges may amplify irrelevant co-occurrence; lessons may lose important conditions despite valid quotations.
+- These explanations are hypotheses: all eleven training logs have batch/checkpoint/epoch summaries, without individual prediction traces.
+- Positive retrieval diagnostics from iteration 3 did not establish better solver accuracy; source context and the final decision procedure remain open mechanisms.
+- Validation counters: boundaries 100 calls, graph 100 calls, lessons 116 calls including 16 teaching calls; these cover two validation passes, not 50 predictions alone.
+- Aggregate input/output/total tokens: boundaries 1040411/24981/1065392; graph 958012/19972/977984; lessons 882349/76040/958389.
+- Context characters alone do not measure cost; token totals include different call types and cannot isolate a single prediction pass.
+- Takeaway: retain factor vocabulary and complete-target provenance, test coherent whole-source allocation and explicit output construction; avoid another boundary/graph/lesson variant.
+- No benchmark was run and no held-out test result was inspected for this report.

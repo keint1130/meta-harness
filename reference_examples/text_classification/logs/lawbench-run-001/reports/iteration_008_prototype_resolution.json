@@ -1,0 +1,30 @@
+{
+  "train": 140,
+  "probes": 60,
+  "evidence_budget": 22000,
+  "variants": {
+    "fragment_greedy": {
+      "cards": 5324,
+      "quotation_chars": 788322,
+      "complete_sources": 0,
+      "utility": 505.168295,
+      "required_card_hits": 52
+    },
+    "whole_greedy": {
+      "cards": 1821,
+      "quotation_chars": 1137102,
+      "complete_sources": 1821,
+      "utility": 714.965574,
+      "required_card_hits": 43
+    },
+    "multichoice_knapsack": {
+      "cards": 2995,
+      "quotation_chars": 974910,
+      "complete_sources": 1985,
+      "utility": 752.96574,
+      "required_card_hits": 47
+    }
+  },
+  "selected": "multichoice_knapsack",
+  "note": "Training-only allocation diagnostics. Utility is the specified objective, not accuracy; quote/source provenance checked."
+}

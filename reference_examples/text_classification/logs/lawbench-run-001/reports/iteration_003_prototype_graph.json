@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "centroid": {
+      "all_at_8": 17,
+      "atoms_at_8": 30,
+      "all_at_16": 21,
+      "atoms_at_16": 36,
+      "probe_components": 82,
+      "observed_components": 54,
+      "probes": 60,
+      "memory_sources": 140
+    },
+    "shared_component_walk": {
+      "all_at_8": 16,
+      "atoms_at_8": 28,
+      "all_at_16": 20,
+      "atoms_at_16": 34,
+      "probe_components": 82,
+      "observed_components": 54,
+      "probes": 60,
+      "memory_sources": 140
+    },
+    "degree_corrected_walk": {
+      "all_at_8": 18,
+      "atoms_at_8": 28,
+      "all_at_16": 21,
+      "atoms_at_16": 34,
+      "probe_components": 82,
+      "observed_components": 54,
+      "probes": 60,
+      "memory_sources": 140
+    }
+  },
+  "selection": "degree_corrected_walk",
+  "note": "Two alternating source/component propagation rounds; no label from a probe enters the graph."
+}

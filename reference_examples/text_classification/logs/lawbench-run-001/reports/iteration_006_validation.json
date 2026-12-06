@@ -1,0 +1,44 @@
+{
+  "RehearsalRouteMemory": {
+    "training_partition": {
+      "min_context": 29756,
+      "max_context": 29998,
+      "hits_at_12": 35,
+      "nearest_routes": 19
+    },
+    "full_memory_sources": 200,
+    "full_memory_components": 134,
+    "full_memory_min_context": 29795,
+    "full_memory_max_context": 29998,
+    "restore_identical": true,
+    "one_stub_call": true
+  },
+  "SharedWitnessMemory": {
+    "training_partition": {
+      "min_context": 29950,
+      "max_context": 29996,
+      "cards": 6540,
+      "hits": 54,
+      "complete_sources": 674
+    },
+    "full_memory_sources": 200,
+    "full_memory_components": 134,
+    "full_memory_min_context": 29965,
+    "full_memory_max_context": 30000,
+    "restore_identical": true,
+    "one_stub_call": true
+  },
+  "SequenceAnalogyMemory": {
+    "training_partition": {
+      "min_context": 29805,
+      "max_context": 30000,
+      "aligned_pairs": 1292
+    },
+    "full_memory_sources": 200,
+    "full_memory_components": 134,
+    "full_memory_min_context": 29795,
+    "full_memory_max_context": 29997,
+    "restore_identical": true,
+    "one_stub_call": true
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "memory_sources": 140,
+  "probes": 60,
+  "reranking_variants": {
+    "whole_query": {
+      "component_hits": 29,
+      "complete_probes": 16,
+      "reused_source_spans": 0,
+      "aligned_pairs": 0
+    },
+    "independent_spans": {
+      "component_hits": 23,
+      "complete_probes": 13,
+      "reused_source_spans": 1303,
+      "aligned_pairs": 2707
+    },
+    "monotone_spans": {
+      "component_hits": 22,
+      "complete_probes": 12,
+      "reused_source_spans": 0,
+      "aligned_pairs": 1462
+    }
+  },
+  "fixed_source_presentation": {
+    "strongest_pair": {
+      "pairs": 360,
+      "cosine_sum": 80.68355737323863,
+      "reused_source_spans": 0,
+      "distinct_current_spans": 360
+    },
+    "independent_spans": {
+      "pairs": 2626,
+      "cosine_sum": 191.92737100704903,
+      "reused_source_spans": 1291,
+      "distinct_current_spans": 2626
+    },
+    "monotone_spans": {
+      "pairs": 1414,
+      "cosine_sum": 135.41863298644967,
+      "reused_source_spans": 0,
+      "distinct_current_spans": 1414
+    }
+  },
+  "choice": "Preserve whole-query retrieval, use monotone matching only to organize quotations; no ranking gain is claimed.",
+  "note": "Training-only six-source retrieval and alignment diagnostic. Monotone matching is one-to-one; independent matching can reuse a source span. No solver calls."
+}

@@ -1,0 +1,95 @@
+{
+  "USPTO": {
+    "checks": {
+      "retrieval_prototype_parity": 6,
+      "source_disjoint_panels": 6,
+      "empty_notebook_exact_base_context": 6,
+      "profiles": 3
+    },
+    "replay": {
+      "RivalLikelihoodMemory": {
+        "stored_episodes": 50,
+        "learning_stub_calls": 0,
+        "prediction_stub_calls": 3,
+        "concurrent_predictions": 3,
+        "restored_context_matches": true
+      },
+      "ContractPanelMemory": {
+        "stored_episodes": 50,
+        "learning_stub_calls": 0,
+        "prediction_stub_calls": 6,
+        "concurrent_predictions": 3,
+        "restored_context_matches": true
+      },
+      "ReplayNotebookMemory": {
+        "stored_episodes": 50,
+        "learning_stub_calls": 15,
+        "prediction_stub_calls": 3,
+        "concurrent_predictions": 3,
+        "restored_context_matches": true
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "checks": {
+      "retrieval_prototype_parity": 42,
+      "source_disjoint_panels": 42,
+      "empty_notebook_exact_base_context": 42,
+      "profiles": 22
+    },
+    "replay": {
+      "RivalLikelihoodMemory": {
+        "stored_episodes": 200,
+        "learning_stub_calls": 0,
+        "prediction_stub_calls": 3,
+        "concurrent_predictions": 3,
+        "restored_context_matches": true
+      },
+      "ContractPanelMemory": {
+        "stored_episodes": 200,
+        "learning_stub_calls": 0,
+        "prediction_stub_calls": 3,
+        "concurrent_predictions": 3,
+        "restored_context_matches": true
+      },
+      "ReplayNotebookMemory": {
+        "stored_episodes": 200,
+        "learning_stub_calls": 24,
+        "prediction_stub_calls": 3,
+        "concurrent_predictions": 3,
+        "restored_context_matches": true
+      }
+    }
+  },
+  "LawBench": {
+    "checks": {
+      "retrieval_prototype_parity": 39,
+      "source_disjoint_panels": 39,
+      "empty_notebook_exact_base_context": 39,
+      "profiles": 49
+    },
+    "replay": {
+      "RivalLikelihoodMemory": {
+        "stored_episodes": 200,
+        "learning_stub_calls": 0,
+        "prediction_stub_calls": 3,
+        "concurrent_predictions": 3,
+        "restored_context_matches": true
+      },
+      "ContractPanelMemory": {
+        "stored_episodes": 200,
+        "learning_stub_calls": 0,
+        "prediction_stub_calls": 6,
+        "concurrent_predictions": 3,
+        "restored_context_matches": true
+      },
+      "ReplayNotebookMemory": {
+        "stored_episodes": 200,
+        "learning_stub_calls": 25,
+        "prediction_stub_calls": 3,
+        "concurrent_predictions": 3,
+        "restored_context_matches": true
+      }
+    }
+  }
+}

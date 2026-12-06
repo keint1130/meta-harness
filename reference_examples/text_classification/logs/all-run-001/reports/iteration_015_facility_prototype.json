@@ -1,0 +1,104 @@
+{
+  "LawBench": {
+    "fit": 161,
+    "probes": 39,
+    "variants": {
+      "base": {
+        "component_hits": 17,
+        "components": 54,
+        "exact": 7,
+        "changed": 0,
+        "relevance": 0.07076
+      },
+      "uniform": {
+        "component_hits": 14,
+        "components": 54,
+        "exact": 5,
+        "changed": 39,
+        "relevance": 0.04402
+      },
+      "weighted": {
+        "component_hits": 17,
+        "components": 54,
+        "exact": 7,
+        "changed": 13,
+        "relevance": 0.07071
+      },
+      "relevance_gated": {
+        "component_hits": 18,
+        "components": 54,
+        "exact": 7,
+        "changed": 9,
+        "relevance": 0.07075
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "fit": 158,
+    "probes": 42,
+    "variants": {
+      "base": {
+        "component_hits": 41,
+        "components": 42,
+        "exact": 41,
+        "changed": 0,
+        "relevance": 0.24727
+      },
+      "uniform": {
+        "component_hits": 36,
+        "components": 42,
+        "exact": 36,
+        "changed": 42,
+        "relevance": 0.14208
+      },
+      "weighted": {
+        "component_hits": 41,
+        "components": 42,
+        "exact": 41,
+        "changed": 38,
+        "relevance": 0.24246
+      },
+      "relevance_gated": {
+        "component_hits": 41,
+        "components": 42,
+        "exact": 41,
+        "changed": 32,
+        "relevance": 0.24284
+      }
+    }
+  },
+  "USPTO": {
+    "fit": 44,
+    "probes": 6,
+    "variants": {
+      "base": {
+        "component_hits": 1,
+        "components": 12,
+        "exact": 0,
+        "changed": 0,
+        "relevance": 0.34096
+      },
+      "uniform": {
+        "component_hits": 1,
+        "components": 12,
+        "exact": 0,
+        "changed": 6,
+        "relevance": 0.20713
+      },
+      "weighted": {
+        "component_hits": 1,
+        "components": 12,
+        "exact": 0,
+        "changed": 4,
+        "relevance": 0.34053
+      },
+      "relevance_gated": {
+        "component_hits": 1,
+        "components": 12,
+        "exact": 0,
+        "changed": 4,
+        "relevance": 0.34096
+      }
+    }
+  }
+}

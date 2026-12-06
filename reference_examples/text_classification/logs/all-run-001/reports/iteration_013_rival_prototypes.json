@@ -1,0 +1,107 @@
+{
+  "USPTO": {
+    "fit": 44,
+    "probe": 6,
+    "profiles": 3,
+    "variants": {
+      "base": {
+        "queries": 6,
+        "covered_truth_parts": 1,
+        "truth_parts": 12,
+        "exact_target_in_panel": 0,
+        "changed_panels": 0
+      },
+      "presence_sum": {
+        "queries": 6,
+        "covered_truth_parts": 1,
+        "truth_parts": 12,
+        "exact_target_in_panel": 0,
+        "changed_panels": 4
+      },
+      "presence_family": {
+        "queries": 6,
+        "covered_truth_parts": 1,
+        "truth_parts": 12,
+        "exact_target_in_panel": 0,
+        "changed_panels": 2
+      },
+      "presence_absence": {
+        "queries": 6,
+        "covered_truth_parts": 1,
+        "truth_parts": 12,
+        "exact_target_in_panel": 0,
+        "changed_panels": 3
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "fit": 158,
+    "probe": 42,
+    "profiles": 22,
+    "variants": {
+      "base": {
+        "queries": 42,
+        "covered_truth_parts": 41,
+        "truth_parts": 42,
+        "exact_target_in_panel": 41,
+        "changed_panels": 0
+      },
+      "presence_sum": {
+        "queries": 42,
+        "covered_truth_parts": 40,
+        "truth_parts": 42,
+        "exact_target_in_panel": 40,
+        "changed_panels": 30
+      },
+      "presence_family": {
+        "queries": 42,
+        "covered_truth_parts": 41,
+        "truth_parts": 42,
+        "exact_target_in_panel": 41,
+        "changed_panels": 31
+      },
+      "presence_absence": {
+        "queries": 42,
+        "covered_truth_parts": 40,
+        "truth_parts": 42,
+        "exact_target_in_panel": 40,
+        "changed_panels": 31
+      }
+    }
+  },
+  "LawBench": {
+    "fit": 161,
+    "probe": 39,
+    "profiles": 49,
+    "variants": {
+      "base": {
+        "queries": 39,
+        "covered_truth_parts": 17,
+        "truth_parts": 54,
+        "exact_target_in_panel": 7,
+        "changed_panels": 0
+      },
+      "presence_sum": {
+        "queries": 39,
+        "covered_truth_parts": 17,
+        "truth_parts": 54,
+        "exact_target_in_panel": 7,
+        "changed_panels": 37
+      },
+      "presence_family": {
+        "queries": 39,
+        "covered_truth_parts": 17,
+        "truth_parts": 54,
+        "exact_target_in_panel": 7,
+        "changed_panels": 39
+      },
+      "presence_absence": {
+        "queries": 39,
+        "covered_truth_parts": 17,
+        "truth_parts": 54,
+        "exact_target_in_panel": 6,
+        "changed_panels": 36
+      }
+    }
+  }
+}

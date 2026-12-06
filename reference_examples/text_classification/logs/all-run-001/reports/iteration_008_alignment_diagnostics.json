@@ -1,0 +1,62 @@
+{
+  "LawBench": {
+    "bag": {
+      "active_cases": 80,
+      "records": 80,
+      "chars": 17172,
+      "exact_quotes": 0
+    },
+    "ordered": {
+      "active_cases": 80,
+      "records": 240,
+      "chars": 27000,
+      "exact_quotes": 480
+    },
+    "anchored": {
+      "active_cases": 80,
+      "records": 239,
+      "chars": 32498,
+      "exact_quotes": 478
+    }
+  },
+  "Symptom2Disease": {
+    "bag": {
+      "active_cases": 80,
+      "records": 80,
+      "chars": 13148,
+      "exact_quotes": 0
+    },
+    "ordered": {
+      "active_cases": 80,
+      "records": 240,
+      "chars": 29793,
+      "exact_quotes": 480
+    },
+    "anchored": {
+      "active_cases": 79,
+      "records": 201,
+      "chars": 31122,
+      "exact_quotes": 402
+    }
+  },
+  "USPTO": {
+    "bag": {
+      "active_cases": 20,
+      "records": 20,
+      "chars": 2751,
+      "exact_quotes": 0
+    },
+    "ordered": {
+      "active_cases": 20,
+      "records": 59,
+      "chars": 6346,
+      "exact_quotes": 118
+    },
+    "anchored": {
+      "active_cases": 20,
+      "records": 52,
+      "chars": 6958,
+      "exact_quotes": 104
+    }
+  }
+}

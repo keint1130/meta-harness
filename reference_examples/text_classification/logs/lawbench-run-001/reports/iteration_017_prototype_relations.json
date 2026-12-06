@@ -1,0 +1,82 @@
+{
+  "variants": {
+    "unqualified_role_text": {
+      "eligible": 140,
+      "admitted_in_7000_chars": 12,
+      "all_record_chars": 97728,
+      "includes_explicit_condition": false,
+      "readable_roles_without_offset_decoding": true
+    },
+    "qualified_role_text": {
+      "eligible": 140,
+      "admitted_in_7000_chars": 10,
+      "all_record_chars": 112662,
+      "includes_explicit_condition": true,
+      "readable_roles_without_offset_decoding": true
+    },
+    "qualified_offsets": {
+      "eligible": 140,
+      "admitted_in_7000_chars": 15,
+      "all_record_chars": 67386,
+      "includes_explicit_condition": true,
+      "readable_roles_without_offset_decoding": false
+    }
+  },
+  "selection": "qualified_role_text uniquely retains conditions and readable roles; offsets remain checkpoint provenance only",
+  "inspected_real_relations": [
+    {
+      "source": 0,
+      "quote_chars": 32,
+      "roles": {
+        "subject": [
+          8,
+          9
+        ],
+        "predicate": [
+          24,
+          26
+        ],
+        "object": [
+          27,
+          32
+        ],
+        "condition": [
+          0,
+          7
+        ]
+      },
+      "all_fields_exact": true,
+      "qualified": true
+    },
+    {
+      "source": 1,
+      "quote_chars": 95,
+      "roles": {
+        "subject": [
+          0,
+          5
+        ],
+        "predicate": [
+          84,
+          88
+        ],
+        "object": [
+          88,
+          95
+        ],
+        "condition": [
+          63,
+          83
+        ]
+      },
+      "all_fields_exact": true,
+      "qualified": true
+    }
+  ],
+  "caution": "Density uses arbitrary scripted spans; two inspected relations check real anchoring. Neither measures live teacher quality.",
+  "fit_sources": 140,
+  "probe_sources": 60,
+  "raw_source_overlap": 0,
+  "source": "training checkpoint inside log.jsonl; no validation predictions",
+  "limitation": "Diagnostics only; no solver benchmark or live teaching quality measurement."
+}

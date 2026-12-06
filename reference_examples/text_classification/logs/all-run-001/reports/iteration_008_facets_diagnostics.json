@@ -1,0 +1,80 @@
+{
+  "LawBench": {
+    "base": {
+      "hits": 11,
+      "rr": 9.5,
+      "changed": 0,
+      "coverage": 0
+    },
+    "pooled": {
+      "hits": 10,
+      "rr": 9.2,
+      "changed": 36,
+      "coverage": 7.607661492072591
+    },
+    "greedy": {
+      "hits": 12,
+      "rr": 9.616666666666667,
+      "changed": 37,
+      "coverage": 8.374407242471671
+    },
+    "matching": {
+      "hits": 12,
+      "rr": 9.616666666666667,
+      "changed": 38,
+      "coverage": 8.374407242471671
+    }
+  },
+  "Symptom2Disease": {
+    "base": {
+      "hits": 38,
+      "rr": 32.61666666666666,
+      "changed": 0,
+      "coverage": 0
+    },
+    "pooled": {
+      "hits": 38,
+      "rr": 32.666666666666664,
+      "changed": 34,
+      "coverage": 16.102246912065006
+    },
+    "greedy": {
+      "hits": 37,
+      "rr": 32.16666666666667,
+      "changed": 36,
+      "coverage": 16.73379016144838
+    },
+    "matching": {
+      "hits": 37,
+      "rr": 32.16666666666667,
+      "changed": 37,
+      "coverage": 16.73379016144838
+    }
+  },
+  "USPTO": {
+    "base": {
+      "hits": 0,
+      "rr": 0,
+      "changed": 0,
+      "coverage": 0
+    },
+    "pooled": {
+      "hits": 0,
+      "rr": 0,
+      "changed": 9,
+      "coverage": 4.187380850653311
+    },
+    "greedy": {
+      "hits": 0,
+      "rr": 0,
+      "changed": 8,
+      "coverage": 4.187655703022608
+    },
+    "matching": {
+      "hits": 0,
+      "rr": 0,
+      "changed": 10,
+      "coverage": 4.187655703022608
+    }
+  }
+}

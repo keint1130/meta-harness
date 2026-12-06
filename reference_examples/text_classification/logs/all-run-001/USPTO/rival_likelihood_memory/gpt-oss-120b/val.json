@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.26666666666666666,
+  "correct": 8,
+  "total": 30,
+  "dataset": "USPTO",
+  "memory": "agents/rival_likelihood_memory.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-22T14:39:46.674294",
+  "runtime_seconds": 37.45,
+  "memory_context_chars": 2291,
+  "llm_calls": 62,
+  "llm_input_tokens": 5409,
+  "llm_output_tokens": 9831,
+  "llm_total_tokens": 15240
+}

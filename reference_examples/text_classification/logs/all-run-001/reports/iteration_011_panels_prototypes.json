@@ -1,0 +1,80 @@
+{
+  "USPTO": {
+    "withheld": 6,
+    "variants": {
+      "tail": {
+        "probes": 6,
+        "gates": 2,
+        "missing_primary_components": 57,
+        "complete_target_present": 0,
+        "sources": 36
+      },
+      "target_round_robin": {
+        "probes": 6,
+        "gates": 2,
+        "missing_primary_components": 57,
+        "complete_target_present": 0,
+        "sources": 36
+      },
+      "component_cover": {
+        "probes": 6,
+        "gates": 2,
+        "missing_primary_components": 54,
+        "complete_target_present": 0,
+        "sources": 36
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "withheld": 42,
+    "variants": {
+      "tail": {
+        "probes": 42,
+        "gates": 21,
+        "missing_primary_components": 78,
+        "complete_target_present": 21,
+        "sources": 252
+      },
+      "target_round_robin": {
+        "probes": 42,
+        "gates": 30,
+        "missing_primary_components": 62,
+        "complete_target_present": 26,
+        "sources": 252
+      },
+      "component_cover": {
+        "probes": 42,
+        "gates": 37,
+        "missing_primary_components": 5,
+        "complete_target_present": 36,
+        "sources": 252
+      }
+    }
+  },
+  "LawBench": {
+    "withheld": 39,
+    "variants": {
+      "tail": {
+        "probes": 39,
+        "gates": 17,
+        "missing_primary_components": 225,
+        "complete_target_present": 0,
+        "sources": 234
+      },
+      "target_round_robin": {
+        "probes": 39,
+        "gates": 18,
+        "missing_primary_components": 223,
+        "complete_target_present": 0,
+        "sources": 234
+      },
+      "component_cover": {
+        "probes": 39,
+        "gates": 38,
+        "missing_primary_components": 85,
+        "complete_target_present": 5,
+        "sources": 234
+      }
+    }
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "LawBench": {
+    "KernelResidualMemory": {
+      "probes": 35,
+      "exact": 9,
+      "component_recall": 12.5,
+      "memory_peak": 7283,
+      "max_calls": 1,
+      "certificate_queries": 0
+    },
+    "CueCertificateMemory": {
+      "probes": 35,
+      "exact": 10,
+      "component_recall": 14.0,
+      "memory_peak": 7319,
+      "max_calls": 1,
+      "certificate_queries": 0,
+      "learned_certificates": 16
+    },
+    "SemanticSlotMemory": {
+      "probes": 35,
+      "exact": 11,
+      "component_recall": 14.5,
+      "memory_peak": 7511,
+      "max_calls": 2,
+      "certificate_queries": 0
+    }
+  },
+  "Symptom2Disease": {
+    "KernelResidualMemory": {
+      "probes": 48,
+      "exact": 43,
+      "component_recall": 43.0,
+      "memory_peak": 3542,
+      "max_calls": 1,
+      "certificate_queries": 0
+    },
+    "CueCertificateMemory": {
+      "probes": 48,
+      "exact": 43,
+      "component_recall": 43.0,
+      "memory_peak": 4006,
+      "max_calls": 1,
+      "certificate_queries": 10,
+      "learned_certificates": 41
+    },
+    "SemanticSlotMemory": {
+      "probes": 48,
+      "exact": 43,
+      "component_recall": 43.0,
+      "memory_peak": 3729,
+      "max_calls": 2,
+      "certificate_queries": 0
+    }
+  },
+  "USPTO": {
+    "KernelResidualMemory": {
+      "probes": 8,
+      "exact": 0,
+      "component_recall": 1.0,
+      "memory_peak": 1831,
+      "max_calls": 1,
+      "certificate_queries": 0
+    },
+    "CueCertificateMemory": {
+      "probes": 8,
+      "exact": 0,
+      "component_recall": 1.0,
+      "memory_peak": 2393,
+      "max_calls": 1,
+      "certificate_queries": 1,
+      "learned_certificates": 9
+    },
+    "SemanticSlotMemory": {
+      "probes": 8,
+      "exact": 0,
+      "component_recall": 1.0,
+      "memory_peak": 2023,
+      "max_calls": 2,
+      "certificate_queries": 0
+    }
+  },
+  "changed_methods": {
+    "KernelResidualMemory": [
+      "__init__",
+      "_get_association",
+      "_association_relevance",
+      "_rank",
+      "predict",
+      "learn_from_batch",
+      "get_context_length",
+      "set_state"
+    ],
+    "CueCertificateMemory": [
+      "__init__",
+      "_get_certificates",
+      "_cue_quote",
+      "_certificate_context",
+      "_context",
+      "predict",
+      "learn_from_batch",
+      "get_context_length",
+      "set_state"
+    ],
+    "SemanticSlotMemory": [
+      "__init__",
+      "_parse_object",
+      "_validate_schema",
+      "_validate_facts",
+      "_slot_counts",
+      "_slot_relevance",
+      "_query_slots",
+      "_learn_slots",
+      "_rank",
+      "predict",
+      "learn_from_batch",
+      "get_context_length",
+      "get_state",
+      "set_state"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "sources": 140,
+  "probes": 60,
+  "variants": {
+    "alternating": {
+      "duplicated_source_groups": 407,
+      "mean_character_imbalance": 413.62,
+      "total_cards": 5313
+    },
+    "byte_balanced": {
+      "duplicated_source_groups": 375,
+      "mean_character_imbalance": 119.62,
+      "total_cards": 5313
+    },
+    "source_balanced": {
+      "duplicated_source_groups": 0,
+      "mean_character_imbalance": 145.28,
+      "total_cards": 5313
+    }
+  },
+  "selected": "source_balanced",
+  "scripted_response_count": 2,
+  "note": "No model calls. Disjoint source groups and call isolation do not establish independent reasoning quality."
+}

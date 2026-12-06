@@ -1,0 +1,83 @@
+{
+  "LawBench": {
+    "prototype_rank_matches": 39,
+    "systems": {
+      "DeterminantMemory": {
+        "episodes": 200,
+        "context_chars": 6111,
+        "concurrent_predictions": 3,
+        "roundtrip": true
+      },
+      "WorkedTraceMemory": {
+        "episodes": 200,
+        "context_chars": 6111,
+        "concurrent_predictions": 3,
+        "roundtrip": true,
+        "traces": 30,
+        "learning_calls": 5,
+        "supplied_traces": 0
+      },
+      "ComponentBallotMemory": {
+        "episodes": 200,
+        "context_chars": 7518,
+        "concurrent_predictions": 3,
+        "roundtrip": true,
+        "ballot_active": true
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "prototype_rank_matches": 42,
+    "systems": {
+      "DeterminantMemory": {
+        "episodes": 200,
+        "context_chars": 3119,
+        "concurrent_predictions": 3,
+        "roundtrip": true
+      },
+      "WorkedTraceMemory": {
+        "episodes": 200,
+        "context_chars": 4120,
+        "concurrent_predictions": 3,
+        "roundtrip": true,
+        "traces": 30,
+        "learning_calls": 5,
+        "supplied_traces": 2
+      },
+      "ComponentBallotMemory": {
+        "episodes": 200,
+        "context_chars": 3119,
+        "concurrent_predictions": 3,
+        "roundtrip": true,
+        "ballot_active": false
+      }
+    }
+  },
+  "USPTO": {
+    "prototype_rank_matches": 6,
+    "systems": {
+      "DeterminantMemory": {
+        "episodes": 50,
+        "context_chars": 1629,
+        "concurrent_predictions": 3,
+        "roundtrip": true
+      },
+      "WorkedTraceMemory": {
+        "episodes": 50,
+        "context_chars": 3801,
+        "concurrent_predictions": 3,
+        "roundtrip": true,
+        "traces": 18,
+        "learning_calls": 3,
+        "supplied_traces": 4
+      },
+      "ComponentBallotMemory": {
+        "episodes": 50,
+        "context_chars": 2549,
+        "concurrent_predictions": 3,
+        "roundtrip": true,
+        "ballot_active": true
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "train": 140,
+  "probes": 60,
+  "top_components": 12,
+  "required": 82,
+  "retrieval_variants": {
+    "document_centroid": {
+      "component_hits": 34,
+      "complete_probes": 21
+    },
+    "independent_attention": {
+      "component_hits": 31,
+      "complete_probes": 17
+    },
+    "competitive_responsibility": {
+      "component_hits": 30,
+      "complete_probes": 16
+    }
+  },
+  "quote_variants": {
+    "static_salience": {
+      "query_cosine": 0.023442919349022043,
+      "component_margin": 0.2553822739335939,
+      "quotes": 720
+    },
+    "query_only": {
+      "query_cosine": 0.10185660829782925,
+      "component_margin": 0.20418740111422354,
+      "quotes": 720
+    },
+    "query_times_responsibility": {
+      "query_cosine": 0.10043275745479087,
+      "component_margin": 0.24209190214191675,
+      "quotes": 720
+    }
+  },
+  "decision": "Keep document-centroid ranking; use competitive responsibilities only for query-conditioned source quotations."
+}

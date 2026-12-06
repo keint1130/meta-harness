@@ -1,0 +1,33 @@
+{
+  "variants": {
+    "salience": {
+      "rehearsal_ap": 0.244519666571743,
+      "eligible_components": 38,
+      "changed_cards": 0,
+      "probe_true_quote_similarity": 0.031141251230186014,
+      "probe_absent_quote_similarity": 0.009521153912517719
+    },
+    "ap": {
+      "rehearsal_ap": 0.5970266619370598,
+      "eligible_components": 38,
+      "changed_cards": 31,
+      "probe_true_quote_similarity": 0.025139148423282437,
+      "probe_absent_quote_similarity": 0.008439615102266436
+    },
+    "mrr": {
+      "rehearsal_ap": 0.5507169093366552,
+      "eligible_components": 38,
+      "changed_cards": 30,
+      "probe_true_quote_similarity": 0.024710136513596288,
+      "probe_absent_quote_similarity": 0.008418721413185549
+    },
+    "margin": {
+      "rehearsal_ap": 0.5276641388817179,
+      "eligible_components": 38,
+      "changed_cards": 35,
+      "probe_true_quote_similarity": 0.025138494621163153,
+      "probe_absent_quote_similarity": 0.008551969530084046
+    }
+  },
+  "selection_note": "Rehearsal AP measures independent-source recoverability, not fragment entailment or solver accuracy."
+}

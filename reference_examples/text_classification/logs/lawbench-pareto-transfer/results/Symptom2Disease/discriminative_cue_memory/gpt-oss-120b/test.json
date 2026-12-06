@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.7735849056603774,
+  "correct": 164,
+  "total": 212,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/discriminative_cue_memory.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-23T12:02:03.124508",
+  "runtime_seconds": 48.05,
+  "memory_context_chars": 12463,
+  "llm_calls": 212,
+  "llm_input_tokens": 759838,
+  "llm_output_tokens": 76899,
+  "llm_total_tokens": 836737
+}

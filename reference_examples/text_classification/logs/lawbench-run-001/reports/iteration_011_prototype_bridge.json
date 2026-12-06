@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "source": {
+      "hit6": 27,
+      "hit12": 34,
+      "required": 82,
+      "known": 54,
+      "map": 0.27113394053550155
+    },
+    "title": {
+      "hit6": 32,
+      "hit12": 36,
+      "required": 82,
+      "known": 54,
+      "map": 0.328066715219433
+    },
+    "fusion": {
+      "hit6": 37,
+      "hit12": 42,
+      "required": 82,
+      "known": 54,
+      "map": 0.37109181386327794
+    }
+  },
+  "selected": "fusion",
+  "indexed_components": 109,
+  "fit_sources": 140,
+  "probe_sources": 60,
+  "raw_source_overlap": 0,
+  "prototypes_only": true
+}

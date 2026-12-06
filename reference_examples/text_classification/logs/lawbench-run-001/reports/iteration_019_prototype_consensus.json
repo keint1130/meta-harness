@@ -1,0 +1,27 @@
+{
+  "training_contexts": 30,
+  "variants": {
+    "reverse": {
+      "same_card_sets": true,
+      "same_characters": true,
+      "mean_normalized_displacement": 0.49996643934490026
+    },
+    "half_rotation": {
+      "same_card_sets": true,
+      "same_characters": true,
+      "mean_normalized_displacement": 0.49996643934490026
+    },
+    "outside_in": {
+      "same_card_sets": true,
+      "same_characters": true,
+      "mean_normalized_displacement": 0.329428415307115
+    }
+  },
+  "scripted_protocol_checks": {
+    "agreement": true,
+    "disagreement": true,
+    "empty_is_not_agreement": true,
+    "punctuation_preserved": true
+  },
+  "note": "Measures evidence permutation and branching only, not live-model agreement or accuracy."
+}

@@ -1,0 +1,95 @@
+{
+  "prototype_partition": {
+    "fit": 140,
+    "probe": 60,
+    "raw_overlap": 0
+  },
+  "no_live_model_calls": true,
+  "systems": {
+    "AnswerBridgeMemory": {
+      "fit_components": 109,
+      "probe_contexts": 60,
+      "maximum_context_chars": 29998,
+      "counts": {
+        "cards": 5318,
+        "required_components_in_cards": 54
+      },
+      "isolated_prototype_equivalence": true,
+      "elapsed_s": 1.583,
+      "full_training_components": 134,
+      "full_state_roundtrip_samples": [
+        {
+          "context_chars": 29919,
+          "cards": 87
+        },
+        {
+          "context_chars": 29969,
+          "cards": 86
+        },
+        {
+          "context_chars": 29994,
+          "cards": 88
+        }
+      ],
+      "prediction_state_unchanged": true
+    },
+    "AnchorWindowMemory": {
+      "fit_components": 109,
+      "probe_contexts": 60,
+      "maximum_context_chars": 30000,
+      "counts": {
+        "cards": 5008,
+        "required_components_in_cards": 52,
+        "anchor_windows": 720
+      },
+      "isolated_prototype_equivalence": true,
+      "elapsed_s": 5.69,
+      "full_training_components": 134,
+      "full_state_roundtrip_samples": [
+        {
+          "context_chars": 29877,
+          "cards": 83
+        },
+        {
+          "context_chars": 29886,
+          "cards": 83
+        },
+        {
+          "context_chars": 29865,
+          "cards": 86
+        }
+      ],
+      "prediction_state_unchanged": true
+    },
+    "PhraseGrammarMemory": {
+      "fit_components": 109,
+      "probe_contexts": 60,
+      "maximum_context_chars": 30000,
+      "counts": {
+        "cards": 5413,
+        "required_components_in_cards": 52,
+        "active_contexts": 60,
+        "learned_phrases": 27
+      },
+      "isolated_prototype_equivalence": true,
+      "elapsed_s": 37.877,
+      "full_training_components": 134,
+      "full_state_roundtrip_samples": [
+        {
+          "context_chars": 29991,
+          "cards": 89
+        },
+        {
+          "context_chars": 29880,
+          "cards": 87
+        },
+        {
+          "context_chars": 29885,
+          "cards": 87
+        }
+      ],
+      "prediction_state_unchanged": true
+    }
+  },
+  "focused_unit_tests": 10
+}

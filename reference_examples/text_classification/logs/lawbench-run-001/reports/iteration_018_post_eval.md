@@ -1,0 +1,15 @@
+# Iteration 18 post-evaluation
+- Setup: LawBench, 200 train / 50 val, seed 42; single-dataset macro equals dataset accuracy.
+- support_signature_memory: 42% (21/50), eight points below the 50% frontier.
+- rehearsed_quote_memory: 46% (23/50), four points below the frontier.
+- cross_examined_memory: 44% (22/50), six points below the frontier.
+- Changes: correlated-feature posting signatures, independently rehearsed quotations, and withheld-case admission of generated procedures.
+- No dataset improved the frontier; answer_bridge_memory remains best at 50% (25/50).
+- Possible causes: signature compression loses lexical specificity; source-retrievable quotations need not establish applicability; admitted advice can displace useful evidence or remain spurious.
+- These are hypotheses: shipped traces contain training checkpoints and aggregate validation results, without individual validation predictions.
+- Offline train_acc=0 reflects skipped training predictions, not observed classification errors.
+- Run-aggregate calls: 100 / 100 / 110; input tokens: 892779 / 832644 / 914481.
+- Output tokens: 25378 / 23583 / 33868; total tokens: 918157 / 856227 / 948349.
+- These counters span multiple phases; they are not validation-only tokens or calls per example.
+- Takeaway: test joint source reconstruction, observed-bundle structure, and evidence-order stability instead of another cue normalization or generated teaching variant.
+- No benchmarks or held-out test artifacts were accessed to write this report.

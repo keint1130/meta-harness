@@ -1,0 +1,15 @@
+# Iteration 4 post-evaluation
+- Setup: LawBench only, 200 train / 50 val, seed 42, one offline epoch; macro accuracy equals this dataset's accuracy.
+- witness_cover_memory: 44% (22/50), -4 percentage points against the preceding 48% frontier.
+- quoted_decision_memory: 36% (18/50), -12 points against that frontier.
+- facet_plan_memory: 42% (21/50), -6 points against that frontier.
+- Changes: cost-aware whole-source component cover; validated component decision programs; answer-free fact planning followed by reserved source retrieval.
+- No candidate improved the sole dataset's frontier; answer_factor_memory remains best at 48% (24/50).
+- All exceed the fewshot_all baseline of 28%, but lose two, six, and three correct answers relative to the frontier.
+- Whole sources may crowd out component evidence; executable decisions may burden generation or omit answers outside their panel; planned spans may retrieve incidental similarities.
+- These are hypotheses, not diagnosed errors: recent logs contain training batches, checkpoints, and aggregate validation summaries, without individual predictions.
+- The summary delta agrees with the 48% frontier for this iteration; earlier summary deltas are not consistently relative to the preceding frontier.
+- Aggregate calls / input / output / total tokens: cover 100 / 1075497 / 22599 / 1098096; decisions 100 / 881982 / 70676 / 952658; planning 200 / 1201143 / 70041 / 1271184.
+- Counters include two validation passes (one after training, one final); they are not counts for just the 50 saved validation outcomes. No dollar-cost inference follows from context characters.
+- Takeaway: keep factor vocabulary and one-call inference, but test learned span attribution, query-organized evidence, and training-triggered exception storage as separate mechanisms.
+- No benchmark was run and no held-out test artifact was read.

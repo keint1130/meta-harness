@@ -1,0 +1,29 @@
+{
+  "LawBench": {
+    "best_system": "label_evidence_memory",
+    "accuracy": 48.0,
+    "ctx_len": 30504.0
+  },
+  "_pareto": [
+    {
+      "system": "label_evidence_memory",
+      "test_accuracy": 48.0,
+      "ctx_len": 30504
+    },
+    {
+      "system": "resolution_knapsack_memory",
+      "test_accuracy": 44.0,
+      "ctx_len": 30237
+    },
+    {
+      "system": "contrastive_pair_memory",
+      "test_accuracy": 34.0,
+      "ctx_len": 4945
+    },
+    {
+      "system": "no_memory",
+      "test_accuracy": 6.0,
+      "ctx_len": 191
+    }
+  ]
+}

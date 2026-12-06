@@ -1,0 +1,20 @@
+{
+  "relevance": {
+    "pairs": 365,
+    "isolated_component_pairs": 349,
+    "extra_shared_components": 16,
+    "raw_quote_and_target_chars": 96235
+  },
+  "intersection": {
+    "pairs": 365,
+    "isolated_component_pairs": 350,
+    "extra_shared_components": 15,
+    "raw_quote_and_target_chars": 96219
+  },
+  "diversity": {
+    "pairs": 365,
+    "isolated_component_pairs": 345,
+    "extra_shared_components": 20,
+    "raw_quote_and_target_chars": 94418
+  }
+}

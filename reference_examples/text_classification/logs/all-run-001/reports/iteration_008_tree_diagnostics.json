@@ -1,0 +1,92 @@
+{
+  "LawBench": {
+    "base": {
+      "nodes": 0,
+      "hits": 11,
+      "rr": 9.5,
+      "changed": 0,
+      "active": 0
+    },
+    "gain": {
+      "nodes": 59,
+      "hits": 10,
+      "rr": 9.333333333333334,
+      "changed": 40,
+      "active": 40
+    },
+    "mdl": {
+      "nodes": 12,
+      "hits": 12,
+      "rr": 9.783333333333335,
+      "changed": 39,
+      "active": 40
+    },
+    "positive": {
+      "nodes": 12,
+      "hits": 12,
+      "rr": 9.783333333333335,
+      "changed": 37,
+      "active": 38
+    }
+  },
+  "Symptom2Disease": {
+    "base": {
+      "nodes": 0,
+      "hits": 38,
+      "rr": 32.61666666666666,
+      "changed": 0,
+      "active": 0
+    },
+    "gain": {
+      "nodes": 42,
+      "hits": 36,
+      "rr": 31.866666666666667,
+      "changed": 36,
+      "active": 40
+    },
+    "mdl": {
+      "nodes": 19,
+      "hits": 36,
+      "rr": 32.166666666666664,
+      "changed": 37,
+      "active": 40
+    },
+    "positive": {
+      "nodes": 19,
+      "hits": 37,
+      "rr": 32.36666666666666,
+      "changed": 32,
+      "active": 35
+    }
+  },
+  "USPTO": {
+    "base": {
+      "nodes": 0,
+      "hits": 0,
+      "rr": 0,
+      "changed": 0,
+      "active": 0
+    },
+    "gain": {
+      "nodes": 3,
+      "hits": 0,
+      "rr": 0,
+      "changed": 6,
+      "active": 10
+    },
+    "mdl": {
+      "nodes": 1,
+      "hits": 0,
+      "rr": 0,
+      "changed": 5,
+      "active": 10
+    },
+    "positive": {
+      "nodes": 1,
+      "hits": 0,
+      "rr": 0,
+      "changed": 0,
+      "active": 1
+    }
+  }
+}

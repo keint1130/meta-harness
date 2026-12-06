@@ -1,0 +1,62 @@
+{
+  "LawBench": {
+    "single": {
+      "certificates": 16,
+      "query_matches": 7,
+      "supported_by_two_supplied_sources": 0,
+      "probe_component_matches": 1
+    },
+    "pair": {
+      "certificates": 55,
+      "query_matches": 9,
+      "supported_by_two_supplied_sources": 4,
+      "probe_component_matches": 0
+    },
+    "exclude": {
+      "certificates": 10,
+      "query_matches": 9,
+      "supported_by_two_supplied_sources": 0,
+      "probe_component_matches": 5
+    }
+  },
+  "Symptom2Disease": {
+    "single": {
+      "certificates": 41,
+      "query_matches": 56,
+      "supported_by_two_supplied_sources": 50,
+      "probe_component_matches": 50
+    },
+    "pair": {
+      "certificates": 970,
+      "query_matches": 571,
+      "supported_by_two_supplied_sources": 426,
+      "probe_component_matches": 397
+    },
+    "exclude": {
+      "certificates": 10,
+      "query_matches": 11,
+      "supported_by_two_supplied_sources": 0,
+      "probe_component_matches": 0
+    }
+  },
+  "USPTO": {
+    "single": {
+      "certificates": 9,
+      "query_matches": 9,
+      "supported_by_two_supplied_sources": 9,
+      "probe_component_matches": 9
+    },
+    "pair": {
+      "certificates": 13,
+      "query_matches": 0,
+      "supported_by_two_supplied_sources": 0,
+      "probe_component_matches": 0
+    },
+    "exclude": {
+      "certificates": 0,
+      "query_matches": 0,
+      "supported_by_two_supplied_sources": 0,
+      "probe_component_matches": 0
+    }
+  }
+}

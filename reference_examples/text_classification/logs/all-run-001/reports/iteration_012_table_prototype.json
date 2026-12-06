@@ -1,0 +1,83 @@
+{
+  "USPTO": {
+    "train": 44,
+    "probes": 6,
+    "variants": {
+      "component_rows": {
+        "chars": 5258,
+        "rows": 59,
+        "queries": 6,
+        "component_distinctions": 59,
+        "roundtrip_errors": 0
+      },
+      "incidence_groups": {
+        "chars": 4121,
+        "rows": 39,
+        "queries": 6,
+        "component_distinctions": 59,
+        "roundtrip_errors": 0
+      },
+      "whole_answer_groups": {
+        "chars": 3196,
+        "rows": 36,
+        "queries": 6,
+        "component_distinctions": 59,
+        "roundtrip_errors": 0
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "train": 158,
+    "probes": 42,
+    "variants": {
+      "component_rows": {
+        "chars": 10738,
+        "rows": 144,
+        "queries": 42,
+        "component_distinctions": 144,
+        "roundtrip_errors": 0
+      },
+      "incidence_groups": {
+        "chars": 10738,
+        "rows": 144,
+        "queries": 42,
+        "component_distinctions": 144,
+        "roundtrip_errors": 0
+      },
+      "whole_answer_groups": {
+        "chars": 7457,
+        "rows": 148,
+        "queries": 42,
+        "component_distinctions": 144,
+        "roundtrip_errors": 0
+      }
+    }
+  },
+  "LawBench": {
+    "train": 161,
+    "probes": 39,
+    "variants": {
+      "component_rows": {
+        "chars": 18683,
+        "rows": 270,
+        "queries": 39,
+        "component_distinctions": 270,
+        "roundtrip_errors": 0
+      },
+      "incidence_groups": {
+        "chars": 15911,
+        "rows": 224,
+        "queries": 39,
+        "component_distinctions": 270,
+        "roundtrip_errors": 0
+      },
+      "whole_answer_groups": {
+        "chars": 9804,
+        "rows": 218,
+        "queries": 39,
+        "component_distinctions": 270,
+        "roundtrip_errors": 0
+      }
+    }
+  }
+}

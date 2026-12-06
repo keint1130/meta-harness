@@ -1,0 +1,125 @@
+{
+  "mechanisms": {
+    "confusion_cluster_memory": {
+      "base": "determinant_memory",
+      "new_methods": [
+        "_base_context",
+        "_confusion_groups",
+        "_get_confusions"
+      ],
+      "changed_methods": [
+        "__init__",
+        "_context",
+        "get_context_length",
+        "learn_from_batch",
+        "predict",
+        "set_state"
+      ]
+    },
+    "determinant_panel_memory": {
+      "base": "contract_panel_memory",
+      "new_methods": [
+        "_followup"
+      ],
+      "changed_methods": [
+        "__init__",
+        "_rank",
+        "_shape_repair",
+        "get_context_length",
+        "learn_from_batch",
+        "predict",
+        "set_state"
+      ]
+    },
+    "surface_form_memory": {
+      "base": "determinant_memory",
+      "new_methods": [
+        "_get_surface_forms",
+        "_surface_context"
+      ],
+      "changed_methods": [
+        "__init__",
+        "get_context_length",
+        "learn_from_batch",
+        "predict",
+        "set_state"
+      ]
+    }
+  },
+  "corpora": {
+    "USPTO": {
+      "ConfusionClusterMemory": {
+        "grouped_probes": 8,
+        "max_primary_context": 2243,
+        "probes": 8,
+        "state_roundtrip": true
+      },
+      "DeterminantPanelMemory": {
+        "max_primary_context": 1831,
+        "alternate_enabled": 1,
+        "max_alternate_context": 1472,
+        "exact_union_witness": 0,
+        "probes": 8,
+        "state_roundtrip": true
+      },
+      "SurfaceFormMemory": {
+        "max_primary_context": 1831,
+        "probes": 8,
+        "state_roundtrip": true,
+        "confirmed_aliases": 0
+      }
+    },
+    "Symptom2Disease": {
+      "ConfusionClusterMemory": {
+        "grouped_probes": 29,
+        "max_primary_context": 3884,
+        "probes": 48,
+        "state_roundtrip": true
+      },
+      "DeterminantPanelMemory": {
+        "max_primary_context": 3542,
+        "alternate_enabled": 42,
+        "max_alternate_context": 1866,
+        "exact_union_witness": 44,
+        "probes": 48,
+        "state_roundtrip": true
+      },
+      "SurfaceFormMemory": {
+        "max_primary_context": 3542,
+        "probes": 48,
+        "state_roundtrip": true,
+        "confirmed_aliases": 0
+      }
+    },
+    "LawBench": {
+      "ConfusionClusterMemory": {
+        "grouped_probes": 30,
+        "max_primary_context": 7731,
+        "probes": 35,
+        "state_roundtrip": true
+      },
+      "DeterminantPanelMemory": {
+        "max_primary_context": 7319,
+        "alternate_enabled": 35,
+        "max_alternate_context": 4280,
+        "exact_union_witness": 11,
+        "probes": 35,
+        "state_roundtrip": true
+      },
+      "SurfaceFormMemory": {
+        "max_primary_context": 7319,
+        "probes": 35,
+        "state_roundtrip": true,
+        "confirmed_aliases": 9
+      }
+    }
+  },
+  "surface_protocol": {
+    "USPTO": {},
+    "Symptom2Disease": {},
+    "LawBench": {
+      "scripted_alias_reviews": 9,
+      "max_review_context": 822
+    }
+  }
+}

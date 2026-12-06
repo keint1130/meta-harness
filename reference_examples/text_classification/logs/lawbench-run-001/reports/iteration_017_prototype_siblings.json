@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "prefix_suffix": {
+      "pairs": 86,
+      "span_chars": 1032,
+      "changed_spans": 86,
+      "exact_substrings": true,
+      "unchanged_char_leakage": 99
+    },
+    "longest_block": {
+      "pairs": 86,
+      "span_chars": 902,
+      "changed_spans": 172,
+      "exact_substrings": true,
+      "unchanged_char_leakage": 34
+    },
+    "edit_blocks": {
+      "pairs": 86,
+      "span_chars": 834,
+      "changed_spans": 126,
+      "exact_substrings": true,
+      "unchanged_char_leakage": 0
+    }
+  },
+  "selection": "edit_blocks minimizes shared wording inside purported differences",
+  "fit_sources": 140,
+  "probe_sources": 60,
+  "raw_source_overlap": 0,
+  "source": "training checkpoint inside log.jsonl; no validation predictions",
+  "limitation": "Diagnostics only; no solver benchmark or live teaching quality measurement."
+}

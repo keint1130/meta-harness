@@ -1,0 +1,12 @@
+# Iteration 20 post-evaluation
+- Control: determinant_memory, 54.4% mean validation; USPTO 33.3%, Symptom2Disease 90.0%, LawBench 40.0%.
+- passage_transport_memory: unit-capacity query/source passage assignment inside determinant retrieval; mean 51.6%, delta -2.8 points.
+- Validation: LawBench 42.0%, Symptom2Disease 86.0%, USPTO 26.7%.
+- active_search_memory: solver-requested literal-fact retrieval and a fresh augmented-evidence solve; mean 46.7%, delta -7.7 points.
+- Validation: LawBench 36.0%, Symptom2Disease 84.0%, USPTO 20.0%.
+- case_reference_memory: optional supplied-case addresses decoded into complete verified answers; mean 46.2%, delta -8.2 points.
+- Validation: LawBench 32.0%, Symptom2Disease 90.0%, USPTO 16.7%.
+- Passage assignment improved LawBench by 2 points but regressed USPTO by 6.7 and Symptom2Disease by 4; enforcing passage capacity can discard useful broad analogies. This is a mechanism hypothesis, not a per-example causal finding.
+- Active search and case references regressed overall; changing the initial solver protocol may disrupt useful default behavior, and an extra retrieved case does not guarantee a useful fact.
+- Checkpoint traces retain training sources and aggregate events, with no individual solver predictions to verify semantic failure causes.
+- Takeaway: preserve the solver protocol and test training-time representation learning; treat proxy witness gains as diagnostics, not evidence of validation improvement.

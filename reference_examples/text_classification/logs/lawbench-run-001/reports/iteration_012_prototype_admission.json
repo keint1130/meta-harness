@@ -1,0 +1,29 @@
+{
+  "fit": 140,
+  "probes": 60,
+  "variants": {
+    "all": {
+      "admitted": 140,
+      "target_coverage": 111,
+      "hits6": 37,
+      "hits12": 42,
+      "map": 0.371092
+    },
+    "first_bundle": {
+      "admitted": 111,
+      "target_coverage": 111,
+      "hits6": 35,
+      "hits12": 39,
+      "map": 0.346773
+    },
+    "disagreement": {
+      "admitted": 130,
+      "target_coverage": 111,
+      "hits6": 38,
+      "hits12": 41,
+      "map": 0.373197
+    }
+  },
+  "selected": "disagreement",
+  "limitation": "Training-only source-excluded probe retrieval, not solver accuracy; unseen probe components count against AP."
+}

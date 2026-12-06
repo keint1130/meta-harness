@@ -1,0 +1,14 @@
+# Iteration 7 post-evaluation
+- Setup: LawBench only; 200 train / 50 val, seed 42, one offline epoch. Macro accuracy equals the sole dataset's accuracy.
+- mode_prototype_memory: 46% (23/50), 2 percentage points below the preceding 48% frontier.
+- bundle_counterexample_memory: 38% (19/50), down 10 points.
+- cardinality_witness_memory: 44% (22/50), down 4 points.
+- Changes: within-component local prototypes; paired co-occurrence exceptions; an auxiliary answer-size witness task.
+- None improved the sole dataset. answer_factor_memory remains best at 48% (24/50).
+- Plausible explanations: lexical modes still mix applicability conditions; exception comparisons distract from relevant evidence; nearest-source answer counts anchor an incorrect answer size.
+- These are hypotheses, not diagnosed prediction errors: the 23 shipped training logs contain batch/checkpoint/aggregate events, without individual predictions.
+- Training-only component-recall and count diagnostics did not establish solver improvement; no individual error attribution is justified.
+- Aggregate calls / input / output / total tokens: modes 100 / 787920 / 20844 / 808764; exceptions 100 / 879568 / 22511 / 902079; counts 100 / 897851 / 21633 / 919484.
+- Counters cover two validation passes; memory characters alone are insufficient to compare inference cost.
+- Takeaway: test a supervised mapping to components and new compression or semantic selection mechanisms; do not repeat prompt rearrangements or additional auxiliary hints.
+- No benchmark was run and no held-out test artifact was read while writing this report.

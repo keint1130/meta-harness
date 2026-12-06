@@ -1,0 +1,18 @@
+{
+  "accuracy": 0.86,
+  "correct": 43,
+  "total": 50,
+  "dataset": "Symptom2Disease",
+  "memory": "agents/provenance_scope_memory.py",
+  "model": "openrouter/openai/gpt-oss-120b",
+  "seed": 42,
+  "mode": "offline",
+  "num_epochs": 1,
+  "timestamp": "2026-10-22T13:57:26.857336",
+  "runtime_seconds": 21.24,
+  "memory_context_chars": 2433,
+  "llm_calls": 100,
+  "llm_input_tokens": 39081,
+  "llm_output_tokens": 18097,
+  "llm_total_tokens": 57178
+}

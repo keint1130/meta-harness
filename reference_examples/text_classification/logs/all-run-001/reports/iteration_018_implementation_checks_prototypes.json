@@ -1,0 +1,207 @@
+{
+  "LawBench": {
+    "MonotoneCueMemory": {
+      "probes": 35,
+      "max_per_call_memory_chars": 7109,
+      "state_roundtrip": true,
+      "stub_prediction_call_counts": [
+        1,
+        1,
+        1
+      ],
+      "stub_cumulative_context_chars": [
+        5845,
+        6549,
+        5745
+      ],
+      "complete_answer_witnesses": 9,
+      "component_witnesses": 11
+    },
+    "SourceRequestMemory": {
+      "probes": 35,
+      "max_per_call_memory_chars": 17142,
+      "state_roundtrip": true,
+      "stub_prediction_call_counts": [
+        2,
+        1,
+        2
+      ],
+      "stub_cumulative_context_chars": [
+        12045,
+        6382,
+        11934
+      ],
+      "full_sources_granted": 31
+    },
+    "ConformalReviewMemory": {
+      "probes": 35,
+      "max_per_call_memory_chars": 7319,
+      "state_roundtrip": true,
+      "stub_prediction_call_counts": [
+        1,
+        1,
+        1
+      ],
+      "stub_cumulative_context_chars": [
+        5845,
+        6382,
+        5784
+      ],
+      "fit_labels": 15,
+      "calibration_scores": 7,
+      "known_probes": 0,
+      "flagged_probe_targets": 0
+    }
+  },
+  "Symptom2Disease": {
+    "MonotoneCueMemory": {
+      "probes": 48,
+      "max_per_call_memory_chars": 3491,
+      "state_roundtrip": true,
+      "stub_prediction_call_counts": [
+        1,
+        1,
+        1
+      ],
+      "stub_cumulative_context_chars": [
+        3100,
+        3479,
+        3048
+      ],
+      "complete_answer_witnesses": 43,
+      "component_witnesses": 43
+    },
+    "SourceRequestMemory": {
+      "probes": 48,
+      "max_per_call_memory_chars": 3542,
+      "state_roundtrip": true,
+      "stub_prediction_call_counts": [
+        1,
+        1,
+        1
+      ],
+      "stub_cumulative_context_chars": [
+        3214,
+        3542,
+        3039
+      ],
+      "full_sources_granted": 0
+    },
+    "ConformalReviewMemory": {
+      "probes": 48,
+      "max_per_call_memory_chars": 3542,
+      "state_roundtrip": true,
+      "stub_prediction_call_counts": [
+        2,
+        2,
+        2
+      ],
+      "stub_cumulative_context_chars": [
+        3659,
+        3985,
+        3423
+      ],
+      "fit_labels": 22,
+      "calibration_scores": 43,
+      "known_probes": 48,
+      "flagged_probe_targets": 7
+    }
+  },
+  "USPTO": {
+    "MonotoneCueMemory": {
+      "probes": 8,
+      "max_per_call_memory_chars": 1831,
+      "state_roundtrip": true,
+      "stub_prediction_call_counts": [
+        1,
+        1,
+        1
+      ],
+      "stub_cumulative_context_chars": [
+        1529,
+        1704,
+        1608
+      ],
+      "complete_answer_witnesses": 0,
+      "component_witnesses": 0
+    },
+    "SourceRequestMemory": {
+      "probes": 8,
+      "max_per_call_memory_chars": 1831,
+      "state_roundtrip": true,
+      "stub_prediction_call_counts": [
+        1,
+        1,
+        1
+      ],
+      "stub_cumulative_context_chars": [
+        1529,
+        1704,
+        1639
+      ],
+      "full_sources_granted": 0
+    },
+    "ConformalReviewMemory": {
+      "probes": 8,
+      "max_per_call_memory_chars": 1831,
+      "state_roundtrip": true,
+      "stub_prediction_call_counts": [
+        1,
+        1,
+        1
+      ],
+      "stub_cumulative_context_chars": [
+        1529,
+        1704,
+        1639
+      ],
+      "fit_labels": 0,
+      "calibration_scores": 0,
+      "known_probes": 0,
+      "flagged_probe_targets": 0
+    }
+  },
+  "mechanism_self_critique": {
+    "monotone_cue_memory": {
+      "new_methods": [
+        "_cue_positions",
+        "_get_cues",
+        "_order_fraction"
+      ],
+      "changed_methods": [
+        "__init__",
+        "_rank",
+        "learn_from_batch",
+        "predict",
+        "set_state"
+      ]
+    },
+    "source_request_memory": {
+      "new_methods": [
+        "_expand_sources",
+        "_source_requests"
+      ],
+      "changed_methods": [
+        "__init__",
+        "get_context_length",
+        "learn_from_batch",
+        "predict",
+        "set_state"
+      ]
+    },
+    "conformal_review_memory": {
+      "new_methods": [
+        "_calibrated_status",
+        "_get_calibration",
+        "_review_context"
+      ],
+      "changed_methods": [
+        "__init__",
+        "get_context_length",
+        "learn_from_batch",
+        "predict",
+        "set_state"
+      ]
+    }
+  }
+}

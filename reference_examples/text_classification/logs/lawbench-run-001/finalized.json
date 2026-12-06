@@ -1,0 +1,15 @@
+{
+  "status": "complete",
+  "started_at": "2026-10-23T10:56:25.393159",
+  "systems": [
+    "answer_bridge_memory",
+    "answer_factor_memory",
+    "contrastive_pair_memory",
+    "discriminative_cue_memory",
+    "fewshot_all",
+    "label_evidence_memory",
+    "no_memory",
+    "resolution_knapsack_memory"
+  ],
+  "completed_at": "2026-10-23T11:03:26.055288"
+}

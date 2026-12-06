@@ -1,0 +1,29 @@
+{
+  "sources": 200,
+  "nodes": 143,
+  "variants": {
+    "full_order": {
+      "edges": 40,
+      "characters": 14038,
+      "preserved_relations": 40,
+      "exact_reachability": true
+    },
+    "hasse": {
+      "edges": 40,
+      "characters": 14038,
+      "preserved_relations": 40,
+      "exact_reachability": true
+    },
+    "single_parent": {
+      "edges": 35,
+      "characters": 13950,
+      "preserved_relations": 35,
+      "exact_reachability": false
+    }
+  },
+  "renderings": {
+    "verbose_characters": 6751,
+    "compact_characters": 3783,
+    "same_nodes_and_links": true
+  }
+}

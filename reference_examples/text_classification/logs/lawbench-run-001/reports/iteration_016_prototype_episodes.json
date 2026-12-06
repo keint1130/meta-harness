@@ -1,0 +1,31 @@
+{
+  "selection": "bridge_interleaved_fallback",
+  "singleton_components": 71,
+  "variants": {
+    "all_intact": {
+      "known_required": 54,
+      "retained_required": 53,
+      "intact_singleton_components": 1672,
+      "intact_sources": 2585,
+      "packed_items": 2585,
+      "max_chars": 30000
+    },
+    "singleton_first": {
+      "known_required": 54,
+      "retained_required": 35,
+      "intact_singleton_components": 2451,
+      "intact_sources": 2360,
+      "packed_items": 2361,
+      "max_chars": 30000
+    },
+    "bridge_interleaved_fallback": {
+      "known_required": 54,
+      "retained_required": 52,
+      "intact_singleton_components": 1899,
+      "intact_sources": 1822,
+      "packed_items": 3403,
+      "max_chars": 30000
+    }
+  },
+  "scope": "budgeted whole-source retention, not solver accuracy"
+}

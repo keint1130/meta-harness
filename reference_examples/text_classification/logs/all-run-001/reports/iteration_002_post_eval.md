@@ -1,0 +1,11 @@
+# Iteration 2: post-evaluation
+- Changes: residual query-feature coverage, a reusable output grammar, and reversible anchored edit ledgers replaced paired evidence.
+- Mean validation: residual coverage 45.1%, output composition 49.6%, anchored edits 46.0%; iteration-1 paired evidence averaged 46.0%.
+- USPTO: coverage improves paired evidence from 20.0% to 23.3%; composition reaches 26.7%; edits tie 20.0%. Output decomposition plausibly helps despite all 50 complete training targets being distinct.
+- Symptom2Disease: coverage ties 86.0%, composition improves to 88.0%, edits regress to 84.0%. Repeated labels favor intact witnesses and reusable spellings rather than edit analogies.
+- LawBench: coverage regresses from 32.0% to 26.0%; composition and edits improve to 34.0%. Covering more lexical features is not sufficient to preserve the decisive facts or compound-answer distinctions.
+- Explanations are hypotheses: offline training traces contain checkpoints and aggregate validation results, not individual validation predictions or genuine incorrect-answer feedback.
+- Summary caveat: iteration-2 deltas use the updated 49.6% reference, not the 46.0% preceding frontier; composition's reported -0.0 is rounding, not no improvement over iteration 1.
+- Frontier chooses composition for USPTO and Symptom2Disease and anchored edits for the tied LawBench accuracy, with shorter context there.
+- Takeaway: build on composition while testing learned input partitions, independently grounded component witnesses, and draft-conditioned verification; avoid another context-size or retrieval-count sweep.
+- Only shipped history, training checkpoints, and validation summaries were inspected; no held-out results were read and no benchmarks were run.

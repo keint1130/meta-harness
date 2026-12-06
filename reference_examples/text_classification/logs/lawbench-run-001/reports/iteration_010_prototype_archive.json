@@ -1,0 +1,26 @@
+{
+  "variants": {
+    "card_address": {
+      "sources_with_all_requested_parts_transported": 458,
+      "gold_components_with_all_requested_parts_transported": 31,
+      "mean_expansion_chars": 2355.92,
+      "oversized_records": 0
+    },
+    "source_address": {
+      "sources_with_all_requested_parts_transported": 451,
+      "gold_components_with_all_requested_parts_transported": 31,
+      "mean_expansion_chars": 5362.65,
+      "oversized_records": 0
+    },
+    "window_address": {
+      "sources_with_all_requested_parts_transported": 451,
+      "gold_components_with_all_requested_parts_transported": 30,
+      "mean_expansion_chars": 5625.03,
+      "oversized_records": 0
+    }
+  },
+  "selected": "source_address",
+  "selection_reason": "Source addresses transport intact context with verified complete answers; card addresses remain partial, and independently packed windows can omit qualifiers.",
+  "scope": "Training checkpoint only: first 140 memory sources, last 60 probes; no benchmark or live LLM calls.",
+  "limits": "Retrieval and protocol diagnostics do not establish solver accuracy; exact raw-source disjointness is not semantic independence."
+}

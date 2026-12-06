@@ -1,0 +1,89 @@
+{
+  "LawBench": {
+    "keys": 30,
+    "variants": {
+      "base": {
+        "hits": 17,
+        "components": 54,
+        "exact": 7,
+        "changed": 0
+      },
+      "union_rank": {
+        "hits": 15,
+        "components": 54,
+        "exact": 6,
+        "changed": 39
+      },
+      "population_rank": {
+        "hits": 17,
+        "components": 54,
+        "exact": 7,
+        "changed": 37
+      },
+      "slot_fusion": {
+        "hits": 17,
+        "components": 54,
+        "exact": 7,
+        "changed": 6
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "keys": 30,
+    "variants": {
+      "base": {
+        "hits": 41,
+        "components": 42,
+        "exact": 41,
+        "changed": 0
+      },
+      "union_rank": {
+        "hits": 41,
+        "components": 42,
+        "exact": 41,
+        "changed": 42
+      },
+      "population_rank": {
+        "hits": 41,
+        "components": 42,
+        "exact": 41,
+        "changed": 33
+      },
+      "slot_fusion": {
+        "hits": 40,
+        "components": 42,
+        "exact": 40,
+        "changed": 7
+      }
+    }
+  },
+  "USPTO": {
+    "keys": 18,
+    "variants": {
+      "base": {
+        "hits": 1,
+        "components": 12,
+        "exact": 0,
+        "changed": 0
+      },
+      "union_rank": {
+        "hits": 1,
+        "components": 12,
+        "exact": 0,
+        "changed": 6
+      },
+      "population_rank": {
+        "hits": 1,
+        "components": 12,
+        "exact": 0,
+        "changed": 6
+      },
+      "slot_fusion": {
+        "hits": 1,
+        "components": 12,
+        "exact": 0,
+        "changed": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "USPTO": {
+    "fit": 42,
+    "probes": 8,
+    "variants": {
+      "metric": {
+        "probes": 8,
+        "alternate_enabled": 1,
+        "primary_exact_witness": 0,
+        "union_exact_witness": 0,
+        "alternate_new_components": 8,
+        "alternate_chars": 1481
+      },
+      "primary_determinant": {
+        "probes": 8,
+        "alternate_enabled": 1,
+        "primary_exact_witness": 0,
+        "union_exact_witness": 0,
+        "alternate_new_components": 12,
+        "alternate_chars": 1472
+      },
+      "both_determinant": {
+        "probes": 8,
+        "alternate_enabled": 1,
+        "primary_exact_witness": 0,
+        "union_exact_witness": 0,
+        "alternate_new_components": 12,
+        "alternate_chars": 1472
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "fit": 152,
+    "probes": 48,
+    "variants": {
+      "metric": {
+        "probes": 48,
+        "alternate_enabled": 40,
+        "primary_exact_witness": 43,
+        "union_exact_witness": 44,
+        "alternate_new_components": 64,
+        "alternate_chars": 65584
+      },
+      "primary_determinant": {
+        "probes": 48,
+        "alternate_enabled": 42,
+        "primary_exact_witness": 43,
+        "union_exact_witness": 44,
+        "alternate_new_components": 66,
+        "alternate_chars": 68877
+      },
+      "both_determinant": {
+        "probes": 48,
+        "alternate_enabled": 42,
+        "primary_exact_witness": 43,
+        "union_exact_witness": 44,
+        "alternate_new_components": 66,
+        "alternate_chars": 68877
+      }
+    }
+  },
+  "LawBench": {
+    "fit": 165,
+    "probes": 35,
+    "variants": {
+      "metric": {
+        "probes": 35,
+        "alternate_enabled": 35,
+        "primary_exact_witness": 10,
+        "union_exact_witness": 11,
+        "alternate_new_components": 152,
+        "alternate_chars": 109393
+      },
+      "primary_determinant": {
+        "probes": 35,
+        "alternate_enabled": 35,
+        "primary_exact_witness": 10,
+        "union_exact_witness": 11,
+        "alternate_new_components": 152,
+        "alternate_chars": 109393
+      },
+      "both_determinant": {
+        "probes": 35,
+        "alternate_enabled": 35,
+        "primary_exact_witness": 10,
+        "union_exact_witness": 11,
+        "alternate_new_components": 152,
+        "alternate_chars": 109393
+      }
+    }
+  }
+}

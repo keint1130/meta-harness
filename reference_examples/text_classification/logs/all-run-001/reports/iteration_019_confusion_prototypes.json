@@ -1,0 +1,86 @@
+{
+  "USPTO": {
+    "fit": 42,
+    "probes": 8,
+    "directed_confusions": 108,
+    "variants": {
+      "connected": {
+        "probes": 8,
+        "active": 8,
+        "max_group": 4,
+        "paired_sources": 37,
+        "pair_weight": 10.5
+      },
+      "greedy": {
+        "probes": 8,
+        "active": 8,
+        "max_group": 2,
+        "paired_sources": 30,
+        "pair_weight": 24.5
+      },
+      "optimal": {
+        "probes": 8,
+        "active": 8,
+        "max_group": 2,
+        "paired_sources": 30,
+        "pair_weight": 24.5
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "fit": 152,
+    "probes": 48,
+    "directed_confusions": 34,
+    "variants": {
+      "connected": {
+        "probes": 48,
+        "active": 29,
+        "max_group": 6,
+        "paired_sources": 117,
+        "pair_weight": 1.1476190476190475
+      },
+      "greedy": {
+        "probes": 48,
+        "active": 29,
+        "max_group": 2,
+        "paired_sources": 80,
+        "pair_weight": 11.115079365079364
+      },
+      "optimal": {
+        "probes": 48,
+        "active": 29,
+        "max_group": 2,
+        "paired_sources": 80,
+        "pair_weight": 11.115079365079364
+      }
+    }
+  },
+  "LawBench": {
+    "fit": 165,
+    "probes": 35,
+    "directed_confusions": 213,
+    "variants": {
+      "connected": {
+        "probes": 35,
+        "active": 30,
+        "max_group": 6,
+        "paired_sources": 117,
+        "pair_weight": 12.124242424242423
+      },
+      "greedy": {
+        "probes": 35,
+        "active": 30,
+        "max_group": 2,
+        "paired_sources": 90,
+        "pair_weight": 36.36313131313131
+      },
+      "optimal": {
+        "probes": 35,
+        "active": 30,
+        "max_group": 2,
+        "paired_sources": 94,
+        "pair_weight": 37.029797979797976
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "memory_sources": 140,
+  "probes": 60,
+  "required_components": 82,
+  "rehearsal_mean_advantage": -0.04625705861907289,
+  "variants": {
+    "centroid": {
+      "hits_at_12": 34,
+      "ap": 0.27113394053550155,
+      "nearest_routes": 0
+    },
+    "global_rehearsal": {
+      "hits_at_12": 34,
+      "ap": 0.27113394053550155,
+      "nearest_routes": 0
+    },
+    "nearest_rehearsal": {
+      "hits_at_12": 35,
+      "ap": 0.274029785179968,
+      "nearest_routes": 19
+    },
+    "weighted_rehearsal": {
+      "hits_at_12": 32,
+      "ap": 0.2794160748060079,
+      "nearest_routes": 12
+    }
+  },
+  "note": "Training-only lexical ranking diagnostic; no solver calls. Rehearsal excludes every identical raw source; IDF uses all memory inputs."
+}

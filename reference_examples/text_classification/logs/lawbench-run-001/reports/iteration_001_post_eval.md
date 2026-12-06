@@ -1,0 +1,16 @@
+# Iteration 1 post-evaluation
+- Run: one dataset, LawBench; 200 train / 50 val, seed 42, one offline epoch.
+- Baselines: no_memory 4% (2/50); fewshot_all 28% (14/50).
+- label_evidence_memory: 42% (21/50), +14 percentage points over fewshot_all; current frontier.
+- contrastive_pair_memory: 34% (17/50), +6 points over fewshot_all and -8 against the frontier.
+- evidence_audit_memory: 32% (16/50), +4 points over fewshot_all and -10 against the frontier.
+- Changes: canonical-answer catalogue with static evidence cards; retrieved contrastive pairs; draft followed by evidence audit, respectively.
+- No candidate regressed against fewshot_all; pairs and audit trail the answer-card system.
+- Broad answer coverage and exact spellings are plausible reasons cards helped; sparse retrieval may omit relevant targets and auditing may reinforce an incorrect draft.
+- These explanations are hypotheses: shipped logs have train_batch/checkpoint/val_epoch summaries, without individual predictions or correction traces.
+- The final training checkpoint contains 200 examples and 143 distinct complete targets; training supplies the true target as the prediction, so was_correct is not an error signal.
+- Summary deltas (-8/0/-10) compare against the 42% frontier, whereas proposal hypotheses used the 28% baseline.
+- val.json reports aggregate calls/tokens; inspected code can evaluate val twice, so these totals are not automatically one pass of 50 predictions.
+- Baseline token counters are zero and cannot establish actual token savings; last-context characters alone are not total cost.
+- No held-out test results were inspected.
+- Takeaway: retain broad canonical-answer coverage; explore query-dependent evidence, supervised cue associations, and compositional answer storage before another multi-call audit.

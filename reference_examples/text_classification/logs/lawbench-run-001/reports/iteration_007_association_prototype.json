@@ -1,0 +1,22 @@
+{
+  "confidence": {
+    "suggested_true_components": 1,
+    "suggested_other_components": 47,
+    "jointly_true_rules": 1,
+    "panels": 48
+  },
+  "lift": {
+    "suggested_true_components": 1,
+    "suggested_other_components": 47,
+    "jointly_true_rules": 1,
+    "panels": 48
+  },
+  "counterexample_gain": {
+    "suggested_true_components": 1,
+    "suggested_other_components": 47,
+    "jointly_true_rules": 1,
+    "panels": 48
+  },
+  "learned_rules": 4,
+  "rules_with_counterexamples": 2
+}

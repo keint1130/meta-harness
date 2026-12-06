@@ -1,0 +1,12 @@
+# Iteration 3: post-evaluation
+- Changes: learned categorical field partitions, component-to-case witness traversal, and memory-free draft auditing extended the compositional frontier.
+- Mean validation: partitions 48.9%, witnesses 47.1%, draft auditing 22.4%, versus composition's 49.6%.
+- USPTO: partitions tie composition at 26.7%; witnesses fall to 23.3%; draft auditing falls to 13.3%. Independent witnesses trade away input similarity, while a provisional answer can anchor retrieval to an incorrect transformation.
+- Symptom2Disease: partitions reach 86.0%, witnesses 84.0%, and drafts 40.0%, all below composition's 88.0%. Extra routing prose, redundant atomic-label corroboration, and draft confirmation bias are plausible explanations, not established causes.
+- LawBench: partitions and witnesses tie composition and anchored edits at 34.0%; drafts fall to 14.0%. Extra structure does not resolve the compound-answer errors visible only through aggregate validation.
+- Draft auditing doubles prediction calls: 200 versus 100 on each larger task and 120 versus 60 on the smaller task, without an accuracy benefit.
+- Context also grows: partitions/witnesses/drafts use 9500/10340/10002 characters on LawBench, versus 9231 for composition and 4810 for anchored edits.
+- The saved traces contain offline training checkpoints, not per-query validation predictions or genuine incorrect-answer feedback; causal attribution and error-specific claims would be unsupported.
+- Frontier remains composition on USPTO and Symptom2Disease, and the shorter-context anchored edit system on the tied LawBench score.
+- Takeaway: retain one prediction call and intact verified targets; explore competence-triggered admission, passage-level memory compression, and genuinely held-out validation of learned rules rather than another retrieval-count sweep.
+- Only shipped history, training traces, validation summaries, and frontier state were inspected; held-out results remain unread and no benchmarks were run.

@@ -1,0 +1,38 @@
+{
+  "LawBench": {
+    "probes": 39,
+    "admitted_comparisons": 39,
+    "rejected_corrupt_comparisons": 117,
+    "verified_target_reviews": 0,
+    "panels_with_supported_perturbation": 20,
+    "max_solver_context": 8542,
+    "max_blind_context": 3704,
+    "max_review_context": 7612,
+    "syntax_edges": 6,
+    "confirmed_exclusions": 19
+  },
+  "Symptom2Disease": {
+    "probes": 42,
+    "admitted_comparisons": 42,
+    "rejected_corrupt_comparisons": 126,
+    "verified_target_reviews": 0,
+    "panels_with_supported_perturbation": 0,
+    "max_solver_context": 3434,
+    "max_blind_context": 1561,
+    "max_review_context": 0,
+    "syntax_edges": 0,
+    "confirmed_exclusions": 0
+  },
+  "USPTO": {
+    "probes": 6,
+    "admitted_comparisons": 6,
+    "rejected_corrupt_comparisons": 18,
+    "verified_target_reviews": 0,
+    "panels_with_supported_perturbation": 0,
+    "max_solver_context": 4028,
+    "max_blind_context": 1258,
+    "max_review_context": 0,
+    "syntax_edges": 32,
+    "confirmed_exclusions": 0
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "AnswerBridgeMemory": [
+    {
+      "num_evidence_cards": 87,
+      "memory_context_chars": 29919,
+      "llm_calls": 1
+    },
+    {
+      "num_evidence_cards": 87,
+      "memory_context_chars": 29999,
+      "llm_calls": 1
+    },
+    {
+      "num_evidence_cards": 86,
+      "memory_context_chars": 29891,
+      "llm_calls": 1
+    }
+  ],
+  "PrototypePruneMemory": [
+    {
+      "num_evidence_cards": 89,
+      "memory_context_chars": 29863,
+      "llm_calls": 1,
+      "archived_source_count": 48
+    },
+    {
+      "num_evidence_cards": 88,
+      "memory_context_chars": 29902,
+      "llm_calls": 1,
+      "archived_source_count": 48
+    },
+    {
+      "num_evidence_cards": 89,
+      "memory_context_chars": 29878,
+      "llm_calls": 1,
+      "archived_source_count": 48
+    }
+  ],
+  "SourcePatchMemory": [
+    {
+      "num_evidence_cards": 109,
+      "memory_context_chars": 29904,
+      "llm_calls": 1,
+      "quote_patch_count": 13,
+      "quote_patch_saved_chars": 2151,
+      "complete_source_upgrade_indices": []
+    },
+    {
+      "num_evidence_cards": 109,
+      "memory_context_chars": 29987,
+      "llm_calls": 1,
+      "quote_patch_count": 14,
+      "quote_patch_saved_chars": 2320,
+      "complete_source_upgrade_indices": []
+    },
+    {
+      "num_evidence_cards": 109,
+      "memory_context_chars": 29920,
+      "llm_calls": 1,
+      "quote_patch_count": 15,
+      "quote_patch_saved_chars": 2577,
+      "complete_source_upgrade_indices": []
+    }
+  ],
+  "AnonymousReviewMemory": [
+    {
+      "num_evidence_cards": 78,
+      "memory_context_chars": 29957,
+      "llm_calls": 2,
+      "total_prompt_chars": 51753,
+      "per_call_memory_context_chars": [
+        18758,
+        29957
+      ],
+      "review_valid": true
+    },
+    {
+      "num_evidence_cards": 76,
+      "memory_context_chars": 29962,
+      "llm_calls": 2,
+      "total_prompt_chars": 51417,
+      "per_call_memory_context_chars": [
+        18891,
+        29962
+      ],
+      "review_valid": true
+    },
+    {
+      "num_evidence_cards": 77,
+      "memory_context_chars": 29958,
+      "llm_calls": 2,
+      "total_prompt_chars": 51654,
+      "per_call_memory_context_chars": [
+        18948,
+        29958
+      ],
+      "review_valid": true
+    }
+  ],
+  "SourcePatchLiteralControl": [
+    {
+      "num_evidence_cards": 100,
+      "memory_context_chars": 29944,
+      "quote_patch_count": 0,
+      "complete_source_upgrade_indices": [
+        99
+      ]
+    },
+    {
+      "num_evidence_cards": 100,
+      "memory_context_chars": 29985,
+      "quote_patch_count": 0,
+      "complete_source_upgrade_indices": []
+    },
+    {
+      "num_evidence_cards": 101,
+      "memory_context_chars": 29998,
+      "quote_patch_count": 0,
+      "complete_source_upgrade_indices": []
+    }
+  ],
+  "scope": "3 training-source prompts, mocked LLM only; no accuracy scoring, benchmark, validation inputs, or test access",
+  "checks": {
+    "focused_unittests_passed": 14,
+    "required_candidate_imports_passed": 3,
+    "post_eval_reports_present_for_iterations": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "temporary_scripts_deleted": true,
+    "benchmarks_run": false,
+    "provider_inference_calls": 0
+  }
+}

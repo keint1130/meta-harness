@@ -1,0 +1,33 @@
+{
+  "train": 140,
+  "variants": {
+    "sentences": {
+      "dictionary_entries": 0,
+      "source_raw_chars": 76509,
+      "source_encoded_chars": 76929,
+      "source_saving_fraction": -0.00549,
+      "card_raw_chars": 15933,
+      "card_encoded_chars": 16260,
+      "roundtrip_sources": 140
+    },
+    "windows": {
+      "dictionary_entries": 2,
+      "source_raw_chars": 76509,
+      "source_encoded_chars": 76869,
+      "source_saving_fraction": -0.004705,
+      "card_raw_chars": 15933,
+      "card_encoded_chars": 16260,
+      "roundtrip_sources": 140
+    },
+    "mixed": {
+      "dictionary_entries": 2,
+      "source_raw_chars": 76509,
+      "source_encoded_chars": 76869,
+      "source_saving_fraction": -0.004705,
+      "card_raw_chars": 15933,
+      "card_encoded_chars": 16260,
+      "roundtrip_sources": 140
+    }
+  },
+  "note": "Lossless compression diagnostics only. Character savings do not establish token savings or solver accuracy."
+}

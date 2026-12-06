@@ -1,0 +1,77 @@
+{
+  "LawBench": {
+    "probes": 39,
+    "variants": {
+      "base": {
+        "hits": 7,
+        "reciprocal_rank_sum": 5.5,
+        "changed": 0
+      },
+      "center": {
+        "hits": 7,
+        "reciprocal_rank_sum": 5.416667,
+        "changed": 35
+      },
+      "majority_mask": {
+        "hits": 7,
+        "reciprocal_rank_sum": 5.583333,
+        "changed": 29
+      },
+      "local_idf": {
+        "hits": 7,
+        "reciprocal_rank_sum": 5.45,
+        "changed": 39
+      }
+    }
+  },
+  "Symptom2Disease": {
+    "probes": 42,
+    "variants": {
+      "base": {
+        "hits": 41,
+        "reciprocal_rank_sum": 35.95,
+        "changed": 0
+      },
+      "center": {
+        "hits": 40,
+        "reciprocal_rank_sum": 35.666667,
+        "changed": 38
+      },
+      "majority_mask": {
+        "hits": 41,
+        "reciprocal_rank_sum": 36.0,
+        "changed": 31
+      },
+      "local_idf": {
+        "hits": 40,
+        "reciprocal_rank_sum": 35.75,
+        "changed": 42
+      }
+    }
+  },
+  "USPTO": {
+    "probes": 6,
+    "variants": {
+      "base": {
+        "hits": 0,
+        "reciprocal_rank_sum": 0,
+        "changed": 0
+      },
+      "center": {
+        "hits": 0,
+        "reciprocal_rank_sum": 0,
+        "changed": 5
+      },
+      "majority_mask": {
+        "hits": 0,
+        "reciprocal_rank_sum": 0,
+        "changed": 5
+      },
+      "local_idf": {
+        "hits": 0,
+        "reciprocal_rank_sum": 0,
+        "changed": 6
+      }
+    }
+  }
+}

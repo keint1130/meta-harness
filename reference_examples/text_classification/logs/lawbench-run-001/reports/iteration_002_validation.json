@@ -1,0 +1,38 @@
+{
+  "kind": "stub-only integration, not benchmark",
+  "prototype_source_overlap": 0,
+  "systems": [
+    {
+      "name": "query_cover_memory",
+      "training_examples": 200,
+      "catalogue_labels": 143,
+      "source_cards": 1858,
+      "memory_context_chars": 29887,
+      "learning_calls": 0,
+      "stub_prediction_calls": 1,
+      "elapsed_seconds": 1.073
+    },
+    {
+      "name": "discriminative_cue_memory",
+      "training_examples": 200,
+      "catalogue_labels": 143,
+      "source_cards": 143,
+      "memory_context_chars": 29588,
+      "learning_calls": 0,
+      "stub_prediction_calls": 1,
+      "elapsed_seconds": 1.37
+    },
+    {
+      "name": "answer_factor_memory",
+      "training_examples": 200,
+      "catalogue_labels": 143,
+      "source_cards": 134,
+      "memory_context_chars": 29927,
+      "learning_calls": 0,
+      "stub_prediction_calls": 1,
+      "elapsed_seconds": 1.638,
+      "answer_components": 134,
+      "inferred_separator": ";"
+    }
+  ]
+}
